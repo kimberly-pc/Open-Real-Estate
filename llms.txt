@@ -72,7 +72,7 @@ operations, international conventions, debt waterfalls.
   per square foot, so divide the monthly market rent by the unit size. Vacant units
   go in `vacantSuites`. Set `property.physical.unitCount`. Identify residents by
   unit ("Unit 2A resident"), NEVER by name. Put other income (parking, laundry,
-  fees) in `rentRoll.notes` until the format has a field for it. If the source
+  fees) in `rentRoll.otherIncome[]`, one line per source, not in leases. If the source
   gives only a unit-mix summary and no unit-level rent roll, write one lease per
   unit at the average rent for its type and say so in `rentRoll.notes`.
 - **Outside the US:** addresses must currently be US. Say so and stop; do not
@@ -239,6 +239,15 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.vacantSuites[].sf` | number | yes |  |  | Vacant area in square feet. |
 | `rentRoll.vacantSuites[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property. |
 | `rentRoll.vacantSuites[].notes` | string |  |  |  |  |
+| `rentRoll.otherIncome` | array |  |  |  | Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property. |
+| `rentRoll.otherIncome[]` | object |  |  |  |  |
+| `rentRoll.otherIncome[].category` | string | yes | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `other` |  | What the income is. Descriptive: the category changes no number. |
+| `rentRoll.otherIncome[].amount` | number | yes |  |  | Income for the whole property, in the unit given by amountUnit, as of the analysis start date. |
+| `rentRoll.otherIncome[].amountUnit` | string | yes | `total_per_year`, `total_per_month` |  | total_per_year is spread evenly over twelve months; total_per_month is taken as stated. |
+| `rentRoll.otherIncome[].growth` | number |  |  |  | Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat. |
+| `rentRoll.otherIncome[].endsOn` | date |  |  |  | Last day the income is received (ISO 8601). It is earned through the month containing this date. Omit for income that runs the whole analysis. |
+| `rentRoll.otherIncome[].subjectToGeneralVacancy` | boolean |  |  | `true` | Whether general vacancy reduces this line. Set false for income that does not vary with occupancy (a contracted fee, a fixed pass-through). Credit loss and a percent-of-EGR management fee apply to every line. |
+| `rentRoll.otherIncome[].notes` | string |  |  |  |  |
 | `rentRoll.notes` | string |  |  |  | Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.). |
 | `expenses` | object |  |  |  | Operating expense schedule with recoverability flags. Amounts are annualized as of rentRoll.asOfDate and grow per the expense growth assumption in marketAssumptions unless an item carries its own growth override. |
 | `expenses.items` | array | yes |  |  |  |
@@ -680,7 +689,22 @@ are provided it should equal their sum.
 | `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
 | `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
 | `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `otherIncome[]` | array | Income that is not lease rent — see below. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
+
+### `rentRoll.otherIncome[]`
+
+Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: tenants do not reimburse a fee on it.
+
+| Field | Type | Definition |
+|---|---|---|
+| `category` **(R)** | enum | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `other`. Descriptive; changes no number. |
+| `amount` **(R)** | number | Income for the whole property, USD, as of the analysis start date. Not negative. |
+| `amountUnit` **(R)** | enum | `total_per_year` (spread evenly over twelve months) or `total_per_month`. |
+| `growth` | number | Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat. |
+| `endsOn` | date | Last day received. The line is earned through the month containing this date and is zero after. Omit for income that runs the whole analysis. |
+| `subjectToGeneralVacancy` | boolean | Whether `generalVacancyPercent` reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss and a percent-of-EGR management fee apply to every line. |
+| `notes` | string | Basis for the figure (trailing months, contract). |
 
 ### `rentRoll.leases[]`
 
@@ -1052,6 +1076,8 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `other_income_ended` | warning | An `otherIncome[]` line's `endsOn` falls in a month before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`). The line contributes nothing. The pointer is `endsOn`. |
+| `other_income_amount` | error or warning | An `otherIncome[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1804,12 +1830,56 @@ These are authoritative; prose above is explanatory.
         }
       }
     },
+    "otherIncome": {
+      "type": "array",
+      "description": "Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property.",
+      "items": { "$ref": "#/$defs/otherIncome" }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.)."
     }
   },
   "$defs": {
+    "otherIncome": {
+      "type": "object",
+      "required": ["category", "amount", "amountUnit"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["laundry", "parking", "storage", "fee", "pass_through", "other"],
+          "description": "What the income is. Descriptive: the category changes no number."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Income for the whole property, in the unit given by amountUnit, as of the analysis start date."
+        },
+        "amountUnit": {
+          "type": "string",
+          "enum": ["total_per_year", "total_per_month"],
+          "description": "total_per_year is spread evenly over twelve months; total_per_month is taken as stated."
+        },
+        "growth": {
+          "type": "number",
+          "minimum": -100,
+          "description": "Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat."
+        },
+        "endsOn": {
+          "type": "string",
+          "format": "date",
+          "description": "Last day the income is received (ISO 8601). It is earned through the month containing this date. Omit for income that runs the whole analysis."
+        },
+        "subjectToGeneralVacancy": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether general vacancy reduces this line. Set false for income that does not vary with occupancy (a contracted fee, a fixed pass-through). Credit loss and a percent-of-EGR management fee apply to every line."
+        },
+        "notes": { "type": "string" }
+      }
+    },
     "lease": {
       "type": "object",
       "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],

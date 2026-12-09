@@ -114,7 +114,7 @@ Give each unit type a leasing profile with a 12-month term; market rent is state
 per square foot, so divide the monthly market rent by the unit size. Vacant units
 go in <code>vacantSuites</code>. Set <code>property.physical.unitCount</code>. Identify residents by
 unit (&quot;Unit 2A resident&quot;), NEVER by name. Put other income (parking, laundry,
-fees) in <code>rentRoll.notes</code> until the format has a field for it. If the source
+fees) in <code>rentRoll.otherIncome[]</code>, one line per source, not in leases. If the source
 gives only a unit-mix summary and no unit-level rent roll, write one lease per
 unit at the average rent for its type and say so in <code>rentRoll.notes</code>.</li>
 <li><strong>Outside the US:</strong> addresses must currently be US. Say so and stop; do not
@@ -1196,6 +1196,78 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 </tr>
 <tr>
 <td><code>rentRoll.vacantSuites[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].category</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>laundry</code>, <code>parking</code>, <code>storage</code>, <code>fee</code>, <code>pass_through</code>, <code>other</code></td>
+<td></td>
+<td>What the income is. Descriptive: the category changes no number.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].amount</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Income for the whole property, in the unit given by amountUnit, as of the analysis start date.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].amountUnit</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>total_per_year</code>, <code>total_per_month</code></td>
+<td></td>
+<td>total_per_year is spread evenly over twelve months; total_per_month is taken as stated.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].growth</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].endsOn</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Last day the income is received (ISO 8601). It is earned through the month containing this date. Omit for income that runs the whole analysis.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].subjectToGeneralVacancy</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>true</code></td>
+<td>Whether general vacancy reduces this line. Set false for income that does not vary with occupancy (a contracted fee, a fixed pass-through). Credit loss and a percent-of-EGR management fee apply to every line.</td>
+</tr>
+<tr>
+<td><code>rentRoll.otherIncome[].notes</code></td>
 <td>string</td>
 <td></td>
 <td></td>
@@ -3514,9 +3586,60 @@ are provided it should equal their sum.</p>
 <td>Vacant space available for lease-up: <code>suite</code>, <code>sf</code> <strong>(R)</strong>, <code>spaceType</code> (keys into <code>marketAssumptions.leasingProfiles</code>), <code>notes</code>.</td>
 </tr>
 <tr>
+<td><code>otherIncome[]</code></td>
+<td>array</td>
+<td>Income that is not lease rent — see below.</td>
+</tr>
+<tr>
 <td><code>notes</code></td>
 <td>string</td>
 <td>Rent-roll-level notes (estoppel status, pending amendments).</td>
+</tr>
+</tbody></table>
+<h3><code>rentRoll.otherIncome[]</code></h3>
+<p>Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: tenants do not reimburse a fee on it.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>category</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>laundry</code>, <code>parking</code>, <code>storage</code>, <code>fee</code>, <code>pass_through</code>, <code>other</code>. Descriptive; changes no number.</td>
+</tr>
+<tr>
+<td><code>amount</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Income for the whole property, USD, as of the analysis start date. Not negative.</td>
+</tr>
+<tr>
+<td><code>amountUnit</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>total_per_year</code> (spread evenly over twelve months) or <code>total_per_month</code>.</td>
+</tr>
+<tr>
+<td><code>growth</code></td>
+<td>number</td>
+<td>Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat.</td>
+</tr>
+<tr>
+<td><code>endsOn</code></td>
+<td>date</td>
+<td>Last day received. The line is earned through the month containing this date and is zero after. Omit for income that runs the whole analysis.</td>
+</tr>
+<tr>
+<td><code>subjectToGeneralVacancy</code></td>
+<td>boolean</td>
+<td>Whether <code>generalVacancyPercent</code> reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss and a percent-of-EGR management fee apply to every line.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Basis for the figure (trailing months, contract).</td>
 </tr>
 </tbody></table>
 <h3><code>rentRoll.leases[]</code></h3>
@@ -4577,6 +4700,16 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
 </tr>
 <tr>
+<td><code>other_income_ended</code></td>
+<td>warning</td>
+<td>An <code>otherIncome[]</code> line&#39;s <code>endsOn</code> falls in a month before the analysis start (<code>valuation.analysisStartDate</code>, else <code>rentRoll.asOfDate</code>). The line contributes nothing. The pointer is <code>endsOn</code>.</td>
+</tr>
+<tr>
+<td><code>other_income_amount</code></td>
+<td>error or warning</td>
+<td>An <code>otherIncome[]</code> line&#39;s <code>amount</code> is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is <code>amount</code>.</td>
+</tr>
+<tr>
 <td><code>rent_steps_unordered</code></td>
 <td>error</td>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
@@ -4665,6 +4798,7 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
+<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -8737,12 +8871,56 @@ self-contained JSON document — every module travels in the one file.</p>
         }
       }
     },
+    &quot;otherIncome&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property.&quot;,
+      &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/otherIncome&quot; }
+    },
     &quot;notes&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;description&quot;: &quot;Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.).&quot;
     }
   },
   &quot;$defs&quot;: {
+    &quot;otherIncome&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;category&quot;, &quot;amount&quot;, &quot;amountUnit&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;properties&quot;: {
+        &quot;category&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;laundry&quot;, &quot;parking&quot;, &quot;storage&quot;, &quot;fee&quot;, &quot;pass_through&quot;, &quot;other&quot;],
+          &quot;description&quot;: &quot;What the income is. Descriptive: the category changes no number.&quot;
+        },
+        &quot;amount&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Income for the whole property, in the unit given by amountUnit, as of the analysis start date.&quot;
+        },
+        &quot;amountUnit&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;total_per_year&quot;, &quot;total_per_month&quot;],
+          &quot;description&quot;: &quot;total_per_year is spread evenly over twelve months; total_per_month is taken as stated.&quot;
+        },
+        &quot;growth&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: -100,
+          &quot;description&quot;: &quot;Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat.&quot;
+        },
+        &quot;endsOn&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;format&quot;: &quot;date&quot;,
+          &quot;description&quot;: &quot;Last day the income is received (ISO 8601). It is earned through the month containing this date. Omit for income that runs the whole analysis.&quot;
+        },
+        &quot;subjectToGeneralVacancy&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;default&quot;: true,
+          &quot;description&quot;: &quot;Whether general vacancy reduces this line. Set false for income that does not vary with occupancy (a contracted fee, a fixed pass-through). Credit loss and a percent-of-EGR management fee apply to every line.&quot;
+        },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+      }
+    },
     &quot;lease&quot;: {
       &quot;type&quot;: &quot;object&quot;,
       &quot;required&quot;: [&quot;leaseId&quot;, &quot;tenant&quot;, &quot;leasedSF&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],

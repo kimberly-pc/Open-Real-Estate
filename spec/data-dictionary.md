@@ -97,7 +97,22 @@ are provided it should equal their sum.
 | `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
 | `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
 | `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `otherIncome[]` | array | Income that is not lease rent — see below. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
+
+### `rentRoll.otherIncome[]`
+
+Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: tenants do not reimburse a fee on it.
+
+| Field | Type | Definition |
+|---|---|---|
+| `category` **(R)** | enum | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `other`. Descriptive; changes no number. |
+| `amount` **(R)** | number | Income for the whole property, USD, as of the analysis start date. Not negative. |
+| `amountUnit` **(R)** | enum | `total_per_year` (spread evenly over twelve months) or `total_per_month`. |
+| `growth` | number | Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat. |
+| `endsOn` | date | Last day received. The line is earned through the month containing this date and is zero after. Omit for income that runs the whole analysis. |
+| `subjectToGeneralVacancy` | boolean | Whether `generalVacancyPercent` reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss and a percent-of-EGR management fee apply to every line. |
+| `notes` | string | Basis for the figure (trailing months, contract). |
 
 ### `rentRoll.leases[]`
 

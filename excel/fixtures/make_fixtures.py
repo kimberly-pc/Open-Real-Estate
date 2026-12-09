@@ -193,4 +193,17 @@ d["expenses"]["items"] += [
 ]
 save("stress-fee-basis", d)
 
+# 8. Other income lines: with and without general vacancy, a growth rate, a
+# per-month amount, lines that end inside and at the edge of the hold.
+d = load("small-multifamily")
+start = d["valuation"]["analysisStartDate"]
+d["rentRoll"]["otherIncome"] = [
+    {"category": "laundry", "amount": 1800, "amountUnit": "total_per_month", "growth": 3.0},
+    {"category": "parking", "amount": 24000, "amountUnit": "total_per_year", "subjectToGeneralVacancy": False},
+    {"category": "fee", "amount": 6500, "amountUnit": "total_per_year", "growth": -2.5, "endsOn": "2028-06-30"},
+    {"category": "storage", "amount": 900, "amountUnit": "total_per_month", "endsOn": start},
+    {"category": "pass_through", "amount": 15000, "amountUnit": "total_per_year", "growth": 4.0, "subjectToGeneralVacancy": False, "endsOn": "2030-12-31"},
+]
+save("stress-other-income", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

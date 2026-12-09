@@ -1628,6 +1628,7 @@ export function lint(deal) {
     if (typeof taxExpenseId === "string" && !expenseIds.has(taxExpenseId)) {
         problems.push(lintIssue("error", "expense_ref_unknown", `taxReassessment.expenseId "${taxExpenseId}" does not match an expenses.items expenseId.`, "/valuation/taxReassessment/expenseId"));
     }
+    problems.push(...otherIncomeIssues(d));
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
     if (!d.marketAssumptions)
@@ -1650,6 +1651,8 @@ export const COMPUTED_ENUMS = [
     { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
     { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
     { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
+    { path: ["rentRoll", "otherIncome", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "other"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/category" },
+    { path: ["rentRoll", "otherIncome", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/amountUnit" },
     { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
     { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
     { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
@@ -1704,6 +1707,26 @@ function enumIssues(d) {
 // A profile's rolloverProfile must name another profile that does not itself
 // name one: the step from first-generation to general rollover terms is one
 // step, so a reader never has to follow a chain (and a cycle cannot exist).
+function otherIncomeIssues(d) {
+    const out = [];
+    const lines = d.rentRoll?.otherIncome;
+    if (!Array.isArray(lines))
+        return out;
+    const start = d.valuation?.analysisStartDate ?? d.rentRoll.asOfDate;
+    lines.forEach((line, i) => {
+        if (line == null || typeof line !== "object")
+            return;
+        if (typeof line.amount === "number" && line.amount <= 0) {
+            out.push(lintIssue(line.amount < 0 ? "error" : "warning", "other_income_amount", line.amount < 0
+                ? `otherIncome[${i}] amount ${line.amount} is negative. Income is stated as a positive amount; put a cost in expenses.`
+                : `otherIncome[${i}] amount is zero, so the line adds nothing. Remove it or state the amount.`, jsonPointer(["rentRoll", "otherIncome", i, "amount"])));
+        }
+        if (typeof line.endsOn === "string" && ISO_DATE.test(line.endsOn) && typeof start === "string" && ISO_DATE.test(start) && monthIndex(line.endsOn, start) < 0) {
+            out.push(lintIssue("warning", "other_income_ended", `otherIncome[${i}] endsOn ${line.endsOn} is before the analysis start ${start}, so the line contributes nothing. Remove it or correct the date.`, jsonPointer(["rentRoll", "otherIncome", i, "endsOn"])));
+        }
+    });
+    return out;
+}
 function rolloverProfileIssues(profiles) {
     const out = [];
     if (profiles == null)
