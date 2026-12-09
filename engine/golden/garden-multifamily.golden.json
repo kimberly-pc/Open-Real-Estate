@@ -1,0 +1,296 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Linden Court Apartments",
+    "cityState": "Exampleville, OH",
+    "market": "Example Metro",
+    "submarket": "Exampleville",
+    "buildingSF": 43600,
+    "yearBuilt": 1988,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 43600,
+    "occupiedSF": 40300,
+    "vacantSF": 3300,
+    "occupancyPercent": 92.43
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 0.54,
+    "waltYearsBySF": 0.54,
+    "rollNext12ByRentPercent": 100,
+    "rollNext12BySFPercent": 100
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 708060,
+    "inPlaceWARentPerSFPerMonth": 1.46,
+    "marketRentPerSFPerMonth": 1.52,
+    "inPlaceVsMarketPercent": -3.57
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 286000,
+    "belowTheLineAnnual": 14400,
+    "managementFeePercentOfEGR": 5
+  },
+  "noi": {
+    "year1NOI": 505082,
+    "stabilizedAtMarketNOI": 519479
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 749466,
+    "freeRent": 0,
+    "absorptionVacancy": -28513,
+    "expenseRecoveries": 0,
+    "otherIncome": 108600,
+    "generalVacancy": -15656,
+    "creditLoss": -8424,
+    "effectiveGrossRevenue": 833986,
+    "operatingExpenses": -286000,
+    "managementFee": -42903,
+    "noi": 505082,
+    "belowTheLine": -14400,
+    "tiCosts": -21555,
+    "lcCosts": 0,
+    "cashFlow": 469127
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 749466,
+        "freeRent": 0,
+        "absorptionVacancy": -28513,
+        "expenseRecoveries": 0,
+        "otherIncome": 108600,
+        "generalVacancy": -15656,
+        "creditLoss": -8424,
+        "effectiveGrossRevenue": 833986,
+        "operatingExpenses": -286000,
+        "managementFee": -42903,
+        "noi": 505082,
+        "belowTheLine": -14400,
+        "tiCosts": -21555,
+        "lcCosts": 0,
+        "cashFlow": 469127,
+        "yieldOnCostPercent": 7.23,
+        "marketYieldOnCostPercent": 7.43
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 771607,
+        "freeRent": 0,
+        "absorptionVacancy": -27653,
+        "expenseRecoveries": 0,
+        "otherIncome": 111498,
+        "generalVacancy": -16031,
+        "creditLoss": -8671,
+        "effectiveGrossRevenue": 858404,
+        "operatingExpenses": -294580,
+        "managementFee": -44155,
+        "noi": 519668,
+        "belowTheLine": -14832,
+        "tiCosts": -22206,
+        "lcCosts": 0,
+        "cashFlow": 482630,
+        "yieldOnCostPercent": 7.41,
+        "marketYieldOnCostPercent": 7.63
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 794625,
+        "freeRent": 0,
+        "absorptionVacancy": -28551,
+        "expenseRecoveries": 0,
+        "otherIncome": 76283,
+        "generalVacancy": -16422,
+        "creditLoss": -8545,
+        "effectiveGrossRevenue": 845941,
+        "operatingExpenses": -303417,
+        "managementFee": -43545,
+        "noi": 498978,
+        "belowTheLine": -15277,
+        "tiCosts": -22188,
+        "lcCosts": 0,
+        "cashFlow": 461513,
+        "yieldOnCostPercent": 7.09,
+        "marketYieldOnCostPercent": 7.31
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 818382,
+        "freeRent": 0,
+        "absorptionVacancy": -29428,
+        "expenseRecoveries": 0,
+        "otherIncome": 78195,
+        "generalVacancy": -16872,
+        "creditLoss": -8797,
+        "effectiveGrossRevenue": 870908,
+        "operatingExpenses": -312520,
+        "managementFee": -44829,
+        "noi": 513559,
+        "belowTheLine": -15735,
+        "tiCosts": -22195,
+        "lcCosts": 0,
+        "cashFlow": 475629,
+        "yieldOnCostPercent": 7.28,
+        "marketYieldOnCostPercent": 7.51
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 842845,
+        "freeRent": 0,
+        "absorptionVacancy": -30324,
+        "expenseRecoveries": 0,
+        "otherIncome": 80157,
+        "generalVacancy": -17342,
+        "creditLoss": -9057,
+        "effectiveGrossRevenue": 896603,
+        "operatingExpenses": -321896,
+        "managementFee": -46150,
+        "noi": 528558,
+        "belowTheLine": -16207,
+        "tiCosts": -22197,
+        "lcCosts": 0,
+        "cashFlow": 490153,
+        "yieldOnCostPercent": 7.47,
+        "marketYieldOnCostPercent": 7.7
+      },
+      {
+        "year": 6,
+        "months": 12,
+        "scheduledBaseRent": 868038,
+        "freeRent": 0,
+        "absorptionVacancy": -31243,
+        "expenseRecoveries": 0,
+        "otherIncome": 82169,
+        "generalVacancy": -17830,
+        "creditLoss": -9324,
+        "effectiveGrossRevenue": 923052,
+        "operatingExpenses": -331552,
+        "managementFee": -47510,
+        "noi": 543990,
+        "belowTheLine": -16694,
+        "tiCosts": -22191,
+        "lcCosts": 0,
+        "cashFlow": 505105,
+        "yieldOnCostPercent": 7.66,
+        "marketYieldOnCostPercent": 7.9
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 505082,
+    "capRatePercent": 6.5,
+    "grossValue": 7770497,
+    "adjustmentsApplied": [],
+    "indicatedValue": 7770497,
+    "perSF": 178.22
+  },
+  "dcf": {
+    "holdMonths": 72,
+    "discountRatePercent": 8.5,
+    "reversionDiscountRatePercent": 8.5,
+    "pvOperating": 2265412,
+    "terminalGross": 8294419,
+    "terminalNet": 8128531,
+    "pvTerminal": 4982343,
+    "indicatedValue": 7247755,
+    "perSF": 166.23,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 4485000,
+    "netProceeds": 4440150,
+    "year1DebtService": 322678,
+    "dscrYear1": 1.57
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 9.35,
+      "npvAtDiscountRate": 278755,
+      "equityMultiple": 1.58,
+      "totalProfit": 4043688
+    },
+    "levered": {
+      "irrPercent": 13.56,
+      "equityMultiple": 1.97,
+      "initialEquity": 2528850,
+      "totalProfit": 2448571
+    },
+    "yieldOnCost": {
+      "year1Percent": 7.23,
+      "year1MarketPercent": 7.43
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7.5,
+      8,
+      8.5,
+      9,
+      9.5
+    ],
+    "exitCapRatesPercent": [
+      6.25,
+      6.5,
+      6.75,
+      7,
+      7.25
+    ],
+    "values": [
+      [
+        8014338,
+        7795556,
+        7592980,
+        7404874,
+        7229741
+      ],
+      [
+        7827506,
+        7614731,
+        7417718,
+        7234777,
+        7064452
+      ],
+      [
+        7646343,
+        7439384,
+        7247755,
+        7069814,
+        6904145
+      ],
+      [
+        7470647,
+        7269320,
+        7082905,
+        6909806,
+        6748645
+      ],
+      [
+        7300228,
+        7104353,
+        6922988,
+        6754578,
+        6597782
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 7247755,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "property_type_coverage",
+      "message": "propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+    }
+  ]
+}
