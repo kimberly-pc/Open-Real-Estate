@@ -18,7 +18,7 @@
 
 import type {
   OreFile, Lease, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  DirectCap, Dcf, Debt, RentUnit, ExpenseItem, OtherIncome,
 } from "./types.js";
 
 export const ENGINE_VERSION = "0.1.0";
@@ -71,8 +71,8 @@ function sum(a: number[], from: number, to: number): number {
 // What the engine does not yet model for each property type beyond industrial.
 // A type with no entry is fully covered. The format carries all of these; this
 // table is how a file is told, in its own warnings, what was left out.
-const UNIT_BASED_GAP = "units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet.";
-const OFFICE_GAP = "load factors (rentable vs usable area), expense gross-up to occupancy, and parking income are not modeled yet.";
+const UNIT_BASED_GAP = "units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, per-unit metrics) are not modeled yet.";
+const OFFICE_GAP = "load factors (rentable vs usable area), and expense gross-up to occupancy are not modeled yet.";
 const PROPERTY_TYPE_GAPS: Record<string, string> = {
   office: OFFICE_GAP,
   medical_office: OFFICE_GAP,
@@ -487,6 +487,27 @@ interface ExpenseMonth {
 /** Fee-base buckets (expense item `percentOf`): egr (default), scheduled_rent, scheduled_total. */
 interface FeePct { egr: number; rent: number; total: number }
 
+// ----------------------------------------------------------- other income
+//
+// rentRoll.otherIncome[]: income that is not lease rent (laundry, parking,
+// storage, fees, pass-throughs). Each line is an annual or monthly amount that
+// grows once a year on the analysis anniversary, like expenses, and stops after
+// the month containing endsOn. It adds no SF and never rolls over. A line that
+// is subject to general vacancy (the default) joins the base the general
+// vacancy percent is applied to; a line that is not skips that deduction. Credit
+// loss and the percent-of-EGR management fee apply to both kinds.
+
+function otherIncomeAt(deal: OreFile, start: string, m: number): { subject: number; exempt: number } {
+  const out = { subject: 0, exempt: 0 };
+  for (const line of deal.rentRoll.otherIncome ?? []) {
+    if (line.endsOn != null && m > monthIndex(line.endsOn, start)) continue;
+    const base = line.amountUnit === "total_per_month" ? line.amount : line.amount / 12;
+    const v = base * growthFactor(line.growth ?? 0, m);
+    if (line.subjectToGeneralVacancy === false) out.exempt += v; else out.subject += v;
+  }
+  return out;
+}
+
 /** Controllable classification: explicit flag, else category default (taxes/insurance/utilities are not controllable). */
 function isControllable(item: ExpenseItem): boolean {
   if (item.controllable != null) return item.controllable;
@@ -560,7 +581,7 @@ function capCeilingsAnnual(ctx: EngineCtx, lease: Lease, years: number): number[
 
 export interface MonthlyModel {
   sched: number[]; free: number[]; pot: number[]; occSF: number[];
-  recoveries: number[]; generalVacancyLoss: number[]; creditLoss: number[];
+  recoveries: number[]; otherIncome: number[]; generalVacancyLoss: number[]; creditLoss: number[];
   egr: number[]; opexFixed: number[]; mgmtFee: number[]; noi: number[];
   belowLine: number[]; ti: number[]; lc: number[]; cashFlow: number[];
   contractVsMarket: number[];
@@ -737,7 +758,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
   const model: MonthlyModel = {
     sched: total.sched, free: total.free, pot: total.pot, occSF: total.occSF,
-    recoveries: new Array(horizon).fill(0), generalVacancyLoss: new Array(horizon).fill(0),
+    recoveries: new Array(horizon).fill(0), otherIncome: new Array(horizon).fill(0), generalVacancyLoss: new Array(horizon).fill(0),
     creditLoss: new Array(horizon).fill(0), egr: new Array(horizon).fill(0),
     opexFixed: new Array(horizon).fill(0), mgmtFee: new Array(horizon).fill(0),
     noi: new Array(horizon).fill(0), belowLine: new Array(horizon).fill(0),
@@ -774,15 +795,20 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     };
     let recoveries = solveRc(gvPct * total.pot[m]! - explicitVacancy, 1 - gvPct);
     if (gvPct * (total.pot[m]! + recoveries) - explicitVacancy < 0) recoveries = solveRc(0, 1);
-    const egr = rentCollected + recoveries;
-    // general vacancy de-duplicated: allowance = max(0, gv% * potential gross − explicit vacancy already modeled)
-    const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries) - explicitVacancy);
+    // Other income (S subject to general vacancy, X exempt) sits outside the recovery solve above:
+    // tenants do not reimburse a fee on it, so the recoverable fee is solved on lease revenue alone.
+    // The fee itself is charged on the full revenue: pE on N, pT on R + Rc + S + X.
+    const oi = otherIncomeAt(deal, start, m);
+    const egr = rentCollected + recoveries + oi.subject + oi.exempt;
+    // general vacancy de-duplicated: allowance = max(0, gv% * (potential + recoveries + S) − explicit vacancy already modeled)
+    const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries + oi.subject) - explicitVacancy);
     const clLoss = clPct * Math.max(0, egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
     const mgmt = e.pct.egr * egrNet + e.pct.rent * rentCollected + e.pct.total * egr;
     const noi = egrNet - e.aboveFixed - mgmt;
 
     model.recoveries[m] = recoveries;
+    model.otherIncome[m] = oi.subject + oi.exempt;
     model.generalVacancyLoss[m] = gvLoss;
     model.creditLoss[m] = clLoss;
     model.egr[m] = egrNet;
@@ -821,11 +847,19 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   // G = rent + fixed + F_rec, with, writing k = (1-g)*(1-c),
   //   F_rec = (pEr*k + pTr)*G + pRr*rent
   //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
-  const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
+  // Other income is added after the recovery solve (tenants do not reimburse a fee on it): with
+  // S subject to general vacancy and X exempt, N = (Gl + S)*(1-g)*(1-c) + X*(1-c) and the
+  // total-base fee is charged on G = Gl + S + X, where Gl is the lease-only gross solved below.
+  const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
+  const clPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
+  const gv = 1 - (1 - gvPct) * (1 - clPct);
   const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-  const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-  const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
-  return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
+  const egrLease = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
+  const oi = otherIncomeAt(deal, ctx.start, atMonth);
+  const egr = egrLease + oi.subject + oi.exempt;
+  const netRev = (egrLease + oi.subject) * (1 - gv) + oi.exempt * (1 - clPct);
+  const fee = e.pct.egr * netRev + e.pct.rent * rentM + e.pct.total * egr;
+  return (netRev - e.aboveFixed - fee) * 12;
 }
 
 function pvOf(cf: number[], from: number, to: number, annualRatePct: number, timing: "monthly" | "annual", convention: "end" | "mid"): number {
@@ -1170,7 +1204,7 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
 export interface AnnualRow {
   year: number; months: number;
   scheduledBaseRent: number; freeRent: number; absorptionVacancy: number;
-  expenseRecoveries: number; generalVacancy: number; creditLoss: number;
+  expenseRecoveries: number; otherIncome: number; generalVacancy: number; creditLoss: number;
   effectiveGrossRevenue: number; operatingExpenses: number; managementFee: number;
   noi: number; belowTheLine: number; tiCosts: number; lcCosts: number; cashFlow: number;
 }
@@ -1185,6 +1219,7 @@ export function annualTable(model: MonthlyModel, H: number): AnnualRow[] {
       freeRent: round0(-sum(model.free, a, b)),
       absorptionVacancy: round0(-(sum(model.pot, a, b) - sum(model.sched, a, b) - sum(model.free, a, b))),
       expenseRecoveries: round0(sum(model.recoveries, a, b)),
+      otherIncome: round0(sum(model.otherIncome, a, b)),
       generalVacancy: round0(-sum(model.generalVacancyLoss, a, b)),
       creditLoss: round0(-sum(model.creditLoss, a, b)),
       effectiveGrossRevenue: round0(sum(model.egr, a, b)),
@@ -1429,7 +1464,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
     p.deal.valuation?.dcf ? (p.deal.valuation.dcf.holdPeriodMonths ?? p.deal.valuation.dcf.holdPeriodYears! * 12) : 12);
   const maxH = Math.max(...dealHs);
   const modelKeys = [
-    "sched", "free", "pot", "occSF", "recoveries", "generalVacancyLoss", "creditLoss",
+    "sched", "free", "pot", "occSF", "recoveries", "otherIncome", "generalVacancyLoss", "creditLoss",
     "egr", "opexFixed", "mgmtFee", "noi", "belowLine", "ti", "lc", "cashFlow", "contractVsMarket",
   ] as const;
   const combined = Object.fromEntries(modelKeys.map((k) => [k, new Array<number>(maxH).fill(0)])) as unknown as MonthlyModel;
