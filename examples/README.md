@@ -24,3 +24,5 @@ structure comes from a buyer model the engine was benchmarked against; its
 location, sizes, rents, dates, costs, and tenants were all replaced before
 publication (see `docs/design/institutional-model-benchmark.md`). Each `.ore` file is a single
 self-contained JSON document — every module travels in the one file.
+
+`lender-view/single-tenant-sizing.ore` is the single-tenant example with `debt.sizing` in place of an LTV: the loan is the smallest of an LTV, DSCR and debt-yield limit. It lives in its own folder so the portfolio golden is unchanged. Its golden is `engine/golden/sizing/`.

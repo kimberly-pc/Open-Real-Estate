@@ -431,8 +431,8 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.taxReassessment.reassessAtReversion` | boolean |  |  | `true` | Load the terminal cap rate by the effective tax rate so the exit value reflects the buyer's reassessment to the sale price (direct_cap terminal method only). |
 | `valuation.taxReassessment.expenseId` | string |  |  |  | expenseId of the reassessable property-tax line. Defaults to the single expenses item with category real_estate_taxes. |
 | `valuation.notes` | string |  |  |  |  |
-| `debt` | object |  |  |  | Optional simple loan terms for levered returns. ORE v0.1 supports a single fixed-rate loan sized by amount or LTV; waterfalls and floating rates are out of scope. Exactly one of `loanAmount`, `ltvPercent`. |
-| `debt.loanAmount` | number |  |  |  | Loan amount in USD. Provide this or ltvPercent, not both. |
+| `debt` | object |  |  |  | Optional simple loan terms for levered returns. ORE v0.1 supports a single fixed-rate loan sized by amount, by LTV, or by stated sizing constraints (debt.sizing); waterfalls and floating rates are out of scope. |
+| `debt.loanAmount` | number |  |  |  | Loan amount in USD. Provide this or ltvPercent, not both. With neither, debt.sizing sizes the loan. With debt.sizing too, the amount stands and the sizing constraints are reported as tests of it. |
 | `debt.ltvPercent` | number |  |  |  | Loan-to-value in percent, applied to valuation.purchasePrice (which must be present when sizing by LTV). |
 | `debt.interestRatePercent` | number | yes |  |  | Fixed annual interest rate in percent. v0.1 supports fixed rates only. |
 | `debt.rateType` | const |  | `fixed` | `fixed` | v0.1 supports fixed-rate debt only; future versions will widen this enum. |
@@ -441,6 +441,16 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `debt.interestOnlyMonths` | integer |  |  | `0` | Interest-only period in months at the start of the loan, before amortization begins. |
 | `debt.originationFeePercent` | number |  |  | `0` | Origination fee as a percent of loan amount, deducted from proceeds at funding. |
 | `debt.fundingDate` | date |  |  |  | Loan funding date. Defaults to valuation.analysisStartDate. |
+| `debt.sizing` | object |  |  |  | Lender sizing constraints. Each states a limit; the engine computes the largest loan each allows and the loan the file supports is the smallest. With no loanAmount or ltvPercent the sized loan is the loan. With one of them, that loan stands and each constraint is reported as a test of it (pass or fail, with headroom). The tests use the NOI stated by this file's own basis, not a lender's re-underwritten NOI. |
+| `debt.sizing.noiBasis` |  | yes | `year1`, `stabilized_at_market` |  | NOI the DSCR and debt yield tests use. year1 is the first twelve months of the engine's NOI; stabilized_at_market is the stabilized-at-market NOI (noi.stabilizedAtMarketNOI), which needs a leasing profile. |
+| `debt.sizing.maxLTVPercent` | number |  |  |  | Maximum loan-to-value in percent, applied to the value named by valueBasis. |
+| `debt.sizing.valueBasis` |  |  | `purchase_price`, `concluded_value` |  | Value the LTV limit applies to. purchase_price is valuation.purchasePrice; concluded_value is the concluded value (producer-stated or engine-computed, per concluded.source). Required with maxLTVPercent. |
+| `debt.sizing.minDSCR` | number |  |  |  | Minimum debt service coverage ratio (NOI divided by annual debt service), as a multiple (1.25 means 1.25x). |
+| `debt.sizing.dscrDebtService` |  |  | `interest_only`, `amortizing` |  | Debt service the DSCR test assumes. interest_only is interest at the test rate alone. amortizing is a level payment over the test amortization, whatever the loan's own interest-only period. Required with minDSCR. |
+| `debt.sizing.dscrRatePercent` | number |  |  |  | Annual interest rate in percent for the DSCR test (a lender's qualifying or stressed rate). Defaults to debt.interestRatePercent. |
+| `debt.sizing.dscrAmortizationMonths` | integer |  |  |  | Amortization in months for an amortizing DSCR test. Defaults to debt.amortizationMonths; one of the two must be present. |
+| `debt.sizing.minDebtYieldPercent` | number |  |  |  | Minimum debt yield in percent (NOI divided by loan amount). |
+| `debt.sizing.notes` | string |  |  |  |  |
 | `debt.notes` | string |  |  |  |  |
 | `provenance` | object |  |  |  | Who produced the file, when, from what source documents, and whom to contact. Provenance is how a recipient judges what they can rely on and what to re-verify. |
 | `provenance.generatedAt` | date-time | yes |  |  | When the file was produced (ISO 8601 date-time with timezone). |
@@ -961,7 +971,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 ## `debt` (optional)
 
 Single fixed-rate loan; waterfalls and floating rates are out of scope for v0.1.
-Size by exactly one of `loanAmount` or `ltvPercent`.
+Size by `loanAmount`, `ltvPercent`, or `sizing` (stated lender constraints). `loanAmount` and `ltvPercent` are mutually exclusive.
 
 | Field | Type | Definition |
 |---|---|---|
@@ -974,6 +984,26 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `interestOnlyMonths` | integer | IO period before amortization begins. Default 0. |
 | `originationFeePercent` | number | Percent of loan amount, deducted from proceeds. Default 0. |
 | `fundingDate` | date | Defaults to `analysisStartDate`. |
+| `sizing` | object | Lender sizing constraints; see below. |
+
+### `debt.sizing` (optional)
+
+States the tests a lender sizes a loan against, so a file can ask what loan it supports instead of stating an amount. The engine computes the largest loan each stated constraint allows. With no `loanAmount` or `ltvPercent`, the smallest result is the loan, and it drives debt service and levered returns. With one of them, that loan stands and each constraint is reported as a test of it: `passes`, and `headroom` (maximum loan less stated loan; negative = over the limit). Output: `debt.sizing` in the engine result, which names `bindingConstraint` (`ltv`, `dscr` or `debtYield`; ties go in that order).
+
+The tests run on the NOI this file's model produces, on the basis `noiBasis` names. A lender's own NOI (vacancy and management-fee floors, reserves, tenant haircuts) is not modeled; see the open design question in the issue that proposed this module.
+
+| Field | Type | Definition |
+|---|---|---|
+| `noiBasis` **(R)** | enum | `year1` (first twelve months) or `stabilized_at_market`. |
+| `maxLTVPercent` | number | Maximum loan-to-value, percent. Needs `valueBasis`. |
+| `valueBasis` | enum | `purchase_price` or `concluded_value`. Required with `maxLTVPercent`. |
+| `minDSCR` | number | Minimum DSCR as a multiple (1.25 = 1.25x). Needs `dscrDebtService`. |
+| `dscrDebtService` | enum | `interest_only` (interest at the test rate) or `amortizing` (level payment over the test amortization, regardless of the loan's own interest-only period). Required with `minDSCR`. |
+| `dscrRatePercent` | number | Test rate, percent. Defaults to `interestRatePercent`. |
+| `dscrAmortizationMonths` | integer | Test amortization. Defaults to `amortizationMonths`; an amortizing test with neither is the lint error `sizing_amortization_missing`. |
+| `minDebtYieldPercent` | number | Minimum debt yield (NOI over loan), percent. |
+
+At least one of `maxLTVPercent`, `minDSCR`, `minDebtYieldPercent` is required. Engine output also reports `actual`: LTV, DSCR (on the test's debt service) and debt yield at the loan used.
 
 ## `provenance`
 
@@ -1050,6 +1080,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `sizing_amortization_missing` | error | `debt.sizing.minDSCR` is set with `dscrDebtService` `amortizing`, and neither `debt.sizing.dscrAmortizationMonths` nor `debt.amortizationMonths` is present. The pointer is `/debt/sizing/dscrAmortizationMonths`. JSON Schema cannot see across the two objects. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1086,6 +1117,9 @@ Fields checked, in result order:
 16. `valuation.dcf.terminalValue.noiBasis`
 17. `valuation.directCap.noiBasis`
 18. `valuation.directCap.adjustments[].type`
+19. `debt.sizing.noiBasis`
+20. `debt.sizing.valueBasis`
+21. `debt.sizing.dscrDebtService`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -1150,20 +1184,22 @@ These are authoritative; prose above is explanatory.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/debt.schema.json",
   "title": "ORE Debt Module",
-  "description": "Optional simple loan terms for levered returns. ORE v0.1 supports a single fixed-rate loan sized by amount or LTV; waterfalls and floating rates are out of scope.",
+  "description": "Optional simple loan terms for levered returns. ORE v0.1 supports a single fixed-rate loan sized by amount, by LTV, or by stated sizing constraints (debt.sizing); waterfalls and floating rates are out of scope.",
   "type": "object",
   "required": ["interestRatePercent", "termMonths"],
   "additionalProperties": false,
   "patternProperties": { "^x-": true },
-  "oneOf": [
-    { "required": ["loanAmount"], "not": { "required": ["ltvPercent"] } },
-    { "required": ["ltvPercent"], "not": { "required": ["loanAmount"] } }
+  "anyOf": [
+    { "required": ["loanAmount"] },
+    { "required": ["ltvPercent"] },
+    { "required": ["sizing"] }
   ],
+  "not": { "required": ["loanAmount", "ltvPercent"] },
   "properties": {
     "loanAmount": {
       "type": "number",
       "exclusiveMinimum": 0,
-      "description": "Loan amount in USD. Provide this or ltvPercent, not both."
+      "description": "Loan amount in USD. Provide this or ltvPercent, not both. With neither, debt.sizing sizes the loan. With debt.sizing too, the amount stands and the sizing constraints are reported as tests of it."
     },
     "ltvPercent": {
       "type": "number",
@@ -1208,7 +1244,67 @@ These are authoritative; prose above is explanatory.
       "format": "date",
       "description": "Loan funding date. Defaults to valuation.analysisStartDate."
     },
+    "sizing": { "$ref": "#/$defs/sizing" },
     "notes": { "type": "string" }
+  },
+  "$defs": {
+    "sizing": {
+      "type": "object",
+      "description": "Lender sizing constraints. Each states a limit; the engine computes the largest loan each allows and the loan the file supports is the smallest. With no loanAmount or ltvPercent the sized loan is the loan. With one of them, that loan stands and each constraint is reported as a test of it (pass or fail, with headroom). The tests use the NOI stated by this file's own basis, not a lender's re-underwritten NOI.",
+      "required": ["noiBasis"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "anyOf": [
+        { "required": ["maxLTVPercent"] },
+        { "required": ["minDSCR"] },
+        { "required": ["minDebtYieldPercent"] }
+      ],
+      "dependentRequired": {
+        "maxLTVPercent": ["valueBasis"],
+        "minDSCR": ["dscrDebtService"]
+      },
+      "properties": {
+        "noiBasis": {
+          "enum": ["year1", "stabilized_at_market"],
+          "description": "NOI the DSCR and debt yield tests use. year1 is the first twelve months of the engine's NOI; stabilized_at_market is the stabilized-at-market NOI (noi.stabilizedAtMarketNOI), which needs a leasing profile."
+        },
+        "maxLTVPercent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "Maximum loan-to-value in percent, applied to the value named by valueBasis."
+        },
+        "valueBasis": {
+          "enum": ["purchase_price", "concluded_value"],
+          "description": "Value the LTV limit applies to. purchase_price is valuation.purchasePrice; concluded_value is the concluded value (producer-stated or engine-computed, per concluded.source). Required with maxLTVPercent."
+        },
+        "minDSCR": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Minimum debt service coverage ratio (NOI divided by annual debt service), as a multiple (1.25 means 1.25x)."
+        },
+        "dscrDebtService": {
+          "enum": ["interest_only", "amortizing"],
+          "description": "Debt service the DSCR test assumes. interest_only is interest at the test rate alone. amortizing is a level payment over the test amortization, whatever the loan's own interest-only period. Required with minDSCR."
+        },
+        "dscrRatePercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Annual interest rate in percent for the DSCR test (a lender's qualifying or stressed rate). Defaults to debt.interestRatePercent."
+        },
+        "dscrAmortizationMonths": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Amortization in months for an amortizing DSCR test. Defaults to debt.amortizationMonths; one of the two must be present."
+        },
+        "minDebtYieldPercent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Minimum debt yield in percent (NOI divided by loan amount)."
+        },
+        "notes": { "type": "string" }
+      }
+    }
   }
 }
 ```

@@ -320,6 +320,15 @@ SCALARS = [
     ("io", "debt.interestOnlyMonths", "n"),
     ("origFee", "debt.originationFeePercent", "n"),
     ("fundDate", "debt.fundingDate", "d"),
+    ("szNoi", "debt.sizing.noiBasis", "t"),
+    ("szLtv", "debt.sizing.maxLTVPercent", "n"),
+    ("szVB", "debt.sizing.valueBasis", "t"),
+    ("szDscr", "debt.sizing.minDSCR", "n"),
+    ("szDS", "debt.sizing.dscrDebtService", "t"),
+    ("szRate", "debt.sizing.dscrRatePercent", "n"),
+    ("szAm", "debt.sizing.dscrAmortizationMonths", "n"),
+    ("szDY", "debt.sizing.minDebtYieldPercent", "n"),
+    ("szNotes", "debt.sizing.notes", "t"),
     ("debtNotes", "debt.notes", "t"),
     ("genAt", "provenance.generatedAt", "t"),
     ("genBy", "provenance.generatedBy.name", "t"),
@@ -1363,9 +1372,37 @@ def build_valuation(B):
     line("dcfPSF", "  per SF", f'IF({B["dcfOK"]}=0,"",{B["dcfValue"]}/{bsf})', NF_USD2)
 
     # ---------- debt (buildDebt)
-    sec("Debt")
+    sec("Loan sizing (debt.sizing; sizeLoan)")
     amt = f'IF({B["loanAmt"]}<>"",{B["loanAmt"]},IF(AND({B["ltv"]}<>"",{B["price"]}<>""),{B["ltv"]}/100*{B["price"]},""))'
-    line("loan", "Loan amount", f'IF({B["hasDebt"]}=0,"",{amt})', name="LOAN_AMT")
+    concl = (f'IF({B["recValue"]}<>"",{B["recValue"]},IF({B["recPrimary"]}="direct_cap",{B["dcValue"]},'
+             f'IF({B["recPrimary"]}="dcf",{B["dcfValue"]},IF({B["dcfValue"]}<>"",{B["dcfValue"]},{B["dcValue"]}))))')
+    line("hasSz", "Sizing constraints stated (1/0)", f'IF({B["szNoi"]}<>"",1,0)', "0")
+    line("szNOI", "Sizing NOI (annual, on the stated basis)",
+         f'IF({B["hasSz"]}=0,"",IF({B["szNoi"]}="stabilized_at_market",{B["stab0"]},{SUMM("NOI", 0, 12)}))')
+    line("szValue", "Value for the LTV limit (on the stated basis)",
+         f'IF(OR({B["hasSz"]}=0,{B["szLtv"]}=""),"",IF({B["szVB"]}="concluded_value",{concl},{B["price"]}))')
+    line("szR", "Monthly rate for the DSCR test", f'IF({B["szDscr"]}="","",IF({B["szRate"]}<>"",{B["szRate"]},{B["loanRate"]})/100/12)', "0.000000%")
+    line("szAmort", "Amortization months for the DSCR test",
+         f'IF(OR({B["szDscr"]}="",{B["szDS"]}<>"amortizing"),"",IF({B["szAm"]}<>"",{B["szAm"]},IF({B["amort"]}<>"",{B["amort"]},"")))', "0")
+    line("szK", "Annual debt constant for the DSCR test",
+         f'IF({B["szDscr"]}="","",IF({B["szDS"]}="amortizing",IF({B["szAmort"]}="","",IF({B["szR"]}=0,12/{B["szAmort"]},'
+         f'12*{B["szR"]}/(1-(1+{B["szR"]})^(-{B["szAmort"]})))),IF({B["szR"]}>0,12*{B["szR"]},"")))', "0.000000")
+    line("mxLtv", "Maximum loan: LTV", f'IF(OR({B["szLtv"]}="",{B["szValue"]}=""),"",{B["szLtv"]}/100*{B["szValue"]})')
+    line("mxDscr", "Maximum loan: DSCR", f'IF(OR({B["szK"]}="",{B["szNOI"]}=""),"",MAX(0,{B["szNOI"]})/({B["szDscr"]}*{B["szK"]}))')
+    line("mxDY", "Maximum loan: debt yield", f'IF(OR({B["szDY"]}="",{B["szNOI"]}=""),"",MAX(0,{B["szNOI"]})/({B["szDY"]}/100))')
+    line("szMiss", "Stated constraints that could not be computed",
+         f'({B["szLtv"]}<>"")*({B["mxLtv"]}="")+({B["szDscr"]}<>"")*({B["mxDscr"]}="")+({B["szDY"]}<>"")*({B["mxDY"]}="")', "0")
+    line("mxLoan", "Maximum loan (smallest constraint)",
+         f'IF(OR({B["hasSz"]}=0,COUNT({B["mxLtv"]},{B["mxDscr"]},{B["mxDY"]})=0),"",MIN({B["mxLtv"]},{B["mxDscr"]},{B["mxDY"]}))')
+    line("szBind", "Binding constraint",
+         f'IF({B["mxLoan"]}="","",IF(AND(ISNUMBER({B["mxLtv"]}),{B["mxLtv"]}={B["mxLoan"]}),"ltv",'
+         f'IF(AND(ISNUMBER({B["mxDscr"]}),{B["mxDscr"]}={B["mxLoan"]}),"dscr","debtYield")))', "@")
+    line("szSized", "Sized loan (no stated amount or LTV)",
+         f'IF(OR({B["hasSz"]}=0,{B["loanAmt"]}<>"",{B["ltv"]}<>"",{B["szMiss"]}>0,{B["mxLoan"]}=""),"",IF({B["mxLoan"]}>0,{B["mxLoan"]},""))')
+
+    # ---------- debt (buildDebt)
+    sec("Debt")
+    line("loan", "Loan amount", f'IF({B["hasDebt"]}=0,"",IF({amt}<>"",{amt},{B["szSized"]}))', name="LOAN_AMT")
     line("debtOK", "Debt modeled (1/0)", f'IF(AND({B["hasDebt"]}=1,{B["loan"]}<>""),1,0)', "0", name="DEBT_OK")
     line("debtF0", "Funding month", f'IF({B["fundDateK"]}="",0,MAX(0,{B["fundDateK"]}-{B["startK"]}))', "0", name="DEBT_F0")
     line("debtI", "Monthly interest rate", f'IF({B["hasDebt"]}=0,0,{B["loanRate"]}/100/12)', "0.000000%", name="DEBT_I")
@@ -1379,6 +1416,19 @@ def build_valuation(B):
     line("dscr1", "Year-1 DSCR", f'IF(OR({B["debtOK"]}=0,N({B["ds1"]})<=0),"",{SUMM("NOI", 0, 12)}/{B["ds1"]})', NF_X)
     line("payoff", "Loan payoff at exit (balance at month H-1)",
          f'IF({B["debtOK"]}=0,0,IF({H}>=1,INDEX({R("BAL")},{H}),0))', name="PAYOFF")
+    ok = f'AND({B["hasSz"]}=1,{B["debtOK"]}=1)'
+    line("szLoanSrc", "Loan source", f'IF({ok},IF({amt}<>"","stated","sized"),"")', "@")
+    for key, lab, mx in (("Ltv", "LTV", "mxLtv"), ("Dscr", "DSCR", "mxDscr"), ("DY", "debt yield", "mxDY")):
+        line("szHead" + key, f"Headroom: {lab} (maximum loan less stated loan)",
+             f'IF(OR(NOT({ok}),{B[mx]}="",{amt}=""),"",{B[mx]}-{amt})')
+        line("szPass" + key, f"Stated loan within {lab} limit",
+             f'IF({B["szHead" + key]}="","",IF({B["szHead" + key]}>=-0.000001,"pass","FAIL"))', "@")
+    line("actLtv", "Loan to value at the loan, % (on the LTV value basis)",
+         f'IF(OR(NOT({ok}),{B["szValue"]}="",N({B["loan"]})<=0),"",{B["loan"]}/{B["szValue"]}*100)', NF_NUM2)
+    line("actDscr", "DSCR at the loan (sizing NOI over the DSCR test's debt service)",
+         f'IF(OR(NOT({ok}),{B["szNOI"]}="",{B["szK"]}="",N({B["loan"]})<=0),"",{B["szNOI"]}/({B["loan"]}*{B["szK"]}))', NF_X)
+    line("actDY", "Debt yield at the loan, %",
+         f'IF(OR(NOT({ok}),{B["szNOI"]}="",N({B["loan"]})<=0),"",{B["szNOI"]}/{B["loan"]}*100)', NF_NUM2)
 
     # ---------- returns (computeReturns)
     sec("Returns")
@@ -1871,12 +1921,16 @@ def build_assumptions(B):
         ("Interest rate", pct(B["loanRate"]), NF_PCT), ("Term (months)", f'={B["loanTerm"]}', "0"),
         ("Amortization (months)", f'={B["amort"]}', "0"), ("Interest-only (months)", f'={B["io"]}', "0"),
         ("Origination fee", pct(B["origFee"]), NF_PCT), ("Funding date", f'={DATEV(B["fundDate"])}', NF_DATE),
+        ("Sizing NOI basis", f'={B["szNoi"]}', None), ("Sizing: maximum LTV", pct(B["szLtv"]), NF_PCT),
+        ("Sizing: LTV value basis", f'={B["szVB"]}', None), ("Sizing: minimum DSCR", f'={B["szDscr"]}', NF_X),
+        ("Sizing: DSCR debt service", f'={B["szDS"]}', None), ("Sizing: DSCR test rate", pct(B["szRate"]), NF_PCT),
+        ("Sizing: DSCR test amortization (months)", f'={B["szAm"]}', "0"), ("Sizing: minimum debt yield", pct(B["szDY"]), NF_PCT),
     ]
     for lab, f, nf in items:
         kv(ws, r, lab, f, nf)
         r += 1
     r += 1
-    for lab, key in (("Market notes", "maNotes"), ("Terminal value notes", "tvNotes"), ("Valuation notes", "valNotes"), ("Debt notes", "debtNotes")):
+    for lab, key in (("Market notes", "maNotes"), ("Terminal value notes", "tvNotes"), ("Valuation notes", "valNotes"), ("Debt notes", "debtNotes"), ("Sizing notes", "szNotes")):
         put(ws, f"B{r}", lab, F_BOLD)
         put(ws, f"C{r}", f'={B[key]}', F_NOTE)
         r += 1
@@ -2010,6 +2064,17 @@ def build_check(B):
     add("Debt: net proceeds", B["netProceeds"], "debt.netProceeds")
     add("Debt: year-1 debt service", B["ds1"], "debt.year1DebtService")
     add("Debt: year-1 DSCR", B["dscr1"], "debt.dscrYear1", 2)
+    szg = lambda x: f'IF(AND({B["hasSz"]}=1,{B["debtOK"]}=1),{x},"")'
+    add("Sizing: NOI", szg(B["szNOI"]), "debt.sizing.noi")
+    add("Sizing: value", szg(B["szValue"]), "debt.sizing.value")
+    add("Sizing: maximum loan", szg(B["mxLoan"]), "debt.sizing.maxLoan")
+    for lab, mx, hd, key in (("LTV", "mxLtv", "szHeadLtv", "ltv"), ("DSCR", "mxDscr", "szHeadDscr", "dscr"),
+                             ("debt yield", "mxDY", "szHeadDY", "debtYield")):
+        add(f"Sizing: maximum loan, {lab}", szg(B[mx]), f"debt.sizing.constraints.{key}.maxLoan")
+        add(f"Sizing: headroom, {lab}", B[hd], f"debt.sizing.constraints.{key}.headroom")
+    add("Sizing: LTV at the loan %", B["actLtv"], "debt.sizing.actual.ltvPercent", 2)
+    add("Sizing: DSCR at the loan", B["actDscr"], "debt.sizing.actual.dscr", 2)
+    add("Sizing: debt yield at the loan %", B["actDY"], "debt.sizing.actual.debtYieldPercent", 2)
     add("Unlevered IRR %", f'IF({B["irrU"]}="","",{B["irrU"]}*100)', "returns.unlevered.irrPercent", 2)
     add("Unlevered NPV at discount rate", B["npvU"], "returns.unlevered.npvAtDiscountRate")
     add("Unlevered equity multiple", B["emU"], "returns.unlevered.equityMultiple", 2)

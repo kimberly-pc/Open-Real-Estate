@@ -903,7 +903,90 @@ export function computeDCF(deal, model, warnings) {
         unfundedObligationsDeducted: unfunded != null ? round0(unfunded) : null,
     };
 }
-export function buildDebt(deal, model, H, warnings) {
+// Annual debt constant (annual debt service per $1 of loan) for the DSCR test.
+function dscrConstant(rateAnnualPercent, amortMonths) {
+    const i = rateAnnualPercent / 100 / 12;
+    if (amortMonths == null)
+        return i > 0 ? i * 12 : null; // interest-only
+    if (i === 0)
+        return 12 / amortMonths;
+    return (12 * i) / (1 - Math.pow(1 + i, -amortMonths));
+}
+// Maximum loan under each stated constraint, on the stated NOI and value bases.
+// `statedLoan` null = the loan is sized to the smallest result; otherwise each
+// constraint is reported as a test of the stated loan. Returns null when the
+// loan is sized and a stated constraint cannot be computed.
+function sizeLoan(deal, model, statedLoan, concludedValue, warnings) {
+    const z = deal.debt.sizing;
+    const d = deal.debt;
+    const noi = z.noiBasis === "stabilized_at_market" ? stabilizedAnnualNOI(deal, 0, warnings) : sum(model.noi, 0, 12);
+    let value = null;
+    if (z.maxLTVPercent != null) {
+        value = z.valueBasis === "concluded_value" ? (concludedValue?.() ?? null) : (deal.valuation?.purchasePrice ?? null);
+    }
+    const maxs = { ltv: null, dscr: null, debtYield: null };
+    const missing = [];
+    if (z.maxLTVPercent != null) {
+        if (value != null)
+            maxs.ltv = (z.maxLTVPercent / 100) * value;
+        else
+            missing.push("maxLTVPercent (no value on the stated basis)");
+    }
+    let k = null;
+    if (z.minDSCR != null) {
+        const amort = z.dscrDebtService === "amortizing" ? (z.dscrAmortizationMonths ?? d.amortizationMonths ?? null) : null;
+        k = z.dscrDebtService === "amortizing" && amort == null ? null : dscrConstant(z.dscrRatePercent ?? d.interestRatePercent, amort);
+        if (noi != null && k != null)
+            maxs.dscr = Math.max(0, noi) / (z.minDSCR * k);
+        else
+            missing.push("minDSCR");
+    }
+    if (z.minDebtYieldPercent != null) {
+        if (noi != null)
+            maxs.debtYield = Math.max(0, noi) / (z.minDebtYieldPercent / 100);
+        else
+            missing.push("minDebtYieldPercent (no NOI on the stated basis)");
+    }
+    if (missing.length) {
+        warnings.add("sizing_incomputable", `debt.sizing could not compute: ${missing.join("; ")}.`);
+        if (statedLoan == null)
+            return null;
+    }
+    let maxLoan = null;
+    let binding = null;
+    for (const key of ["ltv", "dscr", "debtYield"]) {
+        const v = maxs[key];
+        if (v != null && (maxLoan == null || v < maxLoan)) {
+            maxLoan = v;
+            binding = key;
+        }
+    }
+    const loan = statedLoan ?? maxLoan;
+    const entry = (v) => v == null ? null : {
+        maxLoan: round0(v),
+        passes: statedLoan == null ? null : statedLoan <= v + 1e-6,
+        headroom: statedLoan == null ? null : round0(v - statedLoan),
+    };
+    return {
+        loan,
+        sizing: {
+            loanSource: statedLoan == null ? "sized" : "stated",
+            noiBasis: z.noiBasis,
+            noi: noi != null ? round0(noi) : null,
+            valueBasis: z.maxLTVPercent != null ? (z.valueBasis ?? null) : null,
+            value: value != null ? round0(value) : null,
+            constraints: { ltv: entry(maxs.ltv), dscr: entry(maxs.dscr), debtYield: entry(maxs.debtYield) },
+            maxLoan: maxLoan != null ? round0(maxLoan) : null,
+            bindingConstraint: binding,
+            actual: {
+                ltvPercent: loan != null && loan > 0 && value ? round2((loan / value) * 100) : null,
+                dscr: loan != null && loan > 0 && noi != null && k != null ? round2(noi / (loan * k)) : null,
+                debtYieldPercent: loan != null && loan > 0 && noi != null ? round2((noi / loan) * 100) : null,
+            },
+        },
+    };
+}
+export function buildDebt(deal, model, H, warnings, concludedValue) {
     const d = deal.debt;
     if (!d)
         return null;
@@ -914,6 +997,20 @@ export function buildDebt(deal, model, H, warnings) {
             return null;
         }
         amount = (d.ltvPercent / 100) * deal.valuation.purchasePrice;
+    }
+    let sizing = null;
+    if (d.sizing) {
+        const sized = sizeLoan(deal, model, amount, concludedValue, warnings);
+        if (sized == null)
+            return null;
+        sizing = sized.sizing;
+        if (amount == null) {
+            amount = sized.loan;
+            if (amount == null || amount <= 0) {
+                warnings.add("sizing_no_loan", "debt.sizing supports no loan (the smallest constraint is zero); debt skipped.");
+                return null;
+            }
+        }
     }
     if (amount == null)
         return null;
@@ -953,6 +1050,7 @@ export function buildDebt(deal, model, H, warnings) {
         service, balance,
         year1DebtService: round0(y1),
         dscrYear1: y1 > 0 ? round2(noiY1 / y1) : null,
+        sizing,
     };
 }
 // --------------------------------------------------------------- returns
@@ -1122,6 +1220,18 @@ function computeLeaseMetrics(deal, start, ctx0) {
     };
 }
 // ------------------------------------------------------------- computeAll
+// Concluded value: the producer's stated figure, else the primary method's
+// indicated value (dcf when unstated and computable), else direct cap.
+function concludedOf(deal, directCap, dcf) {
+    const stated = deal.valuation?.reconciliation?.concludedValue ?? null;
+    if (stated != null)
+        return { value: stated, source: "reconciliation (producer-stated)" };
+    const pm = deal.valuation?.reconciliation?.primaryMethod;
+    const pick = pm === "direct_cap" ? directCap : pm === "dcf" ? dcf : (dcf ?? directCap);
+    if (!pick)
+        return { value: null, source: null };
+    return { value: pick.indicatedValue, source: `computed (${pick === dcf ? "dcf" : "direct_cap"}, engine)` };
+}
 export function computeAll(deal) {
     const warnings = new Warnings();
     const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
@@ -1159,19 +1269,10 @@ export function computeAll(deal) {
     const e0 = expensesAt({ ...ctx0, horizon: 1 }, 0);
     const directCap = computeDirectCap(deal, model, warnings);
     const dcf = computeDCF(deal, model, warnings);
-    const debt = buildDebt(deal, model, H, warnings);
+    const { value: concludedValue, source: concludedSource } = concludedOf(deal, directCap, dcf);
+    const debt = buildDebt(deal, model, H, warnings, () => concludedValue);
     const returns = computeReturns(deal, model, dcf, debt);
     const sensitivity = computeSensitivity(deal, model, warnings);
-    let concludedValue = deal.valuation?.reconciliation?.concludedValue ?? null;
-    let concludedSource = concludedValue != null ? "reconciliation (producer-stated)" : null;
-    if (concludedValue == null) {
-        const pm = deal.valuation?.reconciliation?.primaryMethod;
-        const pick = pm === "direct_cap" ? directCap : pm === "dcf" ? dcf : (dcf ?? directCap);
-        if (pick) {
-            concludedValue = pick.indicatedValue;
-            concludedSource = `computed (${pick === dcf ? "dcf" : "direct_cap"}, engine)`;
-        }
-    }
     const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
     const annual = withYieldOnCost(deal, model, annualTable(model, H), warnings);
     return {
@@ -1210,6 +1311,7 @@ export function computeAll(deal) {
         directCap, dcf, debt: debt ? {
             loanAmount: debt.loanAmount, netProceeds: debt.netProceeds,
             year1DebtService: debt.year1DebtService, dscrYear1: debt.dscrYear1,
+            ...(debt.sizing ? { sizing: debt.sizing } : {}),
         } : null,
         returns: {
             ...returns,
@@ -1310,7 +1412,7 @@ export function computePortfolio(entries) {
             for (let m = 0; m < H; m++)
                 cfU[m + 1] += model.cashFlow[m];
             cfU[H] += dcfRes.terminalNet;
-            const debt = buildDebt(p.deal, model, H, wLocal);
+            const debt = buildDebt(p.deal, model, H, wLocal, () => concludedOf(p.deal, computeDirectCap(p.deal, model, wLocal), dcfRes).value);
             const net = debt?.netProceeds ?? 0;
             if (debt)
                 anyDebt = true;
@@ -1596,6 +1698,12 @@ export function lint(deal) {
     if (typeof taxExpenseId === "string" && !expenseIds.has(taxExpenseId)) {
         problems.push(lintIssue("error", "expense_ref_unknown", `taxReassessment.expenseId "${taxExpenseId}" does not match an expenses.items expenseId.`, "/valuation/taxReassessment/expenseId"));
     }
+    // An amortizing DSCR test needs an amortization: its own, or the loan's.
+    const sz = d.debt?.sizing;
+    if (sz != null && typeof sz === "object" && sz.minDSCR != null && sz.dscrDebtService === "amortizing"
+        && sz.dscrAmortizationMonths == null && d.debt?.amortizationMonths == null) {
+        problems.push(lintIssue("error", "sizing_amortization_missing", "debt.sizing.dscrDebtService is \"amortizing\" but neither dscrAmortizationMonths nor debt.amortizationMonths is stated.", "/debt/sizing/dscrAmortizationMonths"));
+    }
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
     if (!d.marketAssumptions)
@@ -1629,6 +1737,9 @@ export const COMPUTED_ENUMS = [
     { path: ["valuation", "dcf", "terminalValue", "noiBasis"], values: ["forward_year", "trailing_year", "stabilized_at_market"], schema: "valuation.schema.json#/$defs/terminalValue/properties/noiBasis" },
     { path: ["valuation", "directCap", "noiBasis"], values: ["year1", "in_place", "stabilized_at_market", "trailing12", "custom"], schema: "valuation.schema.json#/$defs/directCap/properties/noiBasis" },
     { path: ["valuation", "directCap", "adjustments", "*", "type"], values: ["deduction", "addition"], schema: "valuation.schema.json#/$defs/directCap/properties/adjustments/items/properties/type" },
+    { path: ["debt", "sizing", "noiBasis"], values: ["year1", "stabilized_at_market"], schema: "debt.schema.json#/$defs/sizing/properties/noiBasis" },
+    { path: ["debt", "sizing", "valueBasis"], values: ["purchase_price", "concluded_value"], schema: "debt.schema.json#/$defs/sizing/properties/valueBasis" },
+    { path: ["debt", "sizing", "dscrDebtService"], values: ["interest_only", "amortizing"], schema: "debt.schema.json#/$defs/sizing/properties/dscrDebtService" },
 ];
 // camelCase or upper case to snake_case: perSFPerYear -> per_sf_per_year,
 // NNN -> nnn, inPlace -> in_place. Used only to suggest a fix.

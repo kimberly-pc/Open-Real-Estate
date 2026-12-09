@@ -7,7 +7,7 @@
 // reproduced exactly or consciously re-locked with --update and a justification
 // in the commit message.
 
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeAll, computePortfolio } from "../dist/index.js";
@@ -56,6 +56,31 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
         console.error(`      actual:   ${al[i] ?? "<eof>"}`);
         break;
       }
+    }
+  }
+}
+// loan-sizing cases: the lender-view example and the sizing fixtures. Kept out of
+// examples/ so the portfolio golden below is unchanged. Goldens live in sizing/.
+{
+  const cases = [
+    ...readdirSync(join(examplesDir, "lender-view")).filter((f) => f.endsWith(".ore")).sort().map((f) => join(examplesDir, "lender-view", f)),
+    ...readdirSync(join(root, "excel", "fixtures")).filter((f) => f.startsWith("sizing-") && f.endsWith(".ore")).sort().map((f) => join(root, "excel", "fixtures", f)),
+  ];
+  for (const path of cases) {
+    const actual = computeAll(JSON.parse(readFileSync(path, "utf8")));
+    const goldenPath = join(here, "sizing", basename(path, ".ore") + ".golden.json");
+    if (update) {
+      mkdirSync(join(here, "sizing"), { recursive: true });
+      writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
+      console.log(`WROTE sizing/${basename(goldenPath)}`);
+    } else if (!existsSync(goldenPath)) {
+      failures++;
+      console.error(`MISSING golden for ${basename(path)} (run with --update)`);
+    } else if (JSON.stringify(actual, null, 2) === JSON.stringify(JSON.parse(readFileSync(goldenPath, "utf8")), null, 2)) {
+      console.log(`PASS  sizing ${basename(path)}`);
+    } else {
+      failures++;
+      console.error(`FAIL  sizing ${basename(path)} — output differs from sizing/${basename(goldenPath)}`);
     }
   }
 }

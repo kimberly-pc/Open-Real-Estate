@@ -178,4 +178,30 @@ L300["options"] = [{"type": "renewal", "noticeMonths": 6, "renewalTermMonths": 3
 d["rentRoll"]["vacantSuites"] = [{"suite": "400", "sf": 14200, "spaceType": "lease_up"}]
 save("stress-rollover-profile", d)
 
+
+# 7. Loan sizing: each constraint binds once, and a stated loan reported as tests.
+def sizing_base():
+    d = load("single-tenant-nnn")
+    d["debt"] = {"interestRatePercent": 5.85, "rateType": "fixed", "termMonths": 120, "amortizationMonths": 360,
+                 "interestOnlyMonths": 24, "originationFeePercent": 1.0, "fundingDate": "2026-06-01"}
+    return d
+
+d = sizing_base()   # LTV binds (55% of price is the smallest limit)
+d["debt"]["sizing"] = {"noiBasis": "year1", "maxLTVPercent": 55, "valueBasis": "purchase_price",
+                       "minDSCR": 1.2, "dscrDebtService": "amortizing", "minDebtYieldPercent": 8}
+save("sizing-ltv-binds", d)
+
+d = sizing_base()   # debt yield binds; stabilized NOI, concluded-value LTV, stressed interest-only DSCR
+d["debt"]["sizing"] = {"noiBasis": "stabilized_at_market", "maxLTVPercent": 60, "valueBasis": "concluded_value",
+                       "minDSCR": 1.25, "dscrDebtService": "interest_only", "dscrRatePercent": 7,
+                       "minDebtYieldPercent": 10}
+save("sizing-debt-yield-binds", d)
+
+d = sizing_base()   # a stated loan: every constraint is a test (LTV passes; DSCR and debt yield fail)
+d["debt"]["loanAmount"] = 8800000
+d["debt"]["sizing"] = {"noiBasis": "year1", "maxLTVPercent": 65, "valueBasis": "purchase_price",
+                       "minDSCR": 1.25, "dscrDebtService": "amortizing", "dscrAmortizationMonths": 300,
+                       "minDebtYieldPercent": 9.5}
+save("sizing-stated-loan-tests", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p engine",
-    "validate": "node validator/cli.mjs validate examples",
+    "validate": "node validator/cli.mjs validate examples examples/lender-view excel/fixtures",
     "cli": "node validator/cli.mjs",
     "golden": "node engine/golden/run-golden.mjs",
     "golden:update": "node engine/golden/run-golden.mjs --update",

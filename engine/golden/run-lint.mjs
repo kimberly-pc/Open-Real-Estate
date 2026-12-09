@@ -69,7 +69,8 @@ for (const f of readdirSync(invalidDir).filter((f) => f.endsWith(".ore")).sort()
   if (!messagesOk) console.error("      a lint issue is missing its message");
 }
 
-for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()) {
+for (const f of [...readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(),
+  ...readdirSync(join(examplesDir, "lender-view")).filter((f) => f.endsWith(".ore")).sort().map((f) => "lender-view/" + f)]) {
   const deal = JSON.parse(readFileSync(join(examplesDir, f), "utf8"));
   const errors = lint(deal).filter((p) => p.severity === "error");
   if (errors.length === 0) {

@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "sizing_amortization_missing",
+      "severity": "error",
+      "path": "/debt/sizing/dscrAmortizationMonths"
+    }
+  ]
+}

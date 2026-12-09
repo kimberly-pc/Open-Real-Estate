@@ -219,8 +219,21 @@ export interface DirectCap {
   notes?: string;
 }
 
+export interface DebtSizing {
+  noiBasis: "year1" | "stabilized_at_market";
+  maxLTVPercent?: number;
+  valueBasis?: "purchase_price" | "concluded_value";
+  minDSCR?: number;
+  dscrDebtService?: "interest_only" | "amortizing";
+  dscrRatePercent?: number;
+  dscrAmortizationMonths?: number;
+  minDebtYieldPercent?: number;
+  notes?: string;
+}
+
 export interface Debt {
   loanAmount?: number;
+  sizing?: DebtSizing;
   ltvPercent?: number;
   interestRatePercent: number;
   rateType?: "fixed";
