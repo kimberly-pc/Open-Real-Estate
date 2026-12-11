@@ -124,8 +124,8 @@ def main():
                     help="build each deal's workbook with `ore excel` and recalculate that file (slower; tests the shipped path)")
     ap.add_argument("--dump", action="append", default=[], help="print a range after recalculation, e.g. Valuation.B4:C60")
     a = ap.parse_args()
-    dirs = [os.path.join(ROOT, "examples"), os.path.join(HERE, "fixtures")]
-    files = sorted((os.path.join(dd, f) for dd in dirs for f in os.listdir(dd) if f.endswith(".ore") and a.filter in f),
+    dirs = [os.path.join(ROOT, "examples"), os.path.join(ROOT, "examples", "property-types"), os.path.join(HERE, "fixtures")]
+    files = sorted((os.path.join(dd, f) for dd in dirs if os.path.isdir(dd) for f in os.listdir(dd) if f.endswith(".ore") and a.filter in f),
                    key=lambda p: (os.path.basename(os.path.dirname(p)) != "examples", os.path.basename(p)))
     office = Office()
     failures = 0

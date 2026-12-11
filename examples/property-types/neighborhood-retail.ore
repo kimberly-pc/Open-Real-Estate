@@ -1,0 +1,471 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Oakridge Commons",
+    "propertyType": "retail",
+    "propertySubtype": "grocery_anchored",
+    "tenancy": "multi",
+    "description": "Synthetic example: grocery-anchored neighborhood retail strip center with one anchor grocer, four inline shop tenants, and one vacant inline suite. Exercises enumerated rent steps, CPI escalation with floor/cap, anchor excludedExpenses, controllable CAM cap, admin fee, and renewal options. All data in this file is fictional.",
+    "address": {
+      "street1": "7420 Oakridge Blvd",
+      "city": "Raleigh",
+      "state": "NC",
+      "postalCode": "27613",
+      "county": "Wake",
+      "country": "US"
+    },
+    "location": {
+      "market": "Raleigh-Durham",
+      "submarket": "North Raleigh"
+    },
+    "parcels": [
+      {
+        "apn": "0798-31-4420",
+        "landAcres": 6.8,
+        "zoning": "CX-3"
+      }
+    ],
+    "siteAreaAcres": 6.8,
+    "physical": {
+      "buildingSF": 68500,
+      "yearBuilt": 2006,
+      "yearRenovated": 2019,
+      "stories": 1,
+      "construction": "masonry",
+      "sprinkler": "wet",
+      "autoParkingStalls": 310,
+      "coverageRatio": 0.23
+    },
+    "notes": "buildingSF (68,500 GLA) consists of a 38,500 SF grocery anchor and 30,000 SF of inline shop space. Surface parking provides 310 stalls (4.5/1,000 SF). Anchor percentage-rent clause and inline co-tenancy protections are disclosed in lease notes because ORE v0.1 does not yet model percentage rent or pool-level anchor exclusions."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-ANCHOR",
+        "tenant": {
+          "name": "Harvest Market Grocers LLC",
+          "industry": "grocery / supermarket",
+          "creditNotes": "Regional 45-store grocery operator; corporate lease guarantee."
+        },
+        "suite": "100",
+        "spaceType": "anchor_grocer",
+        "leasedSF": 38500,
+        "commencementDate": "2018-08-01",
+        "expirationDate": "2033-07-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2023-08-01",
+              "amount": 16.5
+            },
+            {
+              "startDate": "2028-08-01",
+              "amount": 18.0
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "excludedExpenses": [
+            "E-MGMT",
+            "E-ADM"
+          ],
+          "expenseCap": {
+            "capPercent": 3,
+            "basis": "non_cumulative"
+          },
+          "notes": "Anchor pays pro-rata share of taxes, insurance, and CAM, excluding property management fee (E-MGMT) and administrative expenses (E-ADM), with a 3% non-cumulative cap on controllable CAM."
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 12,
+            "renewalTermMonths": 60,
+            "renewalCount": 2,
+            "rentBasis": "fixed",
+            "fixedRent": 19.5
+          }
+        ],
+        "securityDeposit": {
+          "amount": 0,
+          "form": "cash"
+        },
+        "notes": "Exclusive grocery use covenant in the center. Lease includes 2.0% percentage rent over a natural breakpoint (disclosed only; percentage rent is not yet modeled by the engine)."
+      },
+      {
+        "leaseId": "L-102",
+        "tenant": {
+          "name": "Piedmont Fitness Studio Inc.",
+          "industry": "fitness / wellness"
+        },
+        "suite": "102",
+        "spaceType": "inline_retail",
+        "leasedSF": 8400,
+        "commencementDate": "2024-02-01",
+        "expirationDate": "2031-01-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2026-02-01",
+              "amount": 26.0
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 15
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 6,
+            "renewalTermMonths": 60,
+            "rentBasis": "market"
+          }
+        ],
+        "securityDeposit": {
+          "amount": 18200,
+          "form": "cash"
+        }
+      },
+      {
+        "leaseId": "L-104",
+        "tenant": {
+          "name": "Bluebell Bakery & Cafe LLC",
+          "industry": "fast-casual food and beverage"
+        },
+        "suite": "104",
+        "spaceType": "inline_retail",
+        "leasedSF": 6200,
+        "commencementDate": "2023-05-01",
+        "expirationDate": "2028-04-30",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2026-05-01",
+              "amount": 31.0
+            }
+          ]
+        },
+        "escalation": {
+          "type": "cpi",
+          "frequencyMonths": 12,
+          "cpiFloorPercent": 2.0,
+          "cpiCapPercent": 4.5
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 15
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 6,
+            "renewalTermMonths": 60,
+            "rentBasis": "percent_of_market",
+            "percentOfMarket": 95
+          }
+        ],
+        "securityDeposit": {
+          "amount": 16017,
+          "form": "cash"
+        },
+        "notes": "Includes standard grocery-anchor co-tenancy clause (disclosed only; no cash-flow trigger modeled)."
+      },
+      {
+        "leaseId": "L-106",
+        "tenant": {
+          "name": "Cedar Creek Veterinary Clinic PC",
+          "industry": "veterinary services"
+        },
+        "suite": "106",
+        "spaceType": "inline_retail",
+        "leasedSF": 5800,
+        "commencementDate": "2022-09-01",
+        "expirationDate": "2027-08-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-09-01",
+              "amount": 28.5
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 2.5,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 15
+        },
+        "securityDeposit": {
+          "amount": 13775,
+          "form": "cash"
+        }
+      },
+      {
+        "leaseId": "L-108",
+        "tenant": {
+          "name": "Tar Heel Optical & Eyewear LLC",
+          "industry": "optical retail"
+        },
+        "suite": "108",
+        "spaceType": "inline_retail",
+        "leasedSF": 5400,
+        "commencementDate": "2025-11-01",
+        "expirationDate": "2030-10-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-11-01",
+              "amount": 30.0
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 15
+        },
+        "freeRent": [
+          {
+            "startDate": "2026-11-01",
+            "endDate": "2026-11-30",
+            "percentAbated": 100
+          }
+        ],
+        "securityDeposit": {
+          "amount": 13500,
+          "form": "cash"
+        },
+        "notes": "Month 13 free rent (November 2026) remains unburned as of asOfDate."
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "110",
+        "sf": 4200,
+        "spaceType": "inline_retail",
+        "notes": "Inline end-cap suite vacated April 2026; vanilla shell ready for tenant buildout."
+      }
+    ],
+    "notes": "Anchor grocer plus four inline shop tenants and one vacant suite sum to 68,500 SF (93.9% occupied). Inline tenants share NNN expenses with a 15% admin fee; anchor excludes management fee and administrative expenses."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 2.35,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": false,
+        "growthOverridePercent": 2.5
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Property Insurance",
+        "category": "insurance",
+        "amount": 0.55,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": false
+      },
+      {
+        "expenseId": "E-CAM",
+        "name": "Common Area Maintenance (Parking Lot, Landscaping, Lighting)",
+        "category": "cam",
+        "amount": 2.15,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-RM",
+        "name": "Repairs & Roof Maintenance",
+        "category": "repairs_maintenance",
+        "amount": 0.45,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-ADM",
+        "name": "Center Marketing & Administrative",
+        "category": "administrative",
+        "amount": 0.35,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 3.5,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Capital Reserves",
+        "category": "reserves",
+        "amount": 0.2,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": 3.0,
+      "expenses": 3.0,
+      "cpi": 2.5
+    },
+    "generalVacancyPercent": 5.0,
+    "creditLossPercent": 1.0,
+    "leasingProfiles": {
+      "anchor_grocer": {
+        "marketRent": {
+          "amount": 18.5,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 120,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 2.0,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 12,
+        "renewalProbabilityPercent": 80,
+        "newTenant": {
+          "tiPerSF": 25,
+          "lcPercentOfRent": 4,
+          "freeRentMonths": 3
+        },
+        "renewal": {
+          "tiPerSF": 5,
+          "lcPercentOfRent": 2,
+          "freeRentMonths": 0
+        },
+        "renewalRentPercentOfMarket": 95
+      },
+      "inline_retail": {
+        "marketRent": {
+          "amount": 32.0,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 6,
+        "renewalProbabilityPercent": 65,
+        "newTenant": {
+          "tiPerSF": 20,
+          "lcPercentOfRent": 6,
+          "freeRentMonths": 2
+        },
+        "renewal": {
+          "tiPerSF": 5,
+          "lcPercentOfRent": 3,
+          "freeRentMonths": 0
+        },
+        "renewalRentPercentOfMarket": 95
+      }
+    },
+    "notes": "Two leasing profiles distinguish the 38,500 SF grocery anchor from 4,000-8,500 SF inline shop bays."
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 20800000,
+    "acquisitionCostsPercent": 1.0,
+    "dcf": {
+      "holdPeriodYears": 10,
+      "discountRatePercent": 8.0,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6.75,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 2.0,
+        "deductUnfundedObligations": true
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6.5,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "debt": {
+    "ltvPercent": 65,
+    "interestRatePercent": 6.0,
+    "rateType": "fixed",
+    "termMonths": 120,
+    "amortizationMonths": 360,
+    "interestOnlyMonths": 24,
+    "originationFeePercent": 0.75,
+    "fundingDate": "2026-06-01"
+  },
+  "provenance": {
+    "generatedAt": "2026-12-10T17:00:00Z",
+    "generatedBy": {
+      "name": "ORE Project Examples",
+      "organization": "ORE (Open Real Estate)",
+      "role": "other",
+      "email": "examples@oreformat.org"
+    },
+    "sourceDocuments": [
+      {
+        "name": "Synthetic Retail Rent Roll June 2026",
+        "type": "rent_roll",
+        "date": "2026-06-01"
+      },
+      {
+        "name": "Synthetic CY2025 Retail Operating Statement",
+        "type": "operating_statement",
+        "date": "2026-02-01"
+      }
+    ],
+    "confidentiality": "None — fully synthetic example data published with the ORE specification.",
+    "notes": "All parties, addresses, documents, and figures are fictional."
+  }
+}

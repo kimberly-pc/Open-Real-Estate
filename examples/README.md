@@ -14,6 +14,29 @@ Synthetic deal files validating against the v0.1 schema. Run
 | `small-multifamily.ore` | 12-unit walk-up apartment building | A unit-based property written one unit per lease: `total_per_month` rents, gross leases with no recoveries, three unit types mapped to leasing profiles via `spaceType`, 12-month terms with one month of turn downtime, amortizing debt. Carries the engine's `property_type_coverage` warning, which names what a unit mix would add |
 | `vacant-lease-up.ore` | New 502,000 SF bulk distribution building, bought fully vacant | An empty rent roll (`leases: []`) with the whole building as a vacant suite; a `lease_up` profile (12 months to lease, first-generation TI and commissions, six months free) whose `rolloverProfile` hands every later expiry to a `bulk` profile (9 months downtime, 70% renewal); stabilized direct cap walked back through the lease-up costs; property-tax reassessment to the purchase price |
 
+## Property-type examples (`examples/property-types/`)
+
+Synthetic non-industrial examples exercising Step 2 of `docs/design/property-types.md`, with locked goldens under `engine/golden/property-types/` (kept separate from the top-level portfolio golden):
+
+| File | Profile | What it exercises |
+|---|---|---|
+| `property-types/suburban-office.ore` | 92,000 RSF Class B suburban office, four tenants + one vacant suite | `propertyType: "office"`, `per_sf_per_year` office rents, MG base-year leases with explicit `baseYearExpenseAmount`, NNN lease with `adminFeePercent` and 4% `cumulative_compounded` controllable `expenseCap`, unburned free rent, renewal options (`market` and `percent_of_market`), 24-month IO debt (`termMonths` < hold), parking/load-factor disclosure in notes |
+| `property-types/neighborhood-retail.ore` | 68,500 GLA grocery-anchored neighborhood retail strip, anchor + four inline shops + one vacant suite | `propertyType: "retail"`, anchor grocer with enumerated 5-year rent steps, `excludedExpenses` (`E-MGMT`, `E-ADM`), 3% `non_cumulative` controllable CAM cap, and two fixed-rent renewal options; inline shops with 15% `adminFeePercent`, CPI escalation with floor/cap, free rent, and separate `anchor_grocer` / `inline_retail` leasing profiles |
+
+### Engine warnings & edge cases surfaced by office and retail
+
+Running both examples through the reference engine surfaces the expected `property_type_coverage` disclosures and a few practical modeling boundaries to keep in mind:
+
+- **Office (`suburban-office.ore`):**
+  - `property_type_coverage`: load factors (rentable vs usable area), dynamic expense gross-up to occupancy, and parking income are not modeled yet (disclosed in `property.notes`).
+  - `market_mg_simplified`: market rollover leases using `reimbursementStructure: "mg"` are modeled with zero recoveries because a first-year base year produces near-zero early recoveries.
+  - Controllable `expenseCap` is only applied to `nnn`/`nn` leases in v0.1, not to `mg` base-year leases (so MG caps are disclosed in lease notes).
+  - `loan_term_lt_hold`: a 5-year loan on a 7-year hold assumes refinance on identical terms at month 60.
+- **Retail (`neighborhood-retail.ore`):**
+  - `property_type_coverage`: percentage/overage rent and pool-level anchor recovery exclusions are not modeled yet. Per-lease `excludedExpenses` handles the anchor's own billings cleanly, while percentage-rent breakpoints and co-tenancy/exclusive-use covenants live in lease `notes`.
+  - `renewal_option_multiple`: the anchor's two 5-year fixed renewal options (`renewalCount: 2`) are modeled for the first renewal only before reverting to market.
+  - Both files author rents in `per_sf_per_year` (office/retail convention), while `ore summarize` currently normalizes summary rent display to `$/SF/mo`.
+
 These files double as the engine's golden-file inputs. All data is synthetic; no
 file describes a real property, tenant, or transaction. `corporate-net-lease.ore`,
 `covered-land-play.ore`, and `estate-mark-to-market.ore` follow the assumption
