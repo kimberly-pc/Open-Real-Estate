@@ -18,6 +18,7 @@ export interface MonthlyModel {
     mgmtFee: number[];
     noi: number[];
     belowLine: number[];
+    capitalItems: number[];
     ti: number[];
     lc: number[];
     cashFlow: number[];
@@ -95,11 +96,12 @@ export interface AnnualRow {
     managementFee: number;
     noi: number;
     belowTheLine: number;
+    capitalItems?: number;
     tiCosts: number;
     lcCosts: number;
     cashFlow: number;
 }
-export declare function annualTable(model: MonthlyModel, H: number): AnnualRow[];
+export declare function annualTable(model: MonthlyModel, H: number, includeCapitalItems?: boolean): AnnualRow[];
 export type AnnualRowWithYield = AnnualRow & {
     yieldOnCostPercent: number | null;
     marketYieldOnCostPercent: number | null;
@@ -136,6 +138,7 @@ export declare function computeAll(deal: OreFile): {
         inPlaceVsMarketPercent: number | null;
     };
     expenses: {
+        capitalItemsTotal?: number | undefined;
         aboveLineAnnualExclMgmt: number;
         belowTheLineAnnual: number;
         managementFeePercentOfEGR: number | null;

@@ -13,6 +13,11 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/expenseItem" }
     },
+    "capitalItems": {
+      "type": "array",
+      "description": "One-time or dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF.",
+      "items": { "$ref": "#/$defs/capitalItem" }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on the expense schedule as a whole (source statements, normalization adjustments)."
@@ -76,6 +81,81 @@
         "growthOverridePercent": {
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "capitalItem": {
+      "type": "object",
+      "required": ["itemId", "name", "amount"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "oneOf": [
+        {
+          "required": ["startMonth"],
+          "not": { "required": ["date"] }
+        },
+        {
+          "required": ["date"],
+          "not": { "anyOf": [{ "required": ["startMonth"] }, { "required": ["endMonth"] }] }
+        }
+      ],
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable identifier, unique within expenses.capitalItems."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display name, e.g. \"Roof replacement\" or \"Parking lot repave\"."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "roof",
+            "hvac",
+            "exterior",
+            "interior_renovation",
+            "structural",
+            "sitework",
+            "seismic",
+            "tenant_base_building",
+            "other"
+          ],
+          "description": "Standard capital expenditure category for cross-file comparability."
+        },
+        "startMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-indexed analysis month when expenditure starts (month 1 is valuation.analysisStartDate). Provide startMonth (with optional endMonth) OR date, not both."
+        },
+        "endMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-indexed inclusive final analysis month. Defaults to startMonth (single-month outlay). When greater than startMonth, the amount is spread evenly across months [startMonth..endMonth]."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "ISO date (YYYY-MM-DD) for a single-month capital outlay, mapped to its analysis month relative to valuation.analysisStartDate. Provide date OR startMonth, not both."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Capital expenditure amount in the unit declared by amountUnit, in today's dollars as of analysisStartDate (grown by expense growth when escalate is true)."
+        },
+        "amountUnit": {
+          "type": "string",
+          "enum": ["total", "per_sf", "per_unit"],
+          "default": "total",
+          "description": "total: USD lump sum. per_sf: USD per SF of property.physical.buildingSF. per_unit: USD per unit of property.physical.unitCount."
+        },
+        "escalate": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, each monthly outlay grows with marketAssumptions.growth.expenses (annual compounding on anniversaries) to the month incurred."
         },
         "notes": { "type": "string" }
       }

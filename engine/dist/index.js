@@ -665,6 +665,44 @@ export function buildModel(deal, horizon, warnings) {
         addInto(bn, rolloverStreams(s + profile.termMonths, suite.sf, rolloverProfileOf(ctx, profile), ctx, memo), 1, horizon);
         addInto(total, bn, 1, horizon);
     }
+    // --- dated / one-time capital expenditures (below NOI, excluded from recoveries)
+    const capex = new Array(horizon).fill(0);
+    for (const item of deal.expenses?.capitalItems ?? []) {
+        const unit = item.amountUnit ?? "total";
+        let baseTotal = 0;
+        if (unit === "total")
+            baseTotal = item.amount;
+        else if (unit === "per_sf")
+            baseTotal = item.amount * ctx.buildingSF;
+        else if (unit === "per_unit") {
+            const units = deal.property.physical.unitCount;
+            if (units != null)
+                baseTotal = item.amount * units;
+            else
+                warnings.add("capital_item_unit_count_missing", `Capital item "${item.itemId}": amountUnit is "per_unit" but property.physical.unitCount is absent; $0 modeled.`, "cxu:" + item.itemId);
+        }
+        let mStart, mEnd;
+        if (item.date != null) {
+            mStart = monthIndex(item.date, ctx.start);
+            mEnd = mStart;
+        }
+        else if (item.startMonth != null) {
+            mStart = item.startMonth - 1;
+            mEnd = (item.endMonth ?? item.startMonth) - 1;
+        }
+        else {
+            continue;
+        }
+        if (mEnd < mStart)
+            continue;
+        const monthlyBase = baseTotal / (mEnd - mStart + 1);
+        const from = Math.max(0, mStart);
+        const to = Math.min(horizon - 1, mEnd);
+        for (let m = from; m <= to; m++) {
+            const f = item.escalate ? growthFactor(deal.marketAssumptions?.growth.expenses, m) : 1;
+            capex[m] += monthlyBase * f;
+        }
+    }
     // --- monthly economics
     const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
     const clPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
@@ -674,6 +712,7 @@ export function buildModel(deal, horizon, warnings) {
         creditLoss: new Array(horizon).fill(0), egr: new Array(horizon).fill(0),
         opexFixed: new Array(horizon).fill(0), mgmtFee: new Array(horizon).fill(0),
         noi: new Array(horizon).fill(0), belowLine: new Array(horizon).fill(0),
+        capitalItems: capex,
         ti: total.ti, lc: total.lc, cashFlow: new Array(horizon).fill(0),
         contractVsMarket,
     };
@@ -702,7 +741,7 @@ export function buildModel(deal, horizon, warnings) {
         model.mgmtFee[m] = mgmt;
         model.noi[m] = noi;
         model.belowLine[m] = e.belowLine;
-        model.cashFlow[m] = noi - e.belowLine - total.ti[m] - total.lc[m];
+        model.cashFlow[m] = noi - e.belowLine - capex[m] - total.ti[m] - total.lc[m];
     }
     return model;
 }
@@ -1058,7 +1097,7 @@ export function computeSensitivity(deal, model, warnings) {
     }
     return { discountRatesPercent: discounts, exitCapRatesPercent: caps, values };
 }
-export function annualTable(model, H) {
+export function annualTable(model, H, includeCapitalItems = false) {
     const rows = [];
     for (let y = 0; y * 12 < H; y++) {
         const a = y * 12, b = Math.min(H, a + 12);
@@ -1075,6 +1114,7 @@ export function annualTable(model, H) {
             managementFee: round0(-sum(model.mgmtFee, a, b)),
             noi: round0(sum(model.noi, a, b)),
             belowTheLine: round0(-sum(model.belowLine, a, b)),
+            ...(includeCapitalItems ? { capitalItems: round0(-sum(model.capitalItems, a, b)) } : {}),
             tiCosts: round0(-sum(model.ti, a, b)),
             lcCosts: round0(-sum(model.lc, a, b)),
             cashFlow: round0(sum(model.cashFlow, a, b)),
@@ -1088,7 +1128,7 @@ export function withYieldOnCost(deal, model, rows, warnings) {
         if (!v?.purchasePrice)
             return { ...row, yieldOnCostPercent: null, marketYieldOnCostPercent: null };
         const a = (row.year - 1) * 12, b = a + row.months;
-        const cost = v.purchasePrice * (1 + (v.acquisitionCostsPercent ?? 0) / 100) + sum(model.ti, 0, b) + sum(model.lc, 0, b);
+        const cost = v.purchasePrice * (1 + (v.acquisitionCostsPercent ?? 0) / 100) + sum(model.ti, 0, b) + sum(model.lc, 0, b) + sum(model.capitalItems, 0, b);
         const market = stabilizedAnnualNOI(deal, a, warnings);
         const pct = (noi) => (cost > 0 ? round2((noi / cost) * 100) : null);
         return {
@@ -1172,8 +1212,9 @@ export function computeAll(deal) {
             concludedSource = `computed (${pick === dcf ? "dcf" : "direct_cap"}, engine)`;
         }
     }
+    const hasCapitalItems = (deal.expenses?.capitalItems?.length ?? 0) > 0;
     const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
-    const annual = withYieldOnCost(deal, model, annualTable(model, H), warnings);
+    const annual = withYieldOnCost(deal, model, annualTable(model, H, hasCapitalItems), warnings);
     return {
         engineVersion: ENGINE_VERSION,
         property: {
@@ -1200,12 +1241,13 @@ export function computeAll(deal) {
             aboveLineAnnualExclMgmt: round0(e0.aboveFixed * 12),
             belowTheLineAnnual: round0(e0.belowLine * 12),
             managementFeePercentOfEGR: e0.mgmtPct > 0 ? round2(e0.mgmtPct * 100) : null,
+            ...(hasCapitalItems ? { capitalItemsTotal: round0(sum(model.capitalItems, 0, H)) } : {}),
         },
         noi: {
             year1NOI: round0(sum(model.noi, 0, 12)),
             stabilizedAtMarketNOI: stabNOI != null ? round0(stabNOI) : null,
         },
-        noiBridgeYear1: annualTable(model, 12)[0],
+        noiBridgeYear1: annualTable(model, 12, hasCapitalItems)[0],
         cashFlows: { annual },
         directCap, dcf, debt: debt ? {
             loanAmount: debt.loanAmount, netProceeds: debt.netProceeds,
@@ -1284,7 +1326,7 @@ export function computePortfolio(entries) {
     const maxH = Math.max(...dealHs);
     const modelKeys = [
         "sched", "free", "pot", "occSF", "recoveries", "generalVacancyLoss", "creditLoss",
-        "egr", "opexFixed", "mgmtFee", "noi", "belowLine", "ti", "lc", "cashFlow", "contractVsMarket",
+        "egr", "opexFixed", "mgmtFee", "noi", "belowLine", "capitalItems", "ti", "lc", "cashFlow", "contractVsMarket",
     ];
     const combined = Object.fromEntries(modelKeys.map((k) => [k, new Array(maxH).fill(0)]));
     // ---- portfolio returns (deals with purchasePrice + computable DCF)
@@ -1419,7 +1461,7 @@ export function computePortfolio(entries) {
             concludedValuePerSF: concludedCount === per.length && buildingSF > 0 ? round2(concludedSum / buildingSF) : null,
         },
         leaseMetrics: portfolioLeaseMetrics,
-        cashFlows: { annual: annualTable(combined, maxH) },
+        cashFlows: { annual: annualTable(combined, maxH, per.some((p) => (p.deal.expenses?.capitalItems?.length ?? 0) > 0)) },
         returns,
         leaseExpirations,
         topTenants,
@@ -1583,6 +1625,47 @@ export function lint(deal) {
             }
         });
     }
+    const capitalItems = d.expenses?.capitalItems;
+    if (Array.isArray(capitalItems)) {
+        const seenCapexIds = new Map();
+        const startStr = d.valuation?.analysisStartDate ?? d.rentRoll?.asOfDate;
+        const dcfObj = d.valuation?.dcf;
+        const holdMonths = dcfObj
+            ? (dcfObj.holdPeriodMonths ?? (dcfObj.holdPeriodYears != null ? dcfObj.holdPeriodYears * 12 : null))
+            : null;
+        capitalItems.forEach((item, i) => {
+            if (item == null || typeof item !== "object")
+                return;
+            if (typeof item.itemId === "string") {
+                const path = jsonPointer(["expenses", "capitalItems", i, "itemId"]);
+                const first = seenCapexIds.get(item.itemId);
+                if (first !== undefined) {
+                    problems.push(lintIssue("error", "capital_item_id_duplicate", `itemId "${item.itemId}" is duplicated (also at ${first}).`, path));
+                }
+                else {
+                    seenCapexIds.set(item.itemId, path);
+                }
+            }
+            if (typeof item.startMonth === "number" && typeof item.endMonth === "number" && item.endMonth < item.startMonth) {
+                problems.push(lintIssue("error", "capital_item_month_range", `endMonth (${item.endMonth}) must be greater than or equal to startMonth (${item.startMonth}).`, jsonPointer(["expenses", "capitalItems", i, "endMonth"])));
+            }
+            if (item.amountUnit === "per_unit" && d.property?.physical?.unitCount == null) {
+                problems.push(lintIssue("warning", "capital_item_unit_count_missing", `Capital item "${item.itemId ?? i}" uses amountUnit "per_unit" but property.physical.unitCount is absent.`, jsonPointer(["expenses", "capitalItems", i, "amountUnit"])));
+            }
+            if (holdMonths != null) {
+                let endM = null;
+                if (typeof item.date === "string" && ISO_DATE.test(item.date) && typeof startStr === "string" && ISO_DATE.test(startStr)) {
+                    endM = monthIndex(item.date, startStr) + 1;
+                }
+                else if (typeof item.startMonth === "number") {
+                    endM = typeof item.endMonth === "number" ? Math.max(item.startMonth, item.endMonth) : item.startMonth;
+                }
+                if (endM != null && endM > holdMonths) {
+                    problems.push(lintIssue("warning", "capital_item_after_hold", `Capital item "${item.itemId ?? i}" extends past the ${holdMonths}-month hold period (month ${endM}); outlays after the hold are excluded from DCF cash flows.`, jsonPointer(["expenses", "capitalItems", i])));
+                }
+            }
+        });
+    }
     problems.push(...rolloverProfileIssues(profiles));
     const excludeExpenseIds = d.valuation?.directCap?.excludeExpenseIds;
     if (Array.isArray(excludeExpenseIds)) {
@@ -1620,6 +1703,8 @@ export const COMPUTED_ENUMS = [
     { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
     { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
     { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
+    { path: ["expenses", "capitalItems", "*", "category"], values: ["roof", "hvac", "exterior", "interior_renovation", "structural", "sitework", "seismic", "tenant_base_building", "other"], schema: "expenses.schema.json#/$defs/capitalItem/properties/category" },
+    { path: ["expenses", "capitalItems", "*", "amountUnit"], values: ["total", "per_sf", "per_unit"], schema: "expenses.schema.json#/$defs/capitalItem/properties/amountUnit" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },

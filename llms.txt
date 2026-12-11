@@ -253,6 +253,18 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
 | `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue. |
 | `expenses.items[].notes` | string |  |  |  |  |
+| `expenses.capitalItems` | array |  |  |  | One-time or dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF. |
+| `expenses.capitalItems[]` | object |  |  |  | Exactly one of `startMonth`, `date`. |
+| `expenses.capitalItems[].itemId` | string | yes |  |  | Stable identifier, unique within expenses.capitalItems. |
+| `expenses.capitalItems[].name` | string | yes |  |  | Display name, e.g. "Roof replacement" or "Parking lot repave". |
+| `expenses.capitalItems[].category` | string |  | `roof`, `hvac`, `exterior`, `interior_renovation`, `structural`, `sitework`, `seismic`, `tenant_base_building`, `other` |  | Standard capital expenditure category for cross-file comparability. |
+| `expenses.capitalItems[].startMonth` | integer |  |  |  | 1-indexed analysis month when expenditure starts (month 1 is valuation.analysisStartDate). Provide startMonth (with optional endMonth) OR date, not both. |
+| `expenses.capitalItems[].endMonth` | integer |  |  |  | 1-indexed inclusive final analysis month. Defaults to startMonth (single-month outlay). When greater than startMonth, the amount is spread evenly across months [startMonth..endMonth]. |
+| `expenses.capitalItems[].date` | date |  |  |  | ISO date (YYYY-MM-DD) for a single-month capital outlay, mapped to its analysis month relative to valuation.analysisStartDate. Provide date OR startMonth, not both. |
+| `expenses.capitalItems[].amount` | number | yes |  |  | Capital expenditure amount in the unit declared by amountUnit, in today's dollars as of analysisStartDate (grown by expense growth when escalate is true). |
+| `expenses.capitalItems[].amountUnit` | string |  | `total`, `per_sf`, `per_unit` | `total` | total: USD lump sum. per_sf: USD per SF of property.physical.buildingSF. per_unit: USD per unit of property.physical.unitCount. |
+| `expenses.capitalItems[].escalate` | boolean |  |  | `false` | When true, each monthly outlay grows with marketAssumptions.growth.expenses (annual compounding on anniversaries) to the month incurred. |
+| `expenses.capitalItems[].notes` | string |  |  |  |  |
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
 | `marketAssumptions.asOfDate` | date |  |  |  | Date the market assumptions were struck. Defaults to rentRoll.asOfDate. |
@@ -792,6 +804,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | Field | Type | Definition |
 |---|---|---|
 | `items[]` **(R)** | array | Expense items — see below. Min 1. |
+| `capitalItems[]` | array | One-time or dated capital expenditures — see below. Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF. |
 | `notes` | string | Schedule-level notes (source statements, normalization adjustments). |
 
 ### `expenses.items[]`
@@ -807,6 +820,23 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+
+### `expenses.capitalItems[]`
+
+One-time or multi-month dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI, recoveries, direct-cap basis NOI, and terminal NOI; deducted below NOI in cash flows, DCF, returns, and cumulative yield on cost.
+
+| Field | Type | Definition |
+|---|---|---|
+| `itemId` **(R)** | string | Stable identifier, unique within `expenses.capitalItems`. |
+| `name` **(R)** | string | Display name, e.g. "Full Roof Replacement" or "Parking Lot Repave". |
+| `category` | enum | `roof`, `hvac`, `exterior`, `interior_renovation`, `structural`, `sitework`, `seismic`, `tenant_base_building`, `other`. |
+| `startMonth` | integer | 1-indexed analysis month when expenditure starts (month 1 = `valuation.analysisStartDate`). Provide `startMonth` (with optional `endMonth`) OR `date`, not both. |
+| `endMonth` | integer | 1-indexed inclusive final analysis month (`>= startMonth`). Defaults to `startMonth`. When `> startMonth`, the base amount is spread evenly across months `[startMonth..endMonth]`. |
+| `date` | date | ISO date (`YYYY-MM-DD`) for a single-month capital outlay, mapped to its analysis month relative to `valuation.analysisStartDate`. Provide `date` OR `startMonth`, not both. |
+| `amount` **(R)** | number | Capital expenditure amount (`>= 0`) in `amountUnit`, in today's dollars as of `analysisStartDate`. |
+| `amountUnit` | enum | `total` (USD lump sum, default), `per_sf` (USD per `property.physical.buildingSF`), `per_unit` (USD per `property.physical.unitCount`). |
+| `escalate` | boolean | When `true`, each monthly outlay grows with `marketAssumptions.growth.expenses` (annual compounding on anniversaries) to the month incurred. Default `false`. |
+| `notes` | string | Free-text notes on scope, bid source, or timing. |
 
 ## `marketAssumptions`
 
@@ -1045,6 +1075,10 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
+| `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
+| `capital_item_month_range` | error | A capital item's `endMonth` is less than its `startMonth`. The pointer is `endMonth`. |
+| `capital_item_unit_count_missing` | warning | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent ($0 modeled). The pointer is `amountUnit`. |
+| `capital_item_after_hold` | warning | A capital item's timing extends past the DCF hold period (`> holdPeriodMonths` / `holdPeriodYears * 12`), so outlays after the hold are excluded from DCF cash flows. The pointer is the capital item. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
@@ -1077,15 +1111,17 @@ Fields checked, in result order:
 7. `rentRoll.leases[].options[].rentBasis`
 8. `expenses.items[].category`
 9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+10. `expenses.capitalItems[].category`
+11. `expenses.capitalItems[].amountUnit`
+12. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+13. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+14. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+15. `valuation.dcf.discountTiming`
+16. `valuation.dcf.periodConvention`
+17. `valuation.dcf.terminalValue.method`
+18. `valuation.dcf.terminalValue.noiBasis`
+19. `valuation.directCap.noiBasis`
+20. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -1231,6 +1267,11 @@ These are authoritative; prose above is explanatory.
       "minItems": 1,
       "items": { "$ref": "#/$defs/expenseItem" }
     },
+    "capitalItems": {
+      "type": "array",
+      "description": "One-time or dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF.",
+      "items": { "$ref": "#/$defs/capitalItem" }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on the expense schedule as a whole (source statements, normalization adjustments)."
@@ -1294,6 +1335,81 @@ These are authoritative; prose above is explanatory.
         "growthOverridePercent": {
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "capitalItem": {
+      "type": "object",
+      "required": ["itemId", "name", "amount"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "oneOf": [
+        {
+          "required": ["startMonth"],
+          "not": { "required": ["date"] }
+        },
+        {
+          "required": ["date"],
+          "not": { "anyOf": [{ "required": ["startMonth"] }, { "required": ["endMonth"] }] }
+        }
+      ],
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable identifier, unique within expenses.capitalItems."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display name, e.g. \"Roof replacement\" or \"Parking lot repave\"."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "roof",
+            "hvac",
+            "exterior",
+            "interior_renovation",
+            "structural",
+            "sitework",
+            "seismic",
+            "tenant_base_building",
+            "other"
+          ],
+          "description": "Standard capital expenditure category for cross-file comparability."
+        },
+        "startMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-indexed analysis month when expenditure starts (month 1 is valuation.analysisStartDate). Provide startMonth (with optional endMonth) OR date, not both."
+        },
+        "endMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-indexed inclusive final analysis month. Defaults to startMonth (single-month outlay). When greater than startMonth, the amount is spread evenly across months [startMonth..endMonth]."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "ISO date (YYYY-MM-DD) for a single-month capital outlay, mapped to its analysis month relative to valuation.analysisStartDate. Provide date OR startMonth, not both."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Capital expenditure amount in the unit declared by amountUnit, in today's dollars as of analysisStartDate (grown by expense growth when escalate is true)."
+        },
+        "amountUnit": {
+          "type": "string",
+          "enum": ["total", "per_sf", "per_unit"],
+          "default": "total",
+          "description": "total: USD lump sum. per_sf: USD per SF of property.physical.buildingSF. per_unit: USD per unit of property.physical.unitCount."
+        },
+        "escalate": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, each monthly outlay grows with marketAssumptions.growth.expenses (annual compounding on anniversaries) to the month incurred."
         },
         "notes": { "type": "string" }
       }

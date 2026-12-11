@@ -29,6 +29,7 @@ export interface Property {
   siteAreaAcres?: number;
   physical: {
     buildingSF: number;
+    unitCount?: number;
     officeSF?: number;
     clearHeightFt?: number;
     dockHighDoors?: number;
@@ -104,6 +105,33 @@ export interface VacantSuite {
 
 export interface Expenses {
   items: ExpenseItem[];
+  capitalItems?: CapitalItem[];
+  notes?: string;
+}
+
+export type CapitalItemCategory =
+  | "roof"
+  | "hvac"
+  | "exterior"
+  | "interior_renovation"
+  | "structural"
+  | "sitework"
+  | "seismic"
+  | "tenant_base_building"
+  | "other";
+
+export type CapitalItemAmountUnit = "total" | "per_sf" | "per_unit";
+
+export interface CapitalItem {
+  itemId: string;
+  name: string;
+  category?: CapitalItemCategory;
+  startMonth?: number;
+  endMonth?: number;
+  date?: string;
+  amount: number;
+  amountUnit?: CapitalItemAmountUnit;
+  escalate?: boolean;
   notes?: string;
 }
 
