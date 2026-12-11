@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "14250 Marigold Avenue (Dated CapEx)",
+    "name": "100 Example Street (Dated CapEx)",
     "propertyType": "industrial",
     "propertySubtype": "warehouse_distribution",
     "tenancy": "single",
     "description": "Synthetic stress fixture for one-time and multi-month dated capital expenditures (Issue #21 / G6). All data is fictional.",
     "address": {
-      "street1": "14250 Marigold Ave",
+      "street1": "100 Example Street",
       "city": "Santa Fe Springs",
       "state": "CA",
       "postalCode": "90670",
@@ -56,7 +56,7 @@
       {
         "leaseId": "L-001",
         "tenant": {
-          "name": "Pacific Coast Fulfillment LLC",
+          "name": "Example Tenant 10",
           "industry": "third-party logistics",
           "creditNotes": "Private regional 3PL, in occupancy since 2021, no late payments per synthetic ledger."
         },
