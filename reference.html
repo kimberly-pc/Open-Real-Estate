@@ -4703,6 +4703,48 @@ here; its default applies.</p>
 <td>An empty rent roll (<code>leases: []</code>) with the whole building as a vacant suite; a <code>lease_up</code> profile (12 months to lease, first-generation TI and commissions, six months free) whose <code>rolloverProfile</code> hands every later expiry to a <code>bulk</code> profile (9 months downtime, 70% renewal); stabilized direct cap walked back through the lease-up costs; property-tax reassessment to the purchase price</td>
 </tr>
 </tbody></table>
+<h2>Property-type examples (<code>examples/property-types/</code>)</h2>
+<p>Synthetic non-industrial examples exercising Step 2 of <code>docs/design/property-types.md</code>, with locked goldens under <code>engine/golden/property-types/</code> (kept separate from the top-level portfolio golden):</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Profile</th>
+<th>What it exercises</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>property-types/suburban-office.ore</code></td>
+<td>92,000 RSF Class B suburban office, four tenants + one vacant suite</td>
+<td><code>propertyType: &quot;office&quot;</code>, <code>per_sf_per_year</code> office rents, MG base-year leases with explicit <code>baseYearExpenseAmount</code>, NNN lease with <code>adminFeePercent</code> and 4% <code>cumulative_compounded</code> controllable <code>expenseCap</code>, a free-rent month still ahead of the as-of date, renewal options (<code>market</code> and <code>percent_of_market</code>), 24-month IO debt (<code>termMonths</code> &lt; hold), parking/load-factor disclosure in notes</td>
+</tr>
+<tr>
+<td><code>property-types/neighborhood-retail.ore</code></td>
+<td>68,500 GLA grocery-anchored neighborhood retail strip, anchor + four inline shops + one vacant suite</td>
+<td><code>propertyType: &quot;retail&quot;</code>, anchor grocer with enumerated 5-year rent steps, <code>excludedExpenses</code> (<code>E-MGMT</code>, <code>E-ADM</code>), 3% <code>non_cumulative</code> controllable CAM cap, and a fixed-rent renewal option with <code>renewalCount: 2</code>; inline shops with 15% <code>adminFeePercent</code>, CPI escalation with floor/cap, free rent, and separate <code>anchor_grocer</code> / <code>inline_retail</code> leasing profiles</td>
+</tr>
+</tbody></table>
+<h3>Engine warnings &amp; edge cases surfaced by office and retail</h3>
+<p>Running both examples through the reference engine surfaces the expected <code>property_type_coverage</code> disclosures and a few practical modeling boundaries to keep in mind:</p>
+<ul>
+<li><strong>Office (<code>suburban-office.ore</code>):</strong><ul>
+<li><code>property_type_coverage</code>: load factors (rentable vs usable area), dynamic expense gross-up to occupancy, and parking income are not modeled yet (disclosed in <code>property.notes</code>).</li>
+<li><code>market_mg_simplified</code>: market rollover leases using <code>reimbursementStructure: &quot;mg&quot;</code> are modeled with zero recoveries because a first-year base year produces near-zero early recoveries.</li>
+<li>Controllable <code>expenseCap</code> is only applied to <code>nnn</code>/<code>nn</code> leases in v0.1, not to <code>mg</code> base-year leases (so MG caps are disclosed in lease notes).</li>
+<li><code>loan_term_lt_hold</code>: a 5-year loan on a 7-year hold assumes refinance on identical terms at month 60.</li>
+<li><code>renewal_option_below_market</code>: the <code>percent_of_market</code> renewal option on <code>L-200</code> prices below projected market at expiry, so the engine flags that renewal probability should be raised.</li>
+<li><code>expense_cap_applied</code>: informational note that the 4% cap on <code>L-300</code> is active.</li>
+</ul>
+</li>
+<li><strong>Retail (<code>neighborhood-retail.ore</code>):</strong><ul>
+<li><code>property_type_coverage</code>: percentage/overage rent and pool-level anchor recovery exclusions are not modeled yet. Per-lease <code>excludedExpenses</code> handles the anchor&#39;s own billings cleanly, while percentage-rent breakpoints and co-tenancy/exclusive-use covenants live in lease <code>notes</code>.</li>
+<li><code>renewal_option_multiple</code>: the anchor&#39;s two 5-year fixed renewal options (<code>renewalCount: 2</code>) are modeled for the first renewal only before reverting to market.</li>
+<li><code>renewal_option_below_market</code>: raised for the anchor (<code>L-ANCHOR</code>) and for <code>L-104</code>, because their renewal options price below projected market at expiry; the engine asks for a higher renewal probability.</li>
+<li><code>expense_cap_applied</code>: informational note that the anchor&#39;s 3% non-cumulative cap is active.</li>
+<li>Both files author rents in <code>per_sf_per_year</code> (office/retail convention), while <code>ore summarize</code> currently normalizes summary rent display to <code>$/SF/mo</code>.</li>
+</ul>
+</li>
+</ul>
 <p>These files double as the engine&#39;s golden-file inputs. All data is synthetic; no
 file describes a real property, tenant, or transaction. <code>corporate-net-lease.ore</code>,
 <code>covered-land-play.ore</code>, and <code>estate-mark-to-market.ore</code> follow the assumption
