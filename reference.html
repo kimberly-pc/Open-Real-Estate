@@ -4543,6 +4543,13 @@ Size by <code>loanAmount</code>, <code>ltvPercent</code>, or <code>sizing</code>
 </tr>
 </tbody></table>
 <p>At least one of <code>maxLTVPercent</code>, <code>minDSCR</code>, <code>minDebtYieldPercent</code> is required. Engine output also reports <code>actual</code>: LTV, DSCR (on the test&#39;s debt service) and debt yield at the loan used.</p>
+<p>What the limits do not do:</p>
+<ul>
+<li>A DSCR or debt-yield limit carries no price cap. When the engine sizes a loan above <code>valuation.purchasePrice</code>, it keeps the sized loan and reports the warning <code>sized_loan_above_price</code>.</li>
+<li><code>concluded_value</code> may be the producer&#39;s own stated figure (<code>valuation.reconciliation.concludedValue</code>); <code>concluded.source</code> in the output says which.</li>
+<li><code>year1</code> NOI excludes expense items marked <code>belowTheLine</code> (conventionally capital reserves).</li>
+<li>There is no loan-to-cost limit and no lesser-of-price-or-value test.</li>
+</ul>
 <h2><code>provenance</code></h2>
 <table>
 <thead>
@@ -4712,6 +4719,7 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
 </tr>
 </tbody></table>
+<p>A sized loan above the purchase price is not a lint rule, because finding it needs the computed loan. The engine reports it as the warning <code>sized_loan_above_price</code> (see <code>debt.sizing</code> in the data dictionary).</p>
 <h2>Enum values</h2>
 <table>
 <thead>
@@ -4798,7 +4806,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
