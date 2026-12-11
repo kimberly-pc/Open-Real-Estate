@@ -825,6 +825,8 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 
 One-time or multi-month dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI, recoveries, direct-cap basis NOI, and terminal NOI; deducted below NOI in cash flows, DCF, returns, and cumulative yield on cost.
 
+**Direct capitalization does not deduct them.** If a direct cap value should reflect a capital project, add a `valuation.directCap.adjustments[]` entry (category `capital_costs`). Timing is by calendar month: an item dated before the analysis start month is in no cash flow, and without a DCF only the first 12 months are reported. Both cases produce a warning.
+
 | Field | Type | Definition |
 |---|---|---|
 | `itemId` **(R)** | string | Stable identifier, unique within `expenses.capitalItems`. |
@@ -834,7 +836,7 @@ One-time or multi-month dated capital expenditures (roof replacement, HVAC, exte
 | `endMonth` | integer | 1-indexed inclusive final analysis month (`>= startMonth`). Defaults to `startMonth`. When `> startMonth`, the base amount is spread evenly across months `[startMonth..endMonth]`. |
 | `date` | date | ISO date (`YYYY-MM-DD`) for a single-month capital outlay, mapped to its analysis month relative to `valuation.analysisStartDate`. Provide `date` OR `startMonth`, not both. |
 | `amount` **(R)** | number | Capital expenditure amount (`>= 0`) in `amountUnit`, in today's dollars as of `analysisStartDate`. |
-| `amountUnit` | enum | `total` (USD lump sum, default), `per_sf` (USD per `property.physical.buildingSF`), `per_unit` (USD per `property.physical.unitCount`). |
+| `amountUnit` | enum | `total` (USD lump sum, default), `per_sf` (USD per `property.physical.buildingSF`), `per_unit` (USD per `property.physical.unitCount`; a file that uses it without `unitCount` is invalid). |
 | `escalate` | boolean | When `true`, each monthly outlay grows with `marketAssumptions.growth.expenses` (annual compounding on anniversaries) to the month incurred. Default `false`. |
 | `notes` | string | Free-text notes on scope, bid source, or timing. |
 
@@ -1077,7 +1079,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
 | `capital_item_month_range` | error | A capital item's `endMonth` is less than its `startMonth`. The pointer is `endMonth`. |
-| `capital_item_unit_count_missing` | warning | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent ($0 modeled). The pointer is `amountUnit`. |
+| `capital_item_unit_count_missing` | error | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is `amountUnit`. |
+| `capital_item_before_start` | warning | A capital item is dated in a month before `valuation.analysisStartDate` (`rentRoll.asOfDate` when absent), so it is in no cash flow. The pointer is the capital item. |
+| `capital_item_after_horizon` | warning | The file has no `valuation.dcf` and a capital item runs past month 12, the last month reported, so later outlays are in no output. The pointer is the capital item. |
 | `capital_item_after_hold` | warning | A capital item's timing extends past the DCF hold period (`> holdPeriodMonths` / `holdPeriodYears * 12`), so outlays after the hold are excluded from DCF cash flows. The pointer is the capital item. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |

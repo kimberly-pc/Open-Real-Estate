@@ -3986,6 +3986,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 </tbody></table>
 <h3><code>expenses.capitalItems[]</code></h3>
 <p>One-time or multi-month dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI, recoveries, direct-cap basis NOI, and terminal NOI; deducted below NOI in cash flows, DCF, returns, and cumulative yield on cost.</p>
+<p><strong>Direct capitalization does not deduct them.</strong> If a direct cap value should reflect a capital project, add a <code>valuation.directCap.adjustments[]</code> entry (category <code>capital_costs</code>). Timing is by calendar month: an item dated before the analysis start month is in no cash flow, and without a DCF only the first 12 months are reported. Both cases produce a warning.</p>
 <table>
 <thead>
 <tr>
@@ -4032,7 +4033,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>amountUnit</code></td>
 <td>enum</td>
-<td><code>total</code> (USD lump sum, default), <code>per_sf</code> (USD per <code>property.physical.buildingSF</code>), <code>per_unit</code> (USD per <code>property.physical.unitCount</code>).</td>
+<td><code>total</code> (USD lump sum, default), <code>per_sf</code> (USD per <code>property.physical.buildingSF</code>), <code>per_unit</code> (USD per <code>property.physical.unitCount</code>; a file that uses it without <code>unitCount</code> is invalid).</td>
 </tr>
 <tr>
 <td><code>escalate</code></td>
@@ -4712,8 +4713,18 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 </tr>
 <tr>
 <td><code>capital_item_unit_count_missing</code></td>
+<td>error</td>
+<td>A capital item uses <code>amountUnit: &quot;per_unit&quot;</code> when <code>property.physical.unitCount</code> is absent, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is <code>amountUnit</code>.</td>
+</tr>
+<tr>
+<td><code>capital_item_before_start</code></td>
 <td>warning</td>
-<td>A capital item uses <code>amountUnit: &quot;per_unit&quot;</code> when <code>property.physical.unitCount</code> is absent ($0 modeled). The pointer is <code>amountUnit</code>.</td>
+<td>A capital item is dated in a month before <code>valuation.analysisStartDate</code> (<code>rentRoll.asOfDate</code> when absent), so it is in no cash flow. The pointer is the capital item.</td>
+</tr>
+<tr>
+<td><code>capital_item_after_horizon</code></td>
+<td>warning</td>
+<td>The file has no <code>valuation.dcf</code> and a capital item runs past month 12, the last month reported, so later outlays are in no output. The pointer is the capital item.</td>
 </tr>
 <tr>
 <td><code>capital_item_after_hold</code></td>
@@ -4836,7 +4847,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
