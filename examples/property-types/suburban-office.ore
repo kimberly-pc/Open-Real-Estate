@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Crestview Office Center",
+    "name": "Example Office Center",
     "propertyType": "office",
     "propertySubtype": "suburban_office",
     "tenancy": "multi",
     "description": "Synthetic example: three-story Class B suburban multi-tenant office building with four tenants and one vacant suite. Exercises MG base-year leases with actual base-year expenses, NNN controllable expense cap, admin fee markup, free rent, and renewal options. All data in this file is fictional.",
     "address": {
-      "street1": "4100 Crestview Pkwy",
+      "street1": "600 Example Street",
       "city": "Plano",
       "state": "TX",
       "postalCode": "75024",
@@ -45,7 +45,7 @@
       {
         "leaseId": "L-100",
         "tenant": {
-          "name": "Redwood Actuarial Group LLP",
+          "name": "Example Tenant 01",
           "industry": "actuarial and benefits consulting",
           "creditNotes": "Regional partnership, 9 years in occupancy across prior and current leases."
         },
@@ -91,7 +91,7 @@
       {
         "leaseId": "L-200",
         "tenant": {
-          "name": "Northstar Engineering Partners PC",
+          "name": "Example Tenant 02",
           "industry": "civil and structural engineering",
           "creditNotes": "Employee-owned engineering firm headquartered on-site."
         },
@@ -136,7 +136,7 @@
       {
         "leaseId": "L-250",
         "tenant": {
-          "name": "Clearwater Wealth Advisors LLC",
+          "name": "Example Tenant 03",
           "industry": "wealth management"
         },
         "suite": "250",
@@ -180,7 +180,7 @@
       {
         "leaseId": "L-300",
         "tenant": {
-          "name": "Meridian Clinical Diagnostics Inc.",
+          "name": "Example Tenant 04",
           "industry": "healthcare administration",
           "creditNotes": "Regional diagnostic lab corporate office."
         },
