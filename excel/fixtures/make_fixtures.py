@@ -206,4 +206,23 @@ d["rentRoll"]["otherIncome"] = [
 ]
 save("stress-other-income", d)
 
+# 9. Fee bases with other income (issues 71 and 23): the stress-fee-basis deal with a subject line
+# (laundry, grown) and an exempt line (pass-through that ends inside the hold). Fees are charged on
+# other income on the base they name; the recoverable fees are recovered on lease revenue only.
+d = load("multi-tenant-infill")
+d["marketAssumptions"]["generalVacancyPercent"] = 6
+d["marketAssumptions"]["creditLossPercent"] = 1.5
+for i in [i for i in d["expenses"]["items"] if i["amountUnit"] == "percent_of_egr"]:
+    d["expenses"]["items"].remove(i)
+d["expenses"]["items"] += [
+    {"expenseId": "E-F1", "name": "Fee on EGR", "category": "management_fee", "amount": 3, "amountUnit": "percent_of_egr", "recoverable": True},
+    {"expenseId": "E-F2", "name": "Fee on scheduled rent", "category": "management_fee", "amount": 1.5, "amountUnit": "percent_of_egr", "percentOf": "scheduled_rent", "recoverable": True},
+    {"expenseId": "E-F3", "name": "Fee on scheduled total", "category": "administrative", "amount": 1, "amountUnit": "percent_of_egr", "percentOf": "scheduled_total", "recoverable": True},
+]
+d["rentRoll"]["otherIncome"] = [
+    {"category": "laundry", "amount": 2400, "amountUnit": "total_per_month", "growth": 3.0},
+    {"category": "pass_through", "amount": 36000, "amountUnit": "total_per_year", "growth": 2.0, "subjectToGeneralVacancy": False, "endsOn": "2029-06-30"},
+]
+save("stress-fee-other-income", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

@@ -1,6 +1,6 @@
 {
   "engineVersion": "0.1.0",
-  "dealCount": 8,
+  "dealCount": 9,
   "deals": [
     {
       "label": "corporate-net-lease",
@@ -40,6 +40,19 @@
       "concludedValue": 276013776,
       "valuePerSF": 294.55,
       "unleveredIRRPercent": 8.15
+    },
+    {
+      "label": "garden-multifamily",
+      "name": "Linden Court Apartments",
+      "cityState": "Exampleville, OH",
+      "buildingSF": 36500,
+      "occupancyPercent": 90.96,
+      "inPlaceWARentPerSFPerMonth": 1.46,
+      "inPlaceVsMarketPercent": -3.64,
+      "year1NOI": 423088,
+      "concludedValue": 6060391,
+      "valuePerSF": 166.04,
+      "unleveredIRRPercent": 9.43
     },
     {
       "label": "multi-tenant-infill",
@@ -108,135 +121,141 @@
     }
   ],
   "totals": {
-    "buildingSF": 2329780,
-    "occupiedSF": 1812680,
-    "vacantSF": 517100,
-    "occupancyPercent": 77.8,
-    "inPlaceAnnualBaseRent": 26162839,
-    "inPlaceWARentPerSFPerMonth": 1.2,
+    "buildingSF": 2366280,
+    "occupiedSF": 1845880,
+    "vacantSF": 520400,
+    "occupancyPercent": 78.01,
+    "inPlaceAnnualBaseRent": 26745019,
+    "inPlaceWARentPerSFPerMonth": 1.21,
     "marketWARentPerSFPerMonth": 1.3,
-    "inPlaceVsMarketPercent": -7.41,
-    "year1NOI": 24429749,
-    "stabilizedAtMarketNOI": 35479869,
-    "purchasePrice": 650250000,
-    "concludedValue": 664066561,
-    "concludedValuePerSF": 285.03
+    "inPlaceVsMarketPercent": -7.3,
+    "year1NOI": 24852837,
+    "stabilizedAtMarketNOI": 35916343,
+    "purchasePrice": 656000000,
+    "concludedValue": 670126952,
+    "concludedValuePerSF": 283.2
   },
   "leaseMetrics": {
-    "waltYearsByRent": 5.8,
-    "waltYearsBySF": 5.33,
-    "rollNext12ByRentPercent": 4.85,
-    "rollNext12BySFPercent": 5.6
+    "waltYearsByRent": 5.69,
+    "waltYearsBySF": 5.24,
+    "rollNext12ByRentPercent": 6.92,
+    "rollNext12BySFPercent": 7.3
   },
   "cashFlows": {
     "annual": [
       {
         "year": 1,
         "months": 12,
-        "scheduledBaseRent": 26485477,
+        "scheduledBaseRent": 27112595,
         "freeRent": -284193,
-        "absorptionVacancy": -6884111,
+        "absorptionVacancy": -6908550,
         "expenseRecoveries": 5327230,
-        "generalVacancy": -224114,
-        "creditLoss": -23316,
-        "effectiveGrossRevenue": 31565278,
-        "operatingExpenses": -6510556,
-        "managementFee": -624974,
-        "noi": 24429748,
-        "belowTheLine": -102272,
-        "tiCosts": -376412,
+        "otherIncome": 90780,
+        "generalVacancy": -237505,
+        "creditLoss": -30361,
+        "effectiveGrossRevenue": 32262739,
+        "operatingExpenses": -6750056,
+        "managementFee": -659847,
+        "noi": 24852836,
+        "belowTheLine": -114272,
+        "tiCosts": -396471,
         "lcCosts": -461470,
-        "cashFlow": 23489593
+        "cashFlow": 23880622
       },
       {
         "year": 2,
         "months": 12,
-        "scheduledBaseRent": 31414844,
+        "scheduledBaseRent": 32059651,
         "freeRent": -3721164,
-        "absorptionVacancy": -515782,
+        "absorptionVacancy": -539727,
         "expenseRecoveries": 7227701,
-        "generalVacancy": -436279,
-        "creditLoss": -48543,
-        "effectiveGrossRevenue": 38157724,
-        "operatingExpenses": -6687461,
-        "managementFee": -740307,
-        "noi": 30729956,
-        "belowTheLine": -105340,
-        "tiCosts": -2432853,
+        "otherIncome": 93202,
+        "generalVacancy": -449461,
+        "creditLoss": -55791,
+        "effectiveGrossRevenue": 38875302,
+        "operatingExpenses": -6934146,
+        "managementFee": -776186,
+        "noi": 31164970,
+        "belowTheLine": -117700,
+        "tiCosts": -2451596,
         "lcCosts": -3122175,
-        "cashFlow": 25069588
+        "cashFlow": 25473499
       },
       {
         "year": 3,
         "months": 12,
-        "scheduledBaseRent": 37118384,
+        "scheduledBaseRent": 37782221,
         "freeRent": -553972,
-        "absorptionVacancy": -508459,
+        "absorptionVacancy": -532898,
         "expenseRecoveries": 7494490,
-        "generalVacancy": -327563,
-        "creditLoss": -74688,
-        "effectiveGrossRevenue": 44210622,
-        "operatingExpenses": -6869305,
-        "managementFee": -853265,
-        "noi": 36488052,
-        "belowTheLine": -108500,
-        "tiCosts": -442208,
+        "otherIncome": 63863,
+        "generalVacancy": -340731,
+        "creditLoss": -81834,
+        "effectiveGrossRevenue": 44918009,
+        "operatingExpenses": -7123390,
+        "managementFee": -888635,
+        "noi": 36905984,
+        "belowTheLine": -121231,
+        "tiCosts": -460910,
         "lcCosts": -1067944,
-        "cashFlow": 34869399
+        "cashFlow": 35255899
       },
       {
         "year": 4,
         "months": 12,
-        "scheduledBaseRent": 39360885,
+        "scheduledBaseRent": 40044400,
         "freeRent": -156920,
-        "absorptionVacancy": -115505,
+        "absorptionVacancy": -140514,
         "expenseRecoveries": 7831186,
-        "generalVacancy": -517271,
-        "creditLoss": -78183,
-        "effectiveGrossRevenue": 46596617,
-        "operatingExpenses": -7056228,
-        "managementFee": -911826,
-        "noi": 38628563,
-        "belowTheLine": -111755,
-        "tiCosts": -109032,
+        "otherIncome": 65464,
+        "generalVacancy": -530962,
+        "creditLoss": -85536,
+        "effectiveGrossRevenue": 47324552,
+        "operatingExpenses": -7317936,
+        "managementFee": -948223,
+        "noi": 39058394,
+        "belowTheLine": -124868,
+        "tiCosts": -127690,
         "lcCosts": -326949,
-        "cashFlow": 38080827
+        "cashFlow": 38478886
       },
       {
         "year": 5,
         "months": 12,
-        "scheduledBaseRent": 40563038,
+        "scheduledBaseRent": 41266875,
         "freeRent": -480678,
-        "absorptionVacancy": -459779,
+        "absorptionVacancy": -485414,
         "expenseRecoveries": 7975432,
-        "generalVacancy": -345923,
-        "creditLoss": -79960,
-        "effectiveGrossRevenue": 48112588,
-        "operatingExpenses": -7248376,
-        "managementFee": -947228,
-        "noi": 39916984,
-        "belowTheLine": -115108,
-        "tiCosts": -372940,
+        "otherIncome": 67106,
+        "generalVacancy": -360116,
+        "creditLoss": -87527,
+        "effectiveGrossRevenue": 48861770,
+        "operatingExpenses": -7517935,
+        "managementFee": -984687,
+        "noi": 40359147,
+        "belowTheLine": -128614,
+        "tiCosts": -391550,
         "lcCosts": -934027,
-        "cashFlow": 38494909
+        "cashFlow": 38904956
       },
       {
         "year": 6,
         "months": 12,
-        "scheduledBaseRent": 40624074,
+        "scheduledBaseRent": 41348899,
         "freeRent": -241118,
-        "absorptionVacancy": -909808,
+        "absorptionVacancy": -936111,
         "expenseRecoveries": 7909890,
-        "generalVacancy": -485778,
-        "creditLoss": -67503,
-        "effectiveGrossRevenue": 47980683,
-        "operatingExpenses": -7150905,
-        "managementFee": -938785,
-        "noi": 39890993,
-        "belowTheLine": -103607,
-        "tiCosts": -452896,
+        "otherIncome": 68790,
+        "generalVacancy": -500471,
+        "creditLoss": -75292,
+        "effectiveGrossRevenue": 48751817,
+        "operatingExpenses": -7428551,
+        "managementFee": -977342,
+        "noi": 40345924,
+        "belowTheLine": -117518,
+        "tiCosts": -471458,
         "lcCosts": -995617,
-        "cashFlow": 38338874
+        "cashFlow": 38761331
       },
       {
         "year": 7,
@@ -245,6 +264,7 @@
         "freeRent": -2264667,
         "absorptionVacancy": -3578375,
         "expenseRecoveries": 7392741,
+        "otherIncome": 0,
         "generalVacancy": -242198,
         "creditLoss": -48013,
         "effectiveGrossRevenue": 44473912,
@@ -263,6 +283,7 @@
         "freeRent": -896418,
         "absorptionVacancy": -821843,
         "expenseRecoveries": 7876301,
+        "otherIncome": 0,
         "generalVacancy": -204730,
         "creditLoss": -55313,
         "effectiveGrossRevenue": 49375723,
@@ -281,6 +302,7 @@
         "freeRent": -360308,
         "absorptionVacancy": -109825,
         "expenseRecoveries": 8329325,
+        "otherIncome": 0,
         "generalVacancy": -609962,
         "creditLoss": -58236,
         "effectiveGrossRevenue": 52819755,
@@ -299,6 +321,7 @@
         "freeRent": -544052,
         "absorptionVacancy": -368024,
         "expenseRecoveries": 8499269,
+        "otherIncome": 0,
         "generalVacancy": -385341,
         "creditLoss": -60346,
         "effectiveGrossRevenue": 52598868,
@@ -314,21 +337,22 @@
   },
   "returns": {
     "unlevered": {
-      "irrPercent": 8.04,
+      "irrPercent": 8.05,
       "equityMultiple": 1.89,
-      "totalProfit": 581927125,
-      "initialInvestment": 653578500
+      "totalProfit": 585328268,
+      "initialInvestment": 659386000
     },
     "levered": {
-      "irrPercent": 8.07,
+      "irrPercent": 8.09,
       "equityMultiple": 1.9,
-      "totalProfit": 574176249,
-      "initialEquity": 635788200
+      "totalProfit": 576248128,
+      "initialEquity": 637895575
     },
     "includedDeals": [
       "corporate-net-lease",
       "covered-land-play",
       "estate-mark-to-market",
+      "garden-multifamily",
       "multi-tenant-infill",
       "single-tenant-nnn",
       "small-multifamily",
@@ -340,62 +364,62 @@
   "leaseExpirations": [
     {
       "year": 2026,
-      "sf": 63730,
-      "percentOfPortfolioSF": 2.74,
-      "expiringAnnualRent": 799856
+      "sf": 83430,
+      "percentOfPortfolioSF": 3.53,
+      "expiringAnnualRent": 1143176
     },
     {
       "year": 2027,
-      "sf": 136840,
-      "percentOfPortfolioSF": 5.87,
-      "expiringAnnualRent": 1657592
+      "sf": 150340,
+      "percentOfPortfolioSF": 6.35,
+      "expiringAnnualRent": 1896452
     },
     {
       "year": 2028,
       "sf": 338580,
-      "percentOfPortfolioSF": 14.53,
+      "percentOfPortfolioSF": 14.31,
       "expiringAnnualRent": 4729296
     },
     {
       "year": 2029,
       "sf": 26530,
-      "percentOfPortfolioSF": 1.14,
+      "percentOfPortfolioSF": 1.12,
       "expiringAnnualRent": 549788
     },
     {
       "year": 2030,
       "sf": 236810,
-      "percentOfPortfolioSF": 10.16,
+      "percentOfPortfolioSF": 10.01,
       "expiringAnnualRent": 3384402
     },
     {
       "year": 2031,
       "sf": 60490,
-      "percentOfPortfolioSF": 2.6,
+      "percentOfPortfolioSF": 2.56,
       "expiringAnnualRent": 1210184
     },
     {
       "year": 2032,
       "sf": 368850,
-      "percentOfPortfolioSF": 15.83,
+      "percentOfPortfolioSF": 15.59,
       "expiringAnnualRent": 5708959
     },
     {
       "year": 2033,
       "sf": 58440,
-      "percentOfPortfolioSF": 2.51,
+      "percentOfPortfolioSF": 2.47,
       "expiringAnnualRent": 1079796
     },
     {
       "year": 2034,
       "sf": 125910,
-      "percentOfPortfolioSF": 5.4,
+      "percentOfPortfolioSF": 5.32,
       "expiringAnnualRent": 1702829
     },
     {
       "year": 2036,
       "sf": 396500,
-      "percentOfPortfolioSF": 17.02,
+      "percentOfPortfolioSF": 16.76,
       "expiringAnnualRent": 10195612
     }
   ],
@@ -404,7 +428,7 @@
       "name": "Harbor Parcel Express, Inc.",
       "sf": 396500,
       "annualRent": 7814087,
-      "percentOfPortfolioRent": 29.87,
+      "percentOfPortfolioRent": 29.22,
       "earliestExpiration": "2036-04-30",
       "deals": [
         "covered-land-play"
@@ -414,7 +438,7 @@
       "name": "Meridian Compute Systems, Inc.",
       "sf": 298400,
       "annualRent": 4567585,
-      "percentOfPortfolioRent": 17.46,
+      "percentOfPortfolioRent": 17.08,
       "earliestExpiration": "2032-02-29",
       "deals": [
         "corporate-net-lease"
@@ -424,7 +448,7 @@
       "name": "Kestrel Appliance Parts",
       "sf": 125910,
       "annualRent": 1197404,
-      "percentOfPortfolioRent": 4.58,
+      "percentOfPortfolioRent": 4.48,
       "earliestExpiration": "2034-01-31",
       "deals": [
         "estate-mark-to-market"
@@ -434,7 +458,7 @@
       "name": "Palo Verde Medical Supply",
       "sf": 83380,
       "annualRent": 791276,
-      "percentOfPortfolioRent": 3.02,
+      "percentOfPortfolioRent": 2.96,
       "earliestExpiration": "2030-03-31",
       "deals": [
         "estate-mark-to-market"
@@ -444,7 +468,7 @@
       "name": "Mesa Print & Pack",
       "sf": 55240,
       "annualRent": 778884,
-      "percentOfPortfolioRent": 2.98,
+      "percentOfPortfolioRent": 2.91,
       "earliestExpiration": "2028-04-30",
       "deals": [
         "estate-mark-to-market"
@@ -454,7 +478,7 @@
       "name": "Pacific Coast Fulfillment LLC",
       "sf": 45120,
       "annualRent": 768845,
-      "percentOfPortfolioRent": 2.94,
+      "percentOfPortfolioRent": 2.87,
       "earliestExpiration": "2028-08-31",
       "deals": [
         "single-tenant-nnn"
@@ -464,7 +488,7 @@
       "name": "Bluewater Pool Supply",
       "sf": 66190,
       "annualRent": 740203,
-      "percentOfPortfolioRent": 2.83,
+      "percentOfPortfolioRent": 2.77,
       "earliestExpiration": "2028-09-30",
       "deals": [
         "estate-mark-to-market"
@@ -474,7 +498,7 @@
       "name": "Meridian Plastics Manufacturing Co.",
       "sf": 62000,
       "annualRent": 632400,
-      "percentOfPortfolioRent": 2.42,
+      "percentOfPortfolioRent": 2.36,
       "earliestExpiration": "2027-08-31",
       "deals": [
         "value-add-rollover"
@@ -484,7 +508,7 @@
       "name": "Bright Circuit Electric Supply",
       "sf": 31920,
       "annualRent": 593393,
-      "percentOfPortfolioRent": 2.27,
+      "percentOfPortfolioRent": 2.22,
       "earliestExpiration": "2030-10-31",
       "deals": [
         "estate-mark-to-market"
@@ -494,7 +518,7 @@
       "name": "Canyon Home Furnishings",
       "sf": 52120,
       "annualRent": 512340,
-      "percentOfPortfolioRent": 1.96,
+      "percentOfPortfolioRent": 1.92,
       "earliestExpiration": "2030-07-31",
       "deals": [
         "estate-mark-to-market"
@@ -507,6 +531,10 @@
       "message": "[covered-land-play] Lease L-001: renewal option is below projected market at expiry; the renewal branch is modeled at the option rent, but renewal probability is the market profile's 50% — a rational tenant is likelier to exercise an in-the-money option, so raise renewalProbabilityPercent to reflect it."
     },
     {
+      "code": "property_type_coverage",
+      "message": "[garden-multifamily] propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+    },
+    {
       "code": "expense_cap_applied",
       "message": "[multi-tenant-infill] Lease L-300: 2% cumulative_compounded cap applied to recoverable controllable expenses (taxes/insurance/utilities uncapped)."
     },
@@ -516,7 +544,7 @@
     },
     {
       "code": "property_type_coverage",
-      "message": "[small-multifamily] propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+      "message": "[small-multifamily] propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
     },
     {
       "code": "tax_reassessment_reversion",

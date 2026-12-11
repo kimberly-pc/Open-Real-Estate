@@ -6,7 +6,7 @@
     "propertyType": "multifamily",
     "propertySubtype": "garden",
     "tenancy": "multi",
-    "description": "Synthetic example: a 48-unit, two-story garden-style apartment community in four buildings. All data in this file is fictional, including the town. It shows a unit-based property written one unit per lease, with separate other income lines for laundry, covered parking, fees and a utility pass-through that ends.",
+    "description": "Synthetic example: a 40-unit, two-story garden-style apartment community in four buildings. All data in this file is fictional, including the town. It shows a unit-based property written one unit per lease, with separate other income lines for laundry, covered parking, fees and a utility pass-through that ends.",
     "address": {
       "street1": "2100 Linden Ct",
       "city": "Exampleville",
@@ -21,16 +21,16 @@
     },
     "siteAreaAcres": 3.1,
     "physical": {
-      "buildingSF": 43600,
-      "unitCount": 48,
+      "buildingSF": 36500,
+      "unitCount": 40,
       "yearBuilt": 1988,
       "yearRenovated": 2015,
       "stories": 2,
       "construction": "wood_frame",
       "sprinkler": "none",
-      "autoParkingStalls": 84
+      "autoParkingStalls": 70
     },
-    "notes": "buildingSF is net rentable area: 16 one-bedroom units at 700 SF, 24 two-bedroom units at 950 SF, 8 three-bedroom units at 1,200 SF. Residents are identified by unit number only; a unit-level file never carries a resident's name."
+    "notes": "buildingSF is net rentable area: 13 one-bedroom units at 700 SF, 20 two-bedroom units at 950 SF, 7 three-bedroom units at 1,200 SF. Residents are identified by unit number only; a unit-level file never carries a resident's name."
   },
   "rentRoll": {
     "asOfDate": "2026-07-01",
@@ -77,58 +77,6 @@
             {
               "startDate": "2026-01-01",
               "amount": 1340
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
-        "leaseId": "U-A103",
-        "tenant": {
-          "name": "Unit A103 resident"
-        },
-        "suite": "A103",
-        "spaceType": "two_bed",
-        "leasedSF": 950,
-        "commencementDate": "2026-06-01",
-        "expirationDate": "2027-05-31",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-06-01",
-              "amount": 1360
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
-        "leaseId": "U-A104",
-        "tenant": {
-          "name": "Unit A104 resident"
-        },
-        "suite": "A104",
-        "spaceType": "one_bed",
-        "leasedSF": 700,
-        "commencementDate": "2025-11-01",
-        "expirationDate": "2026-10-31",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2025-11-01",
-              "amount": 1100
             }
           ]
         },
@@ -389,32 +337,6 @@
             {
               "startDate": "2026-01-01",
               "amount": 1095
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
-        "leaseId": "U-B105",
-        "tenant": {
-          "name": "Unit B105 resident"
-        },
-        "suite": "B105",
-        "spaceType": "two_bed",
-        "leasedSF": 950,
-        "commencementDate": "2026-06-01",
-        "expirationDate": "2027-05-31",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-06-01",
-              "amount": 1340
             }
           ]
         },
@@ -712,32 +634,6 @@
         }
       },
       {
-        "leaseId": "U-C105",
-        "tenant": {
-          "name": "Unit C105 resident"
-        },
-        "suite": "C105",
-        "spaceType": "two_bed",
-        "leasedSF": 950,
-        "commencementDate": "2026-06-01",
-        "expirationDate": "2027-05-31",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-06-01",
-              "amount": 1410
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
         "leaseId": "U-C106",
         "tenant": {
           "name": "Unit C106 resident"
@@ -842,32 +738,6 @@
         }
       },
       {
-        "leaseId": "U-C204",
-        "tenant": {
-          "name": "Unit C204 resident"
-        },
-        "suite": "C204",
-        "spaceType": "one_bed",
-        "leasedSF": 700,
-        "commencementDate": "2026-07-01",
-        "expirationDate": "2027-06-30",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-07-01",
-              "amount": 1130
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
         "leaseId": "U-C205",
         "tenant": {
           "name": "Unit C205 resident"
@@ -883,32 +753,6 @@
             {
               "startDate": "2025-12-01",
               "amount": 1385
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
-        "leaseId": "U-C206",
-        "tenant": {
-          "name": "Unit C206 resident"
-        },
-        "suite": "C206",
-        "spaceType": "three_bed",
-        "leasedSF": 1200,
-        "commencementDate": "2026-05-01",
-        "expirationDate": "2027-04-30",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-05-01",
-              "amount": 1620
             }
           ]
         },
@@ -1024,32 +868,6 @@
         }
       },
       {
-        "leaseId": "U-D201",
-        "tenant": {
-          "name": "Unit D201 resident"
-        },
-        "suite": "D201",
-        "spaceType": "one_bed",
-        "leasedSF": 700,
-        "commencementDate": "2026-06-01",
-        "expirationDate": "2027-05-31",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-06-01",
-              "amount": 1120
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
         "leaseId": "U-D202",
         "tenant": {
           "name": "Unit D202 resident"
@@ -1065,32 +883,6 @@
             {
               "startDate": "2025-11-01",
               "amount": 1375
-            }
-          ]
-        },
-        "escalation": {
-          "type": "none"
-        },
-        "reimbursement": {
-          "structure": "gross"
-        }
-      },
-      {
-        "leaseId": "U-D203",
-        "tenant": {
-          "name": "Unit D203 resident"
-        },
-        "suite": "D203",
-        "spaceType": "two_bed",
-        "leasedSF": 950,
-        "commencementDate": "2026-04-01",
-        "expirationDate": "2027-03-31",
-        "baseRent": {
-          "unit": "total_per_month",
-          "schedule": [
-            {
-              "startDate": "2026-04-01",
-              "amount": 1410
             }
           ]
         },
@@ -1209,28 +1001,28 @@
     "otherIncome": [
       {
         "category": "laundry",
-        "amount": 1850,
+        "amount": 1540,
         "amountUnit": "total_per_month",
         "growth": 3.0,
         "notes": "Coin-operated machines in two laundry rooms under a revenue-share contract."
       },
       {
         "category": "parking",
-        "amount": 28800,
+        "amount": 24300,
         "amountUnit": "total_per_year",
         "growth": 2.5,
-        "notes": "Thirty-two covered carports at $75 per month, about three-quarters rented."
+        "notes": "Twenty-seven covered carports at about $75 per month, fully rented."
       },
       {
         "category": "fee",
-        "amount": 21600,
+        "amount": 18000,
         "amountUnit": "total_per_year",
         "growth": 2.0,
         "notes": "Pet rent, application, late and renewal fees."
       },
       {
         "category": "pass_through",
-        "amount": 36000,
+        "amount": 30000,
         "amountUnit": "total_per_year",
         "growth": 3.0,
         "subjectToGeneralVacancy": false,
@@ -1246,7 +1038,7 @@
         "expenseId": "E-TAX",
         "name": "Real Estate Taxes",
         "category": "real_estate_taxes",
-        "amount": 86000,
+        "amount": 72000,
         "amountUnit": "total_per_year",
         "recoverable": false
       },
@@ -1254,7 +1046,7 @@
         "expenseId": "E-INS",
         "name": "Insurance",
         "category": "insurance",
-        "amount": 24000,
+        "amount": 20000,
         "amountUnit": "total_per_year",
         "recoverable": false
       },
@@ -1262,7 +1054,7 @@
         "expenseId": "E-UTIL",
         "name": "Utilities (water, sewer, common electric)",
         "category": "utilities",
-        "amount": 52000,
+        "amount": 43500,
         "amountUnit": "total_per_year",
         "recoverable": false
       },
@@ -1270,7 +1062,7 @@
         "expenseId": "E-RM",
         "name": "Repairs and Maintenance",
         "category": "repairs_maintenance",
-        "amount": 38000,
+        "amount": 31500,
         "amountUnit": "total_per_year",
         "recoverable": false,
         "controllable": true
@@ -1279,7 +1071,7 @@
         "expenseId": "E-PAY",
         "name": "On-site Payroll",
         "category": "other",
-        "amount": 56000,
+        "amount": 47000,
         "amountUnit": "total_per_year",
         "recoverable": false,
         "controllable": true
@@ -1288,7 +1080,7 @@
         "expenseId": "E-GND",
         "name": "Landscaping and Snow Removal",
         "category": "cam",
-        "amount": 17000,
+        "amount": 14500,
         "amountUnit": "total_per_year",
         "recoverable": false,
         "controllable": true
@@ -1297,7 +1089,7 @@
         "expenseId": "E-ADM",
         "name": "Administrative and Marketing",
         "category": "administrative",
-        "amount": 13000,
+        "amount": 11000,
         "amountUnit": "total_per_year",
         "recoverable": false,
         "controllable": true
@@ -1314,7 +1106,7 @@
         "expenseId": "E-RES",
         "name": "Replacement Reserves",
         "category": "reserves",
-        "amount": 14400,
+        "amount": 12000,
         "amountUnit": "total_per_year",
         "recoverable": false,
         "belowTheLine": true,
@@ -1415,7 +1207,7 @@
     "interestAppraised": "leased_fee",
     "valuePremise": "as_is",
     "purpose": "acquisition",
-    "purchasePrice": 6900000,
+    "purchasePrice": 5750000,
     "acquisitionCostsPercent": 1.0,
     "dcf": {
       "holdPeriodYears": 6,

@@ -495,7 +495,10 @@ interface FeePct { egr: number; rent: number; total: number }
 // the month containing endsOn. It adds no SF and never rolls over. A line that
 // is subject to general vacancy (the default) joins the base the general
 // vacancy percent is applied to; a line that is not skips that deduction. Credit
-// loss and the percent-of-EGR management fee apply to both kinds.
+// loss applies to both kinds. A percent fee is charged on other income on the base
+// it names (egr: after allowances; scheduled_total: before them; scheduled_rent:
+// never), but tenants do not reimburse a fee on it, so a recoverable fee is solved
+// on lease revenue alone.
 
 function otherIncomeAt(deal: OreFile, start: string, m: number): { subject: number; exempt: number } {
   const out = { subject: 0, exempt: 0 };
