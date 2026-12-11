@@ -204,4 +204,8 @@ d["debt"]["sizing"] = {"noiBasis": "year1", "maxLTVPercent": 65, "valueBasis": "
                        "minDebtYieldPercent": 9.5}
 save("sizing-stated-loan-tests", d)
 
+d = sizing_base()   # no price cap: a debt-yield limit alone sizes a loan above the purchase price
+d["debt"]["sizing"] = {"noiBasis": "year1", "minDebtYieldPercent": 4}
+save("sizing-above-price", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

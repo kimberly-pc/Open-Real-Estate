@@ -1429,6 +1429,9 @@ def build_valuation(B):
          f'IF(OR(NOT({ok}),{B["szNOI"]}="",{B["szK"]}="",N({B["loan"]})<=0),"",{B["szNOI"]}/({B["loan"]}*{B["szK"]}))', NF_X)
     line("actDY", "Debt yield at the loan, %",
          f'IF(OR(NOT({ok}),{B["szNOI"]}="",N({B["loan"]})<=0),"",{B["szNOI"]}/{B["loan"]}*100)', NF_NUM2)
+    # engine warning sized_loan_above_price: only a sized loan, only when a price is stated; compared in whole dollars
+    line("szAbove", "Sized loan above purchase price (1 = warning)",
+         f'IF(NOT({ok}),"",IF(OR({amt}<>"",{B["price"]}=""),"",IF(INT({B["loan"]}+0.5)>INT({B["price"]}+0.5),1,"")))', "0")
 
     # ---------- returns (computeReturns)
     sec("Returns")
@@ -1450,9 +1453,7 @@ def build_valuation(B):
 
     # ---------- concluded (computeAll)
     sec("Concluded value")
-    pick = (f'IF({B["recValue"]}<>"",{B["recValue"]},IF({B["recPrimary"]}="direct_cap",{B["dcValue"]},'
-            f'IF({B["recPrimary"]}="dcf",{B["dcfValue"]},IF({B["dcfValue"]}<>"",{B["dcfValue"]},{B["dcValue"]}))))')
-    line("concluded", "Concluded value", pick, bold=True)
+    line("concluded", "Concluded value", concl, bold=True)  # same formula the LTV limit uses
     src = (f'IF({B["recValue"]}<>"","reconciliation (producer-stated)",IF({B["concluded"]}="","",'
            f'IF(AND({B["recPrimary"]}="direct_cap",{B["dcValue"]}<>""),"computed (direct_cap, workbook)",'
            f'IF(AND({B["recPrimary"]}<>"direct_cap",{B["dcfValue"]}<>""),"computed (dcf, workbook)","computed (direct_cap, workbook)"))))')
@@ -1676,7 +1677,10 @@ def build_summary(B):
             kv(ws, r + j, left[j][0], left[j][1], left[j][2], bold=True)
         if j < len(right):
             kv(ws, r + j, right[j][0], right[j][1], right[j][2], col="E", bold=True)
-    r += max(len(left), len(right)) + 1
+    r += max(len(left), len(right))
+    put(ws, f"B{r}", f'=IF({B["szAbove"]}=1,"WARNING: the sized loan is above the purchase price. Check equity before relying on levered returns.","")', F_BOLD)
+    ws.conditional_formatting.add(f"B{r}:F{r}", FormulaRule(formula=[f'$B${r}<>""'], fill=FILL_FAIL))
+    r += 1
     section(ws, r, 2, "Provenance", 5)
     r += 1
     prov = [
@@ -2075,6 +2079,7 @@ def build_check(B):
     add("Sizing: LTV at the loan %", B["actLtv"], "debt.sizing.actual.ltvPercent", 2)
     add("Sizing: DSCR at the loan", B["actDscr"], "debt.sizing.actual.dscr", 2)
     add("Sizing: debt yield at the loan %", B["actDY"], "debt.sizing.actual.debtYieldPercent", 2)
+    add("Warning: sized loan above purchase price (1 = raised)", B["szAbove"], "WARN:sized_loan_above_price")
     add("Unlevered IRR %", f'IF({B["irrU"]}="","",{B["irrU"]}*100)', "returns.unlevered.irrPercent", 2)
     add("Unlevered NPV at discount rate", B["npvU"], "returns.unlevered.npvAtDiscountRate")
     add("Unlevered equity multiple", B["emU"], "returns.unlevered.equityMultiple", 2)
@@ -2118,6 +2123,11 @@ def build_check(B):
             eng = f'IF(SUMPRODUCT(--(LEFT({adjN},{n})="{prefix}"))=0,"",SUMPRODUCT(--(LEFT({adjN},{n})="{prefix}"),{adjA}))'
             put(ws, f"D{r}", f"={eng}", F_BASE, NF_NUM)
             put(ws, f"G{r}", f"directCap.adjustmentsApplied[name starts '{prefix}']", F_NOTE)
+        elif path.startswith("WARN:"):
+            code = path[5:]
+            eng = f'IF(SUMPRODUCT((LEFT(TapeP,16)="$engine.warnings")*(TapeV="{code}"))>0,1,"")'
+            put(ws, f"D{r}", f"={eng}", F_BASE, NF_NUM)
+            put(ws, f"G{r}", f"warnings[].code = {code}", F_NOTE)
         else:
             put(ws, f"D{r}", f'={LKN(S("$engine." + path))}', F_BASE, NF_NUM2 if digits else NF_NUM)
             put(ws, f"G{r}", path, F_NOTE)
@@ -2224,7 +2234,7 @@ def build_start(B, macro):
         ("Your model", "Link your house model to the reader sheets or the Data tables (stable addresses), then load each new deal; nothing is re-keyed."),
         ("The math", "Formulas mirror the open-source reference engine (engine/src/index.ts). The repo's conformance test "
                      "recalculates this workbook for every example deal and requires it to reproduce the engine's golden outputs."),
-        ("Not modeled here", "Engine warnings (disclosures) and the multi-deal portfolio roll-up stay in the engine; run `ore compute` for them."),
+        ("Not modeled here", "Engine warnings (disclosures), except a sized loan above the purchase price (shown on Summary), and the multi-deal portfolio roll-up stay in the engine; run `ore compute` for them."),
     ]
     for a, b in conv:
         put(ws, f"B{r}", a, F_BOLD if a != "Blue text" else Font(name=FONT, size=10, bold=True, color="0000FF"),

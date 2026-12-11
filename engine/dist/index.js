@@ -1010,6 +1010,11 @@ export function buildDebt(deal, model, H, warnings, concludedValue) {
                 warnings.add("sizing_no_loan", "debt.sizing supports no loan (the smallest constraint is zero); debt skipped.");
                 return null;
             }
+            // Coverage and debt-yield limits carry no price cap, and a concluded value can exceed the price.
+            const price = deal.valuation?.purchasePrice;
+            if (price != null && round0(amount) > round0(price)) {
+                warnings.add("sized_loan_above_price", `debt.sizing sized a loan of ${round0(amount)}, above valuation.purchasePrice ${round0(price)}: no stated limit holds it to the price. Equity may be nil or negative, so check it before relying on levered returns. maxLTVPercent with valueBasis "purchase_price" keeps the loan at or below the price.`);
+            }
         }
     }
     if (amount == null)

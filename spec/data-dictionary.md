@@ -413,6 +413,13 @@ The tests run on the NOI this file's model produces, on the basis `noiBasis` nam
 
 At least one of `maxLTVPercent`, `minDSCR`, `minDebtYieldPercent` is required. Engine output also reports `actual`: LTV, DSCR (on the test's debt service) and debt yield at the loan used.
 
+What the limits do not do:
+
+- A DSCR or debt-yield limit carries no price cap. When the engine sizes a loan above `valuation.purchasePrice`, it keeps the sized loan and reports the warning `sized_loan_above_price`.
+- `concluded_value` may be the producer's own stated figure (`valuation.reconciliation.concludedValue`); `concluded.source` in the output says which.
+- `year1` NOI excludes expense items marked `belowTheLine` (conventionally capital reserves).
+- There is no loan-to-cost limit and no lesser-of-price-or-value test.
+
 ## `provenance`
 
 | Field | Type | Definition |
