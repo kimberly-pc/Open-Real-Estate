@@ -1352,7 +1352,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td><code>egr</code>, <code>scheduled_rent</code>, <code>scheduled_total</code></td>
 <td></td>
-<td>Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). Only valid with amountUnit percent_of_egr.</td>
+<td>Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. Only valid with amountUnit percent_of_egr.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].recoverable</code></td>
@@ -3597,7 +3597,7 @@ are provided it should equal their sum.</p>
 </tr>
 </tbody></table>
 <h3><code>rentRoll.otherIncome[]</code></h3>
-<p>Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: tenants do not reimburse a fee on it.</p>
+<p>Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: the fee is charged on it, but tenants do not reimburse that part of the fee.</p>
 <table>
 <thead>
 <tr>
@@ -3634,7 +3634,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>subjectToGeneralVacancy</code></td>
 <td>boolean</td>
-<td>Whether <code>generalVacancyPercent</code> reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss and a percent-of-EGR management fee apply to every line.</td>
+<td>Whether <code>generalVacancyPercent</code> reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss applies to every line, and a <code>percent_of_egr</code> fee is charged on it on the base the fee names (<code>egr</code> after vacancy and credit loss; <code>scheduled_total</code> before them; <code>scheduled_rent</code> never includes it).</td>
 </tr>
 <tr>
 <td><code>notes</code></td>
@@ -3996,7 +3996,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>percentOf</code></td>
 <td>enum</td>
-<td>Base a <code>percent_of_egr</code> item is charged on; only valid with that <code>amountUnit</code>. <code>egr</code> (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as <code>effectiveGrossRevenue</code>. <code>scheduled_rent</code>: scheduled base rent, before vacancy and credit loss. <code>scheduled_total</code>: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. Use it to match what the source document says the fee is charged on. A <code>recoverable</code> fee is recovered from tenants on top of the base it is charged on.</td>
+<td>Base a <code>percent_of_egr</code> item is charged on; only valid with that <code>amountUnit</code>. <code>egr</code> (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as <code>effectiveGrossRevenue</code>. <code>scheduled_rent</code>: scheduled base rent, before vacancy and credit loss. <code>scheduled_total</code>: scheduled base rent plus expense recoveries plus other income, before vacancy and credit loss. Use it to match what the source document says the fee is charged on. A <code>recoverable</code> fee is recovered from tenants on top of the base it is charged on, but only the share charged on lease revenue: tenants do not reimburse a fee on other income.</td>
 </tr>
 <tr>
 <td><code>recoverable</code> <strong>(R)</strong></td>
@@ -4798,7 +4798,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -4843,6 +4842,11 @@ here; its default applies.</p>
 <td><code>small-multifamily.ore</code></td>
 <td>12-unit walk-up apartment building</td>
 <td>A unit-based property written one unit per lease: <code>total_per_month</code> rents, gross leases with no recoveries, three unit types mapped to leasing profiles via <code>spaceType</code>, 12-month terms with one month of turn downtime, amortizing debt. Carries the engine&#39;s <code>property_type_coverage</code> warning, which names what a unit mix would add</td>
+</tr>
+<tr>
+<td><code>garden-multifamily.ore</code></td>
+<td>40-unit two-story garden apartment community, fictional Ohio town</td>
+<td>36 unit leases plus four vacant units, three unit types on staggered 12-month expirations with a leasing profile per type, gross leases, and four <code>rentRoll.otherIncome</code> lines: laundry (monthly, grown), covered parking, fees, and a utility pass-through that stops mid-hold, is exempt from general vacancy and ends on a date. Six-year hold, forward-year terminal cap, amortizing debt.</td>
 </tr>
 <tr>
 <td><code>vacant-lease-up.ore</code></td>
@@ -6343,6 +6347,1270 @@ self-contained JSON document — every module travels in the one file.</p>
     ],
     &quot;confidentiality&quot;: &quot;None. Synthetic example data published with the ORE specification.&quot;,
     &quot;notes&quot;: &quot;The structure of this file (lease-by-lease extraction, market tiers, rollover friction, a carried lease-up) was first built by an LLM extracting from a buyer&#39;s underwriting model, the \&quot;LLM as author\&quot; mode in the ORE design docs. Every identifying element and every figure was then replaced, so the file describes no real property, tenant, or transaction.&quot;
+  }
+}
+</code></pre>
+<h2>garden-multifamily.ore</h2>
+<pre><code class="language-json">{
+  &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
+  &quot;formatVersion&quot;: &quot;0.1.0&quot;,
+  &quot;property&quot;: {
+    &quot;name&quot;: &quot;Linden Court Apartments&quot;,
+    &quot;propertyType&quot;: &quot;multifamily&quot;,
+    &quot;propertySubtype&quot;: &quot;garden&quot;,
+    &quot;tenancy&quot;: &quot;multi&quot;,
+    &quot;description&quot;: &quot;Synthetic example: a 40-unit, two-story garden-style apartment community in four buildings. All data in this file is fictional, including the town. It shows a unit-based property written one unit per lease, with separate other income lines for laundry, covered parking, fees and a utility pass-through that ends.&quot;,
+    &quot;address&quot;: {
+      &quot;street1&quot;: &quot;2100 Linden Ct&quot;,
+      &quot;city&quot;: &quot;Exampleville&quot;,
+      &quot;state&quot;: &quot;OH&quot;,
+      &quot;postalCode&quot;: &quot;43999&quot;,
+      &quot;county&quot;: &quot;Example&quot;,
+      &quot;country&quot;: &quot;US&quot;
+    },
+    &quot;location&quot;: {
+      &quot;market&quot;: &quot;Example Metro&quot;,
+      &quot;submarket&quot;: &quot;Exampleville&quot;
+    },
+    &quot;siteAreaAcres&quot;: 3.1,
+    &quot;physical&quot;: {
+      &quot;buildingSF&quot;: 36500,
+      &quot;unitCount&quot;: 40,
+      &quot;yearBuilt&quot;: 1988,
+      &quot;yearRenovated&quot;: 2015,
+      &quot;stories&quot;: 2,
+      &quot;construction&quot;: &quot;wood_frame&quot;,
+      &quot;sprinkler&quot;: &quot;none&quot;,
+      &quot;autoParkingStalls&quot;: 70
+    },
+    &quot;notes&quot;: &quot;buildingSF is net rentable area: 13 one-bedroom units at 700 SF, 20 two-bedroom units at 950 SF, 7 three-bedroom units at 1,200 SF. Residents are identified by unit number only; a unit-level file never carries a resident&#39;s name.&quot;
+  },
+  &quot;rentRoll&quot;: {
+    &quot;asOfDate&quot;: &quot;2026-07-01&quot;,
+    &quot;leases&quot;: [
+      {
+        &quot;leaseId&quot;: &quot;U-A101&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A101 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A101&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2025-08-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-07-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-08-01&quot;,
+              &quot;amount&quot;: 1085
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A102&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A102 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A102&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1340
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A105&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A105 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A105&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-04-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-03-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-04-01&quot;,
+              &quot;amount&quot;: 1385
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A106&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A106 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A106&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2025-09-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-08-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-09-01&quot;,
+              &quot;amount&quot;: 1620
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A201&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A201 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A201&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-02-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-01-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-02-01&quot;,
+              &quot;amount&quot;: 1115
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A202&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A202 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A202&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-07-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-06-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-07-01&quot;,
+              &quot;amount&quot;: 1400
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A203&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A203 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A203&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-12-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-11-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-12-01&quot;,
+              &quot;amount&quot;: 1355
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A204&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A204 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A204&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-05-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-04-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-05-01&quot;,
+              &quot;amount&quot;: 1130
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A205&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A205 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A205&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1375
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-A206&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit A206 resident&quot;
+        },
+        &quot;suite&quot;: &quot;A206&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2026-03-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-02-28&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-03-01&quot;,
+              &quot;amount&quot;: 1650
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B103&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B103 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B103&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-08-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-07-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-08-01&quot;,
+              &quot;amount&quot;: 1410
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B104&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B104 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B104&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1095
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B106&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B106 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B106&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2025-11-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-10-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-11-01&quot;,
+              &quot;amount&quot;: 1675
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B201&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B201 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B201&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-04-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-03-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-04-01&quot;,
+              &quot;amount&quot;: 1120
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B202&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B202 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B202&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-09-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-08-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-09-01&quot;,
+              &quot;amount&quot;: 1360
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B203&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B203 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B203&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-02-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-01-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-02-01&quot;,
+              &quot;amount&quot;: 1385
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B204&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B204 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B204&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-07-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-06-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-07-01&quot;,
+              &quot;amount&quot;: 1140
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B205&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B205 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B205&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-12-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-11-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-12-01&quot;,
+              &quot;amount&quot;: 1400
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-B206&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit B206 resident&quot;
+        },
+        &quot;suite&quot;: &quot;B206&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2026-05-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-04-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-05-01&quot;,
+              &quot;amount&quot;: 1640
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C101&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C101 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C101&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1085
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C102&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C102 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C102&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-03-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-02-28&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-03-01&quot;,
+              &quot;amount&quot;: 1355
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C103&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C103 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C103&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-08-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-07-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-08-01&quot;,
+              &quot;amount&quot;: 1375
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C104&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C104 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C104&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1100
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C106&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C106 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C106&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2025-11-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-10-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-11-01&quot;,
+              &quot;amount&quot;: 1690
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C201&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C201 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C201&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-04-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-03-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-04-01&quot;,
+              &quot;amount&quot;: 1115
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C202&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C202 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C202&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-09-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-08-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-09-01&quot;,
+              &quot;amount&quot;: 1340
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C203&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C203 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C203&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-02-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-01-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-02-01&quot;,
+              &quot;amount&quot;: 1360
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-C205&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit C205 resident&quot;
+        },
+        &quot;suite&quot;: &quot;C205&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-12-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-11-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-12-01&quot;,
+              &quot;amount&quot;: 1385
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D103&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D103 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D103&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1400
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D104&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D104 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D104&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2026-03-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-02-28&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-03-01&quot;,
+              &quot;amount&quot;: 1095
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D105&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D105 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D105&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-08-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-07-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-08-01&quot;,
+              &quot;amount&quot;: 1355
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D106&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D106 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D106&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1650
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D202&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D202 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D202&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2025-11-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-10-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-11-01&quot;,
+              &quot;amount&quot;: 1375
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D204&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D204 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D204&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 700,
+        &quot;commencementDate&quot;: &quot;2025-09-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-08-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-09-01&quot;,
+              &quot;amount&quot;: 1140
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D205&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D205 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D205&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 950,
+        &quot;commencementDate&quot;: &quot;2026-02-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-01-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-02-01&quot;,
+              &quot;amount&quot;: 1340
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-D206&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit D206 resident&quot;
+        },
+        &quot;suite&quot;: &quot;D206&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1200,
+        &quot;commencementDate&quot;: &quot;2026-07-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-06-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-07-01&quot;,
+              &quot;amount&quot;: 1675
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      }
+    ],
+    &quot;vacantSuites&quot;: [
+      {
+        &quot;suite&quot;: &quot;B101&quot;,
+        &quot;sf&quot;: 700,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;notes&quot;: &quot;Turn in progress; ready mid-July.&quot;
+      },
+      {
+        &quot;suite&quot;: &quot;B102&quot;,
+        &quot;sf&quot;: 950,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;notes&quot;: &quot;Vacated June 2026; paint and flooring scheduled.&quot;
+      },
+      {
+        &quot;suite&quot;: &quot;D101&quot;,
+        &quot;sf&quot;: 700,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;notes&quot;: &quot;Vacant since May 2026; being shown.&quot;
+      },
+      {
+        &quot;suite&quot;: &quot;D102&quot;,
+        &quot;sf&quot;: 950,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;notes&quot;: &quot;Down for a kitchen refresh.&quot;
+      }
+    ],
+    &quot;otherIncome&quot;: [
+      {
+        &quot;category&quot;: &quot;laundry&quot;,
+        &quot;amount&quot;: 1540,
+        &quot;amountUnit&quot;: &quot;total_per_month&quot;,
+        &quot;growth&quot;: 3.0,
+        &quot;notes&quot;: &quot;Coin-operated machines in two laundry rooms under a revenue-share contract.&quot;
+      },
+      {
+        &quot;category&quot;: &quot;parking&quot;,
+        &quot;amount&quot;: 24300,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;growth&quot;: 2.5,
+        &quot;notes&quot;: &quot;Twenty-seven covered carports at about $75 per month, fully rented.&quot;
+      },
+      {
+        &quot;category&quot;: &quot;fee&quot;,
+        &quot;amount&quot;: 18000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;growth&quot;: 2.0,
+        &quot;notes&quot;: &quot;Pet rent, application, late and renewal fees.&quot;
+      },
+      {
+        &quot;category&quot;: &quot;pass_through&quot;,
+        &quot;amount&quot;: 30000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;growth&quot;: 3.0,
+        &quot;subjectToGeneralVacancy&quot;: false,
+        &quot;endsOn&quot;: &quot;2028-06-30&quot;,
+        &quot;notes&quot;: &quot;Water and sewer billed back to residents. The program ends in mid-2028 when the property moves to all-in rents; billed only to occupied units, so general vacancy is not applied.&quot;
+      }
+    ],
+    &quot;notes&quot;: &quot;Rents are total dollars per unit per month (baseRent.unit: total_per_month). All leases are gross: the owner pays operating expenses and there are no recoveries.&quot;
+  },
+  &quot;expenses&quot;: {
+    &quot;items&quot;: [
+      {
+        &quot;expenseId&quot;: &quot;E-TAX&quot;,
+        &quot;name&quot;: &quot;Real Estate Taxes&quot;,
+        &quot;category&quot;: &quot;real_estate_taxes&quot;,
+        &quot;amount&quot;: 72000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-INS&quot;,
+        &quot;name&quot;: &quot;Insurance&quot;,
+        &quot;category&quot;: &quot;insurance&quot;,
+        &quot;amount&quot;: 20000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-UTIL&quot;,
+        &quot;name&quot;: &quot;Utilities (water, sewer, common electric)&quot;,
+        &quot;category&quot;: &quot;utilities&quot;,
+        &quot;amount&quot;: 43500,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-RM&quot;,
+        &quot;name&quot;: &quot;Repairs and Maintenance&quot;,
+        &quot;category&quot;: &quot;repairs_maintenance&quot;,
+        &quot;amount&quot;: 31500,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;controllable&quot;: true
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-PAY&quot;,
+        &quot;name&quot;: &quot;On-site Payroll&quot;,
+        &quot;category&quot;: &quot;other&quot;,
+        &quot;amount&quot;: 47000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;controllable&quot;: true
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-GND&quot;,
+        &quot;name&quot;: &quot;Landscaping and Snow Removal&quot;,
+        &quot;category&quot;: &quot;cam&quot;,
+        &quot;amount&quot;: 14500,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;controllable&quot;: true
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-ADM&quot;,
+        &quot;name&quot;: &quot;Administrative and Marketing&quot;,
+        &quot;category&quot;: &quot;administrative&quot;,
+        &quot;amount&quot;: 11000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;controllable&quot;: true
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-MGMT&quot;,
+        &quot;name&quot;: &quot;Management Fee&quot;,
+        &quot;category&quot;: &quot;management_fee&quot;,
+        &quot;amount&quot;: 5,
+        &quot;amountUnit&quot;: &quot;percent_of_egr&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-RES&quot;,
+        &quot;name&quot;: &quot;Replacement Reserves&quot;,
+        &quot;category&quot;: &quot;reserves&quot;,
+        &quot;amount&quot;: 12000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;belowTheLine&quot;: true,
+        &quot;notes&quot;: &quot;$300 per unit per year.&quot;
+      }
+    ]
+  },
+  &quot;marketAssumptions&quot;: {
+    &quot;asOfDate&quot;: &quot;2026-07-01&quot;,
+    &quot;growth&quot;: {
+      &quot;marketRent&quot;: 3.0,
+      &quot;expenses&quot;: 3.0
+    },
+    &quot;generalVacancyPercent&quot;: 5.0,
+    &quot;creditLossPercent&quot;: 1.0,
+    &quot;leasingProfiles&quot;: {
+      &quot;one_bed&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 1.6429,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 58,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.25,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 98,
+        &quot;notes&quot;: &quot;Market rent $1,150 per unit per month; the format states market rent per square foot today, so the per-unit figure is divided by unit size.&quot;
+      },
+      &quot;two_bed&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 1.5,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 58,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.25,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 98,
+        &quot;notes&quot;: &quot;Market rent $1,425 per unit per month; the format states market rent per square foot today, so the per-unit figure is divided by unit size.&quot;
+      },
+      &quot;three_bed&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 1.4167,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 58,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.25,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 98,
+        &quot;notes&quot;: &quot;Market rent $1,700 per unit per month; the format states market rent per square foot today, so the per-unit figure is divided by unit size.&quot;
+      }
+    },
+    &quot;notes&quot;: &quot;Twelve-month leases, one month of downtime on a turn, turn cost of $1.25 per SF carried as tenant improvements. Renewals at 98% of market.&quot;
+  },
+  &quot;valuation&quot;: {
+    &quot;analysisStartDate&quot;: &quot;2026-07-01&quot;,
+    &quot;methods&quot;: [
+      &quot;dcf&quot;,
+      &quot;direct_cap&quot;
+    ],
+    &quot;interestAppraised&quot;: &quot;leased_fee&quot;,
+    &quot;valuePremise&quot;: &quot;as_is&quot;,
+    &quot;purpose&quot;: &quot;acquisition&quot;,
+    &quot;purchasePrice&quot;: 5750000,
+    &quot;acquisitionCostsPercent&quot;: 1.0,
+    &quot;dcf&quot;: {
+      &quot;holdPeriodYears&quot;: 6,
+      &quot;discountRatePercent&quot;: 8.5,
+      &quot;discountTiming&quot;: &quot;monthly&quot;,
+      &quot;periodConvention&quot;: &quot;end&quot;,
+      &quot;terminalValue&quot;: {
+        &quot;method&quot;: &quot;direct_cap&quot;,
+        &quot;capRatePercent&quot;: 6.75,
+        &quot;noiBasis&quot;: &quot;forward_year&quot;,
+        &quot;sellingCostsPercent&quot;: 2.0
+      }
+    },
+    &quot;directCap&quot;: {
+      &quot;capRatePercent&quot;: 6.5,
+      &quot;noiBasis&quot;: &quot;year1&quot;,
+      &quot;applyGeneralVacancy&quot;: true
+    }
+  },
+  &quot;debt&quot;: {
+    &quot;ltvPercent&quot;: 65,
+    &quot;interestRatePercent&quot;: 6.0,
+    &quot;rateType&quot;: &quot;fixed&quot;,
+    &quot;termMonths&quot;: 84,
+    &quot;amortizationMonths&quot;: 360,
+    &quot;originationFeePercent&quot;: 1.0,
+    &quot;fundingDate&quot;: &quot;2026-07-01&quot;
+  },
+  &quot;provenance&quot;: {
+    &quot;generatedAt&quot;: &quot;2026-12-08T17:00:00Z&quot;,
+    &quot;generatedBy&quot;: {
+      &quot;name&quot;: &quot;ORE Project Examples&quot;,
+      &quot;organization&quot;: &quot;ORE (Open Real Estate)&quot;,
+      &quot;role&quot;: &quot;other&quot;,
+      &quot;email&quot;: &quot;examples@oreformat.org&quot;
+    },
+    &quot;sourceDocuments&quot;: [
+      {
+        &quot;name&quot;: &quot;Synthetic Rent Roll July 2026&quot;,
+        &quot;type&quot;: &quot;rent_roll&quot;,
+        &quot;date&quot;: &quot;2026-07-01&quot;
+      },
+      {
+        &quot;name&quot;: &quot;Synthetic Trailing-12 Operating Statement&quot;,
+        &quot;type&quot;: &quot;operating_statement&quot;,
+        &quot;date&quot;: &quot;2026-06-30&quot;
+      }
+    ],
+    &quot;confidentiality&quot;: &quot;None - fully synthetic example data published with the ORE specification.&quot;,
+    &quot;notes&quot;: &quot;All parties, documents, and figures are fictional.&quot;
   }
 }
 </code></pre>
@@ -8362,7 +9630,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;percentOf&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;enum&quot;: [&quot;egr&quot;, &quot;scheduled_rent&quot;, &quot;scheduled_total&quot;],
-          &quot;description&quot;: &quot;Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). Only valid with amountUnit percent_of_egr.&quot;
+          &quot;description&quot;: &quot;Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. Only valid with amountUnit percent_of_egr.&quot;
         },
         &quot;recoverable&quot;: {
           &quot;type&quot;: &quot;boolean&quot;,
