@@ -1,0 +1,381 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "14250 Marigold Avenue (Dated CapEx)",
+    "cityState": "Santa Fe Springs, CA",
+    "market": "Los Angeles",
+    "submarket": "Mid-Counties",
+    "buildingSF": 45120,
+    "yearBuilt": 1988,
+    "clearHeightFt": 24
+  },
+  "occupancy": {
+    "buildingSF": 45120,
+    "occupiedSF": 45120,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 2.25,
+    "waltYearsBySF": 2.25,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 768845,
+    "inPlaceWARentPerSFPerMonth": 1.42,
+    "marketRentPerSFPerMonth": 1.55,
+    "inPlaceVsMarketPercent": -8.39
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 205296,
+    "belowTheLineAnnual": 4512,
+    "managementFeePercentOfEGR": 2.5,
+    "capitalItemsTotal": 992785
+  },
+  "noi": {
+    "year1NOI": 783928,
+    "stabilizedAtMarketNOI": 833875
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 789027,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 230791,
+    "generalVacancy": 0,
+    "creditLoss": -5099,
+    "effectiveGrossRevenue": 1014719,
+    "operatingExpenses": -205296,
+    "managementFee": -25495,
+    "noi": 783928,
+    "belowTheLine": -4512,
+    "capitalItems": -120000,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 659416
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 789027,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 230791,
+        "generalVacancy": 0,
+        "creditLoss": -5099,
+        "effectiveGrossRevenue": 1014719,
+        "operatingExpenses": -205296,
+        "managementFee": -25495,
+        "noi": 783928,
+        "belowTheLine": -4512,
+        "capitalItems": -120000,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 659416,
+        "yieldOnCostPercent": 5.49,
+        "marketYieldOnCostPercent": 5.84
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 816643,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 236081,
+        "generalVacancy": 0,
+        "creditLoss": -5264,
+        "effectiveGrossRevenue": 1047460,
+        "operatingExpenses": -209763,
+        "managementFee": -26318,
+        "noi": 811379,
+        "belowTheLine": -4647,
+        "capitalItems": -809131,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": -2399,
+        "yieldOnCostPercent": 5.37,
+        "marketYieldOnCostPercent": 5.74
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 723057,
+        "freeRent": -22693,
+        "absorptionVacancy": -90771,
+        "expenseRecoveries": 214508,
+        "generalVacancy": 0,
+        "creditLoss": -4688,
+        "effectiveGrossRevenue": 932877,
+        "operatingExpenses": -214330,
+        "managementFee": -23439,
+        "noi": 695108,
+        "belowTheLine": -4787,
+        "capitalItems": -63654,
+        "tiCosts": -56400,
+        "lcCosts": -144078,
+        "cashFlow": 426189,
+        "yieldOnCostPercent": 4.52,
+        "marketYieldOnCostPercent": 5.87
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 844797,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 246276,
+        "generalVacancy": 0,
+        "creditLoss": -5455,
+        "effectiveGrossRevenue": 1085618,
+        "operatingExpenses": -218999,
+        "managementFee": -27277,
+        "noi": 839342,
+        "belowTheLine": -4930,
+        "capitalItems": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 834411,
+        "yieldOnCostPercent": 5.46,
+        "marketYieldOnCostPercent": 6.05
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 854467,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 251421,
+        "generalVacancy": 0,
+        "creditLoss": -5529,
+        "effectiveGrossRevenue": 1100359,
+        "operatingExpenses": -223774,
+        "managementFee": -27647,
+        "noi": 848938,
+        "belowTheLine": -5078,
+        "capitalItems": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 843859,
+        "yieldOnCostPercent": 5.53,
+        "marketYieldOnCostPercent": 6.23
+      },
+      {
+        "year": 6,
+        "months": 12,
+        "scheduledBaseRent": 864476,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 256685,
+        "generalVacancy": 0,
+        "creditLoss": -5606,
+        "effectiveGrossRevenue": 1115554,
+        "operatingExpenses": -228656,
+        "managementFee": -28029,
+        "noi": 858870,
+        "belowTheLine": -5231,
+        "capitalItems": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 853639,
+        "yieldOnCostPercent": 5.59,
+        "marketYieldOnCostPercent": 6.42
+      },
+      {
+        "year": 7,
+        "months": 12,
+        "scheduledBaseRent": 874834,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 262070,
+        "generalVacancy": 0,
+        "creditLoss": -5685,
+        "effectiveGrossRevenue": 1131220,
+        "operatingExpenses": -233647,
+        "managementFee": -28423,
+        "noi": 869150,
+        "belowTheLine": -5388,
+        "capitalItems": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 863762,
+        "yieldOnCostPercent": 5.66,
+        "marketYieldOnCostPercent": 6.61
+      },
+      {
+        "year": 8,
+        "months": 12,
+        "scheduledBaseRent": 852924,
+        "freeRent": -26307,
+        "absorptionVacancy": -105229,
+        "expenseRecoveries": 239589,
+        "generalVacancy": 0,
+        "creditLoss": -5463,
+        "effectiveGrossRevenue": 1087050,
+        "operatingExpenses": -238751,
+        "managementFee": -27313,
+        "noi": 820986,
+        "belowTheLine": -5549,
+        "capitalItems": 0,
+        "tiCosts": -56400,
+        "lcCosts": -178455,
+        "cashFlow": 580581,
+        "yieldOnCostPercent": 5.26,
+        "marketYieldOnCostPercent": 6.7
+      },
+      {
+        "year": 9,
+        "months": 12,
+        "scheduledBaseRent": 1034877,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 276761,
+        "generalVacancy": 0,
+        "creditLoss": -6558,
+        "effectiveGrossRevenue": 1305080,
+        "operatingExpenses": -243970,
+        "managementFee": -32791,
+        "noi": 1028319,
+        "belowTheLine": -5716,
+        "capitalItems": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 1022603,
+        "yieldOnCostPercent": 6.59,
+        "marketYieldOnCostPercent": 6.9
+      },
+      {
+        "year": 10,
+        "months": 12,
+        "scheduledBaseRent": 1071098,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 283163,
+        "generalVacancy": 0,
+        "creditLoss": -6771,
+        "effectiveGrossRevenue": 1347490,
+        "operatingExpenses": -249307,
+        "managementFee": -33857,
+        "noi": 1064326,
+        "belowTheLine": -5887,
+        "capitalItems": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 1058439,
+        "yieldOnCostPercent": 6.82,
+        "marketYieldOnCostPercent": 7.11
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 783928,
+    "capRatePercent": 5.45,
+    "grossValue": 14383998,
+    "adjustmentsApplied": [],
+    "indicatedValue": 14383998,
+    "perSF": 318.79
+  },
+  "dcf": {
+    "holdMonths": 120,
+    "discountRatePercent": 6.75,
+    "reversionDiscountRatePercent": 6.75,
+    "pvOperating": 4952385,
+    "terminalGross": 19158168,
+    "terminalNet": 18870796,
+    "pvTerminal": 9819998,
+    "indicatedValue": 14772383,
+    "perSF": 327.4,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 7755000,
+    "netProceeds": 7677450,
+    "year1DebtService": 453668,
+    "dscrYear1": 1.73
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 7.28,
+      "npvAtDiscountRate": 601883,
+      "equityMultiple": 1.84,
+      "totalProfit": 11840798
+    },
+    "levered": {
+      "irrPercent": 8.21,
+      "equityMultiple": 2.14,
+      "initialEquity": 6493050,
+      "totalProfit": 7433504
+    },
+    "yieldOnCost": {
+      "year1Percent": 5.49,
+      "year1MarketPercent": 5.84
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      5.75,
+      6.25,
+      6.75,
+      7.25,
+      7.75
+    ],
+    "exitCapRatesPercent": [
+      5.25,
+      5.5,
+      5.75,
+      6,
+      6.25
+    ],
+    "values": [
+      [
+        17026491,
+        16489370,
+        15998954,
+        15549407,
+        15135824
+      ],
+      [
+        16350946,
+        15838572,
+        15370753,
+        14941919,
+        14547391
+      ],
+      [
+        15707621,
+        15218746,
+        14772383,
+        14363216,
+        13986783
+      ],
+      [
+        15094804,
+        14628249,
+        14202263,
+        13811777,
+        13452529
+      ],
+      [
+        14510883,
+        14065531,
+        13658905,
+        13286165,
+        12943244
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 14772383,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "renewal_option_below_market",
+      "message": "Lease L-001: renewal option is below projected market at expiry; the renewal branch is modeled at the option rent, but renewal probability is the market profile's 70% — a rational tenant is likelier to exercise an in-the-money option, so raise renewalProbabilityPercent to reflect it."
+    }
+  ]
+}

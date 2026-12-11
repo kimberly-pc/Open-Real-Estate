@@ -178,14 +178,14 @@
       },
       {
         "itemId": "CX-HVAC",
-        "name": "Rooftop HVAC Unit Replacement",
+        "name": "Per-Unit HVAC Replacement",
         "category": "hvac",
         "startMonth": 25,
         "endMonth": 27,
         "amount": 5000,
         "amountUnit": "per_unit",
         "escalate": true,
-        "notes": "3-month HVAC replacement across 12 rooftop units in Year 3, escalated."
+        "notes": "3-month HVAC replacement in Year 3, priced per rentable unit (12) and escalated."
       }
     ]
   },

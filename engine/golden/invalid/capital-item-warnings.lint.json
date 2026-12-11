@@ -2,9 +2,9 @@
   "schemaValid": true,
   "issues": [
     {
-      "code": "capital_item_unit_count_missing",
+      "code": "capital_item_before_start",
       "severity": "warning",
-      "path": "/expenses/capitalItems/0/amountUnit"
+      "path": "/expenses/capitalItems/0"
     },
     {
       "code": "capital_item_after_hold",

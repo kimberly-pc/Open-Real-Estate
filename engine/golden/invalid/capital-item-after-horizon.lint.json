@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "capital_item_after_horizon",
+      "severity": "warning",
+      "path": "/expenses/capitalItems/0"
+    }
+  ]
+}

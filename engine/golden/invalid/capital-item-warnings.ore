@@ -9,22 +9,33 @@
       "state": "CA",
       "postalCode": "90670"
     },
-    "physical": { "buildingSF": 10000 }
+    "physical": {
+      "buildingSF": 10000
+    }
   },
   "rentRoll": {
     "asOfDate": "2026-01-01",
     "leases": [
       {
         "leaseId": "L-1",
-        "tenant": { "name": "Fixture Tenant" },
+        "tenant": {
+          "name": "Fixture Tenant"
+        },
         "leasedSF": 10000,
         "commencementDate": "2026-01-01",
         "expirationDate": "2031-01-01",
         "baseRent": {
           "unit": "per_sf_per_year",
-          "schedule": [{ "startDate": "2026-01-01", "amount": 12 }]
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 12
+            }
+          ]
         },
-        "reimbursement": { "structure": "nnn" }
+        "reimbursement": {
+          "structure": "nnn"
+        }
       }
     ]
   },
@@ -40,12 +51,12 @@
     ],
     "capitalItems": [
       {
-        "itemId": "CX-UNIT",
-        "name": "Unit upgrade without unitCount",
-        "category": "hvac",
-        "startMonth": 6,
-        "amount": 2500,
-        "amountUnit": "per_unit"
+        "itemId": "CX-EARLY",
+        "name": "Work dated before the analysis start",
+        "category": "exterior",
+        "date": "2025-11-15",
+        "amount": 40000,
+        "amountUnit": "total"
       },
       {
         "itemId": "CX-LATE",
@@ -58,10 +69,16 @@
     ]
   },
   "marketAssumptions": {
-    "growth": { "marketRent": 3, "expenses": 3 },
+    "growth": {
+      "marketRent": 3,
+      "expenses": 3
+    },
     "leasingProfiles": {
       "small_bay": {
-        "marketRent": { "amount": 12, "unit": "per_sf_per_year" },
+        "marketRent": {
+          "amount": 12,
+          "unit": "per_sf_per_year"
+        },
         "termMonths": 60,
         "downtimeMonths": 3,
         "renewalProbabilityPercent": 75
@@ -70,11 +87,16 @@
   },
   "valuation": {
     "analysisStartDate": "2026-01-01",
-    "methods": ["dcf"],
+    "methods": [
+      "dcf"
+    ],
     "dcf": {
       "holdPeriodYears": 5,
       "discountRatePercent": 7,
-      "terminalValue": { "method": "direct_cap", "capRatePercent": 6 }
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6
+      }
     }
   }
 }

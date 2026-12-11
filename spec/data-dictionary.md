@@ -231,6 +231,8 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 
 One-time or multi-month dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI, recoveries, direct-cap basis NOI, and terminal NOI; deducted below NOI in cash flows, DCF, returns, and cumulative yield on cost.
 
+**Direct capitalization does not deduct them.** If a direct cap value should reflect a capital project, add a `valuation.directCap.adjustments[]` entry (category `capital_costs`). Timing is by calendar month: an item dated before the analysis start month is in no cash flow, and without a DCF only the first 12 months are reported. Both cases produce a warning.
+
 | Field | Type | Definition |
 |---|---|---|
 | `itemId` **(R)** | string | Stable identifier, unique within `expenses.capitalItems`. |
@@ -240,7 +242,7 @@ One-time or multi-month dated capital expenditures (roof replacement, HVAC, exte
 | `endMonth` | integer | 1-indexed inclusive final analysis month (`>= startMonth`). Defaults to `startMonth`. When `> startMonth`, the base amount is spread evenly across months `[startMonth..endMonth]`. |
 | `date` | date | ISO date (`YYYY-MM-DD`) for a single-month capital outlay, mapped to its analysis month relative to `valuation.analysisStartDate`. Provide `date` OR `startMonth`, not both. |
 | `amount` **(R)** | number | Capital expenditure amount (`>= 0`) in `amountUnit`, in today's dollars as of `analysisStartDate`. |
-| `amountUnit` | enum | `total` (USD lump sum, default), `per_sf` (USD per `property.physical.buildingSF`), `per_unit` (USD per `property.physical.unitCount`). |
+| `amountUnit` | enum | `total` (USD lump sum, default), `per_sf` (USD per `property.physical.buildingSF`), `per_unit` (USD per `property.physical.unitCount`; a file that uses it without `unitCount` is invalid). |
 | `escalate` | boolean | When `true`, each monthly outlay grows with `marketAssumptions.growth.expenses` (annual compounding on anniversaries) to the month incurred. Default `false`. |
 | `notes` | string | Free-text notes on scope, bid source, or timing. |
 

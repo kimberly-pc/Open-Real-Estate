@@ -49,7 +49,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
 | `capital_item_month_range` | error | A capital item's `endMonth` is less than its `startMonth`. The pointer is `endMonth`. |
-| `capital_item_unit_count_missing` | warning | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent ($0 modeled). The pointer is `amountUnit`. |
+| `capital_item_unit_count_missing` | error | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is `amountUnit`. |
+| `capital_item_before_start` | warning | A capital item is dated in a month before `valuation.analysisStartDate` (`rentRoll.asOfDate` when absent), so it is in no cash flow. The pointer is the capital item. |
+| `capital_item_after_horizon` | warning | The file has no `valuation.dcf` and a capital item runs past month 12, the last month reported, so later outlays are in no output. The pointer is the capital item. |
 | `capital_item_after_hold` | warning | A capital item's timing extends past the DCF hold period (`> holdPeriodMonths` / `holdPeriodYears * 12`), so outlays after the hold are excluded from DCF cash flows. The pointer is the capital item. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |

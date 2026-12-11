@@ -18,7 +18,7 @@
 
 import type {
   OreFile, Lease, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  DirectCap, Dcf, Debt, RentUnit, ExpenseItem, CapitalItem,
 } from "./types.js";
 
 export const ENGINE_VERSION = "0.1.0";
@@ -29,6 +29,18 @@ function monthIndex(dateStr: string, startStr: string): number {
   const [y, m] = dateStr.split("-").map(Number) as [number, number];
   const [sy, sm] = startStr.split("-").map(Number) as [number, number];
   return (y - sy) * 12 + (m - sm);
+}
+
+/** 0-indexed analysis months a capital item covers; null when its timing cannot be read. */
+function capitalItemMonths(item: CapitalItem, start: string | undefined): { first: number; last: number } | null {
+  if (item.date != null) {
+    if (!ISO_DATE.test(item.date) || typeof start !== "string" || !ISO_DATE.test(start)) return null;
+    const m = monthIndex(item.date, start);
+    return { first: m, last: m };
+  }
+  if (typeof item.startMonth !== "number") return null;
+  const end = typeof item.endMonth === "number" ? item.endMonth : item.startMonth;
+  return { first: item.startMonth - 1, last: end - 1 };
 }
 
 function yearOf(dateStr: string): number {
@@ -735,20 +747,18 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       if (units != null) baseTotal = item.amount * units;
       else warnings.add("capital_item_unit_count_missing", `Capital item "${item.itemId}": amountUnit is "per_unit" but property.physical.unitCount is absent; $0 modeled.`, "cxu:" + item.itemId);
     }
-    let mStart: number, mEnd: number;
-    if (item.date != null) {
-      mStart = monthIndex(item.date, ctx.start);
-      mEnd = mStart;
-    } else if (item.startMonth != null) {
-      mStart = item.startMonth - 1;
-      mEnd = (item.endMonth ?? item.startMonth) - 1;
-    } else {
-      continue;
+    const span = capitalItemMonths(item, ctx.start);
+    if (!span || span.last < span.first) continue;
+    // say so when money in the file reaches no cash flow
+    if (span.first < 0) {
+      warnings.add("capital_item_before_start", `Capital item "${item.itemId}" starts before the analysis start (${ctx.start}); outlays before it are not in any cash flow.`, "cxb:" + item.itemId);
     }
-    if (mEnd < mStart) continue;
-    const monthlyBase = baseTotal / (mEnd - mStart + 1);
-    const from = Math.max(0, mStart);
-    const to = Math.min(horizon - 1, mEnd);
+    if (!deal.valuation?.dcf && span.last >= 12) {
+      warnings.add("capital_item_after_horizon", `Capital item "${item.itemId}" runs past month 12, the last month reported without a DCF; later outlays are not in any output.`, "cxh:" + item.itemId);
+    }
+    const monthlyBase = baseTotal / (span.last - span.first + 1);
+    const from = Math.max(0, span.first);
+    const to = Math.min(horizon - 1, span.last);
     for (let m = from; m <= to; m++) {
       const f = item.escalate ? growthFactor(deal.marketAssumptions?.growth.expenses, m) : 1;
       capex[m]! += monthlyBase * f;
@@ -1778,27 +1788,38 @@ export function lint(deal: unknown): LintProblem[] {
       }
       if (item.amountUnit === "per_unit" && d.property?.physical?.unitCount == null) {
         problems.push(lintIssue(
-          "warning",
+          "error",
           "capital_item_unit_count_missing",
-          `Capital item "${item.itemId ?? i}" uses amountUnit "per_unit" but property.physical.unitCount is absent.`,
+          `Capital item "${item.itemId ?? i}" uses amountUnit "per_unit" but property.physical.unitCount is absent, so it cannot be priced.`,
           jsonPointer(["expenses", "capitalItems", i, "amountUnit"]),
         ));
       }
-      if (holdMonths != null) {
-        let endM: number | null = null;
-        if (typeof item.date === "string" && ISO_DATE.test(item.date) && typeof startStr === "string" && ISO_DATE.test(startStr)) {
-          endM = monthIndex(item.date, startStr) + 1;
-        } else if (typeof item.startMonth === "number") {
-          endM = typeof item.endMonth === "number" ? Math.max(item.startMonth, item.endMonth) : item.startMonth;
-        }
-        if (endM != null && endM > holdMonths) {
-          problems.push(lintIssue(
-            "warning",
-            "capital_item_after_hold",
-            `Capital item "${item.itemId ?? i}" extends past the ${holdMonths}-month hold period (month ${endM}); outlays after the hold are excluded from DCF cash flows.`,
-            jsonPointer(["expenses", "capitalItems", i]),
-          ));
-        }
+      const span = capitalItemMonths(item, startStr);
+      if (!span) return;
+      const itemPath = jsonPointer(["expenses", "capitalItems", i]);
+      if (span.first < 0) {
+        problems.push(lintIssue(
+          "warning",
+          "capital_item_before_start",
+          `Capital item "${item.itemId ?? i}" starts before the analysis start (${startStr}); outlays before it are not in any cash flow.`,
+          itemPath,
+        ));
+      }
+      const endM = Math.max(span.first, span.last) + 1;
+      if (holdMonths != null && endM > holdMonths) {
+        problems.push(lintIssue(
+          "warning",
+          "capital_item_after_hold",
+          `Capital item "${item.itemId ?? i}" extends past the ${holdMonths}-month hold period (month ${endM}); outlays after the hold are excluded from DCF cash flows.`,
+          itemPath,
+        ));
+      } else if (!dcfObj && endM > 12) {
+        problems.push(lintIssue(
+          "warning",
+          "capital_item_after_horizon",
+          `Capital item "${item.itemId ?? i}" runs to month ${endM}, but without a DCF only 12 months are reported; later outlays are not in any output.`,
+          itemPath,
+        ));
       }
     });
   }
