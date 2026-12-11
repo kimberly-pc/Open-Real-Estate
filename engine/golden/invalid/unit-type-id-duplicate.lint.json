@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "unit_type_id_duplicate",
+      "severity": "error",
+      "path": "/rentRoll/unitMix/1/unitTypeId"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "title": "ORE Market Assumptions Module",
   "description": "Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows.",
   "type": "object",
-  "required": ["growth", "leasingProfiles"],
+  "required": ["growth"],
   "additionalProperties": false,
   "patternProperties": { "^x-": true },
   "properties": {
@@ -42,9 +42,13 @@
     "leasingProfiles": {
       "type": "object",
       "minProperties": 1,
-      "description": "Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file's first profile.",
+      "description": "Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file's first profile. Optional for unit-mix-only properties.",
       "propertyNames": { "not": { "pattern": "^x-" } },
       "additionalProperties": { "$ref": "#/$defs/leasingProfile" }
+    },
+    "unitMixAssumptions": {
+      "$ref": "#/$defs/unitMixAssumptions",
+      "description": "Revenue and turnover assumptions for rentRoll.unitMix[]. Omitted fields default to the values shown."
     },
     "notes": { "type": "string" }
   },
@@ -136,6 +140,47 @@
         "tiPerSF": { "type": "number", "minimum": 0, "default": 0, "description": "Tenant improvement allowance, USD per SF." },
         "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term." },
         "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
+      }
+    },
+    "unitMixAssumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Assumptions governing unit-mix revenue streams (loss-to-lease burn-off, concessions, non-revenue units, and unit turnover costs).",
+      "properties": {
+        "lossToLeaseBurnOffMonths": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 12,
+          "description": "Months over which the initial gap between market rent and in-place rent burns off linearly. 0 means zero loss to lease."
+        },
+        "concessionsPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Rent concessions as a percent of gross potential rent."
+        },
+        "nonRevenueUnitsPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Allowance for model, employee, and down units as a percent of gross potential rent."
+        },
+        "annualTurnoverPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Percent of total units turning over per year (used with turnCostPerUnit)."
+        },
+        "turnCostPerUnit": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Make-ready / unit turn cost in USD per turned unit as of analysis start, grown on marketAssumptions.growth.expenses."
+        }
       }
     }
   }

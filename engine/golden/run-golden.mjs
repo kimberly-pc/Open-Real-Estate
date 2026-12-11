@@ -7,7 +7,7 @@
 // reproduced exactly or consciously re-locked with --update and a justification
 // in the commit message.
 
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeAll, computePortfolio } from "../dist/index.js";
@@ -19,46 +19,54 @@ const examplesDir = join(root, "examples");
 const update = process.argv.includes("--update");
 
 let failures = 0;
-for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()) {
-  const deal = JSON.parse(readFileSync(join(examplesDir, f), "utf8"));
-  const actual = computeAll(deal);
-  const goldenPath = join(here, basename(f, ".ore") + ".golden.json");
-  if (update) {
-    writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
-    console.log(`WROTE ${basename(goldenPath)}`);
-    continue;
-  }
-  if (!existsSync(goldenPath)) {
-    failures++;
-    console.error(`MISSING golden for ${f} (run with --update)`);
-    continue;
-  }
-  const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
-  const a = JSON.stringify(actual, null, 2);
-  const e = JSON.stringify(expected, null, 2);
-  if (a === e) {
-    console.log(`PASS  ${f}`);
-    // extension policy: x- keys on every object change no output
-    if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
-      console.log(`PASS  ${f} with x- extension keys on every object`);
+function checkDir(srcDir, goldenDir, labelPrefix = "") {
+  if (!existsSync(srcDir)) return;
+  for (const f of readdirSync(srcDir).filter((f) => f.endsWith(".ore")).sort()) {
+    const deal = JSON.parse(readFileSync(join(srcDir, f), "utf8"));
+    const actual = computeAll(deal);
+    const goldenPath = join(goldenDir, basename(f, ".ore") + ".golden.json");
+    const label = labelPrefix + f;
+    if (update) {
+      if (!existsSync(goldenDir)) mkdirSync(goldenDir, { recursive: true });
+      writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
+      console.log(`WROTE ${labelPrefix}${basename(goldenPath)}`);
+      continue;
+    }
+    if (!existsSync(goldenPath)) {
+      failures++;
+      console.error(`MISSING golden for ${label} (run with --update)`);
+      continue;
+    }
+    const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
+    const a = JSON.stringify(actual, null, 2);
+    const e = JSON.stringify(expected, null, 2);
+    if (a === e) {
+      console.log(`PASS  ${label}`);
+      // extension policy: x- keys on every object change no output
+      if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
+        console.log(`PASS  ${label} with x- extension keys on every object`);
+      } else {
+        failures++;
+        console.error(`FAIL  ${label} with x- extension keys — outputs moved; engines must ignore x- keys`);
+      }
     } else {
       failures++;
-      console.error(`FAIL  ${f} with x- extension keys — outputs moved; engines must ignore x- keys`);
-    }
-  } else {
-    failures++;
-    console.error(`FAIL  ${f} — output differs from ${basename(goldenPath)}`);
-    const al = a.split("\n"), el = e.split("\n");
-    for (let i = 0; i < Math.max(al.length, el.length); i++) {
-      if (al[i] !== el[i]) {
-        console.error(`      first diff at line ${i + 1}:`);
-        console.error(`      expected: ${el[i] ?? "<eof>"}`);
-        console.error(`      actual:   ${al[i] ?? "<eof>"}`);
-        break;
+      console.error(`FAIL  ${label} — output differs from ${basename(goldenPath)}`);
+      const al = a.split("\n"), el = e.split("\n");
+      for (let i = 0; i < Math.max(al.length, el.length); i++) {
+        if (al[i] !== el[i]) {
+          console.error(`      first diff at line ${i + 1}:`);
+          console.error(`      expected: ${el[i] ?? "<eof>"}`);
+          console.error(`      actual:   ${al[i] ?? "<eof>"}`);
+          break;
+        }
       }
     }
   }
 }
+
+checkDir(examplesDir, here);
+checkDir(join(examplesDir, "unit-mix"), join(here, "unit-mix"), "unit-mix/");
 // portfolio golden: all examples combined, sorted by filename
 {
   const files = readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort();

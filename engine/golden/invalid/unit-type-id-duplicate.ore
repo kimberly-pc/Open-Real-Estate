@@ -1,0 +1,32 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Fixture: duplicate unitTypeId",
+    "propertyType": "multifamily",
+    "address": { "street1": "1 Main St", "city": "Raleigh", "state": "NC", "postalCode": "27601" },
+    "physical": { "buildingSF": 20000, "unitCount": 20 }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-07-01",
+    "unitMix": [
+      {
+        "unitTypeId": "1X1",
+        "name": "1 Bed A",
+        "unitCount": 10,
+        "occupiedUnits": 9,
+        "inPlaceRentPerUnitPerMonth": 1500,
+        "marketRentPerUnitPerMonth": 1600
+      },
+      {
+        "unitTypeId": "1X1",
+        "name": "1 Bed B",
+        "unitCount": 10,
+        "occupiedUnits": 10,
+        "inPlaceRentPerUnitPerMonth": 1550,
+        "marketRentPerUnitPerMonth": 1650
+      }
+    ]
+  },
+  "marketAssumptions": { "growth": { "marketRent": 3, "expenses": 3 } },
+  "valuation": { "analysisStartDate": "2026-07-01", "methods": ["direct_cap"], "directCap": { "capRatePercent": 5.5, "noiBasis": "year1" } }
+}

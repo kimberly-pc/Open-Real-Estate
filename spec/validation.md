@@ -46,7 +46,10 @@ error either: it defaults to the `real_estate_taxes` item.
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
+| `unit_type_id_duplicate` | error | `unitTypeId` repeats an earlier entry in `rentRoll.unitMix[]`. The pointer is the later occurrence. |
+| `occupied_exceeds_unit_count` | error | A `rentRoll.unitMix[]` entry has `occupiedUnits > unitCount`. The pointer is `occupiedUnits`. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
+| `per_unit_without_unit_count` | error | An expense item uses `amountUnit: "per_unit_per_year"` but neither `property.physical.unitCount` nor `rentRoll.unitMix[]` provides a unit count. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
@@ -77,17 +80,18 @@ Fields checked, in result order:
 5. `rentRoll.leases[].reimbursement.expenseCap.basis`
 6. `rentRoll.leases[].options[].type`
 7. `rentRoll.leases[].options[].rentBasis`
-8. `expenses.items[].category`
-9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+8. `rentRoll.unitMix[].rentRestriction`
+9. `expenses.items[].category`
+10. `expenses.items[].amountUnit`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

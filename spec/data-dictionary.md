@@ -94,10 +94,29 @@ are provided it should equal their sum.
 
 | Field | Type | Definition |
 |---|---|---|
-| `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
-| `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
+| `asOfDate` **(R)** | date | Date the rent roll was struck. All leases, unit mix counts, and vacancies reflect this date. |
+| `leases` | array | All leases in place. Empty array = no lease-based space occupied. Required unless `unitMix` is provided; a mixed-use file carries both. |
+| `unitMix[]` | array | Unit-based rent roll summarized by unit type (apartments, student/senior housing, self-storage, manufactured housing) — see below. Required unless `leases` is provided. |
 | `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
+
+### `rentRoll.unitMix[]`
+
+Compact rent roll for unit-based properties. May be used alone or alongside `leases[]` for mixed-use properties (e.g. apartments over ground-floor retail). Individual resident names must never be carried in a `.ore` file.
+
+| Field | Type | Definition |
+|---|---|---|
+| `unitTypeId` **(R)** | string | Stable identifier for this unit type, unique within the file. |
+| `name` **(R)** | string | Display name, e.g. `"2 Bed / 2 Bath"`. |
+| `bedrooms` | number | Bedroom count (`0` for studios). Optional; omit for non-residential unit types such as self-storage. |
+| `bathrooms` | number | Bathroom count. Optional. |
+| `unitCount` **(R)** | integer | Total number of units of this type (min 1). |
+| `averageUnitSF` | number | Average rentable area per unit, SF (> 0). |
+| `occupiedUnits` **(R)** | integer | Units occupied as of `rentRoll.asOfDate` (0 ≤ `occupiedUnits` ≤ `unitCount`). |
+| `inPlaceRentPerUnitPerMonth` **(R)** | number | Average in-place monthly contract rent per unit (USD/unit/mo) across occupied units as of `asOfDate`. |
+| `marketRentPerUnitPerMonth` **(R)** | number | Current market monthly rent per unit (USD/unit/mo) as of `asOfDate`. |
+| `rentRestriction` | enum | `market`, `affordable`, `rent_controlled`, `other` (disclosure). |
+| `notes` | string | Free-text notes on this unit type. |
 
 ### `rentRoll.leases[]`
 
@@ -218,9 +237,9 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 |---|---|---|
 | `expenseId` **(R)** | string | Stable identifier, unique within the file. Referenced by `lease.reimbursement.excludedExpenses`. |
 | `name` **(R)** | string | Display name, e.g. "Real Estate Taxes". |
-| `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
+| `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `payroll`, `marketing`, `turnover`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
-| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (percent of effective gross revenue — the conventional management fee basis; `amount` is the percent value, e.g. `2.5`). |
+| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `per_unit_per_year` (USD per unit per yr, multiplied by `property.physical.unitCount` or sum of `rentRoll.unitMix[].unitCount`), `percent_of_egr` (percent of effective gross revenue — the conventional management fee basis; `amount` is the percent value, e.g. `2.5`). |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
@@ -234,7 +253,20 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0. |
 | `creditLossPercent` | number | Percent of scheduled revenue. Default 0. |
-| `leasingProfiles` **(R)** | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. |
+| `leasingProfiles` | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. Optional for unit-mix-only properties. |
+| `unitMixAssumptions` | object | Revenue and turnover assumptions for `rentRoll.unitMix[]` — see below. |
+
+### `marketAssumptions.unitMixAssumptions`
+
+Assumptions governing unit-mix revenue streams. Omitted fields default to the values shown.
+
+| Field | Type | Definition |
+|---|---|---|
+| `lossToLeaseBurnOffMonths` | integer | Months over which the initial gap between market rent and in-place rent burns off linearly. Default `12`; `0` means zero loss to lease. |
+| `concessionsPercent` | number | Rent concessions as a percent of gross potential rent. Default `0`. |
+| `nonRevenueUnitsPercent` | number | Allowance for model, employee, and down units as a percent of gross potential rent. Default `0`. |
+| `annualTurnoverPercent` | number | Percent of total units turning over per year (used with `turnCostPerUnit`). Default `0`. |
+| `turnCostPerUnit` | number | Make-ready / unit turn cost in USD per turned unit as of analysis start, grown on `marketAssumptions.growth.expenses` and deducted below NOI. Default `0`. |
 
 **Growth curve:** either a flat annual rate in percent (`3.0`), or a stepped array of
 `{ fromYear, annualPercent }` where `fromYear` is the 1-based analysis year and each

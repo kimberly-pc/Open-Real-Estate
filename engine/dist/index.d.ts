@@ -10,6 +10,7 @@ export interface MonthlyModel {
     free: number[];
     pot: number[];
     occSF: number[];
+    umDeduct: number[];
     recoveries: number[];
     generalVacancyLoss: number[];
     creditLoss: number[];
@@ -111,24 +112,18 @@ export interface LeaseMetrics {
     rollNext12ByRentPercent: number;
     rollNext12BySFPercent: number;
 }
+export interface UnitMetrics {
+    totalUnits: number;
+    occupiedUnits: number;
+    occupancyByUnitsPercent: number;
+    inPlaceRentPerUnit: number | null;
+    marketRentPerUnit: number | null;
+    lossToLeasePercent: number;
+    dcfValuePerUnit: number | null;
+    directCapValuePerUnit: number | null;
+    expenseRatioPercent: number | null;
+}
 export declare function computeAll(deal: OreFile): {
-    engineVersion: string;
-    property: {
-        name: string;
-        cityState: string;
-        market: string | null;
-        submarket: string | null;
-        buildingSF: number;
-        yearBuilt: number | null;
-        clearHeightFt: number | null;
-    };
-    occupancy: {
-        buildingSF: number;
-        occupiedSF: number;
-        vacantSF: number;
-        occupancyPercent: number;
-    };
-    leaseMetrics: LeaseMetrics;
     rent: {
         inPlaceAnnualBaseRent: number;
         inPlaceWARentPerSFPerMonth: number | null;
@@ -180,6 +175,24 @@ export declare function computeAll(deal: OreFile): {
         source: string | null;
     };
     warnings: Warning[];
+    unitMetrics?: UnitMetrics | undefined;
+    engineVersion: string;
+    property: {
+        name: string;
+        cityState: string;
+        market: string | null;
+        submarket: string | null;
+        buildingSF: number;
+        yearBuilt: number | null;
+        clearHeightFt: number | null;
+    };
+    occupancy: {
+        buildingSF: number;
+        occupiedSF: number;
+        vacantSF: number;
+        occupancyPercent: number;
+    };
+    leaseMetrics: LeaseMetrics;
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {
