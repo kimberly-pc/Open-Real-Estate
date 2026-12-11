@@ -123,9 +123,11 @@ for (const t of cases) {
     { name: "stabilized: 5% vacancy, no credit loss", credit: 0, egr: 228000, noi: 218880 },
     // other income: N = (G + S)(1-g)(1-c) + X(1-c); the 4% egr fee is charged on N
     { name: "stabilized with other income: S subject to vacancy, X exempt", credit: 1, oi: true, noi: ((240000 + OI_S) * 0.95 * 0.99 + OI_X * 0.99) * 0.96 },
+    { name: "stabilized with other income, scheduled_total fee", credit: 1, oi: true, basis: "scheduled_total", noi: ((240000 + OI_S) * 0.95 * 0.99 + OI_X * 0.99) - 0.04 * (240000 + OI_S + OI_X) },
+    { name: "stabilized with other income, scheduled_rent fee", credit: 1, oi: true, basis: "scheduled_rent", noi: ((240000 + OI_S) * 0.95 * 0.99 + OI_X * 0.99) - 0.04 * 240000 },
   ];
   for (const t of stabCases) {
-    const d = build({ credit: t.credit, oi: t.oi });
+    const d = build({ credit: t.credit, oi: t.oi, basis: t.basis });
     d.valuation.directCap.noiBasis = "stabilized_at_market";
     const r = computeAll(d).directCap;
     // basisNOI is whole dollars; the engine's stabilized NOI is EGR less the 4% fee on EGR.
