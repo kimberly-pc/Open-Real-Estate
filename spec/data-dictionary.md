@@ -90,13 +90,28 @@ are provided it should equal their sum.
 | `fencedYard` | boolean | Secured yard present. |
 | `yardAcres` | number | Usable yard area, acres, when a meaningful component of value. |
 
+### `property.buildings[]`
+
+Optional list of buildings comprising a multi-building campus or business park. Omit for single-building properties.
+
+| Field | Type | Definition |
+|---|---|---|
+| `buildingId` **(R)** | string | Stable identifier, unique within the property. Referenced by `rentRoll.leases[].buildingId`, `rentRoll.leases[].premises[].buildingId`, and `rentRoll.vacantSuites[].buildingId`. |
+| `name` **(R)** | string | Display name of the building, e.g. `"Building A"` or `"North Warehouse"`. |
+| `buildingSF` | number | Rentable area of this building, SF. When set on all buildings, the sum should match `property.physical.buildingSF` (lint warns above 1% variance). |
+| `unitCount` | integer | Number of rentable units in this building. |
+| `yearBuilt` / `yearRenovated` | integer | Calendar years. |
+| `parcelApn` | string | Optional reference to a parcel APN in `property.parcels[].apn`. |
+| `address` | object | Optional partial or full situs address override for multi-address sites (same fields as `property.address`, all optional; omitted fields inherit from `property.address`). |
+| `notes` | string | Free-text notes on this building. |
+
 ## `rentRoll`
 
 | Field | Type | Definition |
 |---|---|---|
 | `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
 | `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
-| `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `vacantSuites[]` | array | Vacant space available for lease-up: `buildingId` (optional reference to `property.buildings[].buildingId`), `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
 
 ### `rentRoll.leases[]`
@@ -105,9 +120,11 @@ are provided it should equal their sum.
 |---|---|---|
 | `leaseId` **(R)** | string | Stable identifier, unique within the file. |
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
+| `buildingId` | string | Optional reference to `property.buildings[].buildingId` for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify `buildingId` per entry in `premises[]` instead). |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
-| `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
+| `leasedSF` | number | Leased area, SF. Required unless `premises[]` is provided. Denominator for per-SF rent; numerator for pro-rata share. |
+| `premises[]` | array | Individual suites or spaces covered by a multi-suite or multi-building lease — see below. Omit for single-suite leases (use flat `suite` and `leasedSF`). |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
 | `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
@@ -120,6 +137,18 @@ are provided it should equal their sum.
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
+
+### `lease.premises[]`
+
+Individual suites or spaces under a single lease (multi-suite or multi-building). When present alongside `lease.leasedSF`, the sum of `premises[].leasedSF` should match `lease.leasedSF` (lint warns above 0.5% variance). When `lease.leasedSF` is omitted, engines sum `premises[].leasedSF`.
+
+| Field | Type | Definition |
+|---|---|---|
+| `buildingId` | string | Optional reference to `property.buildings[].buildingId` for this premises. |
+| `suite` **(R)** | string | Suite or unit identifier for this premises. |
+| `leasedSF` **(R)** | number | Leased area of this premises, SF. |
+| `spaceType` | string | Optional key into `marketAssumptions.leasingProfiles` for this premises. |
+| `notes` | string | Free-text notes on this premises. |
 
 ### `lease.baseRent`
 

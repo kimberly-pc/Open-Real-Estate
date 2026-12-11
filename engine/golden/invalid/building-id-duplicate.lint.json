@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "building_id_duplicate",
+      "severity": "error",
+      "path": "/property/buildings/1/buildingId"
+    }
+  ]
+}

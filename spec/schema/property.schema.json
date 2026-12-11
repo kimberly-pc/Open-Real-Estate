@@ -192,6 +192,77 @@
         "yardAcres": { "type": "number", "minimum": 0, "description": "Usable yard area in acres, if a meaningful component of value (IOS or excess land)." }
       }
     },
+    "buildings": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Buildings comprising the property, for multi-building campuses or business parks. Omit for single-building properties.",
+      "items": {
+        "type": "object",
+        "required": ["buildingId", "name"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "buildingId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable identifier for this building, unique within the property. Referenced by rentRoll.leases[].buildingId, rentRoll.leases[].premises[].buildingId, and rentRoll.vacantSuites[].buildingId."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Display name of the building, e.g. \"Building A\" or \"North Warehouse\"."
+          },
+          "buildingSF": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Rentable area of this building in square feet."
+          },
+          "unitCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of rentable units in this building."
+          },
+          "yearBuilt": { "type": "integer", "minimum": 1800, "maximum": 2100 },
+          "yearRenovated": { "type": "integer", "minimum": 1800, "maximum": 2100 },
+          "parcelApn": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional reference to a parcel APN in property.parcels[].apn."
+          },
+          "address": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "description": "Optional partial or full situs address override for multi-address sites. Omitted fields inherit from property.address.",
+            "properties": {
+              "street1": { "type": "string", "minLength": 1, "description": "Primary street address line." },
+              "street2": { "type": "string", "description": "Secondary address line (suite, building, etc.)." },
+              "city": { "type": "string", "minLength": 1 },
+              "state": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$",
+                "description": "Two-letter USPS state code, e.g. \"CA\"."
+              },
+              "postalCode": {
+                "type": "string",
+                "pattern": "^\\d{5}(-\\d{4})?$",
+                "description": "5-digit ZIP or ZIP+4."
+              },
+              "county": { "type": "string", "description": "County name, without the word \"County\"." },
+              "country": {
+                "const": "US",
+                "default": "US",
+                "description": "ISO 3166-1 alpha-2. v0.1 is US-only."
+              }
+            }
+          },
+          "notes": {
+            "type": "string",
+            "description": "Free-text notes on this building."
+          }
+        }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly."
