@@ -43,7 +43,7 @@
     },
     {
       "label": "garden-multifamily",
-      "name": "Linden Court Apartments",
+      "name": "Example Garden Apartments",
       "cityState": "Exampleville, OH",
       "buildingSF": 36500,
       "occupancyPercent": 90.96,

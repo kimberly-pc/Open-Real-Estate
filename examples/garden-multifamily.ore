@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Linden Court Apartments",
+    "name": "Example Garden Apartments",
     "propertyType": "multifamily",
     "propertySubtype": "garden",
     "tenancy": "multi",
     "description": "Synthetic example: a 40-unit, two-story garden-style apartment community in four buildings. All data in this file is fictional, including the town. It shows a unit-based property written one unit per lease, with separate other income lines for laundry, covered parking, fees and a utility pass-through that ends.",
     "address": {
-      "street1": "2100 Linden Ct",
+      "street1": "900 Example Street",
       "city": "Exampleville",
       "state": "OH",
       "postalCode": "43999",

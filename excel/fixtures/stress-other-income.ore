@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Alder Street Apartments",
+    "name": "Example Street Apartments",
     "propertyType": "multifamily",
     "propertySubtype": "walk_up",
     "tenancy": "multi",
     "description": "Synthetic example: a 12-unit, three-story walk-up apartment building. All data in this file is fictional. It shows a unit-based property written one unit per lease, which is how ORE carries multifamily until a unit mix is added to the format.",
     "address": {
-      "street1": "48 Alder St",
+      "street1": "1000 Example Street",
       "city": "Nashua",
       "state": "NH",
       "postalCode": "03060",

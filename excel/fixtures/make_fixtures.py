@@ -31,7 +31,39 @@ def load(name):
         return json.load(f)
 
 
+# Newer fixtures are copies of published examples. Those examples carry invented names that read like real
+# businesses and streets, so the copies swap them for plainly fake ones. The fixtures already committed with the
+# original names keep them.
+ORIGINAL_NAME_FIXTURES = {"stress-fee-basis", "stress-fee-simple", "stress-multi-tenant", "stress-rollover-profile",
+                          "stress-single-tenant", "stress-value-add"}
+FAKE_NAMES = {
+    "Pacific Coast Fulfillment LLC": "Example Tenant 10",
+    "14250 Marigold Avenue": "100 Example Street",
+    "14250 Marigold Ave": "100 Example Street",
+    "11800 Garvey Ave": "200 Example Street",
+    "Garvey Industrial Park": "Example Industrial Park",
+    "Brightline Cabinet Works LLC": "Example Tenant 11",
+    "Hermanos Produce Distribution Inc.": "Example Tenant 12",
+    "Sunpath Logistics Corp": "Example Tenant 13",
+    "Sunpath Same-Day": "Example Tenant 13 Express",
+    "9600 Rush St": "301 Example Road",
+    "4421 Temple City Blvd": "302 Example Road",
+    "2800 Durfee Ave": "303 Example Road",
+    "Alder Street Apartments": "Example Street Apartments",
+    "48 Alder St": "1000 Example Street",
+}
+
+
+def fake_names(d):
+    s = json.dumps(d)
+    for old in sorted(FAKE_NAMES, key=len, reverse=True):
+        s = s.replace(old, FAKE_NAMES[old])
+    return json.loads(s)
+
+
 def save(name, d):
+    if name not in ORIGINAL_NAME_FIXTURES:
+        d = fake_names(d)
     d["provenance"] = {
         "generatedAt": "2026-11-06T00:00:00Z",
         "generatedBy": {"name": "ORE workbook test fixtures", "role": "other"},
