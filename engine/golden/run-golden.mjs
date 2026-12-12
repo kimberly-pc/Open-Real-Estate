@@ -82,4 +82,38 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
   }
 }
 
+// rent-regulation golden: synthetic regulated fixture (kept separate from examples/ and portfolio.golden.json)
+{
+  const rrDir = join(here, "rent-regulation");
+  const fixturePath = join(root, "excel", "fixtures", "stress-rent-regulation.ore");
+  const goldenPath = join(rrDir, "stress-rent-regulation.golden.json");
+  if (existsSync(fixturePath)) {
+    const deal = JSON.parse(readFileSync(fixturePath, "utf8"));
+    const actual = computeAll(deal);
+    if (update) {
+      writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
+      console.log("WROTE rent-regulation/stress-rent-regulation.golden.json");
+    } else if (!existsSync(goldenPath)) {
+      failures++;
+      console.error("MISSING rent-regulation/stress-rent-regulation.golden.json (run with --update)");
+    } else {
+      const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
+      const a = JSON.stringify(actual, null, 2);
+      const e = JSON.stringify(expected, null, 2);
+      if (a === e) {
+        console.log("PASS  rent-regulation/stress-rent-regulation.ore");
+        if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
+          console.log("PASS  rent-regulation/stress-rent-regulation.ore with x- extension keys on every object");
+        } else {
+          failures++;
+          console.error("FAIL  rent-regulation/stress-rent-regulation.ore with x- extension keys — outputs moved");
+        }
+      } else {
+        failures++;
+        console.error("FAIL  rent-regulation/stress-rent-regulation.ore — output differs from golden");
+      }
+    }
+  }
+}
+
 process.exit(failures ? 1 : 0);

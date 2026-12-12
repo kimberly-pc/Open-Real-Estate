@@ -126,6 +126,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Holdover rent provision | ✗ | — | v0.x | expired lease rolls straight to market |
 | **One lease across multiple suites / blended premises** | ✗ | — | v0.2 | see [§10](#10-structural-open-decisions) |
 | Security deposit / LOC (`form`) | ✅ | — | | informational; no value effect |
+| Rent regulation & affordability restrictions (`property.rentRegulation`, `lease.restriction`) | ✅ | ✅ | | jurisdiction-neutral annual rent cap, hard monthly ceiling, vacancy decontrol toggle, expiration date, and `stabilized_at_market` guardrail (`regulated_mark_to_market` warning + ceiling cap when `vacancyDecontrol: false`) |
 | **Lease amendments / blend-and-extend as structured history** | ✗ | — | v0.x | only the current effective schedule + notes |
 | Estoppel / SNDA status, bankruptcy / arrears, subleases | ✗ | — | v0.x | notes |
 | Percentage / overage rent | ✗ | — | scope | retail; out of v0.1 charter |

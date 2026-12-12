@@ -155,6 +155,7 @@
           "type": "string",
           "description": "Name of any lease guarantor, if different from the tenant entity."
         },
+        "restriction": { "$ref": "#/$defs/restriction" },
         "notes": {
           "type": "string",
           "description": "Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry."
@@ -373,6 +374,43 @@
           "then": { "required": ["percentOfMarket"] }
         }
       ]
+    },
+    "restriction": {
+      "type": "object",
+      "required": ["program"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Per-lease rent regulation or affordability restriction. Overrides property.rentRegulation for this unit or lease.",
+      "properties": {
+        "program": {
+          "type": "string",
+          "enum": ["market", "rent_stabilized", "affordable", "subsidized", "other"],
+          "description": "Regulatory classification of this lease. \"market\" exempts the lease from a property-level rent_stabilized or affordable regime; \"rent_stabilized\", \"affordable\", and \"subsidized\" subject the lease to regulatory caps."
+        },
+        "maxMonthlyRent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Hard statutory or regulatory monthly rent ceiling in USD."
+        },
+        "annualRentCapPercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Per-lease override of property.rentRegulation.annualRentCapPercent."
+        },
+        "vacancyDecontrol": {
+          "type": "boolean",
+          "description": "Per-lease override of property.rentRegulation.vacancyDecontrol."
+        },
+        "expiresOn": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the rent or affordability restriction expires (ISO 8601, YYYY-MM-DD). Active through the expiration month; lapses the following month."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes on income tier, voucher program, or compliance terms."
+        }
+      }
     }
   }
 }

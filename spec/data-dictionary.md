@@ -90,6 +90,17 @@ are provided it should equal their sum.
 | `fencedYard` | boolean | Secured yard present. |
 | `yardAcres` | number | Usable yard area, acres, when a meaningful component of value. |
 
+### `property.rentRegulation`
+
+Optional jurisdiction-neutral rent-regulation or affordability regime governing the property. Leases inherit these caps unless overridden by `lease.restriction`.
+
+| Field | Type | Definition |
+|---|---|---|
+| `regime` **(R)** | enum | `none`, `rent_stabilized`, `affordable`, `mixed`, `other`. `rent_stabilized` and `affordable` apply caps to all leases unless a lease explicitly sets `restriction.program: "market"`. `mixed` indicates only leases carrying a regulated `restriction` are capped. |
+| `annualRentCapPercent` | number | Maximum annual rent increase percentage allowed on regulated in-place tenancies (e.g. `5` for 5%/yr). |
+| `vacancyDecontrol` | boolean | Whether a regulated unit resets to market rent upon vacancy/turnover. Defaults to `true` when omitted. |
+| `notes` | string | Program details, statutory authority, or compliance notes. |
+
 ## `rentRoll`
 
 | Field | Type | Definition |
@@ -119,6 +130,7 @@ are provided it should equal their sum.
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
+| `restriction` | object | Per-lease rent regulation or affordability restriction — see below. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
 
 ### `lease.baseRent`
@@ -201,6 +213,19 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 | `percentOfMarket` | number | E.g. `95` (when `percent_of_market`). |
 | `terminationFee` | number | USD payable on exercise (termination only). |
 | `notes` | string | Terms structured fields cannot carry. |
+
+### `lease.restriction`
+
+Optional per-lease rent regulation or affordability restriction. Overrides `property.rentRegulation` for this lease.
+
+| Field | Type | Definition |
+|---|---|---|
+| `program` **(R)** | enum | `market`, `rent_stabilized`, `affordable`, `subsidized`, `other`. `market` exempts the lease from a property-level `rent_stabilized` or `affordable` regime; `rent_stabilized`, `affordable`, and `subsidized` subject the lease to regulatory caps. |
+| `maxMonthlyRent` | number | Hard statutory or regulatory monthly rent ceiling in USD. |
+| `annualRentCapPercent` | number | Per-lease override of `property.rentRegulation.annualRentCapPercent`. |
+| `vacancyDecontrol` | boolean | Per-lease override of `property.rentRegulation.vacancyDecontrol`. |
+| `expiresOn` | date | Date the restriction expires (ISO 8601). Active through the expiration month; lapses the following month. |
+| `notes` | string | Income tier, voucher program, or compliance terms. |
 
 ## `expenses`
 

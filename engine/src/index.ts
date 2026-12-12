@@ -228,6 +228,51 @@ function rolloverProfileOf(ctx: EngineCtx, profile: LeasingProfile): LeasingProf
 /** Rollover memo, per profile then per event month. */
 type RolloverMemo = Map<LeasingProfile, Map<number, Streams>>;
 
+interface EffectiveRegulation {
+  annualRentCapPercent: number | null;
+  maxMonthlyRent: number | null;
+  vacancyDecontrol: boolean;
+  expiresAtMonth: number; // active for m < expiresAtMonth (Infinity if no expiresOn)
+  expiringRent: number;   // in-place contract rent at expiry - 1
+  expiryMonth: number;    // t0 = expiry (first rollover month)
+}
+
+function isLeaseRegulated(lease: Lease, deal: OreFile): boolean {
+  const pr = deal.property.rentRegulation;
+  const prog = lease.restriction?.program;
+  if (prog === "market") return false;
+  if (prog === "rent_stabilized" || prog === "affordable" || prog === "subsidized") return true;
+  if (pr?.regime === "rent_stabilized" || pr?.regime === "affordable") return true;
+  return false;
+}
+
+function resolveRegulation(lease: Lease, deal: OreFile, start: string, expiringRent = 0, expiryMonth = 0): EffectiveRegulation | null {
+  if (!isLeaseRegulated(lease, deal)) return null;
+  const pr = deal.property.rentRegulation;
+  const lr = lease.restriction;
+  return {
+    annualRentCapPercent: lr?.annualRentCapPercent ?? pr?.annualRentCapPercent ?? null,
+    maxMonthlyRent: lr?.maxMonthlyRent ?? null,
+    vacancyDecontrol: lr?.vacancyDecontrol ?? pr?.vacancyDecontrol ?? true,
+    expiresAtMonth: lr?.expiresOn ? monthIndex(lr.expiresOn, start) + 1 : Infinity,
+    expiringRent,
+    expiryMonth,
+  };
+}
+
+function regCeilingAt(reg: EffectiveRegulation, m: number): number {
+  if (m >= reg.expiresAtMonth) return Infinity;
+  let ceil = Infinity;
+  if (reg.annualRentCapPercent != null) {
+    const years = 1 + Math.floor(Math.max(0, m - reg.expiryMonth) / 12);
+    ceil = Math.min(ceil, reg.expiringRent * Math.pow(1 + reg.annualRentCapPercent / 100, years));
+  }
+  if (reg.maxMonthlyRent != null) {
+    ceil = Math.min(ceil, reg.maxMonthlyRent);
+  }
+  return ceil;
+}
+
 function marketRate(profile: LeasingProfile, sf: number, m: number, ctx: EngineCtx): number {
   const base = monthlyTotal(profile.marketRent.amount, profile.marketRent.unit, sf);
   return base * growthFactor(ctx.deal.marketAssumptions?.growth.marketRent, m);
@@ -264,9 +309,13 @@ function blendedMarketMonthlyRent(ctx: EngineCtx, m: number): number | null {
  * New-tenant branch: downtime, then a market lease with new-tenant costs.
  * Both branches recurse into the next rollover with full two-branch blending.
  */
-function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: EngineCtx, memo: RolloverMemo): Streams {
-  let byMonth = memo.get(profile);
-  if (!byMonth) memo.set(profile, (byMonth = new Map()));
+function rolloverStreams(
+  t: number, sf: number, profile: LeasingProfile, ctx: EngineCtx, memo: RolloverMemo,
+  reg: EffectiveRegulation | null = null, regMemo?: RolloverMemo,
+): Streams {
+  const activeMemo = reg && regMemo ? regMemo : memo;
+  let byMonth = activeMemo.get(profile);
+  if (!byMonth) activeMemo.set(profile, (byMonth = new Map()));
   const cached = byMonth.get(t);
   if (cached) return cached;
   const h = ctx.horizon;
@@ -286,29 +335,38 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
   // renewal branch (weight p)
   if (p > 0) {
     const br = emptyStreams(h);
-    const rate0 = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * marketRate(profile, sf, t, ctx);
+    let rate0 = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * marketRate(profile, sf, t, ctx);
+    const activeReg = reg && t < reg.expiresAtMonth ? reg : null;
+    if (activeReg) rate0 = Math.min(rate0, regCeilingAt(activeReg, t));
     const Fr = profile.renewal?.freeRentMonths ?? 0;
-    leaseSegment(br, t, T, rate0, Fr, nnn, sf, profile.escalation, ctx);
+    leaseSegment(br, t, T, rate0, Fr, nnn, sf, profile.escalation, ctx, activeReg);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
-    br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
-    addInto(br, rolloverStreams(t + T, sf, next, ctx, memo), 1, h);
+    br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx, activeReg, t);
+    addInto(br, rolloverStreams(t + T, sf, next, ctx, memo, reg, regMemo), 1, h);
     addInto(out, br, p, h);
   }
 
   // new-tenant branch (weight 1-p)
   if (p < 1) {
     const bn = emptyStreams(h);
-    for (let m = t; m < Math.min(t + D, h); m++) bn.pot[m]! += marketRate(profile, sf, m, ctx); // downtime: potential rent, no occupancy
+    for (let m = t; m < Math.min(t + D, h); m++) {
+      let potM = marketRate(profile, sf, m, ctx);
+      if (reg && !reg.vacancyDecontrol && m < reg.expiresAtMonth) potM = Math.min(potM, regCeilingAt(reg, m));
+      bn.pot[m]! += potM; // downtime: potential rent, no occupancy
+    }
     const s = t + D;
     if (s < h || true) {
-      const rate0 = marketRate(profile, sf, Math.min(s, h - 1), ctx);
+      let rate0 = marketRate(profile, sf, Math.min(s, h - 1), ctx);
+      const newReg = reg && !reg.vacancyDecontrol && s < reg.expiresAtMonth ? reg : null;
+      if (newReg) rate0 = Math.min(rate0, regCeilingAt(newReg, s));
       const Fn = profile.newTenant?.freeRentMonths ?? 0;
-      leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx);
+      leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx, newReg);
       if (s < h) {
         bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * sf;
-        bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
+        bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx, newReg, s);
       }
-      addInto(bn, rolloverStreams(s + T, sf, next, ctx, memo), 1, h);
+      const nextReg = reg && !reg.vacancyDecontrol ? reg : null;
+      addInto(bn, rolloverStreams(s + T, sf, next, ctx, memo, nextReg, regMemo), 1, h);
     }
     addInto(out, bn, 1 - p, h);
   }
@@ -361,7 +419,10 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
  * contractual option rent and term. Not memoized — the option is one-shot at this
  * expiry; subsequent rollovers recurse into the generic (memoized) market path.
  */
-function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfile, ctx: EngineCtx, memo: RolloverMemo, ov: RenewalOverride): Streams {
+function rolloverWithRenewalOption(
+  t: number, sf: number, profile: LeasingProfile, ctx: EngineCtx, memo: RolloverMemo, ov: RenewalOverride,
+  reg: EffectiveRegulation | null = null, regMemo?: RolloverMemo,
+): Streams {
   const h = ctx.horizon;
   const out = emptyStreams(h);
   if (t >= h) return out;
@@ -375,26 +436,35 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
   if (p > 0) {
     const br = emptyStreams(h);
     const esc = ov.isFixed ? undefined : profile.escalation; // a fixed option holds flat over its term
+    const activeReg = reg && t < reg.expiresAtMonth ? reg : null;
+    const rate0 = activeReg ? Math.min(ov.rate0, regCeilingAt(activeReg, t)) : ov.rate0;
     const Fr = profile.renewal?.freeRentMonths ?? 0;
-    leaseSegment(br, t, ov.termMonths, ov.rate0, Fr, nnn, sf, esc, ctx);
+    leaseSegment(br, t, ov.termMonths, rate0, Fr, nnn, sf, esc, ctx, activeReg);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
-    br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(ov.rate0, esc, ov.termMonths, ctx);
-    addInto(br, rolloverStreams(t + ov.termMonths, sf, next, ctx, memo), 1, h);
+    br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, esc, ov.termMonths, ctx, activeReg, t);
+    addInto(br, rolloverStreams(t + ov.termMonths, sf, next, ctx, memo, reg, regMemo), 1, h);
     addInto(out, br, p, h);
   }
-  // new-tenant branch (weight 1-p): tenant declines — market re-let (unchanged)
+  // new-tenant branch (weight 1-p): tenant declines — market re-let (or regulated if vacancyDecontrol is false)
   if (p < 1) {
     const bn = emptyStreams(h);
-    for (let m = t; m < Math.min(t + D, h); m++) bn.pot[m]! += marketRate(profile, sf, m, ctx);
+    for (let m = t; m < Math.min(t + D, h); m++) {
+      let potM = marketRate(profile, sf, m, ctx);
+      if (reg && !reg.vacancyDecontrol && m < reg.expiresAtMonth) potM = Math.min(potM, regCeilingAt(reg, m));
+      bn.pot[m]! += potM;
+    }
     const s = t + D;
-    const rate0 = marketRate(profile, sf, Math.min(s, h - 1), ctx);
+    let rate0 = marketRate(profile, sf, Math.min(s, h - 1), ctx);
+    const newReg = reg && !reg.vacancyDecontrol && s < reg.expiresAtMonth ? reg : null;
+    if (newReg) rate0 = Math.min(rate0, regCeilingAt(newReg, s));
     const Fn = profile.newTenant?.freeRentMonths ?? 0;
-    leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx);
+    leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx, newReg);
     if (s < h) {
       bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * sf;
-      bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
+      bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx, newReg, s);
     }
-    addInto(bn, rolloverStreams(s + T, sf, next, ctx, memo), 1, h);
+    const nextReg = reg && !reg.vacancyDecontrol ? reg : null;
+    addInto(bn, rolloverStreams(s + T, sf, next, ctx, memo, nextReg, regMemo), 1, h);
     addInto(out, bn, 1 - p, h);
   }
   if (ov.belowMarket && p < 1) {
@@ -404,11 +474,22 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
 }
 
 /** One occupied lease segment: rent with escalations, free rent at start, occupancy, NNN recovery share. */
-function leaseSegment(dst: Streams, start: number, term: number, rate0: number, freeMonths: number, nnn: boolean, sf: number, esc: Escalation | undefined, ctx: EngineCtx) {
+function leaseSegment(
+  dst: Streams, start: number, term: number, rate0: number, freeMonths: number, nnn: boolean, sf: number,
+  esc: Escalation | undefined, ctx: EngineCtx, reg: EffectiveRegulation | null = null,
+) {
   for (let m = Math.max(0, start); m < Math.min(start + term, ctx.horizon); m++) {
     const t = m - start;
     let rate = rate0 * escalationFactor(esc, t, ctx);
     if (esc?.type === "fixed_amount") rate = rate0; // per-SF fixed-amount steps for market leases not modeled; warn once
+    if (reg && m < reg.expiresAtMonth) {
+      if (reg.annualRentCapPercent != null) {
+        rate = Math.min(rate, rate0 * Math.pow(1 + reg.annualRentCapPercent / 100, Math.floor(t / 12)));
+      }
+      if (reg.maxMonthlyRent != null) {
+        rate = Math.min(rate, reg.maxMonthlyRent);
+      }
+    }
     dst.pot[m]! += rate;
     dst.occSF[m]! += sf;
     if (nnn) dst.recovNNN[m]! += sf;
@@ -420,10 +501,23 @@ function leaseSegment(dst: Streams, start: number, term: number, rate0: number, 
   }
 }
 
-function termRentTotal(rate0: number, esc: Escalation | undefined, term: number, ctx: EngineCtx): number {
+function termRentTotal(
+  rate0: number, esc: Escalation | undefined, term: number, ctx: EngineCtx,
+  reg: EffectiveRegulation | null = null, start = 0,
+): number {
   let s = 0;
   for (let t = 0; t < term; t++) {
-    s += esc?.type === "fixed_amount" ? rate0 : rate0 * escalationFactor(esc, t, ctx);
+    let r = esc?.type === "fixed_amount" ? rate0 : rate0 * escalationFactor(esc, t, ctx);
+    const m = start + t;
+    if (reg && m < reg.expiresAtMonth) {
+      if (reg.annualRentCapPercent != null) {
+        r = Math.min(r, rate0 * Math.pow(1 + reg.annualRentCapPercent / 100, Math.floor(t / 12)));
+      }
+      if (reg.maxMonthlyRent != null) {
+        r = Math.min(r, reg.maxMonthlyRent);
+      }
+    }
+    s += r;
   }
   return s;
 }
@@ -445,6 +539,7 @@ function contractRate(lease: Lease, m: number, ctx: EngineCtx): number {
   const esc = lease.escalation;
   const last = sched[sched.length - 1]!;
   const lastStart = monthIndex(last.startDate, ctx.start);
+  const reg = resolveRegulation(lease, ctx.deal, ctx.start);
   if (esc && esc.type !== "none" && lastStart <= m) {
     const base = monthlyTotal(last.amount, lease.baseRent.unit, lease.leasedSF);
     const monthsSince = m - lastStart;
@@ -454,6 +549,12 @@ function contractRate(lease: Lease, m: number, ctx: EngineCtx): number {
     } else {
       rate = base * escalationFactor(esc, monthsSince, ctx);
     }
+    if (reg && reg.annualRentCapPercent != null && m < reg.expiresAtMonth) {
+      rate = Math.min(rate, base * Math.pow(1 + reg.annualRentCapPercent / 100, Math.floor(monthsSince / 12)));
+    }
+  }
+  if (reg && reg.maxMonthlyRent != null && m < reg.expiresAtMonth) {
+    rate = Math.min(rate, reg.maxMonthlyRent);
   }
   return rate;
 }
@@ -699,10 +800,13 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // rollover after expiry — honor a stated-rent renewal option at this lease's expiry
     if (!feeSimple && expiry < horizon) {
       if (profile) {
+        const expRent = contractRate(lease, Math.max(0, expiry - 1), ctx);
+        const reg = resolveRegulation(lease, deal, ctx.start, expRent, expiry);
+        const regMemo: RolloverMemo | undefined = reg ? new Map() : undefined;
         const ov = resolveRenewalOption(lease, profile, expiry, ctx);
         const streams = ov
-          ? rolloverWithRenewalOption(expiry, lease.leasedSF, profile, ctx, memo, ov)
-          : rolloverStreams(expiry, lease.leasedSF, profile, ctx, memo);
+          ? rolloverWithRenewalOption(expiry, lease.leasedSF, profile, ctx, memo, ov, reg, regMemo)
+          : rolloverStreams(expiry, lease.leasedSF, profile, ctx, memo, reg, regMemo);
         addInto(total, streams, 1, horizon);
       } else warnings.add("no_market_profile", "No marketAssumptions.leasingProfiles profile: expired space produces no rent after expiry.");
     }
@@ -805,7 +909,51 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
 // -------------------------------------------------------------- valuation
 
-function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings): number | null {
+function stabilizedMonthlyRent(ctx: EngineCtx, m: number, warnRegulated: boolean): number | null {
+  const profiles = ctx.deal.marketAssumptions?.leasingProfiles ?? {};
+  const keys = Object.keys(profiles);
+  if (keys.length === 0) return null;
+  let num = 0, den = 0;
+  for (const l of ctx.deal.rentRoll.leases) {
+    const p = profileFor(ctx, l.spaceType);
+    if (!p) continue;
+    let rent = marketRate(p, l.leasedSF, m, ctx);
+    const reg = resolveRegulation(l, ctx.deal, ctx.start);
+    if (reg && m < reg.expiresAtMonth) {
+      const belowMarketCap = reg.maxMonthlyRent != null && reg.maxMonthlyRent < rent;
+      if (!reg.vacancyDecontrol && belowMarketCap) {
+        rent = reg.maxMonthlyRent!;
+        if (warnRegulated) {
+          ctx.warnings.add(
+            "regulated_mark_to_market",
+            `Lease ${l.leaseId}: regulated lease without vacancy decontrol has maxMonthlyRent ($${round0(reg.maxMonthlyRent!)}/mo) below market; stabilized_at_market caps this lease at maxMonthlyRent.`,
+            "rmtm:" + l.leaseId,
+          );
+        }
+      } else if (!reg.vacancyDecontrol || belowMarketCap) {
+        if (warnRegulated) {
+          ctx.warnings.add(
+            "regulated_mark_to_market",
+            `Lease ${l.leaseId}: regulated lease ${!reg.vacancyDecontrol ? "without vacancy decontrol" : "with maxMonthlyRent below market"} is marked to full market rent under stabilized_at_market; verify regulatory limits.`,
+            "rmtm:" + l.leaseId,
+          );
+        }
+      }
+    }
+    num += rent;
+    den += l.leasedSF;
+  }
+  for (const v of ctx.deal.rentRoll.vacantSuites ?? []) {
+    const p = profileFor(ctx, v.spaceType);
+    if (!p) continue;
+    num += marketRate(p, v.sf, m, ctx);
+    den += v.sf;
+  }
+  if (den <= 0) return marketRate(profiles[keys[0]!]!, ctx.buildingSF, m, ctx);
+  return (num / den) * ctx.buildingSF;
+}
+
+function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings, warnRegulated = false): number | null {
   const profiles = deal.marketAssumptions?.leasingProfiles ?? {};
   const key = Object.keys(profiles)[0];
   if (!key) return null;
@@ -817,7 +965,7 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
     taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
   };
   const profile = profiles[key]!;
-  const rentM = blendedMarketMonthlyRent(ctx, atMonth) ?? marketRate(profile, ctx.buildingSF, atMonth, ctx);
+  const rentM = stabilizedMonthlyRent(ctx, atMonth, warnRegulated) ?? marketRate(profile, ctx.buildingSF, atMonth, ctx);
   const e = expensesAt(ctx, atMonth);
   const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
   const recovFrac = nnn ? 1 : 0;
@@ -883,7 +1031,7 @@ export function computeDirectCap(deal: OreFile, model: MonthlyModel, warnings: W
   if (basisNOI == null) {
     if (dc.noiBasis === "year1") basisNOI = sum(model.noi, 0, 12);
     else if (dc.noiBasis === "in_place") basisNOI = model.noi[0]! * 12;
-    else if (dc.noiBasis === "stabilized_at_market") basisNOI = stabilizedAnnualNOI(deal, 0, warnings);
+    else if (dc.noiBasis === "stabilized_at_market") basisNOI = stabilizedAnnualNOI(deal, 0, warnings, true);
     else if (dc.noiBasis === "custom" || dc.noiBasis === "trailing12") basisNOI = dc.customNOI ?? null;
   }
   if (basisNOI == null) {
@@ -1628,7 +1776,17 @@ export function lint(deal: unknown): LintProblem[] {
   if (!d.formatVersion) problems.push(lintIssue("error", "missing", "formatVersion is required.", "/formatVersion"));
   else if (!/^0\.1\.\d+$/.test(d.formatVersion)) problems.push(lintIssue("error", "version", `formatVersion ${d.formatVersion} is not 0.1.x.`, "/formatVersion"));
   if (!d.property) problems.push(lintIssue("error", "missing", "property module is required.", "/property"));
-  else if (!d.property.physical?.buildingSF) problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
+  else {
+    if (!d.property.physical?.buildingSF) problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
+    if (d.property.rentRegulation?.regime === "none" && d.property.rentRegulation.annualRentCapPercent != null) {
+      problems.push(lintIssue(
+        "warning",
+        "rent_cap_without_regime",
+        `property.rentRegulation.annualRentCapPercent is set while regime is "none"; the cap will not apply unless leases carry their own regulated restriction.`,
+        "/property/rentRegulation/annualRentCapPercent",
+      ));
+    }
+  }
 
   const profiles = leasingProfilesOf(d);
   const expenseIds = expenseIdsOf(d);
@@ -1797,12 +1955,14 @@ export function lint(deal: unknown): LintProblem[] {
 // checks each list against the schema enum named in `schema`.
 export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonly string[]; schema: string }[] = [
   { path: ["property", "propertyType"], values: ["industrial", "office", "medical_office", "life_science", "retail", "multifamily", "student_housing", "senior_housing", "manufactured_housing", "self_storage", "data_center", "hospitality", "mixed_use", "land", "other"], schema: "property.schema.json#/properties/propertyType" },
+  { path: ["property", "rentRegulation", "regime"], values: ["none", "rent_stabilized", "affordable", "mixed", "other"], schema: "property.schema.json#/properties/rentRegulation/properties/regime" },
   { path: ["rentRoll", "leases", "*", "baseRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year", "total_per_month", "total_per_year"], schema: "rentRoll.schema.json#/$defs/baseRent/properties/unit" },
   { path: ["rentRoll", "leases", "*", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
   { path: ["rentRoll", "leases", "*", "reimbursement", "structure"], values: ["nnn", "nn", "mg", "gross"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/structure" },
   { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
   { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
+  { path: ["rentRoll", "leases", "*", "restriction", "program"], values: ["market", "rent_stabilized", "affordable", "subsidized", "other"], schema: "rentRoll.schema.json#/$defs/restriction/properties/program" },
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },

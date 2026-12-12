@@ -4,6 +4,24 @@
 export type RentUnit = "per_sf_per_month" | "per_sf_per_year" | "total_per_month" | "total_per_year";
 export type ReimbursementStructure = "nnn" | "nn" | "mg" | "gross";
 export type GrowthCurve = number | { fromYear: number; annualPercent: number }[];
+export type RentRegulationRegime = "none" | "rent_stabilized" | "affordable" | "mixed" | "other";
+export type RestrictionProgram = "market" | "rent_stabilized" | "affordable" | "subsidized" | "other";
+
+export interface RentRegulation {
+  regime: RentRegulationRegime;
+  annualRentCapPercent?: number;
+  vacancyDecontrol?: boolean;
+  notes?: string;
+}
+
+export interface LeaseRestriction {
+  program: RestrictionProgram;
+  maxMonthlyRent?: number;
+  annualRentCapPercent?: number;
+  vacancyDecontrol?: boolean;
+  expiresOn?: string;
+  notes?: string;
+}
 
 export interface OreFile {
   $schema?: string;
@@ -38,6 +56,7 @@ export interface Property {
     coverageRatio?: number;
     [k: string]: unknown;
   };
+  rentRegulation?: RentRegulation;
   notes?: string;
 }
 
@@ -65,6 +84,7 @@ export interface Lease {
   options?: { type: string; [k: string]: unknown }[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
+  restriction?: LeaseRestriction;
   notes?: string;
 }
 

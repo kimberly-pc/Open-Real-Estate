@@ -1,0 +1,40 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Lint fixture",
+    "propertyType": "multifamily",
+    "address": {
+      "street1": "1 Fixture St",
+      "city": "Portland",
+      "state": "OR",
+      "postalCode": "97209"
+    },
+    "physical": { "buildingSF": 10000 },
+    "rentRegulation": {
+      "regime": "none",
+      "annualRentCapPercent": 5.0
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "leases": [
+      {
+        "leaseId": "L-1",
+        "tenant": { "name": "Fixture Tenant" },
+        "leasedSF": 10000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2027-01-01",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [{ "startDate": "2026-01-01", "amount": 1500 }]
+        },
+        "reimbursement": { "structure": "gross" }
+      }
+    ]
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "methods": ["direct_cap"],
+    "directCap": { "capRatePercent": 6, "noiBasis": "year1" }
+  }
+}

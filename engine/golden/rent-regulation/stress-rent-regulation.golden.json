@@ -1,0 +1,281 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Cedar Court Regulated Apartments",
+    "cityState": "Portland, OR",
+    "market": "Portland",
+    "submarket": "Northwest",
+    "buildingSF": 5100,
+    "yearBuilt": 1978,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 5100,
+    "occupiedSF": 4100,
+    "vacantSF": 1000,
+    "occupancyPercent": 80.39
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 0.76,
+    "waltYearsBySF": 0.77,
+    "rollNext12ByRentPercent": 76.69,
+    "rollNext12BySFPercent": 75.61
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 95448,
+    "inPlaceWARentPerSFPerMonth": 1.94,
+    "marketRentPerSFPerMonth": 2.65,
+    "inPlaceVsMarketPercent": -26.71
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 36600,
+    "belowTheLineAnnual": 1800,
+    "managementFeePercentOfEGR": 5
+  },
+  "noi": {
+    "year1NOI": 76024,
+    "stabilizedAtMarketNOI": 92459
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 122985,
+    "freeRent": 0,
+    "absorptionVacancy": -5276,
+    "expenseRecoveries": 0,
+    "generalVacancy": -3013,
+    "creditLoss": -1200,
+    "effectiveGrossRevenue": 118773,
+    "operatingExpenses": -36600,
+    "managementFee": -6149,
+    "noi": 76024,
+    "belowTheLine": -1800,
+    "tiCosts": -3360,
+    "lcCosts": 0,
+    "cashFlow": 70864
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 122985,
+        "freeRent": 0,
+        "absorptionVacancy": -5276,
+        "expenseRecoveries": 0,
+        "generalVacancy": -3013,
+        "creditLoss": -1200,
+        "effectiveGrossRevenue": 118773,
+        "operatingExpenses": -36600,
+        "managementFee": -6149,
+        "noi": 76024,
+        "belowTheLine": -1800,
+        "tiCosts": -3360,
+        "lcCosts": 0,
+        "cashFlow": 70864,
+        "yieldOnCostPercent": 5.18,
+        "marketYieldOnCostPercent": 6.3
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 129786,
+        "freeRent": 0,
+        "absorptionVacancy": -3871,
+        "expenseRecoveries": 0,
+        "generalVacancy": -2906,
+        "creditLoss": -1269,
+        "effectiveGrossRevenue": 125611,
+        "operatingExpenses": -37698,
+        "managementFee": -6489,
+        "noi": 81424,
+        "belowTheLine": -1854,
+        "tiCosts": -2460,
+        "lcCosts": 0,
+        "cashFlow": 77110,
+        "yieldOnCostPercent": 5.54,
+        "marketYieldOnCostPercent": 6.45
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 141077,
+        "freeRent": 0,
+        "absorptionVacancy": -5203,
+        "expenseRecoveries": 0,
+        "generalVacancy": -2188,
+        "creditLoss": -1389,
+        "effectiveGrossRevenue": 137500,
+        "operatingExpenses": -38829,
+        "managementFee": -7054,
+        "noi": 91618,
+        "belowTheLine": -1910,
+        "tiCosts": -3060,
+        "lcCosts": 0,
+        "cashFlow": 86648,
+        "yieldOnCostPercent": 6.22,
+        "marketYieldOnCostPercent": 7.42
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 151102,
+        "freeRent": 0,
+        "absorptionVacancy": -5362,
+        "expenseRecoveries": 0,
+        "generalVacancy": -2022,
+        "creditLoss": -1491,
+        "effectiveGrossRevenue": 147589,
+        "operatingExpenses": -39994,
+        "managementFee": -7555,
+        "noi": 100040,
+        "belowTheLine": -1967,
+        "tiCosts": -3060,
+        "lcCosts": 0,
+        "cashFlow": 95013,
+        "yieldOnCostPercent": 6.78,
+        "marketYieldOnCostPercent": 7.64
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 156103,
+        "freeRent": 0,
+        "absorptionVacancy": -5526,
+        "expenseRecoveries": 0,
+        "generalVacancy": -1985,
+        "creditLoss": -1541,
+        "effectiveGrossRevenue": 152578,
+        "operatingExpenses": -41194,
+        "managementFee": -7805,
+        "noi": 103579,
+        "belowTheLine": -2026,
+        "tiCosts": -3060,
+        "lcCosts": 0,
+        "cashFlow": 98493,
+        "yieldOnCostPercent": 7,
+        "marketYieldOnCostPercent": 7.87
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "stabilized_at_market",
+    "basisNOI": 92459,
+    "capRatePercent": 6,
+    "grossValue": 1540989,
+    "adjustmentsApplied": [],
+    "indicatedValue": 1540989,
+    "perSF": 302.15
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8.25,
+    "reversionDiscountRatePercent": 8.25,
+    "pvOperating": 347101,
+    "terminalGross": 1714079,
+    "terminalNet": 1662657,
+    "pvTerminal": 1118570,
+    "indicatedValue": 1465671,
+    "perSF": 287.39,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 942500,
+    "netProceeds": 933075,
+    "year1DebtService": 69638,
+    "dscrYear1": 1.09
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 8.27,
+      "npvAtDiscountRate": 1171,
+      "equityMultiple": 1.43,
+      "totalProfit": 626284
+    },
+    "levered": {
+      "irrPercent": 10.51,
+      "equityMultiple": 1.62,
+      "initialEquity": 531425,
+      "totalProfit": 331468
+    },
+    "yieldOnCost": {
+      "year1Percent": 5.18,
+      "year1MarketPercent": 6.3
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7.25,
+      7.75,
+      8.25,
+      8.75,
+      9.25
+    ],
+    "exitCapRatesPercent": [
+      5.75,
+      6,
+      6.25,
+      6.5,
+      6.75
+    ],
+    "values": [
+      [
+        1629083,
+        1576017,
+        1527196,
+        1482131,
+        1440404
+      ],
+      [
+        1595566,
+        1543720,
+        1496021,
+        1451992,
+        1411224
+      ],
+      [
+        1562938,
+        1512278,
+        1465671,
+        1422649,
+        1382814
+      ],
+      [
+        1531170,
+        1481665,
+        1436119,
+        1394077,
+        1355149
+      ],
+      [
+        1500237,
+        1451854,
+        1407341,
+        1366253,
+        1328208
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 1465671,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "property_type_coverage",
+      "message": "propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+    },
+    {
+      "code": "regulated_mark_to_market",
+      "message": "Lease U-1B: regulated lease without vacancy decontrol has maxMonthlyRent ($1400/mo) below market; stabilized_at_market caps this lease at maxMonthlyRent."
+    },
+    {
+      "code": "regulated_mark_to_market",
+      "message": "Lease U-2A: regulated lease without vacancy decontrol has maxMonthlyRent ($1550/mo) below market; stabilized_at_market caps this lease at maxMonthlyRent."
+    },
+    {
+      "code": "regulated_mark_to_market",
+      "message": "Lease U-2B: regulated lease without vacancy decontrol is marked to full market rent under stabilized_at_market; verify regulatory limits."
+    }
+  ]
+}

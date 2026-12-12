@@ -192,6 +192,34 @@
         "yardAcres": { "type": "number", "minimum": 0, "description": "Usable yard area in acres, if a meaningful component of value (IOS or excess land)." }
       }
     },
+    "rentRegulation": {
+      "type": "object",
+      "required": ["regime"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Jurisdiction-neutral rent regulation or affordability regime governing the property. Leases inherit these caps unless overridden by lease.restriction.",
+      "properties": {
+        "regime": {
+          "type": "string",
+          "enum": ["none", "rent_stabilized", "affordable", "mixed", "other"],
+          "description": "Property-level rent-regulation regime. \"rent_stabilized\" and \"affordable\" apply caps to all leases unless a lease explicitly sets restriction.program to \"market\". \"mixed\" indicates some units are regulated (specified per lease via lease.restriction)."
+        },
+        "annualRentCapPercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Maximum annual rent increase percentage allowed on regulated in-place tenancies (e.g. 5 for 5%/yr)."
+        },
+        "vacancyDecontrol": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether a regulated unit resets to market rent upon vacancy/turnover. Defaults to true when omitted."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes on the applicable regulatory program, statutory authority, or compliance terms."
+        }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly."

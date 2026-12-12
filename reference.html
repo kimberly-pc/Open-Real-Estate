@@ -552,6 +552,46 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Usable yard area in acres, if a meaningful component of value (IOS or excess land).</td>
 </tr>
 <tr>
+<td><code>property.rentRegulation</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Jurisdiction-neutral rent regulation or affordability regime governing the property. Leases inherit these caps unless overridden by lease.restriction.</td>
+</tr>
+<tr>
+<td><code>property.rentRegulation.regime</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>none</code>, <code>rent_stabilized</code>, <code>affordable</code>, <code>mixed</code>, <code>other</code></td>
+<td></td>
+<td>Property-level rent-regulation regime. &quot;rent_stabilized&quot; and &quot;affordable&quot; apply caps to all leases unless a lease explicitly sets restriction.program to &quot;market&quot;. &quot;mixed&quot; indicates some units are regulated (specified per lease via lease.restriction).</td>
+</tr>
+<tr>
+<td><code>property.rentRegulation.annualRentCapPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Maximum annual rent increase percentage allowed on regulated in-place tenancies (e.g. 5 for 5%/yr).</td>
+</tr>
+<tr>
+<td><code>property.rentRegulation.vacancyDecontrol</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>true</code></td>
+<td>Whether a regulated unit resets to market rent upon vacancy/turnover. Defaults to true when omitted.</td>
+</tr>
+<tr>
+<td><code>property.rentRegulation.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Free-text notes on the applicable regulatory program, statutory authority, or compliance terms.</td>
+</tr>
+<tr>
 <td><code>property.notes</code></td>
 <td>string</td>
 <td></td>
@@ -1150,6 +1190,62 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Name of any lease guarantor, if different from the tenant entity.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Per-lease rent regulation or affordability restriction. Overrides property.rentRegulation for this unit or lease.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction.program</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>market</code>, <code>rent_stabilized</code>, <code>affordable</code>, <code>subsidized</code>, <code>other</code></td>
+<td></td>
+<td>Regulatory classification of this lease. &quot;market&quot; exempts the lease from a property-level rent_stabilized or affordable regime; &quot;rent_stabilized&quot;, &quot;affordable&quot;, and &quot;subsidized&quot; subject the lease to regulatory caps.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction.maxMonthlyRent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Hard statutory or regulatory monthly rent ceiling in USD.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction.annualRentCapPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Per-lease override of property.rentRegulation.annualRentCapPercent.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction.vacancyDecontrol</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Per-lease override of property.rentRegulation.vacancyDecontrol.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction.expiresOn</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Date the rent or affordability restriction expires (ISO 8601, YYYY-MM-DD). Active through the expiration month; lapses the following month.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].restriction.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Free-text notes on income tier, voucher program, or compliance terms.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].notes</code></td>
@@ -3494,6 +3590,37 @@ are provided it should equal their sum.</p>
 <td>Usable yard area, acres, when a meaningful component of value.</td>
 </tr>
 </tbody></table>
+<h3><code>property.rentRegulation</code></h3>
+<p>Optional jurisdiction-neutral rent-regulation or affordability regime governing the property. Leases inherit these caps unless overridden by <code>lease.restriction</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>regime</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>none</code>, <code>rent_stabilized</code>, <code>affordable</code>, <code>mixed</code>, <code>other</code>. <code>rent_stabilized</code> and <code>affordable</code> apply caps to all leases unless a lease explicitly sets <code>restriction.program: &quot;market&quot;</code>. <code>mixed</code> indicates only leases carrying a regulated <code>restriction</code> are capped.</td>
+</tr>
+<tr>
+<td><code>annualRentCapPercent</code></td>
+<td>number</td>
+<td>Maximum annual rent increase percentage allowed on regulated in-place tenancies (e.g. <code>5</code> for 5%/yr).</td>
+</tr>
+<tr>
+<td><code>vacancyDecontrol</code></td>
+<td>boolean</td>
+<td>Whether a regulated unit resets to market rent upon vacancy/turnover. Defaults to <code>true</code> when omitted.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Program details, statutory authority, or compliance notes.</td>
+</tr>
+</tbody></table>
 <h2><code>rentRoll</code></h2>
 <table>
 <thead>
@@ -3612,6 +3739,11 @@ are provided it should equal their sum.</p>
 <td><code>guarantor</code></td>
 <td>string</td>
 <td>Guarantor name, if any.</td>
+</tr>
+<tr>
+<td><code>restriction</code></td>
+<td>object</td>
+<td>Per-lease rent regulation or affordability restriction — see below.</td>
 </tr>
 <tr>
 <td><code>notes</code></td>
@@ -3817,6 +3949,47 @@ are rejected on any other option type, and <code>terminationFee</code> is reject
 <td><code>notes</code></td>
 <td>string</td>
 <td>Terms structured fields cannot carry.</td>
+</tr>
+</tbody></table>
+<h3><code>lease.restriction</code></h3>
+<p>Optional per-lease rent regulation or affordability restriction. Overrides <code>property.rentRegulation</code> for this lease.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>program</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>market</code>, <code>rent_stabilized</code>, <code>affordable</code>, <code>subsidized</code>, <code>other</code>. <code>market</code> exempts the lease from a property-level <code>rent_stabilized</code> or <code>affordable</code> regime; <code>rent_stabilized</code>, <code>affordable</code>, and <code>subsidized</code> subject the lease to regulatory caps.</td>
+</tr>
+<tr>
+<td><code>maxMonthlyRent</code></td>
+<td>number</td>
+<td>Hard statutory or regulatory monthly rent ceiling in USD.</td>
+</tr>
+<tr>
+<td><code>annualRentCapPercent</code></td>
+<td>number</td>
+<td>Per-lease override of <code>property.rentRegulation.annualRentCapPercent</code>.</td>
+</tr>
+<tr>
+<td><code>vacancyDecontrol</code></td>
+<td>boolean</td>
+<td>Per-lease override of <code>property.rentRegulation.vacancyDecontrol</code>.</td>
+</tr>
+<tr>
+<td><code>expiresOn</code></td>
+<td>date</td>
+<td>Date the restriction expires (ISO 8601). Active through the expiration month; lapses the following month.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Income tier, voucher program, or compliance terms.</td>
 </tr>
 </tbody></table>
 <h2><code>expenses</code></h2>
@@ -4500,7 +4673,7 @@ implementation — including a Python port — produces the same results.</p>
 <td>Human-readable detail. Wording is not part of the conformance contract.</td>
 </tr>
 </tbody></table>
-<p>Results follow the file: structural checks, then each lease (required fields,
+<p>Results follow the file: structural checks (including <code>rent_cap_without_regime</code>), then each lease (required fields,
 duplicate <code>leaseId</code>, <code>spaceType</code>, <code>excludedExpenses</code>, options, rent steps), then vacant
 suites, then duplicate <code>expenseId</code>s, then each leasing profile&#39;s
 <code>rolloverProfile</code> (in profile order), then <code>excludeExpenseIds</code>, then
@@ -4586,6 +4759,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>error</td>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
 </tr>
+<tr>
+<td><code>rent_cap_without_regime</code></td>
+<td>warning</td>
+<td><code>property.rentRegulation.annualRentCapPercent</code> is set while <code>property.rentRegulation.regime</code> is <code>none</code>. The property-level cap does not apply unless leases carry their own regulated <code>restriction</code>.</td>
+</tr>
 </tbody></table>
 <h2>Enum values</h2>
 <table>
@@ -4612,12 +4790,14 @@ the schema.</p>
 <p>Fields checked, in result order:</p>
 <ol>
 <li><code>property.propertyType</code></li>
+<li><code>property.rentRegulation.regime</code></li>
 <li><code>rentRoll.leases[].baseRent.unit</code></li>
 <li><code>rentRoll.leases[].escalation.type</code></li>
 <li><code>rentRoll.leases[].reimbursement.structure</code></li>
 <li><code>rentRoll.leases[].reimbursement.expenseCap.basis</code></li>
 <li><code>rentRoll.leases[].options[].type</code></li>
 <li><code>rentRoll.leases[].options[].rentBasis</code></li>
+<li><code>rentRoll.leases[].restriction.program</code></li>
 <li><code>expenses.items[].category</code></li>
 <li><code>expenses.items[].amountUnit</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.marketRent.unit</code></li>
@@ -4670,6 +4850,7 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
+<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -8599,6 +8780,34 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;yardAcres&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Usable yard area in acres, if a meaningful component of value (IOS or excess land).&quot; }
       }
     },
+    &quot;rentRegulation&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;regime&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;Jurisdiction-neutral rent regulation or affordability regime governing the property. Leases inherit these caps unless overridden by lease.restriction.&quot;,
+      &quot;properties&quot;: {
+        &quot;regime&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;none&quot;, &quot;rent_stabilized&quot;, &quot;affordable&quot;, &quot;mixed&quot;, &quot;other&quot;],
+          &quot;description&quot;: &quot;Property-level rent-regulation regime. \&quot;rent_stabilized\&quot; and \&quot;affordable\&quot; apply caps to all leases unless a lease explicitly sets restriction.program to \&quot;market\&quot;. \&quot;mixed\&quot; indicates some units are regulated (specified per lease via lease.restriction).&quot;
+        },
+        &quot;annualRentCapPercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Maximum annual rent increase percentage allowed on regulated in-place tenancies (e.g. 5 for 5%/yr).&quot;
+        },
+        &quot;vacancyDecontrol&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;default&quot;: true,
+          &quot;description&quot;: &quot;Whether a regulated unit resets to market rent upon vacancy/turnover. Defaults to true when omitted.&quot;
+        },
+        &quot;notes&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;description&quot;: &quot;Free-text notes on the applicable regulatory program, statutory authority, or compliance terms.&quot;
+        }
+      }
+    },
     &quot;notes&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;description&quot;: &quot;Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly.&quot;
@@ -8863,6 +9072,7 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Name of any lease guarantor, if different from the tenant entity.&quot;
         },
+        &quot;restriction&quot;: { &quot;$ref&quot;: &quot;#/$defs/restriction&quot; },
         &quot;notes&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry.&quot;
@@ -9081,6 +9291,43 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;then&quot;: { &quot;required&quot;: [&quot;percentOfMarket&quot;] }
         }
       ]
+    },
+    &quot;restriction&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;program&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;Per-lease rent regulation or affordability restriction. Overrides property.rentRegulation for this unit or lease.&quot;,
+      &quot;properties&quot;: {
+        &quot;program&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;market&quot;, &quot;rent_stabilized&quot;, &quot;affordable&quot;, &quot;subsidized&quot;, &quot;other&quot;],
+          &quot;description&quot;: &quot;Regulatory classification of this lease. \&quot;market\&quot; exempts the lease from a property-level rent_stabilized or affordable regime; \&quot;rent_stabilized\&quot;, \&quot;affordable\&quot;, and \&quot;subsidized\&quot; subject the lease to regulatory caps.&quot;
+        },
+        &quot;maxMonthlyRent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Hard statutory or regulatory monthly rent ceiling in USD.&quot;
+        },
+        &quot;annualRentCapPercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Per-lease override of property.rentRegulation.annualRentCapPercent.&quot;
+        },
+        &quot;vacancyDecontrol&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;description&quot;: &quot;Per-lease override of property.rentRegulation.vacancyDecontrol.&quot;
+        },
+        &quot;expiresOn&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;format&quot;: &quot;date&quot;,
+          &quot;description&quot;: &quot;Date the rent or affordability restriction expires (ISO 8601, YYYY-MM-DD). Active through the expiration month; lapses the following month.&quot;
+        },
+        &quot;notes&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;description&quot;: &quot;Free-text notes on income tier, voucher program, or compliance terms.&quot;
+        }
+      }
     }
   }
 }

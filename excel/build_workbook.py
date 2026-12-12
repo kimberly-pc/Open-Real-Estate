@@ -257,6 +257,10 @@ SCALARS = [
     ("yearBuilt", "property.physical.yearBuilt", "n"),
     ("yearRenov", "property.physical.yearRenovated", "n"),
     ("coverage", "property.physical.coverageRatio", "n"),
+    ("regRegime", "property.rentRegulation.regime", "t"),
+    ("regCap", "property.rentRegulation.annualRentCapPercent", "n"),
+    ("regVacDec", "property.rentRegulation.vacancyDecontrol", "b"),
+    ("regNotes", "property.rentRegulation.notes", "t"),
     ("propNotes", "property.notes", "t"),
     ("asOf", "rentRoll.asOfDate", "d"),
     ("rrNotes", "rentRoll.notes", "t"),
@@ -351,7 +355,11 @@ LEASE_FIELDS = [
     ("tiDate", "tenantImprovements.fundingDate"),
     ("lcPSF", "leasingCommissions.amountPerSF"), ("lcTot", "leasingCommissions.totalAmount"),
     ("lcPct", "leasingCommissions.percentOfTotalRent"), ("lcDate", "leasingCommissions.fundingDate"),
-    ("deposit", "securityDeposit.amount"), ("guarantor", "guarantor"), ("notes", "notes"),
+    ("deposit", "securityDeposit.amount"), ("guarantor", "guarantor"),
+    ("rProg", "restriction.program"), ("rMax", "restriction.maxMonthlyRent"),
+    ("rCap", "restriction.annualRentCapPercent"), ("rVacDec", "restriction.vacancyDecontrol"),
+    ("rExp", "restriction.expiresOn"), ("rNotes", "restriction.notes"),
+    ("notes", "notes"),
 ]
 for k in range(MS):
     LEASE_FIELDS += [(f"st{k}", f"baseRent.schedule[{k}].startDate"), (f"amt{k}", f"baseRent.schedule[{k}].amount")]
@@ -705,6 +713,9 @@ def build_space_params(B):
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}")] + [
         "isNNN", "isMG", "share", "admin", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
         "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "inclCol",
+        # rent regulation
+        "regOn", "regCap", "regHasCap", "regMax", "regVacDec", "regExp", "expRent",
+        "escR_reg", "escR_r_reg", "A_r_reg", "rateN0", "escN0", "AN0",
     ]
     cols = keys
     col = {k: CL(1 + j) for j, k in enumerate(keys)}
@@ -810,10 +821,18 @@ def build_space_params(B):
             put_("ov", 0)
             put_("optRent", 0)
             put_("T0", f'={P("T")}')
-        put_("rate0", f'=IF({P("ov")}>0,MIN({P("optRent")},{P("mktT0")}),{P("renPct")}*{P("mktT0")})')
-        put_("esc0R", f'=IF({P("ov")}=1,0,{P("escR")})')
+        reg_ceil_t0 = f'IF(AND({P("regOn")}=1,{P("t0")}<{P("regExp")}),MIN(IF({P("regHasCap")}=1,{P("expRent")}*(1+{P("regCap")}),{BIG}),{P("regMax")}),{BIG})'
+        put_("rate0", f'=MIN(IF({P("ov")}>0,MIN({P("optRent")},{P("mktT0")}),{P("renPct")}*{P("mktT0")}),{reg_ceil_t0})')
+        put_("esc0R", f'=IF({P("ov")}=1,0,IF(AND({P("regHasCap")}=1,{P("t0")}<{P("regExp")}),MIN({P("escR")},{P("regCap")}),{P("escR")}))')
         put_("Fr0", f'=MIN(IF({P("hasProf")}=0,0,IF({PF("rFree")}="",0,{PF("rFree")})),{P("T0")})')
         put_("A0", "=" + ANNUITY(P("T0"), P("esc0R"), P("freq")))
+        put_("escR_reg", f'=IF({P("regHasCap")}=1,MIN({P("escR")},{P("regCap")}),{P("escR")})')
+        put_("escR_r_reg", f'=IF({P("regHasCap")}=1,MIN({P("escR_r")},{P("regCap")}),{P("escR_r")})')
+        put_("A_r_reg", "=" + ANNUITY(P("T_r"), P("escR_r_reg"), P("freq_r")))
+        reg_ceil_s0 = f'IF(AND({P("regOn")}=1,{P("regVacDec")}=0,{P("s0")}<{P("regExp")}),MIN(IF({P("regHasCap")}=1,{P("expRent")}*(1+{P("regCap")})^(1+INT(MAX(0,{P("s0")}-{P("t0")})/12)),{BIG}),{P("regMax")}),{BIG})'
+        put_("rateN0", f'=IF(AND({P("fOK")}=1,{P("s0")}<{MAXM}),MIN({P("mkt0")}*INDEX({gm_row},MIN({MAXM},{P("s0")}+1)),{reg_ceil_s0}),0)')
+        put_("escN0", f'=IF(AND({P("regHasCap")}=1,{P("regVacDec")}=0,{P("s0")}<{P("regExp")}),MIN({P("escR")},{P("regCap")}),{P("escR")})')
+        put_("AN0", "=" + ANNUITY(P("T"), P("escN0"), P("freq")))
         # contract rent (contractRate)
         if isL:
             for k in range(MS):
@@ -833,9 +852,10 @@ def build_space_params(B):
             put_("addM", f'=IF({L("escAmt")}="",0,{L("escAmt")})*{P("mult")}')
             put_("cf", f'=MAX(1,IF({L("escFreq")}="",12,{L("escFreq")}))')
             # in-place rent at month 0 for lease metrics (ctx0 has no CPI assumption -> 0%, clamped)
-            put_("cr0m", (f'=IF({P("exists")}=0,0,IF(AND({P("escMode")}>0,0>={P("ls")}),'
-                          f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT((0-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscRm")})^INT((0-{P("ls")})/{P("cf")})),'
-                          f'IF(0<{P("fs")},{P("fa")},LOOKUP(0,{ss},{sa}))))'))
+            cr0_esc = f'MIN(IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT((0-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscRm")})^INT((0-{P("ls")})/{P("cf")})),IF(AND({P("regHasCap")}=1,0<{P("regExp")}),{P("la")}*(1+{P("regCap")})^INT((0-{P("ls")})/12),{BIG}))'
+            put_("cr0m", (f'=IF({P("exists")}=0,0,MIN(IF(AND({P("escMode")}>0,0>={P("ls")}),'
+                          f'{cr0_esc},'
+                          f'IF(0<{P("fs")},{P("fa")},LOOKUP(0,{ss},{sa}))),IF(AND({P("regOn")}=1,0<{P("regExp")}),{P("regMax")},{BIG})))'))
             for k in range(MF):
                 put_(f"frs{k}", f'=IF({L(f"frs{k}")}="",{BIG},{DK(L(f"frs{k}"))}-{B["startK"]})')
                 put_(f"fre{k}", f'=IF({L(f"fre{k}")}="",-1,{DK(L(f"fre{k}"))}-{B["startK"]})')
@@ -860,10 +880,23 @@ def build_space_params(B):
             put_("lcAmt", 0)  # filled by SpaceCalc builder (percentOfTotalRent needs the CR row)
             put_("lcFm", f'=IF({L("lcDate")}<>"",MAX(0,{DK(L("lcDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
             put_("inclCol", B["E_inclCol0"] + i)
+            # rent regulation (resolveRegulation)
+            put_("regOn", f'=IF(AND({P("exists")}=1,OR({L("rProg")}="rent_stabilized",{L("rProg")}="affordable",{L("rProg")}="subsidized",AND(OR({B["regRegime"]}="rent_stabilized",{B["regRegime"]}="affordable"),{L("rProg")}<>"market"))),1,0)')
+            put_("regCap", f'=IF({P("regOn")}=0,"",IF({L("rCap")}<>"",{L("rCap")}/100,IF({B["regCap"]}<>"",{B["regCap"]}/100,"")))')
+            put_("regHasCap", f'=IF(AND({P("regOn")}=1,{P("regCap")}<>""),1,0)')
+            put_("regMax", f'=IF(AND({P("regOn")}=1,{L("rMax")}<>""),{L("rMax")},{BIG})')
+            put_("regVacDec", f'=IF({P("regOn")}=0,1,IF({L("rVacDec")}<>"",IF({L("rVacDec")}=TRUE,1,0),IF({B["regVacDec"]}=FALSE,0,1)))')
+            put_("regExp", f'=IF(AND({P("regOn")}=1,{L("rExp")}<>""),{DK(L("rExp"))}-{B["startK"]}+1,{BIG})')
+            put_("expRent", 0)  # filled by SpaceCalc builder (needs CR at expiry - 1)
         else:
             for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin",
-                      "hasExcl", "hasCap", "capC", "capBase", "mgOK", "mgBase", "needRB", "tiAmt", "lcAmt", "la", "fa"]:
+                      "hasExcl", "hasCap", "capC", "capBase", "mgOK", "mgBase", "needRB", "tiAmt", "lcAmt", "la", "fa",
+                      "regOn", "regHasCap", "expRent"]:
                 put_(k, 0)
+            put_("regCap", "")
+            put_("regMax", BIG)
+            put_("regVacDec", 1)
+            put_("regExp", BIG)
             put_("fs", BIG)
             put_("ls", BIG)
             put_("cf", 12)
@@ -885,13 +918,17 @@ def build_space_params(B):
 # =====================================================================
 # SpaceCalc: per-space monthly streams
 # =====================================================================
-BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
+BLOCK = ["EL", "ELR", "N", "DN", "DN0", "RC", "SRR", "SRN", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
          "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM"]
 BLOCK_DESC = {
     "EL": "rollover events after the first (probability mass)",
+    "ELR": "regulated rollover events after the first (mass)",
     "N": "new-tenant lease starts after the first event (mass)",
     "DN": "downtime months after the first event (mass)",
     "DN0": "downtime months at the first event (mass)",
+    "RC": "regulated monthly rent ceiling at month m",
+    "SRR": "starting rent for a regulated gen-2+ renewal at month m",
+    "SRN": "starting rent for a gen-2+ new-tenant lease at month m",
     "POTG": "potential rent, leases after the first generation",
     "FREEG": "free rent, leases after the first generation",
     "OCCG": "occupancy mass, leases after the first generation",
@@ -973,6 +1010,7 @@ def build_space_calc(B, sp_ws):
                                    f'SpaceCalc!$F${rw["RB"]}/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
             spc("lcAmt").value = (f'=IF({P("isIP")}=0,0,IF({Lr("lcPct")}<>"",{Lr("lcPct")}/100*SUMPRODUCT(SpaceCalc!{RR("CR")},SpaceCalc!{RR("IP")}),'
                                   f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("sf")},0))))')
+            spc("expRent").value = f'=IF({P("isIP")}=0,0,INDEX(SpaceCalc!{RR("CR")},MIN({MAXM},MAX(1,{P("expiry")}))))'
         incl = CL(B["E_inclCol0"] + s) if s < NL else None
         for m in range(MAXM):
             c = mcol(m)
@@ -990,30 +1028,45 @@ def build_space_calc(B, sp_ws):
             # renewal start or new-tenant start
             W("EL", (f'IF({fOK}=1,IF({mm}={t0}+{T0},{p0},0)+IF({mm}={s0}+{T1},1-{p0},0)'
                      f'+IF({mm}-{T}>=0,{p}*INDEX({RR("EL")},{mm}-{T}+1)+INDEX({RR("N")},{mm}-{T}+1),0),0)'))
+            W("ELR", (f'IF(OR({fOK}=0,{P("regOn")}=0),0,IF({P("regVacDec")}=0,{cell("EL")},'
+                      f'IF({mm}={t0}+{T0},{p0},0)+IF({mm}-{T}>=0,{p}*INDEX({RR("ELR")},{mm}-{T}+1),0)))'))
             W("N", f'IF({fOK}=1,IF({mm}-{D}>=0,(1-{p})*INDEX({RR("EL")},{mm}-{D}+1),0),0)')
             W("DN", f'IF(AND({fOK}=1,{D}>0),(1-{p})*SUM(INDEX({RR("EL")},MAX(1,{mm}-{D}+2)):INDEX({RR("EL")},{mm}+1)),0)')
             W("DN0", f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{s0}),1-{p0},0)')
+            W("RC", f'IF(AND({P("regOn")}=1,{mm}<{P("regExp")}),MIN(IF({P("regHasCap")}=1,{P("expRent")}*(1+{P("regCap")})^(1+INT(MAX(0,{mm}-{t0})/12)),{BIG}),{P("regMax")}),{BIG})')
+            W("SRR", f'MIN({P("mkt0_r")}*{GM(c)}*{P("renPct_r")},{cell("RC")})')
+            W("SRN", f'IF(AND({P("regOn")}=1,{P("regVacDec")}=0),MIN({P("mkt0_r")}*{GM(c)},{cell("RC")}),{P("mkt0_r")}*{GM(c)})')
             a = f"MAX(1,{mm}-{T}+2)"
             b = f"{mm}+1"
             win = lambda rowk, aa: f"INDEX({RR(rowk)},{aa}):INDEX({RR(rowk)},{b})"
             gmw = lambda aa: f"INDEX({GMR},{aa}):INDEX({GMR},{b})"
             escw = lambda aa: f'(1+{P("escR_r")})^INT(({mm}-INDEX({MR},{aa}):INDEX({MR},{b}))/{P("freq_r")})'
-            W("POTG", f'IF({fOK}=1,{P("mkt0_r")}*SUMPRODUCT(({p}*{P("renPct_r")}*{win("EL", a)}+{win("N", a)})*{gmw(a)}*{escw(a)}),0)')
+            escw_r = lambda aa: f'(1+{P("escR_r_reg")})^INT(({mm}-INDEX({MR},{aa}):INDEX({MR},{b}))/{P("freq_r")})'
+            capM = f'IF(AND({P("regOn")}=1,{mm}<{P("regExp")}),{P("regMax")},{BIG})'
+            srr_term = lambda aa: f'({win("SRR", aa)}*{escw_r(aa)}-({win("SRR", aa)}*{escw_r(aa)}>{capM})*({win("SRR", aa)}*{escw_r(aa)}-{capM}))'
+            srn_term = lambda aa: f'({win("SRN", aa)}*{escw_r(aa)}-({win("SRN", aa)}*{escw_r(aa)}>{capM})*({win("SRN", aa)}*{escw_r(aa)}-{capM}))'
+            W("POTG", (f'IF({fOK}=1,IF({P("regOn")}=0,{P("mkt0_r")}*SUMPRODUCT(({p}*{P("renPct_r")}*{win("EL", a)}+{win("N", a)})*{gmw(a)}*{escw(a)}),'
+                       f'{P("mkt0_r")}*{p}*{P("renPct_r")}*SUMPRODUCT(({win("EL", a)}-{win("ELR", a)})*{gmw(a)}*{escw(a)})'
+                       f'+{p}*SUMPRODUCT({win("ELR", a)}*{srr_term(a)})'
+                       f'+IF({P("regVacDec")}=0,SUMPRODUCT({win("N", a)}*{srn_term(a)}),{P("mkt0_r")}*SUMPRODUCT({win("N", a)}*{gmw(a)}*{escw(a)}))),0)'))
             aR = f'MAX(1,{mm}-{P("Fr_r")}+2)'
             aN = f'MAX(1,{mm}-{P("Fn_r")}+2)'
-            W("FREEG", f'IF({fOK}=1,{P("mkt0_r")}*(IF({P("Fr_r")}>0,{p}*{P("renPct_r")}*SUMPRODUCT({win("EL", aR)},{gmw(aR)},{escw(aR)}),0)'
-                       f'+IF({P("Fn_r")}>0,SUMPRODUCT({win("N", aN)},{gmw(aN)},{escw(aN)}),0)),0)')
+            W("FREEG", (f'IF({fOK}=1,IF({P("regOn")}=0,{P("mkt0_r")}*(IF({P("Fr_r")}>0,{p}*{P("renPct_r")}*SUMPRODUCT({win("EL", aR)},{gmw(aR)},{escw(aR)}),0)'
+                        f'+IF({P("Fn_r")}>0,SUMPRODUCT({win("N", aN)},{gmw(aN)},{escw(aN)}),0)),'
+                        f'IF({P("Fr_r")}>0,{P("mkt0_r")}*{p}*{P("renPct_r")}*SUMPRODUCT(({win("EL", aR)}-{win("ELR", aR)})*{gmw(aR)}*{escw(aR)})+{p}*SUMPRODUCT({win("ELR", aR)}*{srr_term(aR)}),0)'
+                        f'+IF({P("Fn_r")}>0,IF({P("regVacDec")}=0,SUMPRODUCT({win("N", aN)}*{srn_term(aN)}),{P("mkt0_r")}*SUMPRODUCT({win("N", aN)},{gmw(aN)},{escw(aN)})),0)),0)'))
             W("OCCG", f'IF({fOK}=1,{p}*SUM({win("EL", a)})+SUM({win("N", a)}),0)')
-            W("R0P", f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0}*{P("rate0")}*(1+{P("esc0R")})^INT(({mm}-{t0})/{P("freq")}),0)')
-            # first new-tenant lease, on the space's own profile: market at its start, own escalation
-            W("N0P", (f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),(1-{p0})*{P("mkt0")}*INDEX({GMR},{s0}+1)'
-                      f'*(1+{P("escR")})^INT(({mm}-{s0})/{P("freq")}),0)'))
+            W("R0P", f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0}*MIN({P("rate0")}*(1+{P("esc0R")})^INT(({mm}-{t0})/{P("freq")}),{capM}),0)')
+            # first new-tenant lease, on the space's own profile: market at its start (or regulated ceiling when vacancyDecontrol is false)
+            W("N0P", (f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),(1-{p0})*MIN({P("rateN0")}'
+                      f'*(1+{P("escN0")})^INT(({mm}-{s0})/{P("freq")}),IF({P("regVacDec")}=0,{capM},{BIG})),0)'))
             if s < NL:
                 ssr = f'SpaceParams!${col["ss0"]}${spr}:${col[f"ss{MS-1}"]}${spr}'
                 sar = f'SpaceParams!${col["sa0"]}${spr}:${col[f"sa{MS-1}"]}${spr}'
-                W("CR", (f'IF({P("exists")}=0,0,IF(AND({P("escMode")}>0,{mm}>={P("ls")}),'
-                         f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT(({mm}-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscR")})^INT(({mm}-{P("ls")})/{P("cf")})),'
-                         f'IF({mm}<{P("fs")},{P("fa")},LOOKUP({mm},{ssr},{sar}))))'))
+                cr_esc = f'MIN(IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT(({mm}-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscR")})^INT(({mm}-{P("ls")})/{P("cf")})),IF(AND({P("regHasCap")}=1,{mm}<{P("regExp")}),{P("la")}*(1+{P("regCap")})^INT(({mm}-{P("ls")})/12),{BIG}))'
+                W("CR", (f'IF({P("exists")}=0,0,MIN(IF(AND({P("escMode")}>0,{mm}>={P("ls")}),'
+                         f'{cr_esc},'
+                         f'IF({mm}<{P("fs")},{P("fa")},LOOKUP({mm},{ssr},{sar}))),{capM}))'))
                 W("IP", f'IF(AND({P("isIP")}=1,{mm}>={P("c0")},{mm}<{P("expiry")}),1,0)')
                 prod = "*".join(f'(1-IF(AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")}),{P(f"frp{k}")},0))' for k in range(MF))
                 W("AB", f'IF({cell("IP")}=1,{prod},1)')
@@ -1041,7 +1094,8 @@ def build_space_calc(B, sp_ws):
             free0 = f'IF({mm}-{t0}<{P("Fr0")},{cell("R0P")},0)'
             freen0 = f'IF({mm}-{s0}<{P("Fn")},{cell("N0P")},0)'
             W("POT", (f'{inH}*({cell("CR")}*{cell("IP")}+{cell("POTG")}+{cell("R0P")}+{cell("N0P")}'
-                      f'+({cell("DN0")}*{P("mkt0")}+{cell("DN")}*{P("mkt0_r")})*{GM(c)})'))
+                      f'+{cell("DN0")}*IF(AND({P("regOn")}=1,{P("regVacDec")}=0),MIN({P("mkt0")}*{GM(c)},{cell("RC")}),{P("mkt0")}*{GM(c)})'
+                      f'+{cell("DN")}*IF(AND({P("regOn")}=1,{P("regVacDec")}=0),MIN({P("mkt0_r")}*{GM(c)},{cell("RC")}),{P("mkt0_r")}*{GM(c)}))'))
             W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
             W("FREE", f'{inH}*({cell("CR")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
             W("OCC", f'{inH}*{P("sf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
@@ -1050,9 +1104,12 @@ def build_space_calc(B, sp_ws):
                      f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)'
                      f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("tiN")}*{P("sf")},0)'
                      f'+IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")}),{P("tiAmt")},0))'))
-            W("LC", (f'{inH}*({P("mkt0_r")}*{GM(c)}*{P("A_r")}*({P("lcR_r")}*{p}*{P("renPct_r")}*{cell("EL")}+{P("lcN_r")}*{cell("N")})'
+            W("LC", (f'{inH}*(IF({P("regOn")}=0,{P("mkt0_r")}*{GM(c)}*{P("A_r")}*({P("lcR_r")}*{p}*{P("renPct_r")}*{cell("EL")}+{P("lcN_r")}*{cell("N")}),'
+                     f'{P("mkt0_r")}*{GM(c)}*{P("A_r")}*{P("lcR_r")}*{p}*{P("renPct_r")}*({cell("EL")}-{cell("ELR")})'
+                     f'+{cell("SRR")}*{P("A_r_reg")}*{P("lcR_r")}*{p}*{cell("ELR")}'
+                     f'+{cell("SRN")}*IF({P("regVacDec")}=0,{P("A_r_reg")},{P("A_r")})*{P("lcN_r")}*{cell("N")})'
                      f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)'
-                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")},0)'
+                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("lcN")}*{P("rateN0")}*{P("AN0")},0)'
                      f'+IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")}),{P("lcAmt")},0))'))
             W("CVM", f'{inH}*{cell("IP")}*{P("hasProf")}*({cell("CR")}-{P("mkt0")}*{GM(c)})')
     B.n["SC_last"] = row0 + NS * BH - 1
@@ -1323,7 +1380,13 @@ def build_valuation(B):
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
 
     def stab(mexpr):
-        rent = f'({B["blend0"]}*INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1))'
+        gm_at = f'INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1)'
+        reg_ded = (
+            f'SUMPRODUCT({spr("hasProf")},({spr("regOn")}=1)*({spr("regVacDec")}=0)*'
+            f'({spr("regMax")}<{BIG})*({mexpr}<{spr("regExp")})*'
+            f'({spr("mkt0")}*{gm_at}>{spr("regMax")})*({spr("mkt0")}*{gm_at}-{spr("regMax")}))'
+        )
+        rent = f'IF({B["mktSF"]}<=0,0,({B["mktSum0"]}*{gm_at}-{reg_ded})/{B["mktSF"]}*{bsf})'
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI

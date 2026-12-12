@@ -4,6 +4,22 @@ export type GrowthCurve = number | {
     fromYear: number;
     annualPercent: number;
 }[];
+export type RentRegulationRegime = "none" | "rent_stabilized" | "affordable" | "mixed" | "other";
+export type RestrictionProgram = "market" | "rent_stabilized" | "affordable" | "subsidized" | "other";
+export interface RentRegulation {
+    regime: RentRegulationRegime;
+    annualRentCapPercent?: number;
+    vacancyDecontrol?: boolean;
+    notes?: string;
+}
+export interface LeaseRestriction {
+    program: RestrictionProgram;
+    maxMonthlyRent?: number;
+    annualRentCapPercent?: number;
+    vacancyDecontrol?: boolean;
+    expiresOn?: string;
+    notes?: string;
+}
 export interface OreFile {
     $schema?: string;
     formatVersion: string;
@@ -52,6 +68,7 @@ export interface Property {
         coverageRatio?: number;
         [k: string]: unknown;
     };
+    rentRegulation?: RentRegulation;
     notes?: string;
 }
 export interface RentRoll {
@@ -109,6 +126,7 @@ export interface Lease {
         form?: string;
     };
     guarantor?: string;
+    restriction?: LeaseRestriction;
     notes?: string;
 }
 export interface Escalation {

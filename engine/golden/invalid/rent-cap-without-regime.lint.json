@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "rent_cap_without_regime",
+      "severity": "warning",
+      "path": "/property/rentRegulation/annualRentCapPercent"
+    },
+    {
+      "code": "advice",
+      "severity": "warning",
+      "path": "/marketAssumptions"
+    }
+  ]
+}
