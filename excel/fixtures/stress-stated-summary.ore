@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "7400 Cypress Logistics Center",
+    "name": "Example Logistics Center",
     "propertyType": "industrial",
     "propertySubtype": "warehouse_distribution",
     "tenancy": "multi",
     "description": "Synthetic stress fixture for producer-stated summary verification and mixed expense basis warnings. All data is fictional.",
     "address": {
-      "street1": "7400 Cypress Way",
+      "street1": "1100 Example Street",
       "city": "Ontario",
       "state": "CA",
       "postalCode": "91761",
@@ -38,7 +38,7 @@
       {
         "leaseId": "L-101",
         "tenant": {
-          "name": "Sierra Freight Distribution Inc.",
+          "name": "Example Tenant 16",
           "industry": "logistics"
         },
         "suite": "100",
@@ -66,7 +66,7 @@
       {
         "leaseId": "L-102",
         "tenant": {
-          "name": "Valley Hardware Supply Co.",
+          "name": "Example Tenant 17",
           "industry": "wholesale"
         },
         "suite": "200",

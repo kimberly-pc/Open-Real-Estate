@@ -1,7 +1,7 @@
 {
   "engineVersion": "0.1.0",
   "property": {
-    "name": "7400 Cypress Logistics Center",
+    "name": "Example Logistics Center",
     "cityState": "Ontario, CA",
     "market": "Inland Empire",
     "submarket": "Airport Area",
