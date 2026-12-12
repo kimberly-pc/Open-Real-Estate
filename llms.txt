@@ -136,7 +136,10 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.parcels[].zoning` | string |  |  |  | Zoning designation, e.g. "M-1". |
 | `property.siteAreaAcres` | number |  |  |  | Total site area in acres across all parcels. If `parcels[].landAcres` are provided, this should equal their sum. |
 | `property.physical` | object | yes |  |  | Physical and functional characteristics of the improvements. |
-| `property.physical.buildingSF` | number | yes |  |  | Total rentable building area in square feet. The denominator for per-SF metrics and pro-rata shares unless a lease overrides it. |
+| `property.physical.buildingSF` | number | yes |  |  | Total building area in square feet, as the file's author uses it. The denominator for per-SF metrics and pro-rata shares unless `netRentableAreaSF` is also stated, in which case that field is the denominator and buildingSF is descriptive. Files that state neither `grossAreaSF` nor `netRentableAreaSF` behave exactly as before. |
+| `property.physical.grossAreaSF` | number |  |  |  | Gross building area in square feet, measured to the exterior of the enclosing walls (for example the BOMA gross measurement). Descriptive: no engine metric divides by it. |
+| `property.physical.netRentableAreaSF` | number |  |  |  | Net rentable area in square feet: the area tenants are charged for, including any load factor. When present it is the denominator for every per-SF metric and for default pro-rata shares (a lease's leasedSF / netRentableAreaSF), and the rent roll's leased plus vacant SF is checked against it. |
+| `property.physical.measurementStandard` | string |  | `boma_2017`, `sior`, `gross`, `other` |  | The standard the stated areas were measured under. Declarative only: the engine does not recompute areas. `boma_2017` is the BOMA 2017 measurement standard, `sior` is the SIOR industrial measurement convention, `gross` is simple gross area, `other` is anything else (explain in `notes`). |
 | `property.physical.unitCount` | integer |  |  |  | Number of rentable units, for property counted in units (apartments, storage units, pads, beds). The denominator for per-unit metrics. |
 | `property.physical.officeSF` | number |  |  |  | Office build-out area in square feet, included within buildingSF. |
 | `property.physical.mezzanineSF` | number |  |  |  | Mezzanine area in square feet. State whether included in buildingSF via `notes` if ambiguous. |
@@ -189,7 +192,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].escalation.cpiCapPercent` | number |  |  |  | Maximum CPI escalation in percent per interval. Only meaningful when type is cpi. |
 | `rentRoll.leases[].reimbursement` | object | yes |  |  | How operating expenses are recovered from the tenant. Expense-level recoverability flags live in the expenses module; this object describes the lease's side of the bargain. |
 | `rentRoll.leases[].reimbursement.structure` | string | yes | `nnn`, `nn`, `mg`, `gross` |  | nnn (triple net): tenant reimburses its pro-rata share of all recoverable expenses (taxes, insurance, CAM). nn (double net): as nnn except landlord retains responsibility for roof/structure (capital items). mg (modified gross): tenant reimburses recoverable expense increases over a base year or expense stop. gross: no reimbursement. |
-| `rentRoll.leases[].reimbursement.proRataSharePercent` | number |  |  |  | Tenant's share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted. |
+| `rentRoll.leases[].reimbursement.proRataSharePercent` | number |  |  |  | Tenant's share of recoverable expenses in percent. Defaults to leasedSF / the area basis × 100 when omitted (area basis: property.physical.netRentableAreaSF when stated, else buildingSF). |
 | `rentRoll.leases[].reimbursement.baseYear` | integer |  |  |  | Base year for MG leases: tenant pays its share of expense increases over this calendar year's expenses. Provide baseYear or expenseStopPerSF for MG, not both. |
 | `rentRoll.leases[].reimbursement.baseYearExpenseAmount` | number |  |  |  | Actual building-level annual recoverable operating expenses in the base year (USD). Optional companion to baseYear: when present the engine uses it as the MG base instead of estimating by deflating current expenses. Should reflect the same recoverable expense set in force now (i.e. net of this lease's excludedExpenses). |
 | `rentRoll.leases[].reimbursement.expenseStopPerSF` | number |  |  |  | Expense stop in USD per SF per year for MG leases: tenant pays its share of expenses above this amount. |
@@ -247,7 +250,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].name` | string | yes |  |  | Display name, e.g. "Real Estate Taxes". |
 | `expenses.items[].category` | string |  | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other` |  | Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. |
 | `expenses.items[].amount` | number | yes |  |  | Annual amount in the unit declared by amountUnit, as of rentRoll.asOfDate. |
-| `expenses.items[].amountUnit` | string | yes | `total_per_year`, `per_sf_per_year`, `percent_of_egr` |  | total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. |
+| `expenses.items[].amountUnit` | string | yes | `total_per_year`, `per_sf_per_year`, `percent_of_egr` |  | total_per_year: USD per year. per_sf_per_year: USD per SF of the area basis (property.physical.netRentableAreaSF when stated, else buildingSF) per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. |
 | `expenses.items[].percentOf` | string |  | `egr`, `scheduled_rent`, `scheduled_total` |  | Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr. |
 | `expenses.items[].recoverable` | boolean | yes |  |  | Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
@@ -318,7 +321,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.dcf.discountTiming` | string |  | `monthly`, `annual` | `monthly` | monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV. |
 | `valuation.dcf.periodConvention` | string |  | `end`, `mid` | `end` | Whether cash flows are discounted as received at period end or mid-period (common in appraisal DCF). The reversion is always discounted from the end of the final period. |
 | `valuation.dcf.terminalValue` | object | yes |  |  | How the gross reversion value is computed at the end of the hold. |
-| `valuation.dcf.terminalValue.method` | string | yes | `direct_cap`, `exit_price_psf`, `fixed_value`, `grown_purchase_price` |  | direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). |
+| `valuation.dcf.terminalValue.method` | string | yes | `direct_cap`, `exit_price_psf`, `fixed_value`, `grown_purchase_price` |  | direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × the area basis (property.physical.netRentableAreaSF when stated, else buildingSF). fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). |
 | `valuation.dcf.terminalValue.capRatePercent` | number |  |  |  | Terminal (reversion) cap rate, in percent. Required when method is direct_cap. |
 | `valuation.dcf.terminalValue.noiBasis` | string |  | `forward_year`, `trailing_year`, `stabilized_at_market` | `forward_year` | NOI capitalized at exit. forward_year: the 12 months following sale (hold + 1), per the full assumption set. trailing_year: the 12 months preceding sale. stabilized_at_market: all space at market rent and structure as of the exit date — a fee-simple-style exit that strips any residual below-market leases out of the terminal NOI. |
 | `valuation.dcf.terminalValue.deductBelowTheLineItems` | boolean |  |  | `false` | Capitalize NOI net of below-the-line items (conventionally capital reserves). Some buyers cap NOI after reserves; declared so engines agree. |
@@ -653,7 +656,10 @@ are provided it should equal their sum.
 
 | Field | Type | Definition |
 |---|---|---|
-| `buildingSF` **(R)** | number | Total rentable building area, SF. Default denominator for per-SF metrics and pro-rata shares. |
+| `buildingSF` **(R)** | number | Total building area, SF, as the author uses it. Default denominator for per-SF metrics and pro-rata shares; descriptive only when `netRentableAreaSF` is stated. |
+| `grossAreaSF` | number | Gross building area, SF (exterior measurement). Descriptive: no metric divides by it. |
+| `netRentableAreaSF` | number | Net rentable area, SF, including any load factor. When present it replaces `buildingSF` as the denominator for **every** per-SF metric (per-SF expenses, `exit_price_psf`, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the `sf_mismatch` check compares the rent roll against it. Absent: `buildingSF` is used. |
+| `measurementStandard` | enum | `boma_2017`, `sior`, `gross`, `other`. Declares how the areas were measured; the engine does not recompute areas. |
 | `unitCount` | integer | Number of rentable units, for property counted in units (apartments, storage units, pads, beds). |
 | `officeSF` | number | Office build-out, SF, included within `buildingSF`. |
 | `mezzanineSF` | number | Mezzanine area, SF. |
@@ -749,7 +755,7 @@ authoritative over generated ones.
 | Field | Type | Definition |
 |---|---|---|
 | `structure` **(R)** | enum | `nnn` — tenant reimburses pro-rata share of all recoverable expenses. `nn` — as `nnn`, except landlord retains roof/structure. `mg` — tenant reimburses increases over a base year or expense stop. `gross` — no reimbursement. |
-| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
+| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / ` the area basis `× 100` (`netRentableAreaSF` when stated, else `buildingSF`). |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
@@ -803,7 +809,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `name` **(R)** | string | Display name, e.g. "Real Estate Taxes". |
 | `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
-| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
+| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per area-basis SF per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
@@ -1103,6 +1109,7 @@ These predate the cross-field rules. They stay in `lint()` so a file can be chec
 | `not_object` | error | The document is not a JSON object. |
 | `missing` | error | `formatVersion`, `property`, `property.physical.buildingSF`, `rentRoll`, `rentRoll.asOfDate`, or a required lease field is absent. |
 | `version` | error | `formatVersion` is not `0.1.x`. |
+| `area_order` | warning | `property.physical.netRentableAreaSF` exceeds `grossAreaSF`. Net rentable area is normally the smaller; the file stays valid. |
 | `advice` | warning | `marketAssumptions` or `valuation` is omitted. The engine can still report what the remaining inputs support. |
 
 ---
@@ -1278,7 +1285,7 @@ These are authoritative; prose above is explanatory.
         "amountUnit": {
           "type": "string",
           "enum": ["total_per_year", "per_sf_per_year", "percent_of_egr"],
-          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5."
+          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of the area basis (property.physical.netRentableAreaSF when stated, else buildingSF) per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5."
         },
         "percentOf": {
           "type": "string",
@@ -1602,7 +1609,22 @@ These are authoritative; prose above is explanatory.
         "buildingSF": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Total rentable building area in square feet. The denominator for per-SF metrics and pro-rata shares unless a lease overrides it."
+          "description": "Total building area in square feet, as the file's author uses it. The denominator for per-SF metrics and pro-rata shares unless `netRentableAreaSF` is also stated, in which case that field is the denominator and buildingSF is descriptive. Files that state neither `grossAreaSF` nor `netRentableAreaSF` behave exactly as before."
+        },
+        "grossAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Gross building area in square feet, measured to the exterior of the enclosing walls (for example the BOMA gross measurement). Descriptive: no engine metric divides by it."
+        },
+        "netRentableAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Net rentable area in square feet: the area tenants are charged for, including any load factor. When present it is the denominator for every per-SF metric and for default pro-rata shares (a lease's leasedSF / netRentableAreaSF), and the rent roll's leased plus vacant SF is checked against it."
+        },
+        "measurementStandard": {
+          "type": "string",
+          "enum": ["boma_2017", "sior", "gross", "other"],
+          "description": "The standard the stated areas were measured under. Declarative only: the engine does not recompute areas. `boma_2017` is the BOMA 2017 measurement standard, `sior` is the SIOR industrial measurement convention, `gross` is simple gross area, `other` is anything else (explain in `notes`)."
         },
         "unitCount": {
           "type": "integer",
@@ -2017,7 +2039,7 @@ These are authoritative; prose above is explanatory.
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 100,
-          "description": "Tenant's share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted."
+          "description": "Tenant's share of recoverable expenses in percent. Defaults to leasedSF / the area basis × 100 when omitted (area basis: property.physical.netRentableAreaSF when stated, else buildingSF)."
         },
         "baseYear": {
           "type": "integer",
@@ -2291,7 +2313,7 @@ These are authoritative; prose above is explanatory.
         "method": {
           "type": "string",
           "enum": ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price"],
-          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required)."
+          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × the area basis (property.physical.netRentableAreaSF when stated, else buildingSF). fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required)."
         },
         "capRatePercent": {
           "type": "number",

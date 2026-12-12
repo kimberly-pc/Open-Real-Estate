@@ -384,7 +384,31 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>Total rentable building area in square feet. The denominator for per-SF metrics and pro-rata shares unless a lease overrides it.</td>
+<td>Total building area in square feet, as the file&#39;s author uses it. The denominator for per-SF metrics and pro-rata shares unless <code>netRentableAreaSF</code> is also stated, in which case that field is the denominator and buildingSF is descriptive. Files that state neither <code>grossAreaSF</code> nor <code>netRentableAreaSF</code> behave exactly as before.</td>
+</tr>
+<tr>
+<td><code>property.physical.grossAreaSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Gross building area in square feet, measured to the exterior of the enclosing walls (for example the BOMA gross measurement). Descriptive: no engine metric divides by it.</td>
+</tr>
+<tr>
+<td><code>property.physical.netRentableAreaSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Net rentable area in square feet: the area tenants are charged for, including any load factor. When present it is the denominator for every per-SF metric and for default pro-rata shares (a lease&#39;s leasedSF / netRentableAreaSF), and the rent roll&#39;s leased plus vacant SF is checked against it.</td>
+</tr>
+<tr>
+<td><code>property.physical.measurementStandard</code></td>
+<td>string</td>
+<td></td>
+<td><code>boma_2017</code>, <code>sior</code>, <code>gross</code>, <code>other</code></td>
+<td></td>
+<td>The standard the stated areas were measured under. Declarative only: the engine does not recompute areas. <code>boma_2017</code> is the BOMA 2017 measurement standard, <code>sior</code> is the SIOR industrial measurement convention, <code>gross</code> is simple gross area, <code>other</code> is anything else (explain in <code>notes</code>).</td>
 </tr>
 <tr>
 <td><code>property.physical.unitCount</code></td>
@@ -808,7 +832,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Tenant&#39;s share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted.</td>
+<td>Tenant&#39;s share of recoverable expenses in percent. Defaults to leasedSF / the area basis × 100 when omitted (area basis: property.physical.netRentableAreaSF when stated, else buildingSF).</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].reimbursement.baseYear</code></td>
@@ -1272,7 +1296,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td><code>total_per_year</code>, <code>per_sf_per_year</code>, <code>percent_of_egr</code></td>
 <td></td>
-<td>total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.</td>
+<td>total_per_year: USD per year. per_sf_per_year: USD per SF of the area basis (property.physical.netRentableAreaSF when stated, else buildingSF) per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].percentOf</code></td>
@@ -1840,7 +1864,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td><code>direct_cap</code>, <code>exit_price_psf</code>, <code>fixed_value</code>, <code>grown_purchase_price</code></td>
 <td></td>
-<td>direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required).</td>
+<td>direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × the area basis (property.physical.netRentableAreaSF when stated, else buildingSF). fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required).</td>
 </tr>
 <tr>
 <td><code>valuation.dcf.terminalValue.capRatePercent</code></td>
@@ -3396,7 +3420,22 @@ are provided it should equal their sum.</p>
 <tbody><tr>
 <td><code>buildingSF</code> <strong>(R)</strong></td>
 <td>number</td>
-<td>Total rentable building area, SF. Default denominator for per-SF metrics and pro-rata shares.</td>
+<td>Total building area, SF, as the author uses it. Default denominator for per-SF metrics and pro-rata shares; descriptive only when <code>netRentableAreaSF</code> is stated.</td>
+</tr>
+<tr>
+<td><code>grossAreaSF</code></td>
+<td>number</td>
+<td>Gross building area, SF (exterior measurement). Descriptive: no metric divides by it.</td>
+</tr>
+<tr>
+<td><code>netRentableAreaSF</code></td>
+<td>number</td>
+<td>Net rentable area, SF, including any load factor. When present it replaces <code>buildingSF</code> as the denominator for <strong>every</strong> per-SF metric (per-SF expenses, <code>exit_price_psf</code>, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the <code>sf_mismatch</code> check compares the rent roll against it. Absent: <code>buildingSF</code> is used.</td>
+</tr>
+<tr>
+<td><code>measurementStandard</code></td>
+<td>enum</td>
+<td><code>boma_2017</code>, <code>sior</code>, <code>gross</code>, <code>other</code>. Declares how the areas were measured; the engine does not recompute areas.</td>
 </tr>
 <tr>
 <td><code>unitCount</code></td>
@@ -3709,7 +3748,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <tr>
 <td><code>proRataSharePercent</code></td>
 <td>number</td>
-<td>Tenant&#39;s share, percent. Defaults to <code>leasedSF / property.physical.buildingSF × 100</code>.</td>
+<td>Tenant&#39;s share, percent. Defaults to <code>leasedSF / </code> the area basis <code>× 100</code> (<code>netRentableAreaSF</code> when stated, else <code>buildingSF</code>).</td>
 </tr>
 <tr>
 <td><code>baseYear</code></td>
@@ -3868,7 +3907,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>amountUnit</code> <strong>(R)</strong></td>
 <td>enum</td>
-<td><code>total_per_year</code> (USD/yr), <code>per_sf_per_year</code> (USD per <code>buildingSF</code> per yr), <code>percent_of_egr</code> (a percent fee, the conventional management fee; <code>amount</code> is the percent value, e.g. <code>2.5</code>; the base is <code>percentOf</code>, by default effective gross revenue after general vacancy and credit loss).</td>
+<td><code>total_per_year</code> (USD/yr), <code>per_sf_per_year</code> (USD per area-basis SF per yr), <code>percent_of_egr</code> (a percent fee, the conventional management fee; <code>amount</code> is the percent value, e.g. <code>2.5</code>; the base is <code>percentOf</code>, by default effective gross revenue after general vacancy and credit loss).</td>
 </tr>
 <tr>
 <td><code>percentOf</code></td>
@@ -4653,6 +4692,11 @@ here; its default applies.</p>
 <td><code>version</code></td>
 <td>error</td>
 <td><code>formatVersion</code> is not <code>0.1.x</code>.</td>
+</tr>
+<tr>
+<td><code>area_order</code></td>
+<td>warning</td>
+<td><code>property.physical.netRentableAreaSF</code> exceeds <code>grossAreaSF</code>. Net rentable area is normally the smaller; the file stays valid.</td>
 </tr>
 <tr>
 <td><code>advice</code></td>
@@ -8223,7 +8267,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;amountUnit&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;enum&quot;: [&quot;total_per_year&quot;, &quot;per_sf_per_year&quot;, &quot;percent_of_egr&quot;],
-          &quot;description&quot;: &quot;total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.&quot;
+          &quot;description&quot;: &quot;total_per_year: USD per year. per_sf_per_year: USD per SF of the area basis (property.physical.netRentableAreaSF when stated, else buildingSF) per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.&quot;
         },
         &quot;percentOf&quot;: {
           &quot;type&quot;: &quot;string&quot;,
@@ -8541,7 +8585,22 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;buildingSF&quot;: {
           &quot;type&quot;: &quot;number&quot;,
           &quot;exclusiveMinimum&quot;: 0,
-          &quot;description&quot;: &quot;Total rentable building area in square feet. The denominator for per-SF metrics and pro-rata shares unless a lease overrides it.&quot;
+          &quot;description&quot;: &quot;Total building area in square feet, as the file&#39;s author uses it. The denominator for per-SF metrics and pro-rata shares unless `netRentableAreaSF` is also stated, in which case that field is the denominator and buildingSF is descriptive. Files that state neither `grossAreaSF` nor `netRentableAreaSF` behave exactly as before.&quot;
+        },
+        &quot;grossAreaSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Gross building area in square feet, measured to the exterior of the enclosing walls (for example the BOMA gross measurement). Descriptive: no engine metric divides by it.&quot;
+        },
+        &quot;netRentableAreaSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Net rentable area in square feet: the area tenants are charged for, including any load factor. When present it is the denominator for every per-SF metric and for default pro-rata shares (a lease&#39;s leasedSF / netRentableAreaSF), and the rent roll&#39;s leased plus vacant SF is checked against it.&quot;
+        },
+        &quot;measurementStandard&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;boma_2017&quot;, &quot;sior&quot;, &quot;gross&quot;, &quot;other&quot;],
+          &quot;description&quot;: &quot;The standard the stated areas were measured under. Declarative only: the engine does not recompute areas. `boma_2017` is the BOMA 2017 measurement standard, `sior` is the SIOR industrial measurement convention, `gross` is simple gross area, `other` is anything else (explain in `notes`).&quot;
         },
         &quot;unitCount&quot;: {
           &quot;type&quot;: &quot;integer&quot;,
@@ -8950,7 +9009,7 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;type&quot;: &quot;number&quot;,
           &quot;exclusiveMinimum&quot;: 0,
           &quot;maximum&quot;: 100,
-          &quot;description&quot;: &quot;Tenant&#39;s share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted.&quot;
+          &quot;description&quot;: &quot;Tenant&#39;s share of recoverable expenses in percent. Defaults to leasedSF / the area basis × 100 when omitted (area basis: property.physical.netRentableAreaSF when stated, else buildingSF).&quot;
         },
         &quot;baseYear&quot;: {
           &quot;type&quot;: &quot;integer&quot;,
@@ -9221,7 +9280,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;method&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;enum&quot;: [&quot;direct_cap&quot;, &quot;exit_price_psf&quot;, &quot;fixed_value&quot;, &quot;grown_purchase_price&quot;],
-          &quot;description&quot;: &quot;direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required).&quot;
+          &quot;description&quot;: &quot;direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × the area basis (property.physical.netRentableAreaSF when stated, else buildingSF). fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required).&quot;
         },
         &quot;capRatePercent&quot;: {
           &quot;type&quot;: &quot;number&quot;,
