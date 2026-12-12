@@ -1843,9 +1843,9 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>valuation.dcf.terminalValue.method</code></td>
 <td>string</td>
 <td>yes</td>
-<td><code>direct_cap</code>, <code>exit_price_psf</code>, <code>fixed_value</code>, <code>grown_purchase_price</code></td>
+<td><code>direct_cap</code>, <code>exit_price_psf</code>, <code>fixed_value</code>, <code>grown_purchase_price</code>, <code>land_residual</code></td>
 <td></td>
-<td>direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required).</td>
+<td>direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). land_residual: residual land value at exit = land SF × farRatio × valuePerBuildableSF, grown at annualAppreciationPercent (default 0) over the hold; land SF is landAreaSF, else property.siteAreaAcres × 43,560. With adoptGreaterOfCapitalizedIncome, the greater of the land residual and the capitalized-income value (capRatePercent, noiBasis, deductBelowTheLineItems as for direct_cap) is adopted.</td>
 </tr>
 <tr>
 <td><code>valuation.dcf.terminalValue.capRatePercent</code></td>
@@ -1893,7 +1893,39 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Annual appreciation applied to purchasePrice. Required when method is grown_purchase_price.</td>
+<td>Annual appreciation applied to purchasePrice (grown_purchase_price; required) or to valuePerBuildableSF over the hold (land_residual; optional, default 0).</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.landAreaSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Land area, square feet, for land_residual. When absent, property.siteAreaAcres × 43,560 is used.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.farRatio</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Buildable floor area per SF of land, as a ratio (0.45 means 45%). Required for land_residual: buildable SF = land SF × farRatio.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.valuePerBuildableSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Land value today, USD per buildable SF, before growth. Required for land_residual.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.adoptGreaterOfCapitalizedIncome</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>false</code></td>
+<td>land_residual only. When true, the gross reversion is the greater of the land residual and the capitalized-income value; capRatePercent is then required. The engine reports which was adopted (dcf.terminalBasisAdopted).</td>
 </tr>
 <tr>
 <td><code>valuation.dcf.terminalValue.sellingCostsPercent</code></td>
@@ -4128,7 +4160,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tbody><tr>
 <td><code>method</code> <strong>(R)</strong></td>
 <td>enum</td>
-<td><code>direct_cap</code>: capitalize terminal NOI. <code>exit_price_psf</code>: <code>exitPricePerSF</code> × building SF. <code>fixed_value</code>: stated value. <code>grown_purchase_price</code>: purchase price compounded at <code>annualAppreciationPercent</code>. Each method&#39;s parameter is conditionally required.</td>
+<td><code>direct_cap</code>: capitalize terminal NOI. <code>exit_price_psf</code>: <code>exitPricePerSF</code> × building SF. <code>fixed_value</code>: stated value. <code>grown_purchase_price</code>: purchase price compounded at <code>annualAppreciationPercent</code>. <code>land_residual</code>: land SF × <code>farRatio</code> × <code>valuePerBuildableSF</code>, grown at <code>annualAppreciationPercent</code> (default 0) over the hold; land SF is <code>landAreaSF</code>, else <code>property.siteAreaAcres</code> × 43,560. Each method&#39;s parameter is conditionally required.</td>
 </tr>
 <tr>
 <td><code>capRatePercent</code></td>
@@ -4149,6 +4181,26 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td><code>exitPricePerSF</code> / <code>fixedValue</code> / <code>annualAppreciationPercent</code></td>
 <td>number</td>
 <td>Parameter for the respective method.</td>
+</tr>
+<tr>
+<td><code>landAreaSF</code></td>
+<td>number</td>
+<td><code>land_residual</code>: land area in SF. Optional when <code>property.siteAreaAcres</code> is set.</td>
+</tr>
+<tr>
+<td><code>farRatio</code></td>
+<td>number</td>
+<td><code>land_residual</code> <strong>(R)</strong>: buildable SF per land SF, as a ratio (0.45 = 45%).</td>
+</tr>
+<tr>
+<td><code>valuePerBuildableSF</code></td>
+<td>number</td>
+<td><code>land_residual</code> <strong>(R)</strong>: land value today, USD per buildable SF, before growth.</td>
+</tr>
+<tr>
+<td><code>adoptGreaterOfCapitalizedIncome</code></td>
+<td>boolean</td>
+<td><code>land_residual</code>: adopt the greater of the land residual and the capitalized-income value (needs <code>capRatePercent</code>; <code>noiBasis</code> and <code>deductBelowTheLineItems</code> apply). The engine reports the adopted basis as <code>dcf.terminalBasisAdopted</code>.</td>
 </tr>
 <tr>
 <td><code>sellingCostsPercent</code></td>
@@ -9225,8 +9277,8 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;properties&quot;: {
         &quot;method&quot;: {
           &quot;type&quot;: &quot;string&quot;,
-          &quot;enum&quot;: [&quot;direct_cap&quot;, &quot;exit_price_psf&quot;, &quot;fixed_value&quot;, &quot;grown_purchase_price&quot;],
-          &quot;description&quot;: &quot;direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required).&quot;
+          &quot;enum&quot;: [&quot;direct_cap&quot;, &quot;exit_price_psf&quot;, &quot;fixed_value&quot;, &quot;grown_purchase_price&quot;, &quot;land_residual&quot;],
+          &quot;description&quot;: &quot;direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). land_residual: residual land value at exit = land SF × farRatio × valuePerBuildableSF, grown at annualAppreciationPercent (default 0) over the hold; land SF is landAreaSF, else property.siteAreaAcres × 43,560. With adoptGreaterOfCapitalizedIncome, the greater of the land residual and the capitalized-income value (capRatePercent, noiBasis, deductBelowTheLineItems as for direct_cap) is adopted.&quot;
         },
         &quot;capRatePercent&quot;: {
           &quot;type&quot;: &quot;number&quot;,
@@ -9256,7 +9308,27 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;annualAppreciationPercent&quot;: {
           &quot;type&quot;: &quot;number&quot;,
-          &quot;description&quot;: &quot;Annual appreciation applied to purchasePrice. Required when method is grown_purchase_price.&quot;
+          &quot;description&quot;: &quot;Annual appreciation applied to purchasePrice (grown_purchase_price; required) or to valuePerBuildableSF over the hold (land_residual; optional, default 0).&quot;
+        },
+        &quot;landAreaSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Land area, square feet, for land_residual. When absent, property.siteAreaAcres × 43,560 is used.&quot;
+        },
+        &quot;farRatio&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Buildable floor area per SF of land, as a ratio (0.45 means 45%). Required for land_residual: buildable SF = land SF × farRatio.&quot;
+        },
+        &quot;valuePerBuildableSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Land value today, USD per buildable SF, before growth. Required for land_residual.&quot;
+        },
+        &quot;adoptGreaterOfCapitalizedIncome&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;default&quot;: false,
+          &quot;description&quot;: &quot;land_residual only. When true, the gross reversion is the greater of the land residual and the capitalized-income value; capRatePercent is then required. The engine reports which was adopted (dcf.terminalBasisAdopted).&quot;
         },
         &quot;sellingCostsPercent&quot;: {
           &quot;type&quot;: &quot;number&quot;,
@@ -9287,6 +9359,14 @@ self-contained JSON document — every module travels in the one file.</p>
         {
           &quot;if&quot;: { &quot;properties&quot;: { &quot;method&quot;: { &quot;const&quot;: &quot;grown_purchase_price&quot; } } },
           &quot;then&quot;: { &quot;required&quot;: [&quot;annualAppreciationPercent&quot;] }
+        },
+        {
+          &quot;if&quot;: { &quot;properties&quot;: { &quot;method&quot;: { &quot;const&quot;: &quot;land_residual&quot; } } },
+          &quot;then&quot;: { &quot;required&quot;: [&quot;farRatio&quot;, &quot;valuePerBuildableSF&quot;] }
+        },
+        {
+          &quot;if&quot;: { &quot;properties&quot;: { &quot;adoptGreaterOfCapitalizedIncome&quot;: { &quot;const&quot;: true } }, &quot;required&quot;: [&quot;adoptGreaterOfCapitalizedIncome&quot;] },
+          &quot;then&quot;: { &quot;required&quot;: [&quot;capRatePercent&quot;] }
         }
       ]
     },

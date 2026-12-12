@@ -323,13 +323,17 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.dcf.discountTiming` | string |  | `monthly`, `annual` | `monthly` | monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV. |
 | `valuation.dcf.periodConvention` | string |  | `end`, `mid` | `end` | Whether cash flows are discounted as received at period end or mid-period (common in appraisal DCF). The reversion is always discounted from the end of the final period. |
 | `valuation.dcf.terminalValue` | object | yes |  |  | How the gross reversion value is computed at the end of the hold. |
-| `valuation.dcf.terminalValue.method` | string | yes | `direct_cap`, `exit_price_psf`, `fixed_value`, `grown_purchase_price` |  | direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). |
+| `valuation.dcf.terminalValue.method` | string | yes | `direct_cap`, `exit_price_psf`, `fixed_value`, `grown_purchase_price`, `land_residual` |  | direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). land_residual: residual land value at exit = land SF × farRatio × valuePerBuildableSF, grown at annualAppreciationPercent (default 0) over the hold; land SF is landAreaSF, else property.siteAreaAcres × 43,560. With adoptGreaterOfCapitalizedIncome, the greater of the land residual and the capitalized-income value (capRatePercent, noiBasis, deductBelowTheLineItems as for direct_cap) is adopted. |
 | `valuation.dcf.terminalValue.capRatePercent` | number |  |  |  | Terminal (reversion) cap rate, in percent. Required when method is direct_cap. |
 | `valuation.dcf.terminalValue.noiBasis` | string |  | `forward_year`, `trailing_year`, `stabilized_at_market` | `forward_year` | NOI capitalized at exit. forward_year: the 12 months following sale (hold + 1), per the full assumption set. trailing_year: the 12 months preceding sale. stabilized_at_market: all space at market rent and structure as of the exit date — a fee-simple-style exit that strips any residual below-market leases out of the terminal NOI. |
 | `valuation.dcf.terminalValue.deductBelowTheLineItems` | boolean |  |  | `false` | Capitalize NOI net of below-the-line items (conventionally capital reserves). Some buyers cap NOI after reserves; declared so engines agree. |
 | `valuation.dcf.terminalValue.exitPricePerSF` | number |  |  |  | Gross exit value per building SF. Required when method is exit_price_psf. |
 | `valuation.dcf.terminalValue.fixedValue` | number |  |  |  | Stated gross reversion value, USD. Required when method is fixed_value. |
-| `valuation.dcf.terminalValue.annualAppreciationPercent` | number |  |  |  | Annual appreciation applied to purchasePrice. Required when method is grown_purchase_price. |
+| `valuation.dcf.terminalValue.annualAppreciationPercent` | number |  |  |  | Annual appreciation applied to purchasePrice (grown_purchase_price; required) or to valuePerBuildableSF over the hold (land_residual; optional, default 0). |
+| `valuation.dcf.terminalValue.landAreaSF` | number |  |  |  | Land area, square feet, for land_residual. When absent, property.siteAreaAcres × 43,560 is used. |
+| `valuation.dcf.terminalValue.farRatio` | number |  |  |  | Buildable floor area per SF of land, as a ratio (0.45 means 45%). Required for land_residual: buildable SF = land SF × farRatio. |
+| `valuation.dcf.terminalValue.valuePerBuildableSF` | number |  |  |  | Land value today, USD per buildable SF, before growth. Required for land_residual. |
+| `valuation.dcf.terminalValue.adoptGreaterOfCapitalizedIncome` | boolean |  |  | `false` | land_residual only. When true, the gross reversion is the greater of the land residual and the capitalized-income value; capRatePercent is then required. The engine reports which was adopted (dcf.terminalBasisAdopted). |
 | `valuation.dcf.terminalValue.sellingCostsPercent` | number |  |  | `0` | Costs of sale as a percent of gross reversion value, deducted to reach net reversion. |
 | `valuation.dcf.terminalValue.deductUnfundedObligations` | boolean |  |  | `false` | Deduct outstanding TI/LC and the value of remaining free rent on leases extending past the sale date from the gross reversion — the buyer-assumed-costs adjustment. |
 | `valuation.dcf.terminalValue.notes` | string |  |  |  |  |
@@ -901,11 +905,15 @@ inputs travel as structured, auditable disclosure until engine support lands.
 
 | Field | Type | Definition |
 |---|---|---|
-| `method` **(R)** | enum | `direct_cap`: capitalize terminal NOI. `exit_price_psf`: `exitPricePerSF` × building SF. `fixed_value`: stated value. `grown_purchase_price`: purchase price compounded at `annualAppreciationPercent`. Each method's parameter is conditionally required. |
+| `method` **(R)** | enum | `direct_cap`: capitalize terminal NOI. `exit_price_psf`: `exitPricePerSF` × building SF. `fixed_value`: stated value. `grown_purchase_price`: purchase price compounded at `annualAppreciationPercent`. `land_residual`: land SF × `farRatio` × `valuePerBuildableSF`, grown at `annualAppreciationPercent` (default 0) over the hold; land SF is `landAreaSF`, else `property.siteAreaAcres` × 43,560. Each method's parameter is conditionally required. |
 | `capRatePercent` | number | Terminal cap rate (required for `direct_cap`). |
 | `noiBasis` | enum | `forward_year` (default): the 12 months after sale. `trailing_year`: the 12 months before. `stabilized_at_market`: all space at market rent/structure at exit — strips residual below-market leases from terminal NOI (the lease-to-market exit). |
 | `deductBelowTheLineItems` | boolean | Capitalize NOI net of reserves. Default false; declared so engines agree. |
 | `exitPricePerSF` / `fixedValue` / `annualAppreciationPercent` | number | Parameter for the respective method. |
+| `landAreaSF` | number | `land_residual`: land area in SF. Optional when `property.siteAreaAcres` is set. |
+| `farRatio` | number | `land_residual` **(R)**: buildable SF per land SF, as a ratio (0.45 = 45%). |
+| `valuePerBuildableSF` | number | `land_residual` **(R)**: land value today, USD per buildable SF, before growth. |
+| `adoptGreaterOfCapitalizedIncome` | boolean | `land_residual`: adopt the greater of the land residual and the capitalized-income value (needs `capRatePercent`; `noiBasis` and `deductBelowTheLineItems` apply). The engine reports the adopted basis as `dcf.terminalBasisAdopted`. |
 | `sellingCostsPercent` | number | Percent of gross reversion, default 0. |
 | `deductUnfundedObligations` | boolean | Deduct outstanding TI/LC and remaining free rent on leases extending past sale — the buyer-assumed-costs adjustment. Default false. |
 
@@ -2295,8 +2303,8 @@ These are authoritative; prose above is explanatory.
       "properties": {
         "method": {
           "type": "string",
-          "enum": ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price"],
-          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required)."
+          "enum": ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price", "land_residual"],
+          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). land_residual: residual land value at exit = land SF × farRatio × valuePerBuildableSF, grown at annualAppreciationPercent (default 0) over the hold; land SF is landAreaSF, else property.siteAreaAcres × 43,560. With adoptGreaterOfCapitalizedIncome, the greater of the land residual and the capitalized-income value (capRatePercent, noiBasis, deductBelowTheLineItems as for direct_cap) is adopted."
         },
         "capRatePercent": {
           "type": "number",
@@ -2326,7 +2334,27 @@ These are authoritative; prose above is explanatory.
         },
         "annualAppreciationPercent": {
           "type": "number",
-          "description": "Annual appreciation applied to purchasePrice. Required when method is grown_purchase_price."
+          "description": "Annual appreciation applied to purchasePrice (grown_purchase_price; required) or to valuePerBuildableSF over the hold (land_residual; optional, default 0)."
+        },
+        "landAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Land area, square feet, for land_residual. When absent, property.siteAreaAcres × 43,560 is used."
+        },
+        "farRatio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Buildable floor area per SF of land, as a ratio (0.45 means 45%). Required for land_residual: buildable SF = land SF × farRatio."
+        },
+        "valuePerBuildableSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Land value today, USD per buildable SF, before growth. Required for land_residual."
+        },
+        "adoptGreaterOfCapitalizedIncome": {
+          "type": "boolean",
+          "default": false,
+          "description": "land_residual only. When true, the gross reversion is the greater of the land residual and the capitalized-income value; capRatePercent is then required. The engine reports which was adopted (dcf.terminalBasisAdopted)."
         },
         "sellingCostsPercent": {
           "type": "number",
@@ -2357,6 +2385,14 @@ These are authoritative; prose above is explanatory.
         {
           "if": { "properties": { "method": { "const": "grown_purchase_price" } } },
           "then": { "required": ["annualAppreciationPercent"] }
+        },
+        {
+          "if": { "properties": { "method": { "const": "land_residual" } } },
+          "then": { "required": ["farRatio", "valuePerBuildableSF"] }
+        },
+        {
+          "if": { "properties": { "adoptGreaterOfCapitalizedIncome": { "const": true } }, "required": ["adoptGreaterOfCapitalizedIncome"] },
+          "then": { "required": ["capRatePercent"] }
         }
       ]
     },
