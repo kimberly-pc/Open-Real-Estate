@@ -6,7 +6,7 @@
     "propertyType": "industrial",
     "propertySubtype": "warehouse_distribution",
     "tenancy": "single",
-    "description": "Synthetic stress fixture for one-time and multi-month dated capital expenditures (Issue #21 / G6). All data is fictional.",
+    "description": "Synthetic stress fixture for one-time and multi-month dated capital expenditures (Issue #21). All data is fictional.",
     "address": {
       "street1": "100 Example Street",
       "city": "Santa Fe Springs",
