@@ -346,7 +346,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   const valuation = {
     analysisStartDate: asOfDate,
     methods: ["dcf", "direct_cap"],
-    interestAppraised: "fee_simple",
+    interestAppraised: "leased_fee",
     valuePremise: "as_is",
     purpose: "acquisition",
   };
