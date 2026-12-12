@@ -143,6 +143,14 @@ test("a period outside the list is not comparable and says why (file not schema-
   assert.equal(variances(out).length, 0);
 });
 
+test("a period named like an object property is not comparable and says why", () => {
+  for (const period of ["constructor", "toString", "__proto__"]) {
+    const out = computeAll(claiming({ noi: 1 }, period));
+    assert.equal(out.statedSummaryCheck.noi.status, "not_comparable", period);
+    assert.match(out.statedSummaryCheck.noi.reason ?? "", /period/, period);
+  }
+});
+
 test("claims never move a computed figure", () => {
   const without = load();
   delete without.statedSummary;

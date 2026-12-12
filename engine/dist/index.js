@@ -1195,7 +1195,7 @@ function statedTargets(deal, ss, x) {
         unknown: "the file does not say which period the figure covers",
     };
     // A period outside the list (a file the schema never checked) still gets a reason.
-    const periodReason = () => noPeriod[ss.period] ?? "statedSummary.period is not one of the listed periods";
+    const periodReason = () => Object.prototype.hasOwnProperty.call(noPeriod, ss.period) ? noPeriod[ss.period] : "statedSummary.period is not one of the listed periods";
     const year1Only = (value) => ss.period === "year1" ? { value } : { reason: periodReason() };
     const noi = ss.period === "year1" ? { value: sum(model.noi, 0, 12) }
         : ss.period === "in_place" ? { value: model.noi[0] * 12 }

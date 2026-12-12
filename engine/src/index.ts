@@ -1344,7 +1344,8 @@ function statedTargets(deal: OreFile, ss: StatedSummary, x: StatedInputs): Recor
     unknown: "the file does not say which period the figure covers",
   };
   // A period outside the list (a file the schema never checked) still gets a reason.
-  const periodReason = () => noPeriod[ss.period] ?? "statedSummary.period is not one of the listed periods";
+  const periodReason = () =>
+    Object.prototype.hasOwnProperty.call(noPeriod, ss.period) ? noPeriod[ss.period] : "statedSummary.period is not one of the listed periods";
   const year1Only = (value: number): StatedTarget =>
     ss.period === "year1" ? { value } : { reason: periodReason() };
 
