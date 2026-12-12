@@ -400,7 +400,7 @@ const ENUMS = {
   marketRentUnit: ["per_sf_per_month", "per_sf_per_year"],
   escalation: ["none", "fixed_percent", "fixed_amount", "cpi"],
   structure: ["nnn", "nn", "mg", "gross"],
-  amountUnit: ["total_per_year", "per_sf_per_year", "percent_of_egr"],
+  amountUnit: ["total_per_year", "per_sf_per_year", "percent", "percent_of_egr"],
   category: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"],
   directCapBasis: ["year1", "in_place", "stabilized_at_market"],
   terminalBasis: ["forward_year", "trailing_year", "stabilized_at_market"],
@@ -413,7 +413,8 @@ const ENUMS = {
 // the Edit JSON tab shows it as written.
 const LABELS = {
   per_sf_per_month: "$/SF/mo", per_sf_per_year: "$/SF/yr", total_per_month: "$/mo", total_per_year: "$/yr",
-  percent_of_egr: "% of EGR",
+  percent: "% fee",
+  percent_of_egr: "% of EGR (deprecated)",
   nnn: "NNN", nn: "NN", mg: "Modified gross", gross: "Gross",
   none: "None", fixed_percent: "Fixed %", fixed_amount: "Fixed $", cpi: "CPI",
   cam: "CAM", repairs_maintenance: "Repairs & maintenance",

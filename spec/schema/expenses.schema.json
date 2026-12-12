@@ -57,13 +57,13 @@
         },
         "amountUnit": {
           "type": "string",
-          "enum": ["total_per_year", "per_sf_per_year", "percent_of_egr"],
-          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5."
+          "enum": ["total_per_year", "per_sf_per_year", "percent", "percent_of_egr"],
+          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. percent_of_egr: deprecated alias of percent, accepted until 1.0 and charged identically; lint warns with percent_unit_deprecated."
         },
         "percentOf": {
           "type": "string",
           "enum": ["egr", "scheduled_rent", "scheduled_total"],
-          "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr."
+          "description": "Base a percent item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent (or the deprecated percent_of_egr)."
         },
         "recoverable": {
           "type": "boolean",
@@ -80,11 +80,11 @@
         },
         "growthOverridePercent": {
           "type": "number",
-          "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
+          "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent items, which float with revenue."
         },
         "notes": { "type": "string" }
       },
-      "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },
+      "if": { "properties": { "amountUnit": { "enum": ["percent", "percent_of_egr"] } }, "required": ["amountUnit"] },
       "else": { "properties": { "percentOf": false } }
     }
   }

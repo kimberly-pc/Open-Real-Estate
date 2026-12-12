@@ -425,6 +425,10 @@ function abatement(lease, m, ctx) {
     }
     return { rentFactor: factor, abatesReimb };
 }
+/** A percent fee: `percent` (preferred) or `percent_of_egr` (deprecated alias until 1.0); the engine treats them identically. */
+function isPercentUnit(unit) {
+    return unit === "percent" || unit === "percent_of_egr";
+}
 /** Controllable classification: explicit flag, else category default (taxes/insurance/utilities are not controllable). */
 function isControllable(item) {
     if (item.controllable != null)
@@ -437,7 +441,7 @@ function expensesAt(ctx, m, excludeIds) {
     for (const item of ctx.deal.expenses?.items ?? []) {
         if (excludeIds?.includes(item.expenseId))
             continue;
-        if (item.amountUnit === "percent_of_egr") {
+        if (isPercentUnit(item.amountUnit)) {
             const f = item.amount / 100;
             const basis = item.percentOf === "scheduled_rent" ? "rent" : item.percentOf === "scheduled_total" ? "total" : "egr";
             out.mgmtPct += f;
@@ -1636,6 +1640,13 @@ export function lint(deal) {
     if (typeof taxExpenseId === "string" && !expenseIds.has(taxExpenseId)) {
         problems.push(lintIssue("error", "expense_ref_unknown", `taxReassessment.expenseId "${taxExpenseId}" does not match an expenses.items expenseId.`, "/valuation/taxReassessment/expenseId"));
     }
+    if (Array.isArray(items)) {
+        items.forEach((item, i) => {
+            if (item == null || typeof item !== "object" || item.amountUnit !== "percent_of_egr")
+                return;
+            problems.push(lintIssue("warning", "percent_unit_deprecated", `amountUnit "percent_of_egr" is a deprecated alias until 1.0; use "percent" (the base is percentOf, default "egr"). Both are charged identically.`, jsonPointer(["expenses", "items", i, "amountUnit"])));
+        });
+    }
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
     if (!d.marketAssumptions)
@@ -1659,7 +1670,7 @@ export const COMPUTED_ENUMS = [
     { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
     { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
     { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
-    { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
+    { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
     { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },

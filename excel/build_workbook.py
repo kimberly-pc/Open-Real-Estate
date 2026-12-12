@@ -536,7 +536,7 @@ def build_data(B):
         e = lambda f: f"${ecol[f]}{r}"
         bsf = B["bsf"]
         ws[f"{ecol['exists']}{r}"] = f'=IF({e("id")}<>"",1,0)'
-        ws[f"{ecol['isPct']}{r}"] = f'=IF({e("unit")}="percent_of_egr",1,0)'
+        ws[f"{ecol['isPct']}{r}"] = f'=IF(OR({e("unit")}="percent",{e("unit")}="percent_of_egr"),1,0)'
         # fee base of a percent item (percentOf): egr by default; *R flags the recoverable subset
         ws[f"{ecol['pEgr']}{r}"] = f'=IF(AND({e("isPct")}=1,OR({e("pof")}="",{e("pof")}="egr")),1,0)'
         ws[f"{ecol['pRent']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="scheduled_rent"),1,0)'

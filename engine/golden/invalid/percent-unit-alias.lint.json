@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "percent_unit_deprecated",
+      "severity": "warning",
+      "path": "/expenses/items/1/amountUnit"
+    }
+  ]
+}

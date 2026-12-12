@@ -211,4 +211,21 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Percent unit (issue 88): the same three fees as fixture 6 under the preferred
+#    `percent` unit, plus one deprecated `percent_of_egr` alias fee in the same file,
+#    so the workbook is exercised on both spellings together.
+d = load("multi-tenant-infill")
+d["marketAssumptions"]["generalVacancyPercent"] = 6
+d["marketAssumptions"]["creditLossPercent"] = 1.5
+fees = [i for i in d["expenses"]["items"] if i["amountUnit"] == "percent_of_egr"]
+for i in fees:
+    d["expenses"]["items"].remove(i)
+d["expenses"]["items"] += [
+    {"expenseId": "E-F1", "name": "Fee on EGR", "category": "management_fee", "amount": 3, "amountUnit": "percent", "recoverable": True},
+    {"expenseId": "E-F2", "name": "Fee on scheduled rent", "category": "management_fee", "amount": 1.5, "amountUnit": "percent", "percentOf": "scheduled_rent", "recoverable": True},
+    {"expenseId": "E-F3", "name": "Fee on scheduled total", "category": "administrative", "amount": 1, "amountUnit": "percent", "percentOf": "scheduled_total", "recoverable": False},
+    {"expenseId": "E-F4", "name": "Alias fee on EGR", "category": "other", "amount": 0.5, "amountUnit": "percent_of_egr", "recoverable": False},
+]
+save("stress-percent-unit", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

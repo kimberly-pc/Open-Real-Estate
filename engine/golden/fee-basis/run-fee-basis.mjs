@@ -183,4 +183,23 @@ for (const t of cases) {
     }
   }
 }
+// `percent` and its deprecated alias `percent_of_egr` are charged identically: the whole
+// engine output, not only the fee, is byte-identical for every base and recoverable setting.
+{
+  const withUnit = (d, unit) => {
+    const c = JSON.parse(JSON.stringify(d));
+    for (const item of c.expenses.items) if (item.amountUnit === "percent_of_egr" || item.amountUnit === "percent") item.amountUnit = unit;
+    return c;
+  };
+  for (const t of cases) {
+    const d = build(t.args);
+    const alias = JSON.stringify(computeAll(withUnit(d, "percent_of_egr")));
+    const preferred = JSON.stringify(computeAll(withUnit(d, "percent")));
+    if (alias === preferred && alias.length > 1000) console.log(`PASS  percent == percent_of_egr: ${t.name}`);
+    else {
+      failures++;
+      console.error(`FAIL  percent != percent_of_egr: ${t.name}`);
+    }
+  }
+}
 process.exit(failures ? 1 : 0);

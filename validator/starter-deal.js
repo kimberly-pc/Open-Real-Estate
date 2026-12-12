@@ -26,7 +26,7 @@ export function createStarterDeal(now = new Date()) {
         { expenseId: "E-TAX", name: "Real Estate Taxes", category: "real_estate_taxes", amount: 2.0, amountUnit: "per_sf_per_year", recoverable: true },
         { expenseId: "E-INS", name: "Insurance", category: "insurance", amount: 0.3, amountUnit: "per_sf_per_year", recoverable: true },
         { expenseId: "E-CAM", name: "Common Area Maintenance", category: "cam", amount: 0.5, amountUnit: "per_sf_per_year", recoverable: true },
-        { expenseId: "E-MGMT", name: "Management Fee", category: "management_fee", amount: 2.5, amountUnit: "percent_of_egr", recoverable: true },
+        { expenseId: "E-MGMT", name: "Management Fee", category: "management_fee", amount: 2.5, amountUnit: "percent", recoverable: true },
       ],
     },
     marketAssumptions: {
