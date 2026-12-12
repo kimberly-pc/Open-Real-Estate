@@ -79,19 +79,23 @@ Fields checked, in result order:
 7. `rentRoll.leases[].options[].rentBasis`
 8. `expenses.items[].category`
 9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+10. `expenses.items[].percentOf`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
-`COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
-the schema enum it mirrors. A field that is absent or `null` is not checked
+`COMPUTED_ENUMS`, which, like the list above, is generated from the schemas
+and a manifest (`spec/computed-enums.json`, built by `spec/build-enums.mjs`);
+`npm test` fails if it is
+stale or edited by hand, or if a schema enum is in neither the computed list nor
+the descriptive list. A field that is absent or `null` is not checked
 here; its default applies.
 
 ## Structural checks
