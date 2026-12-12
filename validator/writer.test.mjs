@@ -73,6 +73,8 @@ test("ore set: invalid paths change nothing", (t) => {
     "property..name=1",                // empty segment
     "noequals",                        // no assignment
     "=5",                              // no path
+    "property.__proto__=1",            // prototype key, not a field
+    "/property/__proto__/x=1",
   ]) {
     const r = run("set", bad, "d.ore");
     assert.equal(r.status, 2, `${bad}: ${r.stdout}${r.stderr}`);

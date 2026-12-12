@@ -114,6 +114,7 @@ export function parsePath(text) {
     }
   }
   if (segs.some((s) => s === "")) throw new Error("empty path segment");
+  if (segs.includes("__proto__")) throw new Error("__proto__ is not a field");
   return segs;
 }
 
