@@ -700,7 +700,7 @@ def build_space_params(B):
         # in-place lease
         "mult", "commIdx", "expIdx", "c0", "expiry", "isIP", "t0", "fOK", "p0",
         "optJ", "ov", "mktT0", "optRent", "rate0", "T0", "esc0R", "Fr0", "A0",
-        "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "cEscRm", "addM", "cf", "cr0m",
+        "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "addM", "cf", "cr0m",
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}")] + [
         "isNNN", "isMG", "share", "admin", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
@@ -829,12 +829,11 @@ def build_space_params(B):
             put_("escMode", f'=IF(OR({L("escType")}="fixed_percent",{L("escType")}="cpi"),1,IF({L("escType")}="fixed_amount",2,0))')
             cpi_c = lambda base: f'MIN(IF({L("cpiCap")}="",1E+300,{L("cpiCap")}),MAX(IF({L("cpiFloor")}="",-1E+300,{L("cpiFloor")}),{base}))'
             put_("cEscR", f'=IF({L("escType")}="fixed_percent",IF({L("escRate")}="",0,{L("escRate")})/100,IF({L("escType")}="cpi",{cpi_c(B["cpiModel"])}/100,0))')
-            put_("cEscRm", f'=IF({L("escType")}="fixed_percent",IF({L("escRate")}="",0,{L("escRate")})/100,IF({L("escType")}="cpi",{cpi_c("0")}/100,0))')
             put_("addM", f'=IF({L("escAmt")}="",0,{L("escAmt")})*{P("mult")}')
             put_("cf", f'=MAX(1,IF({L("escFreq")}="",12,{L("escFreq")}))')
-            # in-place rent at month 0 for lease metrics (ctx0 has no CPI assumption -> 0%, clamped)
+            # in-place rent at month 0 for lease metrics (ctx0 carries the same CPI assumption as the monthly model)
             put_("cr0m", (f'=IF({P("exists")}=0,0,IF(AND({P("escMode")}>0,0>={P("ls")}),'
-                          f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT((0-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscRm")})^INT((0-{P("ls")})/{P("cf")})),'
+                          f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT((0-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscR")})^INT((0-{P("ls")})/{P("cf")})),'
                           f'IF(0<{P("fs")},{P("fa")},LOOKUP(0,{ss},{sa}))))'))
             for k in range(MF):
                 put_(f"frs{k}", f'=IF({L(f"frs{k}")}="",{BIG},{DK(L(f"frs{k}"))}-{B["startK"]})')
@@ -861,7 +860,7 @@ def build_space_params(B):
             put_("lcFm", f'=IF({L("lcDate")}<>"",MAX(0,{DK(L("lcDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
             put_("inclCol", B["E_inclCol0"] + i)
         else:
-            for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin",
+            for k in ["nSteps", "escMode", "cEscR", "addM", "cr0m", "isNNN", "isMG", "share", "admin",
                       "hasExcl", "hasCap", "capC", "capBase", "mgOK", "mgBase", "needRB", "tiAmt", "lcAmt", "la", "fa"]:
                 put_(k, 0)
             put_("fs", BIG)

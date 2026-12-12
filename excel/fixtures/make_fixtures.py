@@ -210,5 +210,19 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+# 9. CPI escalations whose last schedule step is a year or more before the
+# analysis start, so month 0 already carries CPI steps: headline in-place rent
+# and lease-metric weights must use the stated CPI (floored and capped), like
+# the monthly model does.
+d = load("multi-tenant-infill")
+L100, L200, L300 = d["rentRoll"]["leases"]
+d["marketAssumptions"]["growth"]["cpi"] = 3.2
+L100["baseRent"]["schedule"] = [{"startDate": "2023-04-01", "amount": 1.20}]
+L100["escalation"] = {"type": "cpi", "frequencyMonths": 12}
+L200["baseRent"]["schedule"] = [{"startDate": "2022-01-01", "amount": 1.05}, {"startDate": "2024-01-01", "amount": 1.10}]
+L200["escalation"] = {"type": "cpi", "frequencyMonths": 6, "cpiFloorPercent": 4.5}
+L300["baseRent"]["schedule"] = [{"startDate": "2023-11-01", "amount": 1.30}]
+L300["escalation"] = {"type": "cpi", "frequencyMonths": 12, "cpiCapPercent": 2.0}
+save("stress-cpi-headline", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

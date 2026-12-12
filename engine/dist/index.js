@@ -131,6 +131,15 @@ function itemGrowthCurve(deal, expenseId) {
     const item = (deal.expenses?.items ?? []).find((i) => i.expenseId === expenseId);
     return item?.growthOverridePercent != null ? item.growthOverridePercent : deal.marketAssumptions?.growth.expenses;
 }
+/**
+ * The CPI rate applied to CPI lease escalations: the year-1 rate of
+ * marketAssumptions.growth.cpi, or null when the file states none. Every
+ * context that prices a lease reads this one value, so the headline figures
+ * (in-place rent, WALT weights, expiring rent) agree with the monthly model.
+ */
+function cpiAssumption(deal) {
+    return deal.marketAssumptions?.growth.cpi != null ? rateForYear(deal.marketAssumptions.growth.cpi, 1) : null;
+}
 function escalationFactor(esc, monthsIntoLease, ctx) {
     if (!esc || esc.type === "none")
         return 1;
@@ -505,8 +514,7 @@ export function buildModel(deal, horizon, warnings) {
         buildingSF: deal.property.physical.buildingSF,
         horizon,
         warnings,
-        cpiAnnualPercent: deal.marketAssumptions?.growth.cpi != null
-            ? rateForYear(deal.marketAssumptions.growth.cpi, 1) : null,
+        cpiAnnualPercent: cpiAssumption(deal),
         taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
     };
     if (deal.valuation?.taxReassessment && !reassess) {
@@ -746,7 +754,7 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
     const ctx = {
         deal, start: deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate,
         buildingSF: deal.property.physical.buildingSF, horizon: atMonth + 1, warnings,
-        cpiAnnualPercent: null,
+        cpiAnnualPercent: cpiAssumption(deal),
         taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
     };
     const profile = profiles[key];
@@ -795,7 +803,7 @@ export function computeDirectCap(deal, model, warnings) {
     if (dc.excludeExpenseIds?.length) {
         // rebuild a small context to price the excluded items in year 1
         const rx = resolveTaxReassessment(deal);
-        const ctx = { deal, start: deal.valuation.analysisStartDate, buildingSF: sf, horizon: 12, warnings, cpiAnnualPercent: null, taxOverride: rx?.reassessAcq ? { expenseId: rx.expenseId, baseAnnual: rx.baseAnnual } : undefined };
+        const ctx = { deal, start: deal.valuation.analysisStartDate, buildingSF: sf, horizon: 12, warnings, cpiAnnualPercent: cpiAssumption(deal), taxOverride: rx?.reassessAcq ? { expenseId: rx.expenseId, baseAnnual: rx.baseAnnual } : undefined };
         let excluded = 0;
         for (let m = 0; m < 12; m++) {
             excluded += expensesAt(ctx, m).aboveFixed - expensesAt(ctx, m, dc.excludeExpenseIds).aboveFixed;
@@ -1187,7 +1195,7 @@ export function computeAll(deal) {
         warnings.add("sf_mismatch", `Leased SF (${occupiedSF}) + vacant SF (${vacantSF}) != building SF (${sf}).`);
     }
     // in-place rent at month 0
-    const ctx0 = { deal, start, buildingSF: sf, horizon: 1, warnings, cpiAnnualPercent: null };
+    const ctx0 = { deal, start, buildingSF: sf, horizon: 1, warnings, cpiAnnualPercent: cpiAssumption(deal) };
     let inPlaceMonthly = 0;
     for (const lease of deal.rentRoll.leases)
         inPlaceMonthly += contractRate(lease, 0, ctx0);
@@ -1392,7 +1400,7 @@ export function computePortfolio(entries) {
         const start = p.deal.valuation?.analysisStartDate ?? p.deal.rentRoll.asOfDate;
         for (const lease of p.deal.rentRoll.leases) {
             const expiryMonth = Math.max(0, monthIndex(lease.expirationDate, start));
-            const ctx = { deal: p.deal, start, buildingSF: p.deal.property.physical.buildingSF, horizon: expiryMonth + 1, warnings: new Warnings(), cpiAnnualPercent: null };
+            const ctx = { deal: p.deal, start, buildingSF: p.deal.property.physical.buildingSF, horizon: expiryMonth + 1, warnings: new Warnings(), cpiAnnualPercent: cpiAssumption(p.deal) };
             const expiringRent = contractRate(lease, expiryMonth, ctx) * 12;
             const year = yearOf(lease.expirationDate);
             const e = expir.get(year) ?? { sf: 0, rent: 0 };
