@@ -2034,8 +2034,10 @@ def build_metrics(B, ws):
     irr = lambda cell: (f'IF(AND({B["ssAskPrice"]}<>"",{B["price"]}<>"",{B["ssAskPrice"]}<>{B["price"]}),"",'
                         f'IF({cell}="","",{cell}*100))')
     # the computed value, never the producer-stated reconciliation.concludedValue
+    # the file's primary method decides the figure; sales comparison and cost are not computed (blank = not comparable)
     computed_value = (f'IF({B["recPrimary"]}="direct_cap",{B["dcValue"]},IF({B["recPrimary"]}="dcf",{B["dcfValue"]},'
-                      f'IF({B["dcfValue"]}<>"",{B["dcfValue"]},{B["dcValue"]})))')
+                      f'IF(OR({B["recPrimary"]}="sales_comparison",{B["recPrimary"]}="cost"),"",'
+                      f'IF({B["dcfValue"]}<>"",{B["dcfValue"]},{B["dcValue"]}))))')
     targets = {
         "GPR": year1(sum12("POT")),
         "OTHER": '""',

@@ -448,7 +448,7 @@ added reject unknown keys, so a file that carries it does not open in them.
 | `noi` | `year1`: Year 1 NOI. `in_place`: first month NOI x 12. `stabilized_at_market`: stabilized NOI | `period` is `trailing12` or `unknown` |
 | `capRatePercent` | The same NOI divided by the price | as `noi`, or there is no price |
 | `stabilizedAtMarketNOI` | Stabilized NOI at market (whatever `period` says) | no leasing profile |
-| `concludedValue` | The computed value of `valuation.reconciliation.primaryMethod` (default DCF, else direct cap). A producer-stated `reconciliation.concludedValue` is not used | no computable value |
+| `concludedValue` | The computed value of the file's primary method, `valuation.reconciliation.primaryMethod` (with none named: DCF, else direct cap). A producer-stated `reconciliation.concludedValue` is not used | the primary method is `sales_comparison` or `cost` (the engine computes neither), or the primary method has no computable value |
 | `directCapValue`, `dcfValue` | The direct cap and DCF indicated values | that method is not computable |
 | `unleveredIrrPercent`, `leveredIrrPercent` | The returns at `valuation.purchasePrice` | returns are not computable, or `askingPrice` differs from `purchasePrice` |
 

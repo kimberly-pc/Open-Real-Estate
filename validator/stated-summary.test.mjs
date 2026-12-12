@@ -114,6 +114,71 @@ test("claimed value is held against the computed value, not a producer-stated on
   assert.equal(out.statedSummaryCheck.concludedValue.status, "outside_tolerance");
 });
 
+// The claimed concluded value is held against the value of the file's primary method.
+function withPrimary(primaryMethod, claim, edit) {
+  const deal = claiming({ concludedValue: claim });
+  deal.valuation.reconciliation = { concludedValue: 1_000_000, ...(primaryMethod ? { primaryMethod } : {}) };
+  if (edit) edit(deal);
+  return computeAll(deal);
+}
+const dcfValue = base.dcf.indicatedValue, capValue = base.directCap.indicatedValue;
+
+test("concluded value: a dcf primary is held against the DCF value", () => {
+  assert.notEqual(Math.round(dcfValue), Math.round(capValue));
+  const same = withPrimary("dcf", dcfValue).statedSummaryCheck.concludedValue;
+  assert.equal(same.status, "within_tolerance");
+  assert.equal(same.computed, Math.round(dcfValue));
+  const other = withPrimary("dcf", capValue).statedSummaryCheck.concludedValue;
+  assert.equal(other.status, "outside_tolerance");
+  assert.equal(other.computed, Math.round(dcfValue));
+});
+
+test("concluded value: a direct_cap primary is held against the direct cap value", () => {
+  const same = withPrimary("direct_cap", capValue).statedSummaryCheck.concludedValue;
+  assert.equal(same.status, "within_tolerance");
+  assert.equal(same.computed, Math.round(capValue));
+  const other = withPrimary("direct_cap", dcfValue).statedSummaryCheck.concludedValue;
+  assert.equal(other.status, "outside_tolerance");
+});
+
+test("concluded value: a sales_comparison or cost primary is not comparable, with no warning", () => {
+  for (const primary of ["sales_comparison", "cost"]) {
+    for (const claim of [dcfValue, capValue, 1]) {
+      const out = withPrimary(primary, claim);
+      const c = out.statedSummaryCheck.concludedValue;
+      assert.equal(c.status, "not_comparable", primary);
+      assert.equal(c.computed, null);
+      assert.equal(c.variance, null);
+      assert.match(c.reason, new RegExp(`primary valuation method is ${primary}, which the engine does not compute`));
+      assert.equal(variances(out).length, 0, primary);
+    }
+  }
+});
+
+test("concluded value: a primary that is not computable is not swapped for the other method", () => {
+  const noDcf = withPrimary("dcf", capValue, (d) => { delete d.valuation.dcf; }).statedSummaryCheck.concludedValue;
+  assert.equal(noDcf.status, "not_comparable");
+  assert.match(noDcf.reason, /primary valuation method \(dcf\) is not computable/);
+  const noCap = withPrimary("direct_cap", dcfValue, (d) => { delete d.valuation.directCap; }).statedSummaryCheck.concludedValue;
+  assert.equal(noCap.status, "not_comparable");
+  assert.match(noCap.reason, /primary valuation method \(direct_cap\) is not computable/);
+});
+
+test("concluded value: with no primary method named the engine's own default applies (DCF)", () => {
+  const c = withPrimary(undefined, dcfValue).statedSummaryCheck.concludedValue;
+  assert.equal(c.status, "within_tolerance");
+  assert.equal(c.computed, Math.round(dcfValue));
+});
+
+test("a primary method changes no computed figure", () => {
+  for (const primary of ["dcf", "direct_cap", "sales_comparison", "cost"]) {
+    const out = withPrimary(primary, 1);
+    assert.deepEqual(out.dcf, base.dcf, primary);
+    assert.deepEqual(out.directCap, base.directCap, primary);
+    assert.deepEqual(out.noi, base.noi, primary);
+  }
+});
+
 test("zero figures and missing inputs do not divide by zero or raise false flags", () => {
   const deal = claiming({ noi: 0, capRatePercent: 0, askingPrice: 0, otherIncome: 0 });
   const c = computeAll(deal).statedSummaryCheck;

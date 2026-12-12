@@ -1206,8 +1206,16 @@ function statedTargets(deal, ss, x) {
         : price != null && price > 0 ? { value: (noi.value / price) * 100 }
             : { reason: "needs statedSummary.askingPrice or valuation.purchasePrice" };
     // The engine's own value, never the producer-stated reconciliation.concludedValue.
+    // The file's primary method decides which figure the claim is held against. The engine computes
+    // only DCF and direct cap, so a sales comparison or cost primary is not comparable. With no
+    // primary named, the engine's own default applies (DCF, else direct cap).
     const primary = deal.valuation?.reconciliation?.primaryMethod;
+    const primaryNotComputed = primary === "sales_comparison" || primary === "cost";
     const pick = primary === "direct_cap" ? x.directCap : primary === "dcf" ? x.dcf : (x.dcf ?? x.directCap);
+    const concluded = primaryNotComputed ? { reason: `the file's primary valuation method is ${primary}, which the engine does not compute` }
+        : figure(pick?.indicatedValue, primary === "direct_cap" || primary === "dcf"
+            ? `the file's primary valuation method (${primary}) is not computable from this file`
+            : "the engine could not compute a value from this file");
     const irr = (value, reason) => {
         const price = deal.valuation?.purchasePrice;
         if (ss.askingPrice != null && price != null && ss.askingPrice !== price) {
@@ -1223,7 +1231,7 @@ function statedTargets(deal, ss, x) {
         noi,
         stabilizedAtMarketNOI: figure(x.stabilizedNOI, "stabilized NOI needs a leasing profile"),
         capRatePercent: capRate,
-        concludedValue: figure(pick?.indicatedValue, "the engine could not compute a value from this file"),
+        concludedValue: concluded,
         directCapValue: figure(x.directCap?.indicatedValue, "the file has no computable direct cap"),
         dcfValue: figure(x.dcf?.indicatedValue, "the file has no computable DCF"),
         unleveredIrrPercent: irr(x.returns.unlevered?.irrPercent, "unlevered IRR needs a DCF and valuation.purchasePrice"),
