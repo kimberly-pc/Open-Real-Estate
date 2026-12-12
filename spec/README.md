@@ -87,6 +87,7 @@ The rules:
 ## Documents
 
 - [`data-dictionary.md`](data-dictionary.md) — every field defined, typed, and documented
+- [`conventions.md`](conventions.md) — one quotable answer per calculation convention, a worked engine-verified renewal-blending example, and the memo-to-ORE glossary
 - [`validation.md`](validation.md) — cross-field rules (`lint()`): ids, severity, JSON Pointers
 - [`coverage.md`](coverage.md) — scope & coverage matrix: what the format represents
   and what the engine computes, by data domain, with the v0.2 gap backlog. The single

@@ -157,6 +157,7 @@ const sections = [];
 sections.push(preamble);
 sections.push(fieldsSection);
 sections.push("# Human specification\n\n" + doc("spec/README.md"));
+sections.push("# Conventions, renewal blending, and memo glossary\n\n" + doc("spec/conventions.md"));
 sections.push("# Data dictionary\n\n" + doc("spec/data-dictionary.md"));
 sections.push("# Validation rules\n\n" + doc("spec/validation.md"));
 
@@ -197,8 +198,9 @@ const htmlSections = [
   ["guide", preamble.replace(/\n---\n*$/, "")],
   ["fields", fieldsSection],
   ["spec", sections[2]],
-  ["dictionary", sections[3]],
-  ["validation", sections[4]],
+  ["conventions", sections[3]],
+  ["dictionary", sections[4]],
+  ["validation", sections[5]],
   ["examples", examplesSection],
   ["schemas", schemaSection],
 ];
@@ -206,6 +208,7 @@ const toc = [
   ["guide", "How to read and write a .ore file"],
   ["fields", "Every field"],
   ["spec", "Specification"],
+  ["conventions", "Conventions & glossary"],
   ["dictionary", "Data dictionary"],
   ["validation", "Validation rules"],
   ["examples", "Examples"],
