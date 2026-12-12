@@ -335,7 +335,7 @@ SCALARS = [
 ]
 
 LEASE_FIELDS = [
-    ("id", "leaseId"), ("tenant", "tenant.name"), ("dba", "tenant.dba"), ("parent", "tenant.parentCompany"),
+    ("status", "status"), ("id", "leaseId"), ("tenant", "tenant.name"), ("dba", "tenant.dba"), ("parent", "tenant.parentCompany"),
     ("industry", "tenant.industry"), ("credit", "tenant.creditNotes"),
     ("suite", "suite"), ("spaceType", "spaceType"), ("sf", "leasedSF"),
     ("comm", "commencementDate"), ("exp", "expirationDate"), ("unit", "baseRent.unit"),
@@ -378,7 +378,7 @@ PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term
                ("rTI", "renewal.tiPerSF"), ("rLC", "renewal.lcPercentOfRent"), ("rFree", "renewal.freeRentMonths"),
                ("renPct", "renewalRentPercentOfMarket"), ("roll", "rolloverProfile"), ("notes", "notes")]
 
-VAC_FIELDS = [("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("notes", "notes")]
+VAC_FIELDS = [("status", "status"), ("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("notes", "notes")]
 
 
 def build_data(B):
@@ -693,7 +693,7 @@ def build_space_params(B):
         return cols.index(key)
 
     keys = [
-        "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
+        "kind", "src", "exists", "cls", "isLease", "occF", "vacF", "nrF", "hasStat", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
         # profile: the space's own (first lease generated) and, suffixed _r, its rolloverProfile (every later rollover)
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
         "s0",
@@ -734,7 +734,10 @@ def build_space_params(B):
             put_("kind", "lease")
             put_("src", i + 1)
             put_("exists", f'=IF({L("id")}<>"",1,0)')
-            put_("isLease", 1)
+            # unit status: 0 = in-place lease, 1 = vacant (leased up like a vacant suite), 2 = non-revenue (no rent, no lease-up)
+            put_("cls", f'=IF(OR({L("status")}="manager",{L("status")}="employee",{L("status")}="model",{L("status")}="down",{L("status")}="non_revenue"),2,IF({L("status")}="vacant",1,0))')
+            put_("isLease", f'=IF({P("cls")}=0,1,0)')
+            put_("hasStat", f'=IF(AND({P("exists")}=1,{L("status")}<>""),1,0)')
             put_("label", f'=IF({P("exists")}=1,{L("id")}&" "&{L("tenant")},"")')
             put_("sf", f'=IF({P("exists")}=1,{L("sf")},0)')
             put_("spaceType", f'={L("spaceType")}')
@@ -746,13 +749,18 @@ def build_space_params(B):
             put_("kind", "vacant")
             put_("src", v + 1)
             put_("exists", f'=IF({V("sf")}<>"",1,0)')
+            put_("cls", f'=IF(OR({V("status")}="manager",{V("status")}="employee",{V("status")}="model",{V("status")}="down",{V("status")}="non_revenue"),2,1)')
             put_("isLease", 0)
+            put_("hasStat", f'=IF(AND({P("exists")}=1,{V("status")}<>""),1,0)')
             put_("label", f'=IF({P("exists")}=1,"Vacant "&{V("suite")},"")')
             put_("sf", f'=IF({P("exists")}=1,{V("sf")},0)')
             put_("spaceType", f'={V("spaceType")}')
+        put_("occF", f'=IF(AND({P("exists")}=1,{P("isLease")}=1),1,0)')
+        put_("vacF", f'=IF(AND({P("exists")}=1,{P("cls")}=1),1,0)')
+        put_("nrF", f'=IF(AND({P("exists")}=1,{P("cls")}=2),1,0)')
         # profileFor(): exact spaceType key; no spaceType -> the first profile. An
         # unmatched key is a lint error, so the IFERROR fallback only serves invalid files.
-        put_("prof", f'=IF(OR({P("exists")}=0,{B["nProf"]}=0),0,IF({P("spaceType")}="",1,IFERROR(MATCH({P("spaceType")},{B["profKeys"]},0),1)))')
+        put_("prof", f'=IF(OR({P("exists")}=0,{P("cls")}=2,{B["nProf"]}=0),0,IF({P("spaceType")}="",1,IFERROR(MATCH({P("spaceType")},{B["profKeys"]},0),1)))')
         put_("hasProf", f'=IF({P("prof")}>0,1,0)')
         # rolloverProfile (engine rolloverProfileOf): the named profile, else the space's own.
         # An unknown key is a lint error, so the IFERROR fallback only serves invalid files.
@@ -783,8 +791,8 @@ def build_space_params(B):
         put_("feeS" if False else "isIP", f'=IF(AND({P("isLease")}=1,{P("exists")}=1,{B["feeSimple"]}=0),1,0)')
         if isL:
             put_("mult", f'=IF({L("unit")}="per_sf_per_month",{P("sf")},IF({L("unit")}="per_sf_per_year",{P("sf")}/12,IF({L("unit")}="total_per_month",1,1/12)))')
-            put_("commIdx", f'=IF({P("exists")}=1,{DK(L("comm"))}-{B["startK"]},0)')
-            put_("expIdx", f'=IF({P("exists")}=1,{DK(L("exp"))}-{B["startK"]},-1)')
+            put_("commIdx", f'=IF(AND({P("exists")}=1,{P("isLease")}=1),{DK(L("comm"))}-{B["startK"]},0)')
+            put_("expIdx", f'=IF(AND({P("exists")}=1,{P("isLease")}=1),{DK(L("exp"))}-{B["startK"]},-1)')
         else:
             put_("mult", 0)
             put_("commIdx", 0)
@@ -833,7 +841,7 @@ def build_space_params(B):
             put_("addM", f'=IF({L("escAmt")}="",0,{L("escAmt")})*{P("mult")}')
             put_("cf", f'=MAX(1,IF({L("escFreq")}="",12,{L("escFreq")}))')
             # in-place rent at month 0 for lease metrics (ctx0 has no CPI assumption -> 0%, clamped)
-            put_("cr0m", (f'=IF({P("exists")}=0,0,IF(AND({P("escMode")}>0,0>={P("ls")}),'
+            put_("cr0m", (f'=IF(OR({P("exists")}=0,{P("isLease")}=0),0,IF(AND({P("escMode")}>0,0>={P("ls")}),'
                           f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT((0-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscRm")})^INT((0-{P("ls")})/{P("cf")})),'
                           f'IF(0<{P("fs")},{P("fa")},LOOKUP(0,{ss},{sa}))))'))
             for k in range(MF):
@@ -1316,9 +1324,9 @@ def build_valuation(B):
          f"SUMPRODUCT({spr('mkt0')},{spr('hasProf')})")
     line("mktSF", "SF priced at market", f"SUMPRODUCT({spr('sf')},{spr('hasProf')})", NF_NUM)
     line("blend0", "Blended market rent, building ($/mo, month 0)",
-         f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
+         f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*({bsf}-NR_SF)))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'
-    line("stabNNN", "First profile recovers NNN (1/0)", f'IF({B["nProf"]}=0,0,{p1nnn})', "0")
+    line("stabNNN", "First profile recovers NNN (1/0)", f'IF({B["nProf"]}=0,0,{p1nnn}*IF(N({bsf})=0,1,MAX(0,{bsf}-NR_SF)/{bsf}))', "0.0000")
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
 
@@ -1612,14 +1620,14 @@ def build_summary(B):
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NL - 1
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
     vsf = f"SpaceParams!${sc['sf']}${sp0+NL}:${sc['sf']}${sp1+NV}"
-    B.n["occSF"] = f"SUMPRODUCT({spr('sf')},{spr('exists')})"
-    B.n["vacSF"] = f"SUM({vsf})"
+    B.n["occSF"] = f"SUMPRODUCT({spr('sf')},{spr('occF')})"
+    B.n["vacSF"] = "VAC_SF"
     right = [
         ("Rent roll as of", f'={DATEV(B["asOf"])}', NF_DATE),
-        ("Leases", f'=SUM({spr("exists")})', "0"),
+        ("Leases", f'=SUM({spr("occF")})', "0"),
         ("Occupied SF", f'={B["occSF"]}', NF_NUM),
         ("Vacant SF", f'={B["vacSF"]}', NF_NUM),
-        ("Occupancy", f'=IF(N({B["bsf"]})=0,"",{B["occSF"]}/{B["bsf"]})', NF_PCT1),
+        ("Occupancy", "=OCC_PCT", NF_PCT1),
         ("WALT by rent (yrs)", "=LM_WALT_RENT", "0.00"),
         ("WALT by SF (yrs)", "=LM_WALT_SF", "0.00"),
         ("Rolling next 12 mo (rent)", "=LM_ROLL_RENT", NF_PCT1),
@@ -1930,17 +1938,23 @@ def build_metrics(B, ws):
     sc = B["SP_col"]
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NL - 1
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
-    ex, sf, cr, ei = spr("exists"), spr("sf"), spr("cr0m"), spr("expIdx")
-    B.n["vacSF"] = f"SUM(SpaceParams!${sc['sf']}${sp1+1}:${sc['sf']}${sp1+NV})"
+    ex, sf, cr, ei = spr("occF"), spr("sf"), spr("cr0m"), spr("expIdx")
+    allr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1+NV}"
     rem = f"(({ei}+1>0)*({ei}+1))/12"
     lines = [
         ("OCC_SF", "Occupied SF", f"=SUMPRODUCT({sf},{ex})", NF_NUM),
-        ("VAC_SF", "Vacant SF", f"={B['vacSF']}", NF_NUM),
-        ("OCC_PCT", "Occupancy %", f'=IF(N({B["bsf"]})=0,"",OCC_SF/{B["bsf"]})', NF_PCT),
+        ("VAC_SF", "Vacant SF (vacant suites and vacant-status leases)", f"=SUMPRODUCT({allr('sf')},{allr('vacF')})", NF_NUM),
+        ("NR_SF", "Non-revenue SF (manager, employee, model, down, non_revenue)", f"=SUMPRODUCT({allr('sf')},{allr('nrF')})", NF_NUM),
+        ("OCC_PCT", "Occupancy % (non-revenue SF out of the denominator)", f'=IF(N({B["bsf"]})-NR_SF<=0,"",OCC_SF/({B["bsf"]}-NR_SF))', NF_PCT),
+        ("HAS_STATUS", "Any row carries a status (1/0)", f"=IF(SUM({allr('hasStat')})>0,1,0)", "0"),
+        ("UN_OCC", "Units: occupied", f"=SUM({spr('occF')})", "0"),
+        ("UN_VAC", "Units: vacant", f"=SUM({allr('vacF')})", "0"),
+        ("UN_NR", "Units: non-revenue", f"=SUM({allr('nrF')})", "0"),
+        ("UN_PCT", "Units: occupancy %", '=IF(UN_OCC+UN_VAC>0,UN_OCC/(UN_OCC+UN_VAC),"")', NF_PCT),
         ("RENT_IP_M", "In-place monthly base rent (month 0)", f"=SUMPRODUCT({cr},{ex})", NF_USD),
         ("RENT_IP_ANNUAL", "In-place annual base rent", "=RENT_IP_M*12", NF_USD),
         ("RENT_WA_IP", "In-place WA rent ($/SF/mo)", '=IF(OCC_SF>0,RENT_IP_M/OCC_SF,"")', NF_USD2),
-        ("RENT_WA_MKT", "Market WA rent ($/SF/mo)", f'=IF({B["blend0"]}="","",{B["blend0"]}/{B["bsf"]})', NF_USD2),
+        ("RENT_WA_MKT", "Market WA rent ($/SF/mo)", f'=IF({B["blend0"]}="","",{B["blend0"]}/({B["bsf"]}-NR_SF))', NF_USD2),
         ("RENT_GAP", "In-place vs market", '=IF(OR(RENT_WA_IP="",RENT_WA_MKT="",N(RENT_WA_MKT)=0),"",(RENT_WA_IP-RENT_WA_MKT)/RENT_WA_MKT)', NF_PCT),
         ("LM_WALT_RENT", "WALT by rent (years)", f'=IF(RENT_IP_M>0,SUMPRODUCT({rem},{cr}*12,{ex})/(RENT_IP_M*12),"")', "0.00"),
         ("LM_WALT_SF", "WALT by SF (years)", f'=IF(OCC_SF>0,SUMPRODUCT({rem},{sf},{ex})/OCC_SF,"")', "0.00"),
@@ -1998,6 +2012,12 @@ def build_check(B):
     add("Occupancy: occupied SF", "OCC_SF", "occupancy.occupiedSF")
     add("Occupancy: vacant SF", "VAC_SF", "occupancy.vacantSF")
     add("Occupancy %", "OCC_PCT*100", "occupancy.occupancyPercent", 2)
+    add("Occupancy: non-revenue SF", 'IF(NR_SF>0,NR_SF,"")', "occupancy.nonRevenueSF")
+    add("Occupancy: units total", 'IF(HAS_STATUS=1,UN_OCC+UN_VAC+UN_NR,"")', "occupancy.units.total")
+    add("Occupancy: units occupied", 'IF(HAS_STATUS=1,UN_OCC,"")', "occupancy.units.occupied")
+    add("Occupancy: units vacant", 'IF(HAS_STATUS=1,UN_VAC,"")', "occupancy.units.vacant")
+    add("Occupancy: units non-revenue", 'IF(HAS_STATUS=1,UN_NR,"")', "occupancy.units.nonRevenue")
+    add("Occupancy: units occupancy %", 'IF(HAS_STATUS=1,IF(UN_PCT="","",UN_PCT*100),"")', "occupancy.units.occupancyPercent", 2)
     add("WALT by rent (yrs)", "LM_WALT_RENT", "leaseMetrics.waltYearsByRent", 2)
     add("WALT by SF (yrs)", "LM_WALT_SF", "leaseMetrics.waltYearsBySF", 2)
     add("Roll next 12 mo, % of rent", "LM_ROLL_RENT*100", "leaseMetrics.rollNext12ByRentPercent", 2)
