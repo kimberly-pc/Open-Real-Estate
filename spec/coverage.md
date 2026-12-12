@@ -135,9 +135,10 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
 | Expense reimbursements | ✅ | ✅ | | computed, not stored |
-| Parking / trailer-storage / IOS yard income line | ✗ | — | v0.2 | material for IOS and trailer-heavy logistics |
+| Parking / trailer-storage / IOS yard income line | ✅ | ✅ | done (G9, income side) | `rentRoll.otherIncome[]`, category `parking` or `storage`; flat or growing, optional end date, with or without general vacancy |
+| Laundry, fees, utility pass-throughs | ✅ | ✅ | done | same array; categories `laundry`, `fee`, `pass_through` |
 | Antenna / rooftop / signage / fiber / solar / EV income | ✗ | — | v0.x | |
-| Late fees / miscellaneous income | ✗ | — | v0.x | |
+| Late fees / miscellaneous income | ✅ | ✅ | done | category `fee` or `other` |
 
 ## 5. Operating expenses
 
@@ -267,7 +268,7 @@ one PR.
 | **G6** | One-time / dated capital expenditures in the DCF | only a recurring reserve today |
 | ~~**G7**~~ | ~~Fix silent `gross` recoveries + apply `adminFeePercent`~~ | **done** — `adminFeePercent` now adds a markup on recoverable expenses (kept on the aggregate path so the lease still recovers its management fee); `gross` handled explicitly as $0 |
 | **G8** | Reserve the hierarchy field names (§10) | the one item with a clock |
-| **G9** | Ground-lease payment stream; parking / IOS other-income line | missing income & outflow streams |
+| **G9** | ~~Parking / IOS other-income line~~ **done** (`rentRoll.otherIncome[]`); ground-lease payment stream still open | missing outflow stream |
 | **G10** | Gross area vs net rentable area + load factor (REDI naming) | pro-rata share & $/SF depend on it |
 | ~~**G11**~~ | ~~Emit WALT + 12-month lease-roll % (engine output)~~ | **done** — `leaseMetrics` (WALT and 12-mo roll, rent- and SF-weighted) on deal and portfolio outputs; REDI Operations alignment |
 | **G12** | Add `life_science` subtype; write the ORE→REDI field crosswalk | REDI-surfaced; small, additive |

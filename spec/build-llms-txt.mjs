@@ -105,7 +105,7 @@ operations, international conventions, debt waterfalls.
   per square foot, so divide the monthly market rent by the unit size. Vacant units
   go in \`vacantSuites\`. Set \`property.physical.unitCount\`. Identify residents by
   unit ("Unit 2A resident"), NEVER by name. Put other income (parking, laundry,
-  fees) in \`rentRoll.notes\` until the format has a field for it. If the source
+  fees) in \`rentRoll.otherIncome[]\`, one line per source, not in leases. If the source
   gives only a unit-mix summary and no unit-level rent roll, write one lease per
   unit at the average rent for its type and say so in \`rentRoll.notes\`.
 - **Outside the US:** addresses must currently be US. Say so and stop; do not
