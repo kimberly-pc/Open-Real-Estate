@@ -1574,6 +1574,7 @@ def build_valuation(B):
     # (keeps the 5x5 sensitivity grid compact even with tiered transfer tax)
     r_sgr = r_hdr
     r_snet = r_hdr + 1
+    put(ws, f"I{r_hdr - 1}", "Grid helper, by cap column: gross reversion, then net of selling costs and transfer tax", F_NOTE)
     for j in range(5):
         capc = f"{CL(3 + j)}${r_hdr}"
         gc = CL(9 + j)
@@ -1582,6 +1583,7 @@ def build_valuation(B):
         ws[f"{gc}{r_sgr}"] = f'=IF(OR({B["dcfOK"]}=0,AND(NOT({caps_on}),{j}<>0),{gross}=""),"",{gross}-{sens_unf})'
         sbase = f'IF({B["sellHasItems"]}=1,{B["sellItemsFixed"]}+{gcell}*{B["sellItemsPct"]},{gcell}*{sell})'
         stax = transfer_tax_formula(B, "tvTax", gcell)
+        ws[f"{gc}{r_sgr}"].number_format = ws[f"{gc}{r_snet}"].number_format = NF_USD
         ws[f"{gc}{r_snet}"] = f'=IF({gcell}="","",IF(AND({B["sellHasItems"]}=0,{B["tvTaxHas"]}=0),{gcell}*(1-{sell}),{gcell}-({sbase})-({stax})))'
     for i, dd in enumerate([-1, -0.5, 0, 0.5, 1]):
         put(ws, f"B{r}", f'=IF({B["dcfOK"]}=0,"",ROUND({B["dr"]}+({dd}),2)/100)', F_BOLD, NF_PCT)
@@ -2003,7 +2005,7 @@ def build_assumptions(B):
         ("Analysis start", f'={DATEV(B["anStart"])}', NF_DATE),
         ("Methods", f'={B["method1"]}&IF({B["method2"]}="",""," · "&{B["method2"]})&IF({B["method3"]}="",""," · "&{B["method3"]})', None),
         ("Purchase price", f'={B["price"]}', NF_USD),
-        ("Acquisition costs", pct(B["acqPct"]), NF_PCT),
+        ("Acquisition costs", f'=IF({B["acqHasItems"]}=1,"itemized in the file",{pct(B["acqPct"])[1:]})', NF_PCT),
         ("Hold (months)", f'=IF({B["hasDcf"]}=1,{B["H"]},"")', "0"),
         ("Discount rate", pct(B["dr"]), NF_PCT),
         ("Reversion discount rate", pct(B["revDr"]), NF_PCT),
@@ -2011,7 +2013,8 @@ def build_assumptions(B):
         ("Terminal value method", f'={B["tvMethod"]}', None),
         ("Exit cap rate", pct(B["tvCap"]), NF_PCT),
         ("Terminal NOI basis", f'={B["tvBasis"]}', None),
-        ("Selling costs", pct(B["tvSell"]), NF_PCT),
+        ("Selling costs", f'=IF({B["sellHasItems"]}=1,"itemized in the file",{pct(B["tvSell"])[1:]})', NF_PCT),
+        ("Transfer tax schedule", f'=IF({B["acqTaxHas"]}+{B["tvTaxHas"]}=0,"none",IF({B["acqTaxHas"]}=1,IF({B["tvTaxHas"]}=1,"at purchase and sale","at purchase"),"at sale"))', None),
         ("Direct cap rate", pct(B["dcCap"]), NF_PCT),
         ("Direct cap NOI basis", f'={B["dcBasis"]}', None),
         ("Tax reassessment rate", f'=IF(TR_IDX=0,"",{B["TR_RATE"]}/100)', NF_PCT),
@@ -2230,7 +2233,11 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP},'
+            f'ISNUMBER(MATCH("valuation.acquisitionCosts[{NTC}].name",TapeP,0)),'
+            f'ISNUMBER(MATCH("valuation.dcf.terminalValue.sellingCosts[{NTC}].name",TapeP,0)),'
+            f'ISNUMBER(MATCH("valuation.transferTax.tiers[{NTT}].threshold",TapeP,0)),'
+            f'ISNUMBER(MATCH("valuation.dcf.terminalValue.transferTax.tiers[{NTT}].threshold",TapeP,0))),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2328,6 +2335,7 @@ def build_start(B, macro):
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
             ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Acquisition cost items; selling cost items (each)", NTC), ("Transfer tax tiers (per schedule)", NTT),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)

@@ -15,6 +15,7 @@ suite already locks, so passing here means workbook == goldens.
 """
 
 import argparse
+import copy
 import json
 import os
 import shutil
@@ -115,6 +116,88 @@ def read_check(doc):
     return status, passed, capacity, rows
 
 
+# --------------------------------------------------------- cost-schedule limits
+# Variants of the transaction-cost fixture at and one past the workbook's cost-item
+# and tax-tier capacity. Past it the workbook must say so, never drop lines quietly.
+COST_FIXTURE = os.path.join(HERE, "fixtures", "stress-transaction-costs.ore")
+MAX_COST_ITEMS, MAX_TAX_TIERS = 10, 8   # NTC, NTT in build_workbook.py
+
+
+def cost_items(n):
+    units = [("total", 1000), ("percent_of_price", 0.01), ("per_sf", 0.01), ("per_unit", 25)]
+    return [{"name": "Cost", "amount": units[i % 4][1], "amountUnit": units[i % 4][0]} for i in range(n)]
+
+
+def tax_tiers(n):
+    return [{"threshold": i * 1_000_000, "ratePercent": 0.1 * (i + 1)} for i in range(n)]
+
+
+def limit_variants():
+    with open(COST_FIXTURE, encoding="utf-8") as fh:
+        base = json.load(fh)
+
+    def variant(acq=MAX_COST_ITEMS, sell=MAX_COST_ITEMS, acq_tiers=MAX_TAX_TIERS, exit_tiers=MAX_TAX_TIERS, units=48):
+        d = copy.deepcopy(base)
+        if units is not None:
+            d["property"]["physical"]["unitCount"] = units
+        v = d["valuation"]
+        tv = v["dcf"]["terminalValue"]
+        v["acquisitionCosts"], tv["sellingCosts"] = cost_items(acq), cost_items(sell)
+        v["transferTax"]["tiers"], tv["transferTax"]["tiers"] = tax_tiers(acq_tiers), tax_tiers(exit_tiers)
+        return d
+
+    def no_dcf():
+        d = copy.deepcopy(base)
+        d["valuation"]["methods"] = ["direct_cap"]
+        del d["valuation"]["dcf"]
+        return d
+
+    def per_sf_commissions():
+        # $/SF commissions on a renewal option and on a vacant suite's lease-up
+        d = copy.deepcopy(base)
+        d["rentRoll"]["leases"][0]["options"] = [
+            {"type": "renewal", "rentBasis": "percent_of_market", "percentOfMarket": 90, "renewalTermMonths": 36}]
+        d["rentRoll"]["vacantSuites"] = [{"suite": "300", "sf": 6000, "spaceType": "warehouse"}]
+        d["property"]["physical"]["buildingSF"] += 6000
+        return d
+
+    # name, deal, expected to be over capacity
+    return [
+        ("costs-at-capacity", variant(), False),
+        ("costs-per-unit-no-unit-count", variant(units=None), False),
+        ("costs-without-dcf", no_dcf(), False),
+        ("costs-per-sf-commissions-option-and-vacancy", per_sf_commissions(), False),
+        ("costs-11th-acquisition-item", variant(acq=MAX_COST_ITEMS + 1), True),
+        ("costs-11th-selling-item", variant(sell=MAX_COST_ITEMS + 1), True),
+        ("costs-9th-acquisition-tier", variant(acq_tiers=MAX_TAX_TIERS + 1), True),
+        ("costs-9th-exit-tier", variant(exit_tiers=MAX_TAX_TIERS + 1), True),
+    ]
+
+
+def run_limit_variants(doc, tmp, name_filter):
+    failures = 0
+    for name, deal, over in limit_variants():
+        if name_filter not in name:
+            continue
+        path = os.path.join(tmp, name + ".ore")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(deal, fh)
+        write_tape(doc, tape_rows(path))
+        doc.calculateAll()
+        status, passed, capacity, rows = read_check(doc)
+        if over:
+            ok = capacity.startswith("OVER CAPACITY") and status.startswith("OVER CAPACITY")
+        else:
+            ok = capacity == "within capacity" and status == "MATCHES ENGINE"
+        cells = doc.Sheets.getByName("Valuation").getCellRangeByName("A1:N200")
+        errors = sum(1 for y in range(200) for x in range(14) if cells.getCellByPosition(x, y).getError())
+        ok = ok and not errors
+        failures += 0 if ok else 1
+        print(f"{'PASS' if ok else 'FAIL'}  {name:44s} {passed:>11s} checks  {capacity}"
+              f"{f'  {errors} error cells on Valuation' if errors else ''}  {'' if ok else status}")
+    return failures
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("filter", nargs="?", default="")
@@ -166,6 +249,8 @@ def main():
                     print("      | " + " | ".join(str(x) for x in drow))
             for r in (rows if a.verbose else fails)[:60]:
                 print(f"      {r[4]:5s} {r[0]:52s} workbook={r[1]!s:>16} engine={r[2]!s:>16}  {r[5]}")
+        if not a.via_cli:
+            failures += run_limit_variants(doc, tmp, a.filter)
         if doc is not None:
             doc.close(True)
         shutil.rmtree(tmp, ignore_errors=True)

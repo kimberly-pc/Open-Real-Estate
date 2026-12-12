@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "unit_count_missing",
+      "severity": "warning",
+      "path": "/valuation/acquisitionCosts/0/amountUnit"
+    },
+    {
+      "code": "unit_count_missing",
+      "severity": "warning",
+      "path": "/valuation/dcf/terminalValue/sellingCosts/0/amountUnit"
+    }
+  ]
+}

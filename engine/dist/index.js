@@ -445,6 +445,14 @@ function evaluateCostItems(items, price, deal, warnings) {
     }
     return total;
 }
+// Indexes of cost lines labelled transfer_tax on a side that also carries a
+// transferTax schedule: both are charged, so the tax is likely counted twice.
+function doubleCountedTaxItems(items, tax) {
+    if (!tax || !Array.isArray(items))
+        return [];
+    return items.flatMap((item, i) => (item?.category === "transfer_tax" ? [i] : []));
+}
+const doubleCountMessage = (item, schedule) => `Cost item "${item.name}" has category "transfer_tax" and ${schedule} is also set; both are charged.`;
 export function totalAcquisitionCost(deal, warnings) {
     const v = deal.valuation;
     if (!v?.purchasePrice)
@@ -1268,6 +1276,15 @@ export function computeAll(deal) {
     }
     const horizon = Math.max(H + 36, 48);
     const model = buildModel(deal, horizon, warnings);
+    const val = deal.valuation, tvIn = val?.dcf?.terminalValue;
+    for (const [items, tax, schedule] of [
+        [val?.acquisitionCosts, val?.transferTax, "valuation.transferTax"],
+        [tvIn?.sellingCosts, tvIn?.transferTax, "valuation.dcf.terminalValue.transferTax"],
+    ]) {
+        for (const i of doubleCountedTaxItems(items, tax)) {
+            warnings.add("transfer_tax_double_count", doubleCountMessage(items[i], schedule));
+        }
+    }
     // occupancy at asOf
     let occupiedSF = 0;
     for (const l of deal.rentRoll.leases)
@@ -1731,6 +1748,7 @@ export function lint(deal) {
     }
     problems.push(...transferTaxIssues(d.valuation?.transferTax, ["valuation", "transferTax"]));
     problems.push(...transferTaxIssues(d.valuation?.dcf?.terminalValue?.transferTax, ["valuation", "dcf", "terminalValue", "transferTax"]));
+    problems.push(...costItemIssues(d));
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
     if (!d.marketAssumptions)
@@ -1883,6 +1901,29 @@ function transferTaxIssues(tax, basePath) {
         if (prev === null || th > prev)
             prev = th;
     });
+    return out;
+}
+function costItemIssues(d) {
+    const out = [];
+    const v = d.valuation;
+    const tv = v?.dcf?.terminalValue;
+    const unitCount = d.property?.physical?.unitCount;
+    for (const [items, tax, basePath, schedule] of [
+        [v?.acquisitionCosts, v?.transferTax, ["valuation", "acquisitionCosts"], "valuation.transferTax"],
+        [tv?.sellingCosts, tv?.transferTax, ["valuation", "dcf", "terminalValue", "sellingCosts"], "valuation.dcf.terminalValue.transferTax"],
+    ]) {
+        if (!Array.isArray(items))
+            continue;
+        const doubled = new Set(doubleCountedTaxItems(items, tax));
+        items.forEach((item, i) => {
+            if (item?.amountUnit === "per_unit" && unitCount == null) {
+                out.push(lintIssue("warning", "unit_count_missing", `Cost item "${item.name}" uses amountUnit "per_unit" but property.physical.unitCount is absent; the engine counts it as $0.`, jsonPointer([...basePath, i, "amountUnit"])));
+            }
+            if (doubled.has(i)) {
+                out.push(lintIssue("warning", "transfer_tax_double_count", doubleCountMessage(item, schedule), jsonPointer([...basePath, i, "category"])));
+            }
+        });
+    }
     return out;
 }
 function spaceTypeIssue(spaceType, profiles, path) {

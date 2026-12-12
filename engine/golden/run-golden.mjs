@@ -115,4 +115,18 @@ for (const [fixtureRel, goldenRel] of [
   }
 }
 
+// the cost-schedule advisories also reach computed output, not only lint()
+for (const [name, code] of [
+  ["unit-count-missing", "unit_count_missing"],
+  ["transfer-tax-double-count", "transfer_tax_double_count"],
+]) {
+  const deal = JSON.parse(readFileSync(join(here, "invalid", `${name}.ore`), "utf8"));
+  if (computeAll(deal).warnings.some((w) => w.code === code)) {
+    console.log(`PASS  computed warning ${code}`);
+  } else {
+    failures++;
+    console.error(`FAIL  computed warning ${code} missing for invalid/${name}.ore`);
+  }
+}
+
 process.exit(failures ? 1 : 0);

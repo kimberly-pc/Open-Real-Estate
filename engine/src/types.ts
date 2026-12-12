@@ -29,6 +29,7 @@ export interface Property {
   siteAreaAcres?: number;
   physical: {
     buildingSF: number;
+    unitCount?: number;
     officeSF?: number;
     clearHeightFt?: number;
     dockHighDoors?: number;

@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "transfer_tax_tiers_unordered",
+      "severity": "error",
+      "path": "/valuation/transferTax/tiers/2/threshold"
+    },
+    {
+      "code": "transfer_tax_tiers_unordered",
+      "severity": "error",
+      "path": "/valuation/dcf/terminalValue/transferTax/tiers/1/threshold"
+    }
+  ]
+}

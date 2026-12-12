@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "transfer_tax_double_count",
+      "severity": "warning",
+      "path": "/valuation/acquisitionCosts/0/category"
+    }
+  ]
+}

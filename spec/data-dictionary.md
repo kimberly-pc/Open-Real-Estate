@@ -274,7 +274,7 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 | `reimbursementStructure` | enum | `nnn` (default), `nn`, `mg`, `gross`. MG market leases use the first calendar year of the new lease as base year. |
 | `downtimeMonths` **(R)** | number | Vacant months before a new-tenant lease commences. Not applied to renewals. |
 | `renewalProbabilityPercent` **(R)** | number | 0–100. 100 disables new-tenant outcomes; 0 disables renewals. |
-| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent` or `lcPerSF` (at most one), `freeRentMonths` — all default 0. |
+| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent` or `lcPerSF` (at most one), `freeRentMonths` — all default 0. `lcPerSF`, like `tiPerSF`, is used as written at every future lease: it is not grown over time. `lcPercentOfRent` does grow, because it is applied to the rent of the lease it prices. |
 | `renewalRentPercentOfMarket` | number | Renewal rent as percent of market, default 100. |
 | `rolloverProfile` | string | Key of the profile used at every rollover after the first lease this profile generates (see above). Must name another profile, and that profile must not set `rolloverProfile` itself: one step, no chains. Omitted: this profile applies at every rollover. |
 

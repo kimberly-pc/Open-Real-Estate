@@ -863,8 +863,8 @@ function renderMarket(deal) {
       <tr><td>Market rent</td><td>${edNum([...P, "marketRent", "amount"], p.marketRent.amount, { req: true })} ${edSel([...P, "marketRent", "unit"], p.marketRent.unit, ENUMS.marketRentUnit, { req: true })}</td></tr>
       <tr><td>Term / downtime</td><td>${edNum([...P, "termMonths"], p.termMonths, { req: true, w: 5, d: 0, post: " mo" })} / ${edNum([...P, "downtimeMonths"], p.downtimeMonths, { req: true, w: 5, post: " mo" })}</td></tr>
       <tr><td>Renewal probability</td><td>${edNum([...P, "renewalProbabilityPercent"], p.renewalProbabilityPercent, { req: true, w: 5, post: "%" })} at ${edNum([...P, "renewalRentPercentOfMarket"], p.renewalRentPercentOfMarket, { w: 5, post: "% of market" })}</td></tr>
-      <tr><td>New tenant TI / LC / free</td><td>${edNum([...P, "newTenant", "tiPerSF"], p.newTenant?.tiPerSF, { w: 6, pre: "$", post: "/SF" })} · ${edNum([...P, "newTenant", "lcPercentOfRent"], p.newTenant?.lcPercentOfRent, { w: 5, post: "%" })} · ${edNum([...P, "newTenant", "freeRentMonths"], p.newTenant?.freeRentMonths, { w: 4, post: " mo" })}</td></tr>
-      <tr><td>Renewal TI / LC / free</td><td>${edNum([...P, "renewal", "tiPerSF"], p.renewal?.tiPerSF, { w: 6, pre: "$", post: "/SF" })} · ${edNum([...P, "renewal", "lcPercentOfRent"], p.renewal?.lcPercentOfRent, { w: 5, post: "%" })} · ${edNum([...P, "renewal", "freeRentMonths"], p.renewal?.freeRentMonths, { w: 4, post: " mo" })}</td></tr>
+      <tr><td>New tenant TI / LC / free</td><td>${edNum([...P, "newTenant", "tiPerSF"], p.newTenant?.tiPerSF, { w: 6, pre: "$", post: "/SF" })} · ${lcEd([...P, "newTenant"], p.newTenant)} · ${edNum([...P, "newTenant", "freeRentMonths"], p.newTenant?.freeRentMonths, { w: 4, post: " mo" })}</td></tr>
+      <tr><td>Renewal TI / LC / free</td><td>${edNum([...P, "renewal", "tiPerSF"], p.renewal?.tiPerSF, { w: 6, pre: "$", post: "/SF" })} · ${lcEd([...P, "renewal"], p.renewal)} · ${edNum([...P, "renewal", "freeRentMonths"], p.renewal?.freeRentMonths, { w: 4, post: " mo" })}</td></tr>
       <tr><td>Structure / escalation</td><td>${edSel([...P, "reimbursementStructure"], p.reimbursementStructure, ENUMS.structure)} / ${edSel([...P, "escalation", "type"], p.escalation?.type, ENUMS.escalation)}${p.escalation?.type === "fixed_percent" ? ` ${edNum([...P, "escalation", "rate"], p.escalation.rate, { w: 5, post: "%" })}` : ""}</td></tr>
       <tr><td>Later rollovers</td><td>${edSel([...P, "rolloverProfile"], p.rolloverProfile, Object.keys(ma.leasingProfiles).filter((o) => o !== k), { raw: true, blank: "— (this profile)" })} <span class="muted">${p.rolloverProfile ? `this profile prices the first lease of each space; every rollover after that uses ${esc(p.rolloverProfile)}` : "this profile prices every lease of each space"}</span></td></tr>
       ${p.notes ? `<tr><td>Notes</td><td class="muted">${esc(p.notes)}</td></tr>` : ""}
@@ -885,6 +885,21 @@ function renderMarket(deal) {
     ${ma.notes ? `<p class="muted">${esc(ma.notes)}</p>` : ""}`;
 }
 
+// Closing or selling costs: the percent box when the file states one percent, the
+// item amounts when it itemizes them. The schema allows only one of the two.
+const COST_UNITS = { total: "USD", percent_of_price: "% of price", per_sf: "USD/SF", per_unit: "USD/unit" };
+function costEd(base, items, percentKey, percent) {
+  if (!items) return `${edNum([...base.slice(0, -1), percentKey], percent, { w: 5 })}%`;
+  return items.map((c, i) => `${esc(c.name)} ${edNum([...base, i, "amount"], c.amount, { req: true })} <span class="muted">${esc(COST_UNITS[c.amountUnit ?? "total"] ?? c.amountUnit)}</span>`).join(" · ");
+}
+const taxNote = (tax) => tax ? `, plus ${esc(tax.name ?? "transfer tax")} <span class="muted">(${tax.tiers?.length ?? 0}-tier schedule; edit it in the file text)</span>` : "";
+// Leasing commission: percent of rent or dollars per SF, whichever the file states.
+function lcEd(path, costs) {
+  return costs?.lcPerSF != null
+    ? edNum([...path, "lcPerSF"], costs.lcPerSF, { w: 6, pre: "$", post: "/SF LC" })
+    : edNum([...path, "lcPercentOfRent"], costs?.lcPercentOfRent, { w: 5, post: "%" });
+}
+
 function renderValuation(deal) {
   const v = deal.valuation;
   if (!v) { $("tab-valuation").innerHTML = `<p class="muted">No valuation module in this file.</p>`; return; }
@@ -892,7 +907,7 @@ function renderValuation(deal) {
   let html = `<div class="cards">
     ${card("Methods", v.methods.join(", "))}
     ${card("Interest / premise", `${esc(v.interestAppraised ?? "leased_fee")} / ${esc(v.valuePremise ?? "as_is")}`)}
-    ${card("Purchase price", edNum([...V, "purchasePrice"], v.purchasePrice, { pre: "$", d: 0 }), `+ ${edNum([...V, "acquisitionCostsPercent"], v.acquisitionCostsPercent, { w: 5 })}% costs`)}
+    ${card("Purchase price", edNum([...V, "purchasePrice"], v.purchasePrice, { pre: "$", d: 0 }), `+ ${costEd([...V, "acquisitionCosts"], v.acquisitionCosts, "acquisitionCostsPercent", v.acquisitionCostsPercent)} costs${taxNote(v.transferTax)}`)}
     ${card("Analysis start", edDate([...V, "analysisStartDate"], v.analysisStartDate, { req: true }))}
   </div>`;
   if (v.dcf) {
@@ -900,7 +915,7 @@ function renderValuation(deal) {
     html += `<h2>DCF</h2><table class="form"><tbody>
       <tr><td>Hold</td><td>${v.dcf.holdPeriodYears != null ? edNum([...D, "holdPeriodYears"], v.dcf.holdPeriodYears, { req: true, w: 5, d: 0, post: " yrs" }) : edNum([...D, "holdPeriodMonths"], v.dcf.holdPeriodMonths, { req: true, w: 5, d: 0, post: " mo" })}</td></tr>
       <tr><td>Discount rate</td><td>${edNum([...D, "discountRatePercent"], v.dcf.discountRatePercent, { req: true, w: 6, post: "%" })} · reversion ${edNum([...D, "reversionDiscountRatePercent"], v.dcf.reversionDiscountRatePercent, { w: 6, post: "%" })} <span class="muted">(blank = same) · ${esc(v.dcf.discountTiming ?? "monthly")}, ${esc(v.dcf.periodConvention ?? "end")}-period</span></td></tr>
-      <tr><td>Terminal value</td><td>${esc(label(tv.method))}${tv.method === "direct_cap" ? ` at ${edNum([...T, "capRatePercent"], tv.capRatePercent, { req: true, w: 6, post: "%" })} on ${edSel([...T, "noiBasis"], tv.noiBasis ?? "forward_year", ENUMS.terminalBasis, { req: true })} NOI` : ""}${tv.method === "exit_price_psf" ? ` ${edNum([...T, "exitPricePerSF"], tv.exitPricePerSF, { req: true, pre: "$", post: "/SF" })}` : ""}${tv.method === "fixed_value" ? ` ${edNum([...T, "fixedValue"], tv.fixedValue, { req: true, pre: "$", d: 0 })}` : ""}${tv.method === "grown_purchase_price" ? ` growing ${edNum([...T, "annualAppreciationPercent"], tv.annualAppreciationPercent, { req: true, w: 5, post: "%/yr" })}` : ""}, less ${edNum([...T, "sellingCostsPercent"], tv.sellingCostsPercent, { w: 5, post: "%" })} selling costs${tv.deductUnfundedObligations ? ", less unfunded obligations" : ""}</td></tr>
+      <tr><td>Terminal value</td><td>${esc(label(tv.method))}${tv.method === "direct_cap" ? ` at ${edNum([...T, "capRatePercent"], tv.capRatePercent, { req: true, w: 6, post: "%" })} on ${edSel([...T, "noiBasis"], tv.noiBasis ?? "forward_year", ENUMS.terminalBasis, { req: true })} NOI` : ""}${tv.method === "exit_price_psf" ? ` ${edNum([...T, "exitPricePerSF"], tv.exitPricePerSF, { req: true, pre: "$", post: "/SF" })}` : ""}${tv.method === "fixed_value" ? ` ${edNum([...T, "fixedValue"], tv.fixedValue, { req: true, pre: "$", d: 0 })}` : ""}${tv.method === "grown_purchase_price" ? ` growing ${edNum([...T, "annualAppreciationPercent"], tv.annualAppreciationPercent, { req: true, w: 5, post: "%/yr" })}` : ""}, less ${costEd([...T, "sellingCosts"], tv.sellingCosts, "sellingCostsPercent", tv.sellingCostsPercent)} selling costs${taxNote(tv.transferTax)}${tv.deductUnfundedObligations ? ", less unfunded obligations" : ""}</td></tr>
       ${tv.notes ? `<tr><td>Notes</td><td class="muted">${esc(tv.notes)}</td></tr>` : ""}
     </tbody></table>`;
   }
@@ -920,6 +935,7 @@ function renderValuation(deal) {
       <tr><td>Rate</td><td>${edNum([...B, "interestRatePercent"], b.interestRatePercent, { req: true, w: 6, post: "%" })} <span class="muted">${esc(b.rateType ?? "")}</span></td></tr>
       <tr><td>Term / amortization / interest-only</td><td>${edNum([...B, "termMonths"], b.termMonths, { req: true, w: 5, d: 0, post: " mo" })} / ${edNum([...B, "amortizationMonths"], b.amortizationMonths, { w: 5, d: 0, post: " mo" })} / ${edNum([...B, "interestOnlyMonths"], b.interestOnlyMonths, { w: 5, d: 0, post: " mo" })}</td></tr>
       <tr><td>Origination fee</td><td>${edNum([...B, "originationFeePercent"], b.originationFeePercent, { w: 5, post: "%" })}</td></tr>
+      <tr><td>Exit fee</td><td>${edNum([...B, "exitFeePercent"], b.exitFeePercent, { w: 5, post: "% of payoff" })}</td></tr>
     </tbody></table>`;
   }
   if (v.salesComparison) {

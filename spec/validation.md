@@ -17,7 +17,9 @@ Results follow the file: structural checks, then each lease (required fields,
 duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
 suites, then duplicate `expenseId`s, then each leasing profile's
 `rolloverProfile` (in profile order), then `excludeExpenseIds`, then
-`taxReassessment.expenseId`, then unrecognised enum values (in the order of
+`taxReassessment.expenseId`, then transfer-tax tier order (acquisition, then
+exit), then cost items (acquisition, then selling; per item the unit count
+before the double count), then unrecognised enum values (in the order of
 the [enum table](#enum-values), and within a row in file order), then unused
 leasing profiles (in profile order), then warning-level advice. Option fields on a
 non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
@@ -53,6 +55,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
+| `transfer_tax_tiers_unordered` | error | A `transferTax.tiers[]` threshold (`valuation.transferTax` or `valuation.dcf.terminalValue.transferTax`) is not greater than the latest earlier tier's threshold (strictly ascending order). The pointer is each offending `threshold`. |
+| `unit_count_missing` | warning | A cost item in `valuation.acquisitionCosts` or `valuation.dcf.terminalValue.sellingCosts` has `amountUnit` `per_unit` and `property.physical.unitCount` is absent. The engine counts the item as $0 and reports a warning with the same id. The pointer is `amountUnit`. |
+| `transfer_tax_double_count` | warning | A cost item with `category` `transfer_tax` sits on the same side (acquisition or sale) as a `transferTax` schedule. Both are charged, and the engine reports a warning with the same id. The pointer is the item's `category`. |
 
 ## Enum values
 
@@ -88,6 +93,14 @@ Fields checked, in result order:
 16. `valuation.dcf.terminalValue.noiBasis`
 17. `valuation.directCap.noiBasis`
 18. `valuation.directCap.adjustments[].type`
+19. `valuation.acquisitionCosts[].category`
+20. `valuation.acquisitionCosts[].amountUnit`
+21. `valuation.transferTax.mode`
+22. `valuation.transferTax.tiers[].mode`
+23. `valuation.dcf.terminalValue.sellingCosts[].category`
+24. `valuation.dcf.terminalValue.sellingCosts[].amountUnit`
+25. `valuation.dcf.terminalValue.transferTax.mode`
+26. `valuation.dcf.terminalValue.transferTax.tiers[].mode`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
