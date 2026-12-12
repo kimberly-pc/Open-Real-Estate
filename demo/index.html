@@ -419,7 +419,7 @@ const LABELS = {
   cam: "CAM", repairs_maintenance: "Repairs & maintenance",
   year1: "Year 1", in_place: "In-place", stabilized_at_market: "Stabilized at market", trailing12: "Trailing 12", custom: "Custom",
   forward_year: "Forward year", trailing_year: "Trailing year",
-  direct_cap: "Direct cap", exit_price_psf: "Exit $/SF", fixed_value: "Fixed value", grown_purchase_price: "Grown purchase price",
+  direct_cap: "Direct cap", exit_price_psf: "Exit $/SF", fixed_value: "Fixed value", grown_purchase_price: "Grown purchase price", land_residual: "Land residual",
 };
 const label = (v) => v == null ? "" : LABELS[v] ?? String(v).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -900,7 +900,7 @@ function renderValuation(deal) {
     html += `<h2>DCF</h2><table class="form"><tbody>
       <tr><td>Hold</td><td>${v.dcf.holdPeriodYears != null ? edNum([...D, "holdPeriodYears"], v.dcf.holdPeriodYears, { req: true, w: 5, d: 0, post: " yrs" }) : edNum([...D, "holdPeriodMonths"], v.dcf.holdPeriodMonths, { req: true, w: 5, d: 0, post: " mo" })}</td></tr>
       <tr><td>Discount rate</td><td>${edNum([...D, "discountRatePercent"], v.dcf.discountRatePercent, { req: true, w: 6, post: "%" })} · reversion ${edNum([...D, "reversionDiscountRatePercent"], v.dcf.reversionDiscountRatePercent, { w: 6, post: "%" })} <span class="muted">(blank = same) · ${esc(v.dcf.discountTiming ?? "monthly")}, ${esc(v.dcf.periodConvention ?? "end")}-period</span></td></tr>
-      <tr><td>Terminal value</td><td>${esc(label(tv.method))}${tv.method === "direct_cap" ? ` at ${edNum([...T, "capRatePercent"], tv.capRatePercent, { req: true, w: 6, post: "%" })} on ${edSel([...T, "noiBasis"], tv.noiBasis ?? "forward_year", ENUMS.terminalBasis, { req: true })} NOI` : ""}${tv.method === "exit_price_psf" ? ` ${edNum([...T, "exitPricePerSF"], tv.exitPricePerSF, { req: true, pre: "$", post: "/SF" })}` : ""}${tv.method === "fixed_value" ? ` ${edNum([...T, "fixedValue"], tv.fixedValue, { req: true, pre: "$", d: 0 })}` : ""}${tv.method === "grown_purchase_price" ? ` growing ${edNum([...T, "annualAppreciationPercent"], tv.annualAppreciationPercent, { req: true, w: 5, post: "%/yr" })}` : ""}, less ${edNum([...T, "sellingCostsPercent"], tv.sellingCostsPercent, { w: 5, post: "%" })} selling costs${tv.deductUnfundedObligations ? ", less unfunded obligations" : ""}</td></tr>
+      <tr><td>Terminal value</td><td>${esc(label(tv.method))}${tv.method === "direct_cap" ? ` at ${edNum([...T, "capRatePercent"], tv.capRatePercent, { req: true, w: 6, post: "%" })} on ${edSel([...T, "noiBasis"], tv.noiBasis ?? "forward_year", ENUMS.terminalBasis, { req: true })} NOI` : ""}${tv.method === "exit_price_psf" ? ` ${edNum([...T, "exitPricePerSF"], tv.exitPricePerSF, { req: true, pre: "$", post: "/SF" })}` : ""}${tv.method === "fixed_value" ? ` ${edNum([...T, "fixedValue"], tv.fixedValue, { req: true, pre: "$", d: 0 })}` : ""}${tv.method === "land_residual" ? ` ${edNum([...T, "farRatio"], tv.farRatio, { req: true, w: 5, pre: "FAR " })} × ${edNum([...T, "valuePerBuildableSF"], tv.valuePerBuildableSF, { req: true, pre: "$", post: "/buildable SF" })}, growing ${edNum([...T, "annualAppreciationPercent"], tv.annualAppreciationPercent, { w: 5, post: "%/yr" })}${tv.adoptGreaterOfCapitalizedIncome ? ", or capitalized income if greater" : ""}` : ""}${tv.method === "grown_purchase_price" ? ` growing ${edNum([...T, "annualAppreciationPercent"], tv.annualAppreciationPercent, { req: true, w: 5, post: "%/yr" })}` : ""}, less ${edNum([...T, "sellingCostsPercent"], tv.sellingCostsPercent, { w: 5, post: "%" })} selling costs${tv.deductUnfundedObligations ? ", less unfunded obligations" : ""}</td></tr>
       ${tv.notes ? `<tr><td>Notes</td><td class="muted">${esc(tv.notes)}</td></tr>` : ""}
     </tbody></table>`;
   }
@@ -980,6 +980,7 @@ function renderOutputs(deal, out, err) {
     ${c ? `<h2>DCF walk</h2><table><tbody>
       <tr><td>PV of operating cash flows (${c.holdMonths} mo @ ${c.discountRatePercent}%)</td><td class="num">${usd(c.pvOperating)}</td></tr>
       <tr><td>Terminal value (gross → net of selling costs)</td><td class="num">${usd(c.terminalGross)} → ${usd(c.terminalNet)}</td></tr>
+      ${c.terminalBasisAdopted ? `<tr><td>Terminal basis adopted</td><td class="num">${c.terminalBasisAdopted === "land_residual" ? "Land residual" : "Capitalized income"} (land ${usd(c.terminalLandResidual)}${c.terminalCapitalizedIncome != null ? `, income ${usd(c.terminalCapitalizedIncome)}` : ""})</td></tr>` : ""}
       <tr><td>PV of reversion @ ${c.reversionDiscountRatePercent}%</td><td class="num">${usd(c.pvTerminal)}</td></tr>
       <tr><td><strong>Indicated value</strong></td><td class="num"><strong>${usd(c.indicatedValue)}</strong></td></tr>
       ${deal.valuation?.purchasePrice ? `<tr><td class="muted">vs purchase price</td><td class="num muted">${usd(deal.valuation.purchasePrice)} (${num(((c.indicatedValue - deal.valuation.purchasePrice) / deal.valuation.purchasePrice) * 100, 1)}%)</td></tr>` : ""}

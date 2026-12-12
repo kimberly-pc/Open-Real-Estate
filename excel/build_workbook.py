@@ -289,6 +289,10 @@ SCALARS = [
     ("tvPSF", "valuation.dcf.terminalValue.exitPricePerSF", "n"),
     ("tvFixed", "valuation.dcf.terminalValue.fixedValue", "n"),
     ("tvAppr", "valuation.dcf.terminalValue.annualAppreciationPercent", "n"),
+    ("tvLandSF", "valuation.dcf.terminalValue.landAreaSF", "n"),
+    ("tvFAR", "valuation.dcf.terminalValue.farRatio", "n"),
+    ("tvVPB", "valuation.dcf.terminalValue.valuePerBuildableSF", "n"),
+    ("tvAdopt", "valuation.dcf.terminalValue.adoptGreaterOfCapitalizedIncome", "b"),
     ("tvSell", "valuation.dcf.terminalValue.sellingCostsPercent", "n"),
     ("tvUnfunded", "valuation.dcf.terminalValue.deductUnfundedObligations", "b"),
     ("tvNotes", "valuation.dcf.terminalValue.notes", "t"),
@@ -1371,15 +1375,28 @@ def build_valuation(B):
     line("tvBasisE", "Terminal NOI basis", f'IF({hasDcf}=0,"",{tvb})', None)
     tnoi = (f'IF({B["tvBasisE"]}="forward_year",{SUMM("NOI", H, H + "+12")},IF({B["tvBasisE"]}="trailing_year",'
             f'{SUMM("NOI", H + "-12", H)},{B["stabH"]}))')
-    line("tNOIraw", "Terminal NOI", f'IF(OR({hasDcf}=0,{B["tvMethod"]}<>"direct_cap"),"",{tnoi})')
+    line("tvUsesCap", "Terminal value uses capitalized income (direct_cap, or land_residual adopting the greater)",
+         f'IF({hasDcf}=0,0,IF(OR({B["tvMethod"]}="direct_cap",AND({B["tvMethod"]}="land_residual",{B["tvAdopt"]}=TRUE)),1,0))', "0")
+    line("tNOIraw", "Terminal NOI", f'IF({B["tvUsesCap"]}=0,"",{tnoi})')
     line("tNOI", "Terminal NOI after below-the-line", f'IF({B["tNOIraw"]}="","",{B["tNOIraw"]}-IF({B["tvBTL"]}=TRUE,{SUMM("BELOW", H, H + "+12")},0))')
     taxrow = f'INDEX(ExpCalc!$F${B["E_row0"]}:${LASTC}${B["E_row0"] + NE - 1},TR_IDX,0)'
     tfrom = f'IF({B["tvBasisE"]}="trailing_year",{H}-12,{H})'
     line("sellerTax", "Seller's terminal-year property tax (reassessment load)",
          f'IF(OR({B["tNOI"]}="",TR_REV=0),0,SUMPRODUCT(({M}>={tfrom})*({M}<{tfrom}+12),{taxrow}))')
-    tg = (f'IF({B["tvMethod"]}="direct_cap",IF(TR_REV=1,({B["tNOI"]}+{B["sellerTax"]})/({B["tvCap"]}/100+{B["TR_RATE"]}/100),'
-          f'{B["tNOI"]}/({B["tvCap"]}/100)),IF({B["tvMethod"]}="exit_price_psf",{B["tvPSF"]}*{bsf},'
-          f'IF({B["tvMethod"]}="fixed_value",{B["tvFixed"]},IF({B["price"]}="","",{B["price"]}*(1+{B["tvAppr"]}/100)^({H}/12)))))')
+    line("tvCapGross", "Capitalized-income terminal value",
+         f'IF(OR({B["tNOI"]}="",{B["tvCap"]}=""),"",IF(TR_REV=1,({B["tNOI"]}+{B["sellerTax"]})/({B["tvCap"]}/100+{B["TR_RATE"]}/100),'
+         f'{B["tNOI"]}/({B["tvCap"]}/100)))')
+    landsf = f'IF({B["tvLandSF"]}<>"",{B["tvLandSF"]},IF({B["siteAcres"]}<>"",{B["siteAcres"]}*43560,""))'
+    line("tvLand", "Land residual terminal value (land SF x FAR x $/buildable SF, grown over the hold)",
+         f'IF(OR({hasDcf}=0,{B["tvMethod"]}<>"land_residual"),"",IF(OR({landsf}="",{B["tvFAR"]}="",{B["tvVPB"]}=""),"",'
+         f'{landsf}*{B["tvFAR"]}*{B["tvVPB"]}*(1+N({B["tvAppr"]})/100)^({H}/12)))')
+    line("tvAdopted", "Terminal basis adopted (land_residual only)",
+         f'IF(OR({B["tvLand"]}="",{hasDcf}=0),"",IF(AND({B["tvAdopt"]}=TRUE,{B["tvCapGross"]}<>""),'
+         f'IF({B["tvCapGross"]}>{B["tvLand"]},"capitalized_income","land_residual"),IF({B["tvAdopt"]}=TRUE,"","land_residual")))', None)
+    landg = f'IF({B["tvLand"]}="","",IF({B["tvAdopt"]}=TRUE,IF({B["tvCapGross"]}="","",MAX({B["tvLand"]},{B["tvCapGross"]})),{B["tvLand"]}))'
+    tg = (f'IF({B["tvMethod"]}="direct_cap",{B["tvCapGross"]},IF({B["tvMethod"]}="exit_price_psf",{B["tvPSF"]}*{bsf},'
+          f'IF({B["tvMethod"]}="fixed_value",{B["tvFixed"]},IF({B["tvMethod"]}="land_residual",{landg},'
+          f'IF({B["price"]}="","",{B["price"]}*(1+{B["tvAppr"]}/100)^({H}/12))))))')
     line("tvGross0", "Terminal value before unfunded obligations", f'IF({hasDcf}=0,"",{tg})')
     line("dcfOK", "DCF computable (1/0)", f'IF(AND({hasDcf}=1,{B["tvGross0"]}<>""),1,0)', "0")
     line("unfunded", "Unfunded free rent past exit (deducted)",
@@ -1444,9 +1461,10 @@ def build_valuation(B):
     sec("Sensitivity: DCF value by discount rate (rows) and exit cap (columns)")
     r_hdr = r
     put(ws, f"B{r}", "Discount rate \\ Exit cap", F_BOLD)
-    caps_on = f'AND({B["dcfOK"]}=1,{B["tvMethod"]}="direct_cap",{B["tNOI"]}<>"")'
+    caps_on = f'AND({B["dcfOK"]}=1,{B["tvUsesCap"]}=1,{B["tNOI"]}<>"")'
     fixed = (f'IF({B["tvMethod"]}="exit_price_psf",{B["tvPSF"]}*{bsf},IF({B["tvMethod"]}="fixed_value",{B["tvFixed"]},'
-             f'IF(AND({B["tvMethod"]}="grown_purchase_price",{B["price"]}<>""),{B["price"]}*(1+{B["tvAppr"]}/100)^({H}/12),"")))')
+             f'IF({B["tvMethod"]}="land_residual",{B["tvLand"]},'
+             f'IF(AND({B["tvMethod"]}="grown_purchase_price",{B["price"]}<>""),{B["price"]}*(1+{B["tvAppr"]}/100)^({H}/12),""))))')
     B.n["sensCaps"] = []
     B.n["sensDRs"] = []
     for j, dc in enumerate([-0.5, -0.25, 0, 0.25, 0.5]):
@@ -1466,7 +1484,7 @@ def build_valuation(B):
         for j in range(5):
             c = CL(3 + j)
             capc = f"{c}${r_hdr}"
-            gross = f'IF({caps_on},{B["tNOI"]}/{capc},{fixed})'
+            gross = f'IF({caps_on},IF({B["tvMethod"]}="land_residual",MAX({B["tvLand"]},{B["tNOI"]}/{capc}),{B["tNOI"]}/{capc}),{fixed})'
             f = (f'=IF({B["dcfOK"]}=0,"",IF(AND(NOT({caps_on}),{j}<>0),"",IF({gross}="","",'
                  f'{pvop}+({gross}-{sens_unf})*(1-{sell})/(1+{rrev})^({H}/12))))')
             put(ws, f"{c}{r}", f, F_BASE, NF_USD)
@@ -2033,6 +2051,9 @@ def build_check(B):
         add(f"Direct cap adj: {lab}", wbf, f"ADJ:{prefix}")
     add("DCF: PV operating", B["pvOp"], "dcf.pvOperating")
     add("DCF: terminal gross", B["tvGross"], "dcf.terminalGross")
+    add("DCF: land residual terminal value", B["tvLand"], "dcf.terminalLandResidual")
+    add("DCF: capitalized-income terminal value (land_residual greater-of)",
+        f'IF(AND({B["tvMethod"]}="land_residual",{B["tvAdopt"]}=TRUE),{B["tvCapGross"]},"")', "dcf.terminalCapitalizedIncome")
     add("DCF: terminal net", B["tvNet"], "dcf.terminalNet")
     add("DCF: PV terminal", B["pvTV"], "dcf.pvTerminal")
     add("DCF: indicated value", B["dcfValue"], "dcf.indicatedValue")

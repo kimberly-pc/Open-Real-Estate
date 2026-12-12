@@ -137,8 +137,8 @@
       "properties": {
         "method": {
           "type": "string",
-          "enum": ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price"],
-          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required)."
+          "enum": ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price", "land_residual"],
+          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). land_residual: residual land value at exit = land SF × farRatio × valuePerBuildableSF, grown at annualAppreciationPercent (default 0) over the hold; land SF is landAreaSF, else property.siteAreaAcres × 43,560. With adoptGreaterOfCapitalizedIncome, the greater of the land residual and the capitalized-income value (capRatePercent, noiBasis, deductBelowTheLineItems as for direct_cap) is adopted."
         },
         "capRatePercent": {
           "type": "number",
@@ -168,7 +168,27 @@
         },
         "annualAppreciationPercent": {
           "type": "number",
-          "description": "Annual appreciation applied to purchasePrice. Required when method is grown_purchase_price."
+          "description": "Annual appreciation applied to purchasePrice (grown_purchase_price; required) or to valuePerBuildableSF over the hold (land_residual; optional, default 0)."
+        },
+        "landAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Land area, square feet, for land_residual. When absent, property.siteAreaAcres × 43,560 is used."
+        },
+        "farRatio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Buildable floor area per SF of land, as a ratio (0.45 means 45%). Required for land_residual: buildable SF = land SF × farRatio."
+        },
+        "valuePerBuildableSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Land value today, USD per buildable SF, before growth. Required for land_residual."
+        },
+        "adoptGreaterOfCapitalizedIncome": {
+          "type": "boolean",
+          "default": false,
+          "description": "land_residual only. When true, the gross reversion is the greater of the land residual and the capitalized-income value; capRatePercent is then required. The engine reports which was adopted (dcf.terminalBasisAdopted)."
         },
         "sellingCostsPercent": {
           "type": "number",
@@ -199,6 +219,14 @@
         {
           "if": { "properties": { "method": { "const": "grown_purchase_price" } } },
           "then": { "required": ["annualAppreciationPercent"] }
+        },
+        {
+          "if": { "properties": { "method": { "const": "land_residual" } } },
+          "then": { "required": ["farRatio", "valuePerBuildableSF"] }
+        },
+        {
+          "if": { "properties": { "adoptGreaterOfCapitalizedIncome": { "const": true } }, "required": ["adoptGreaterOfCapitalizedIncome"] },
+          "then": { "required": ["capRatePercent"] }
         }
       ]
     },

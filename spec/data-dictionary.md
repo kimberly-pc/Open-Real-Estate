@@ -313,11 +313,15 @@ inputs travel as structured, auditable disclosure until engine support lands.
 
 | Field | Type | Definition |
 |---|---|---|
-| `method` **(R)** | enum | `direct_cap`: capitalize terminal NOI. `exit_price_psf`: `exitPricePerSF` × building SF. `fixed_value`: stated value. `grown_purchase_price`: purchase price compounded at `annualAppreciationPercent`. Each method's parameter is conditionally required. |
+| `method` **(R)** | enum | `direct_cap`: capitalize terminal NOI. `exit_price_psf`: `exitPricePerSF` × building SF. `fixed_value`: stated value. `grown_purchase_price`: purchase price compounded at `annualAppreciationPercent`. `land_residual`: land SF × `farRatio` × `valuePerBuildableSF`, grown at `annualAppreciationPercent` (default 0) over the hold; land SF is `landAreaSF`, else `property.siteAreaAcres` × 43,560. Each method's parameter is conditionally required. |
 | `capRatePercent` | number | Terminal cap rate (required for `direct_cap`). |
 | `noiBasis` | enum | `forward_year` (default): the 12 months after sale. `trailing_year`: the 12 months before. `stabilized_at_market`: all space at market rent/structure at exit — strips residual below-market leases from terminal NOI (the lease-to-market exit). |
 | `deductBelowTheLineItems` | boolean | Capitalize NOI net of reserves. Default false; declared so engines agree. |
 | `exitPricePerSF` / `fixedValue` / `annualAppreciationPercent` | number | Parameter for the respective method. |
+| `landAreaSF` | number | `land_residual`: land area in SF. Optional when `property.siteAreaAcres` is set. |
+| `farRatio` | number | `land_residual` **(R)**: buildable SF per land SF, as a ratio (0.45 = 45%). |
+| `valuePerBuildableSF` | number | `land_residual` **(R)**: land value today, USD per buildable SF, before growth. |
+| `adoptGreaterOfCapitalizedIncome` | boolean | `land_residual`: adopt the greater of the land residual and the capitalized-income value (needs `capRatePercent`; `noiBasis` and `deductBelowTheLineItems` apply). The engine reports the adopted basis as `dcf.terminalBasisAdopted`. |
 | `sellingCostsPercent` | number | Percent of gross reversion, default 0. |
 | `deductUnfundedObligations` | boolean | Deduct outstanding TI/LC and remaining free rent on leases extending past sale — the buyer-assumed-costs adjustment. Default false. |
 

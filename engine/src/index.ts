@@ -18,7 +18,7 @@
 
 import type {
   OreFile, Lease, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  DirectCap, Dcf, TerminalValue, Debt, RentUnit, ExpenseItem,
 } from "./types.js";
 
 export const ENGINE_VERSION = "0.1.0";
@@ -949,6 +949,11 @@ export interface DcfResult {
   pvOperating: number; terminalGross: number; terminalNet: number; pvTerminal: number;
   indicatedValue: number; perSF: number;
   unfundedObligationsDeducted: number | null;
+  /** land_residual only: the land value at exit, the capitalized-income alternative (when
+   *  adoptGreaterOfCapitalizedIncome), and which one set terminalGross. */
+  terminalLandResidual?: number;
+  terminalCapitalizedIncome?: number;
+  terminalBasisAdopted?: "land_residual" | "capitalized_income";
 }
 
 export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warnings): DcfResult | null {
@@ -960,8 +965,9 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
   const convention = dcf.periodConvention ?? "end";
   const tv = dcf.terminalValue;
 
-  let terminalGross: number | null = null;
-  if (tv.method === "direct_cap") {
+  // Capitalized terminal income: direct_cap, and the alternative that land_residual
+  // may be asked to compare against. Returns null (with a warning) when incomputable.
+  const capitalizedIncome = (): number | null => {
     let tNOI: number | null = null;
     const basis = tv.noiBasis ?? "forward_year";
     if (basis === "forward_year") tNOI = sum(model.noi, H, H + 12);
@@ -978,14 +984,32 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
       const curve = itemGrowthCurve(deal, rx.expenseId);
       let sellerTax = 0;
       for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m);
-      terminalGross = (tNOI + sellerTax) / (tv.capRatePercent! / 100 + rx.ratePct / 100);
       warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(rx.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
-    } else {
-      terminalGross = tNOI / (tv.capRatePercent! / 100);
+      return (tNOI + sellerTax) / (tv.capRatePercent! / 100 + rx.ratePct / 100);
     }
+    return tNOI / (tv.capRatePercent! / 100);
+  };
+
+  let terminalGross: number | null = null;
+  let landExtra: Pick<DcfResult, "terminalLandResidual" | "terminalCapitalizedIncome" | "terminalBasisAdopted"> = {};
+  if (tv.method === "direct_cap") {
+    terminalGross = capitalizedIncome();
+    if (terminalGross == null) return null;
   } else if (tv.method === "exit_price_psf") terminalGross = tv.exitPricePerSF! * sf;
   else if (tv.method === "fixed_value") terminalGross = tv.fixedValue!;
-  else {
+  else if (tv.method === "land_residual") {
+    const land = landResidualGross(deal, tv, H, warnings);
+    if (land == null) return null;
+    terminalGross = land;
+    landExtra = { terminalLandResidual: round0(land), terminalBasisAdopted: "land_residual" };
+    if (tv.adoptGreaterOfCapitalizedIncome) {
+      if (tv.capRatePercent == null) { warnings.add("terminal_incomputable", "land_residual with adoptGreaterOfCapitalizedIncome requires capRatePercent; DCF skipped."); return null; }
+      const cap = capitalizedIncome();
+      if (cap == null) return null;
+      landExtra.terminalCapitalizedIncome = round0(cap);
+      if (cap > land) { terminalGross = cap; landExtra.terminalBasisAdopted = "capitalized_income"; }
+    }
+  } else {
     if (deal.valuation?.purchasePrice == null) { warnings.add("terminal_incomputable", "grown_purchase_price terminal requires purchasePrice."); return null; }
     terminalGross = deal.valuation.purchasePrice * Math.pow(1 + tv.annualAppreciationPercent! / 100, H / 12);
   }
@@ -1005,7 +1029,23 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
     pvOperating: round0(pvOperating), terminalGross: round0(terminalGross), terminalNet: round0(terminalNet),
     pvTerminal: round0(pvTerminal), indicatedValue: round0(value), perSF: round2(value / sf),
     unfundedObligationsDeducted: unfunded != null ? round0(unfunded) : null,
+    ...landExtra,
   };
+}
+
+/** Land residual at exit: land SF x FAR x $/buildable SF, grown at annualAppreciationPercent
+ *  over the hold. Land SF is landAreaSF, else property.siteAreaAcres x 43,560. */
+export function landResidualGross(deal: OreFile, tv: TerminalValue, H: number, warnings: Warnings): number | null {
+  const landSF = tv.landAreaSF ?? (deal.property.siteAreaAcres != null ? deal.property.siteAreaAcres * 43560 : null);
+  const missing: string[] = [];
+  if (landSF == null) missing.push("landAreaSF (or property.siteAreaAcres)");
+  if (tv.farRatio == null) missing.push("farRatio");
+  if (tv.valuePerBuildableSF == null) missing.push("valuePerBuildableSF");
+  if (missing.length) {
+    warnings.add("terminal_incomputable", `land_residual terminal requires ${missing.join(", ")}; DCF skipped.`);
+    return null;
+  }
+  return landSF! * tv.farRatio! * tv.valuePerBuildableSF! * Math.pow(1 + (tv.annualAppreciationPercent ?? 0) / 100, H / 12);
 }
 
 // ------------------------------------------------------------------ debt
@@ -1139,20 +1179,22 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
   const discounts = [-1, -0.5, 0, 0.5, 1].map((d) => round2(dcf.discountRatePercent + d));
 
   let tNOI: number | null = null;
-  if (tv.method === "direct_cap") {
+  const landAdopt = tv.method === "land_residual" && tv.adoptGreaterOfCapitalizedIncome === true && tv.capRatePercent != null;
+  if (tv.method === "direct_cap" || landAdopt) {
     const basis = tv.noiBasis ?? "forward_year";
     if (basis === "forward_year") tNOI = sum(model.noi, H, H + 12);
     else if (basis === "trailing_year") tNOI = sum(model.noi, H - 12, H);
     else tNOI = stabilizedAnnualNOI(deal, H, warnings);
     if (tNOI != null && tv.deductBelowTheLineItems) tNOI -= sum(model.belowLine, H, H + 12);
   }
-  const caps = tv.method === "direct_cap" && tNOI != null
+  const caps = (tv.method === "direct_cap" || landAdopt) && tNOI != null
     ? [-0.5, -0.25, 0, 0.25, 0.5].map((d) => round2(tv.capRatePercent! + d))
     : null;
 
   const unfunded = tv.deductUnfundedObligations ? sum(model.free, H, model.free.length) : 0;
   const fixedGross = tv.method === "exit_price_psf" ? tv.exitPricePerSF! * deal.property.physical.buildingSF
     : tv.method === "fixed_value" ? tv.fixedValue!
+    : tv.method === "land_residual" ? landResidualGross(deal, tv, H, new Warnings())
     : tv.method === "grown_purchase_price" && deal.valuation?.purchasePrice != null
       ? deal.valuation.purchasePrice * Math.pow(1 + tv.annualAppreciationPercent! / 100, H / 12)
       : null;
@@ -1163,7 +1205,12 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
     const rRev = (dcf.reversionDiscountRatePercent ?? dcf.discountRatePercent) + (dr - dcf.discountRatePercent);
     const row: number[] = [];
     for (const cap of caps ?? [null]) {
-      const gross = cap != null ? tNOI! / (cap / 100) : fixedGross;
+      let gross = cap != null ? tNOI! / (cap / 100) : fixedGross;
+      if (landAdopt && cap != null) {
+        const land = landResidualGross(deal, tv, H, new Warnings());
+        if (land == null) return null;
+        gross = Math.max(land, gross!);
+      }
       if (gross == null) return null;
       const net = (gross - unfunded) * (1 - (tv.sellingCostsPercent ?? 0) / 100);
       row.push(round0(pvOp + net / Math.pow(1 + rRev / 100, H / 12)));
@@ -1811,7 +1858,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },
   { path: ["valuation", "dcf", "discountTiming"], values: ["monthly", "annual"], schema: "valuation.schema.json#/$defs/dcf/properties/discountTiming" },
   { path: ["valuation", "dcf", "periodConvention"], values: ["end", "mid"], schema: "valuation.schema.json#/$defs/dcf/properties/periodConvention" },
-  { path: ["valuation", "dcf", "terminalValue", "method"], values: ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price"], schema: "valuation.schema.json#/$defs/terminalValue/properties/method" },
+  { path: ["valuation", "dcf", "terminalValue", "method"], values: ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price", "land_residual"], schema: "valuation.schema.json#/$defs/terminalValue/properties/method" },
   { path: ["valuation", "dcf", "terminalValue", "noiBasis"], values: ["forward_year", "trailing_year", "stabilized_at_market"], schema: "valuation.schema.json#/$defs/terminalValue/properties/noiBasis" },
   { path: ["valuation", "directCap", "noiBasis"], values: ["year1", "in_place", "stabilized_at_market", "trailing12", "custom"], schema: "valuation.schema.json#/$defs/directCap/properties/noiBasis" },
   { path: ["valuation", "directCap", "adjustments", "*", "type"], values: ["deduction", "addition"], schema: "valuation.schema.json#/$defs/directCap/properties/adjustments/items/properties/type" },

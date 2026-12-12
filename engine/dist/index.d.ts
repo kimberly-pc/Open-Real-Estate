@@ -1,4 +1,4 @@
-import type { OreFile, Warning, LintProblem } from "./types.js";
+import type { OreFile, Warning, LintProblem, TerminalValue } from "./types.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
@@ -48,8 +48,16 @@ export interface DcfResult {
     indicatedValue: number;
     perSF: number;
     unfundedObligationsDeducted: number | null;
+    /** land_residual only: the land value at exit, the capitalized-income alternative (when
+     *  adoptGreaterOfCapitalizedIncome), and which one set terminalGross. */
+    terminalLandResidual?: number;
+    terminalCapitalizedIncome?: number;
+    terminalBasisAdopted?: "land_residual" | "capitalized_income";
 }
 export declare function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warnings): DcfResult | null;
+/** Land residual at exit: land SF x FAR x $/buildable SF, grown at annualAppreciationPercent
+ *  over the hold. Land SF is landAreaSF, else property.siteAreaAcres x 43,560. */
+export declare function landResidualGross(deal: OreFile, tv: TerminalValue, H: number, warnings: Warnings): number | null;
 export interface DebtSchedule {
     loanAmount: number;
     netProceeds: number;

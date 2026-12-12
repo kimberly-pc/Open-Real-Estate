@@ -210,5 +210,31 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+# 9. Land residual exit (issue 14): land SF from siteAreaAcres, FAR and $/buildable SF grown over a
+#    118-month hold, with selling costs and unfunded obligations deducted.
+d = load("covered-land-play")
+d["valuation"]["dcf"]["terminalValue"] = {"method": "land_residual", "farRatio": 0.45, "valuePerBuildableSF": 185,
+                                          "annualAppreciationPercent": 4.0, "sellingCostsPercent": 0.75,
+                                          "deductUnfundedObligations": True}
+save("stress-land-residual", d)
+
+# 10. Greater of land residual and capitalized income, income wins: explicit land SF, trailing-year NOI
+#    after below-the-line items, with the tax-reassessment cap load active.
+d = load("covered-land-play")
+d["valuation"]["dcf"]["terminalValue"] = {"method": "land_residual", "landAreaSF": 900000, "farRatio": 0.4,
+                                          "valuePerBuildableSF": 120, "annualAppreciationPercent": 2.5,
+                                          "adoptGreaterOfCapitalizedIncome": True, "capRatePercent": 5.5,
+                                          "noiBasis": "trailing_year", "deductBelowTheLineItems": True,
+                                          "sellingCostsPercent": 1}
+save("stress-land-greater-income", d)
+
+# 11. Greater of, land wins, hold in whole years, no growth rate (defaults to 0).
+d = load("covered-land-play")
+d["valuation"]["dcf"].pop("holdPeriodMonths", None)
+d["valuation"]["dcf"]["holdPeriodYears"] = 8
+d["valuation"]["dcf"]["terminalValue"] = {"method": "land_residual", "farRatio": 0.5, "valuePerBuildableSF": 260,
+                                          "adoptGreaterOfCapitalizedIncome": True, "capRatePercent": 7,
+                                          "sellingCostsPercent": 2}
+save("stress-land-greater-land", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

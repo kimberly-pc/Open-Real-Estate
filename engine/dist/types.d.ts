@@ -231,13 +231,17 @@ export interface Dcf {
     notes?: string;
 }
 export interface TerminalValue {
-    method: "direct_cap" | "exit_price_psf" | "fixed_value" | "grown_purchase_price";
+    method: "direct_cap" | "exit_price_psf" | "fixed_value" | "grown_purchase_price" | "land_residual";
     capRatePercent?: number;
     noiBasis?: "forward_year" | "trailing_year" | "stabilized_at_market";
     deductBelowTheLineItems?: boolean;
     exitPricePerSF?: number;
     fixedValue?: number;
     annualAppreciationPercent?: number;
+    landAreaSF?: number;
+    farRatio?: number;
+    valuePerBuildableSF?: number;
+    adoptGreaterOfCapitalizedIncome?: boolean;
     sellingCostsPercent?: number;
     deductUnfundedObligations?: boolean;
     notes?: string;
