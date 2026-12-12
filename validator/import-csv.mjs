@@ -188,12 +188,21 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     if (beds !== null && !Number.isFinite(beds)) throw new ImportError(at("beds") + ` "${r.beds}" is not a number.`);
     const type = r.unit_type ? slug(r.unit_type) : beds !== null ? (BED_KEYS[beds] ?? `${beds}_bed`) : "";
     if (!type) throw new ImportError(`rent roll line ${r._line}: give unit_type or beds so the unit can be priced at rollover.`);
+    const rent = money(r.current_rent, at("current_rent"));
     const st = slug(r.status);
-    const kind = OCCUPIED.has(st) ? "occupied" : VACANT.has(st) ? "vacant" : st === "" ? null : "non_revenue";
+    let kind = OCCUPIED.has(st) ? "occupied" : VACANT.has(st) ? "vacant" : st === "" ? null : "non_revenue";
     if (kind === null) throw new ImportError(`rent roll line ${r._line}: status is blank. Use occupied or vacant.`);
+    let statusNote = null;
+    if (kind === "non_revenue" && rent != null && rent > 0) {
+      kind = "occupied";
+      const label = r.status.trim();
+      if (label && !(r.notes || "").toLowerCase().includes(label.toLowerCase())) {
+        statusNote = `Source status: ${label}.`;
+      }
+    }
     return {
-      line: r._line, unit: r.unit, type, sf, sfNote: null, kind, rowNote: r.notes || null,
-      rent: money(r.current_rent, at("current_rent")), market: money(r.market_rent, at("market_rent")),
+      line: r._line, unit: r.unit, type, sf, sfNote: null, statusNote, kind, rowNote: r.notes || null,
+      rent, market: money(r.market_rent, at("market_rent")),
       start: dateOf(r.lease_start, at("lease_start")), end: dateOf(r.lease_end, at("lease_end")),
     };
   });
@@ -276,7 +285,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
       escalation: { type: "none" },
       reimbursement: { structure: "gross" },
     };
-    note = [note, u.sfNote, u.rowNote].filter(Boolean).join(" ");
+    note = [note, u.statusNote, u.sfNote, u.rowNote].filter(Boolean).join(" ");
     if (note) lease.notes = note;
     leases.push(lease);
   }

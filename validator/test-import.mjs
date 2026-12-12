@@ -129,6 +129,32 @@ t("an optional notes column is carried to the lease and the vacant suite", () =>
   eq(o.rentRoll.vacantSuites.find((v) => v.suite === "104").notes, "sf estimated too");
   if (!schema(o)) throw new Error("invalid");
 });
+t("a manager unit with stated rent is included as an occupied lease with manager noted", () => {
+  const csv = rr.replace("M1,2 Bed / 1 Bath,2,1,880,0,,,,manager", "M1,2 Bed / 1 Bath,2,1,880,1650,1900,,,manager");
+  const { ore: o, report: r } = run({ rentRollCsv: csv });
+  eq(r.leases, 9); eq(r.nonRevenueUnits, 0);
+  const m1 = o.rentRoll.leases.find((l) => l.suite === "M1");
+  if (!m1) throw new Error("M1 lease missing");
+  eq(m1.baseRent.schedule[0].amount, 1650);
+  if (!/manager/i.test(m1.notes ?? "")) throw new Error(`expected manager in notes, got ${JSON.stringify(m1.notes)}`);
+  if (!schema(o)) throw new Error("invalid");
+});
+t("an owner unit with stated rent is included as an occupied lease", () => {
+  const csv = rr.trimEnd() + "\nO1,2 Bed / 1 Bath,2,1,880,2100,1900,,,owner\n";
+  const { ore: o, report: r } = run({ rentRollCsv: csv });
+  eq(r.leases, 9); eq(r.nonRevenueUnits, 1);
+  const o1 = o.rentRoll.leases.find((l) => l.suite === "O1");
+  if (!o1) throw new Error("O1 lease missing");
+  eq(o1.baseRent.schedule[0].amount, 2100);
+  if (!/owner/i.test(o1.notes ?? "")) throw new Error(`expected owner in notes, got ${JSON.stringify(o1.notes)}`);
+  if (!schema(o)) throw new Error("invalid");
+});
+t("a rent-free manager unit stays non-revenue and is excluded from leases", () => {
+  const csv = rr.replace("M1,2 Bed / 1 Bath,2,1,880,0,,,,manager", "M1,2 Bed / 1 Bath,2,1,880,,,,,manager");
+  const { ore: o, report: r } = run({ rentRollCsv: csv });
+  eq(r.nonRevenueUnits, 1); eq(r.leases, 8);
+  eq(o.rentRoll.leases.find((l) => l.suite === "M1"), undefined);
+});
 t("refuses an occupied unit with no rent", () => refuses(() => run({ rentRollCsv: rr.replace(",1425,", ",,") }), /no current_rent/));
 t("refuses a type with no market rent anywhere", () => refuses(() => run({ rentRollCsv: rr.replace(/,(1500|1510),/g, ",,") }), /no unit of type/));
 t("refuses a blank expense amount", () => refuses(() => run({ expensesCsv: ex.replace("8800", "") }), /annual_amount is blank/));
