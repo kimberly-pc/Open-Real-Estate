@@ -1352,7 +1352,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start.</td>
+<td>Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start unless marketAssumptions.growthCompounding declares monthly.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.growth.marketRent</code></td>
@@ -1449,6 +1449,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
+</tr>
+<tr>
+<td><code>marketAssumptions.growthCompounding</code></td>
+<td>string</td>
+<td></td>
+<td><code>annual_anniversary</code>, <code>monthly</code></td>
+<td><code>annual_anniversary</code></td>
+<td>How the growth curves (marketRent, expenses, and expense growth overrides) compound within a year. annual_anniversary: the factor steps once per year, on each anniversary of the analysis start. monthly: the rate of the curve year in progress accrues smoothly, so the factor at k months into a year is (factor at the last anniversary) x (1 + rate)^(k/12); the two conventions agree on every anniversary. Does not affect lease escalations (including CPI), which follow their own anniversaries.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.generalVacancyPercent</code></td>
@@ -1817,6 +1825,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>monthly</code>, <code>annual</code></td>
 <td><code>monthly</code></td>
 <td>monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.irrConvention</code></td>
+<td>string</td>
+<td></td>
+<td><code>monthly_compounded</code>, <code>annual_cash_flows</code></td>
+<td><code>monthly_compounded</code></td>
+<td>How the reported IRR is solved. monthly_compounded: solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12-1. annual_cash_flows: monthly flows are summed into year-end flows (month t falls in year ceil(t/12), the same grouping as discountTiming annual) and the IRR is solved directly on that annual series. The two differ on identical cash flows; declared so two engines cannot disagree on the headline return. Independent of discountTiming.</td>
 </tr>
 <tr>
 <td><code>valuation.dcf.periodConvention</code></td>
@@ -3916,6 +3932,11 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td><code>marketRent</code> <strong>(R)</strong>, <code>expenses</code> <strong>(R)</strong>, <code>cpi</code> — each a growth curve (below). <code>cpi</code> required if any lease escalates on CPI.</td>
 </tr>
 <tr>
+<td><code>growthCompounding</code></td>
+<td>enum</td>
+<td><code>annual_anniversary</code> (default): growth factors step once a year, on each anniversary of the analysis start. <code>monthly</code>: the rate of the curve year in progress accrues smoothly, factor = (factor at the last anniversary) × (1+rate)^(k/12) at k months into the year. The two agree on every anniversary. Applies to <code>growth.marketRent</code>, <code>growth.expenses</code> and expense <code>growthOverridePercent</code>; lease escalations (including CPI) keep their own anniversaries.</td>
+</tr>
+<tr>
 <td><code>generalVacancyPercent</code></td>
 <td>number</td>
 <td>Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0.</td>
@@ -3934,7 +3955,8 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <p><strong>Growth curve:</strong> either a flat annual rate in percent (<code>3.0</code>), or a stepped array of
 <code>{ fromYear, annualPercent }</code> where <code>fromYear</code> is the 1-based analysis year and each
 entry applies until the next. The first entry must have <code>fromYear: 1</code>. Growth
-compounds annually on each anniversary of the analysis start.</p>
+compounds annually on each anniversary of the analysis start unless
+<code>growthCompounding</code> declares <code>monthly</code>.</p>
 <h3><code>marketAssumptions.leasingProfiles.&lt;spaceType&gt;</code></h3>
 <p>At each lease expiration, engines blend the renewal and new-tenant outcomes by
 <code>renewalProbabilityPercent</code>.</p>
@@ -4099,6 +4121,11 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td><code>discountTiming</code></td>
 <td>enum</td>
 <td><code>monthly</code> (default): cash flows at the equivalent monthly rate ((1+r)^(1/12)−1). <code>annual</code>: year-end aggregation. Declared so every engine produces the identical NPV.</td>
+</tr>
+<tr>
+<td><code>irrConvention</code></td>
+<td>enum</td>
+<td><code>monthly_compounded</code> (default): IRR solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12−1. <code>annual_cash_flows</code>: monthly flows summed into year-end flows (month t falls in year ceil(t/12), as for <code>discountTiming</code> <code>annual</code>) and the IRR solved directly on that annual series. The two differ on identical cash flows, so the file declares which it reports. Independent of <code>discountTiming</code>. A portfolio IRR follows the convention only when every included deal declares <code>annual_cash_flows</code>.</td>
 </tr>
 <tr>
 <td><code>periodConvention</code></td>
@@ -4619,6 +4646,8 @@ the schema.</p>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.escalation.type</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.reimbursementStructure</code></li>
 <li><code>valuation.dcf.discountTiming</code></li>
+<li><code>valuation.dcf.irrConvention</code></li>
+<li><code>marketAssumptions.growthCompounding</code></li>
 <li><code>valuation.dcf.periodConvention</code></li>
 <li><code>valuation.dcf.terminalValue.method</code></li>
 <li><code>valuation.dcf.terminalValue.noiBasis</code></li>
@@ -8276,12 +8305,18 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;required&quot;: [&quot;marketRent&quot;, &quot;expenses&quot;],
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
-      &quot;description&quot;: &quot;Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start.&quot;,
+      &quot;description&quot;: &quot;Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start unless marketAssumptions.growthCompounding declares monthly.&quot;,
       &quot;properties&quot;: {
         &quot;marketRent&quot;: { &quot;$ref&quot;: &quot;#/$defs/growthCurve&quot;, &quot;description&quot;: &quot;Market rent growth.&quot; },
         &quot;expenses&quot;: { &quot;$ref&quot;: &quot;#/$defs/growthCurve&quot;, &quot;description&quot;: &quot;Operating expense growth (items may carry their own override).&quot; },
         &quot;cpi&quot;: { &quot;$ref&quot;: &quot;#/$defs/growthCurve&quot;, &quot;description&quot;: &quot;CPI assumption used by leases with cpi escalations. Required if any lease escalates on CPI.&quot; }
       }
+    },
+    &quot;growthCompounding&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;enum&quot;: [&quot;annual_anniversary&quot;, &quot;monthly&quot;],
+      &quot;default&quot;: &quot;annual_anniversary&quot;,
+      &quot;description&quot;: &quot;How the growth curves (marketRent, expenses, and expense growth overrides) compound within a year. annual_anniversary: the factor steps once per year, on each anniversary of the analysis start. monthly: the rate of the curve year in progress accrues smoothly, so the factor at k months into a year is (factor at the last anniversary) x (1 + rate)^(k/12); the two conventions agree on every anniversary. Does not affect lease escalations (including CPI), which follow their own anniversaries.&quot;
     },
     &quot;generalVacancyPercent&quot;: {
       &quot;type&quot;: &quot;number&quot;,
@@ -9200,6 +9235,12 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;enum&quot;: [&quot;monthly&quot;, &quot;annual&quot;],
           &quot;default&quot;: &quot;monthly&quot;,
           &quot;description&quot;: &quot;monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV.&quot;
+        },
+        &quot;irrConvention&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;monthly_compounded&quot;, &quot;annual_cash_flows&quot;],
+          &quot;default&quot;: &quot;monthly_compounded&quot;,
+          &quot;description&quot;: &quot;How the reported IRR is solved. monthly_compounded: solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12-1. annual_cash_flows: monthly flows are summed into year-end flows (month t falls in year ceil(t/12), the same grouping as discountTiming annual) and the IRR is solved directly on that annual series. The two differ on identical cash flows; declared so two engines cannot disagree on the headline return. Independent of discountTiming.&quot;
         },
         &quot;periodConvention&quot;: {
           &quot;type&quot;: &quot;string&quot;,
