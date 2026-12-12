@@ -190,7 +190,29 @@ export interface LeasingProfile {
 export interface LeasingCosts {
     tiPerSF?: number;
     lcPercentOfRent?: number;
+    lcPerSF?: number;
     freeRentMonths?: number;
+}
+export type TransactionCostCategory = "brokerage" | "transfer_tax" | "legal" | "title_escrow" | "due_diligence" | "other";
+export type TransactionCostUnit = "total" | "percent_of_price" | "per_sf" | "per_unit";
+export type TransferTaxMode = "marginal" | "entire_price";
+export interface TransactionCostItem {
+    name: string;
+    category?: TransactionCostCategory;
+    amount: number;
+    amountUnit?: TransactionCostUnit;
+    notes?: string;
+}
+export interface TransferTaxTier {
+    threshold: number;
+    ratePercent: number;
+    mode?: TransferTaxMode;
+}
+export interface TransferTax {
+    name?: string;
+    mode?: TransferTaxMode;
+    tiers: TransferTaxTier[];
+    notes?: string;
 }
 export interface Valuation {
     analysisStartDate: string;
@@ -201,6 +223,8 @@ export interface Valuation {
     methods: ("dcf" | "direct_cap" | "sales_comparison" | "cost")[];
     purchasePrice?: number;
     acquisitionCostsPercent?: number;
+    acquisitionCosts?: TransactionCostItem[];
+    transferTax?: TransferTax;
     dcf?: Dcf;
     directCap?: DirectCap;
     salesComparison?: unknown;
@@ -239,6 +263,8 @@ export interface TerminalValue {
     fixedValue?: number;
     annualAppreciationPercent?: number;
     sellingCostsPercent?: number;
+    sellingCosts?: TransactionCostItem[];
+    transferTax?: TransferTax;
     deductUnfundedObligations?: boolean;
     notes?: string;
 }
@@ -280,6 +306,7 @@ export interface Debt {
     amortizationMonths?: number;
     interestOnlyMonths?: number;
     originationFeePercent?: number;
+    exitFeePercent?: number;
     fundingDate?: string;
     notes?: string;
 }

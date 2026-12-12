@@ -51,7 +51,17 @@
       "type": "number",
       "minimum": 0,
       "default": 0,
-      "description": "Closing costs at acquisition as a percent of purchase price, added to the initial outflow."
+      "description": "Closing costs at acquisition as a percent of purchase price, added to the initial outflow. Provide this or acquisitionCosts, not both."
+    },
+    "acquisitionCosts": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Itemized acquisition closing costs in source units (dollars, percent of price, $/SF, or $/unit), added to the initial outflow. Alternative to acquisitionCostsPercent.",
+      "items": { "$ref": "#/$defs/transactionCostItem" }
+    },
+    "transferTax": {
+      "$ref": "#/$defs/transferTax",
+      "description": "Optional jurisdiction-neutral tiered transfer tax schedule applied to purchasePrice at acquisition, added to the initial outflow alongside acquisitionCostsPercent or acquisitionCosts."
     },
     "dcf": { "$ref": "#/$defs/dcf" },
     "directCap": { "$ref": "#/$defs/directCap" },
@@ -77,6 +87,9 @@
     {
       "if": { "properties": { "methods": { "type": "array", "contains": { "const": "cost" } } }, "required": ["methods"] },
       "then": { "required": ["costApproach"] }
+    },
+    {
+      "not": { "required": ["acquisitionCostsPercent", "acquisitionCosts"] }
     }
   ],
   "$defs": {
@@ -174,7 +187,17 @@
           "type": "number",
           "minimum": 0,
           "default": 0,
-          "description": "Costs of sale as a percent of gross reversion value, deducted to reach net reversion."
+          "description": "Costs of sale as a percent of gross reversion value, deducted to reach net reversion. Provide this or sellingCosts, not both."
+        },
+        "sellingCosts": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Itemized costs of sale in source units (dollars, percent of gross reversion, $/SF, or $/unit), deducted to reach net reversion. Alternative to sellingCostsPercent.",
+          "items": { "$ref": "#/$defs/transactionCostItem" }
+        },
+        "transferTax": {
+          "$ref": "#/$defs/transferTax",
+          "description": "Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion value at exit, deducted alongside sellingCostsPercent or sellingCosts."
         },
         "deductUnfundedObligations": {
           "type": "boolean",
@@ -199,6 +222,9 @@
         {
           "if": { "properties": { "method": { "const": "grown_purchase_price" } } },
           "then": { "required": ["annualAppreciationPercent"] }
+        },
+        {
+          "not": { "required": ["sellingCostsPercent", "sellingCosts"] }
         }
       ]
     },
@@ -543,6 +569,87 @@
         "expenseId": {
           "type": "string",
           "description": "expenseId of the reassessable property-tax line. Defaults to the single expenses item with category real_estate_taxes."
+        }
+      }
+    },
+    "transactionCostItem": {
+      "type": "object",
+      "required": ["name", "amount"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "One itemized acquisition or selling cost line in source units.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Line-item label (e.g. \"Legal\", \"Title & Escrow\", \"Brokerage\", \"Due Diligence\")."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["brokerage", "transfer_tax", "legal", "title_escrow", "due_diligence", "other"],
+          "description": "Optional standardized cost category."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price)."
+        },
+        "amountUnit": {
+          "type": "string",
+          "enum": ["total", "percent_of_price", "per_sf", "per_unit"],
+          "default": "total",
+          "description": "Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "transferTax": {
+      "type": "object",
+      "required": ["tiers"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Jurisdiction-neutral tiered transfer tax schedule. Tiers must be ordered by strictly ascending threshold. In marginal mode each tier's rate applies only to the slice of price between its threshold and the next tier's threshold; in entire_price (cliff) mode the highest tier whose threshold <= price applies its rate to the entire transaction price.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional label for the transfer tax schedule (e.g. \"Municipal Transfer Tax\")."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["marginal", "entire_price"],
+          "default": "marginal",
+          "description": "Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode."
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/transferTaxTier" },
+          "description": "Rate brackets ordered by strictly ascending threshold."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "transferTaxTier": {
+      "type": "object",
+      "required": ["threshold", "ratePercent"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "properties": {
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Lower price threshold in USD at which this tier activates (price >= threshold)."
+        },
+        "ratePercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Transfer tax rate in percent (e.g. 4.0 for 4%)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["marginal", "entire_price"],
+          "description": "Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price."
         }
       }
     }

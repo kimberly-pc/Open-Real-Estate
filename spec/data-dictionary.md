@@ -274,7 +274,7 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 | `reimbursementStructure` | enum | `nnn` (default), `nn`, `mg`, `gross`. MG market leases use the first calendar year of the new lease as base year. |
 | `downtimeMonths` **(R)** | number | Vacant months before a new-tenant lease commences. Not applied to renewals. |
 | `renewalProbabilityPercent` **(R)** | number | 0–100. 100 disables new-tenant outcomes; 0 disables renewals. |
-| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent`, `freeRentMonths` — all default 0. |
+| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent` or `lcPerSF` (at most one), `freeRentMonths` — all default 0. |
 | `renewalRentPercentOfMarket` | number | Renewal rent as percent of market, default 100. |
 | `rolloverProfile` | string | Key of the profile used at every rollover after the first lease this profile generates (see above). Must name another profile, and that profile must not set `rolloverProfile` itself: one step, no chains. Omitted: this profile applies at every rollover. |
 
@@ -294,7 +294,9 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `purpose` | enum | `acquisition`, `disposition`, `financing`, `appraisal`, `internal`, `other`. |
 | `methods` **(R)** | array | Any of `dcf`, `direct_cap`, `sales_comparison`, `cost` (min 1, unique). |
 | `purchasePrice` | number | USD. When present, engines report IRR/NPV against it; when absent, concluded value only. |
-| `acquisitionCostsPercent` | number | Closing costs, percent of price, added to initial outflow. Default 0. |
+| `acquisitionCostsPercent` | number | Closing costs, percent of price, added to initial outflow. Default 0. Provide this or `acquisitionCosts`, not both. |
+| `acquisitionCosts` | array | Itemized acquisition closing costs in source units: `name` **(R)**, `amount` **(R)**, `amountUnit` (`total` default, `percent_of_price`, `per_sf`, `per_unit`), optional `category` (`brokerage`, `transfer_tax`, `legal`, `title_escrow`, `due_diligence`, `other`), `notes`. Alternative to `acquisitionCostsPercent`. |
+| `transferTax` | object | Optional jurisdiction-neutral tiered transfer tax schedule applied to `purchasePrice` at acquisition (additive to `acquisitionCostsPercent` or `acquisitionCosts`): optional `name`, `mode` (`marginal` default, or `entire_price` cliff), and `tiers[]` (`threshold`, `ratePercent`, optional per-tier `mode`) in strictly ascending `threshold` order. |
 | `taxReassessment` | object | Opt-in property-tax reassessment on transfer (Prop 13). `effectiveTaxRatePercent` (else derived from current tax ÷ price), `reassessOnAcquisition` (default true — tax resets to price × rate from analysis start), `reassessAtReversion` (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), `expenseId` (default: the real_estate_taxes item). Needs `purchasePrice`. |
 | `reconciliation` | object | Final conclusion across approaches — see below. |
 
@@ -318,7 +320,9 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `noiBasis` | enum | `forward_year` (default): the 12 months after sale. `trailing_year`: the 12 months before. `stabilized_at_market`: all space at market rent/structure at exit — strips residual below-market leases from terminal NOI (the lease-to-market exit). |
 | `deductBelowTheLineItems` | boolean | Capitalize NOI net of reserves. Default false; declared so engines agree. |
 | `exitPricePerSF` / `fixedValue` / `annualAppreciationPercent` | number | Parameter for the respective method. |
-| `sellingCostsPercent` | number | Percent of gross reversion, default 0. |
+| `sellingCostsPercent` | number | Percent of gross reversion, default 0. Provide this or `sellingCosts`, not both. |
+| `sellingCosts` | array | Itemized costs of sale in source units (`name`, `amount`, `amountUnit`, optional `category`, `notes` — same shape as `valuation.acquisitionCosts`), deducted from gross reversion. Alternative to `sellingCostsPercent`. |
+| `transferTax` | object | Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion at exit (same shape as `valuation.transferTax`, supporting `marginal` and `entire_price` cliff modes), deducted alongside `sellingCostsPercent` or `sellingCosts`. |
 | `deductUnfundedObligations` | boolean | Deduct outstanding TI/LC and remaining free rent on leases extending past sale — the buyer-assumed-costs adjustment. Default false. |
 
 ### `valuation.directCap`
@@ -392,6 +396,7 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `amortizationMonths` | integer | E.g. 360. Omit for interest-only through the term. |
 | `interestOnlyMonths` | integer | IO period before amortization begins. Default 0. |
 | `originationFeePercent` | number | Percent of loan amount, deducted from proceeds. Default 0. |
+| `exitFeePercent` | number | Percent of outstanding loan balance paid off at exit, deducted from levered reversion proceeds. Default 0. |
 | `fundingDate` | date | Defaults to `analysisStartDate`. |
 
 ## `provenance`

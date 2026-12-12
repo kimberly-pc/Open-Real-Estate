@@ -1621,7 +1621,15 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Leasing commission as a percent of total scheduled base rent over the lease term.</td>
+<td>Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF.</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.newTenant.lcPerSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.newTenant.freeRentMonths</code></td>
@@ -1653,7 +1661,15 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Leasing commission as a percent of total scheduled base rent over the lease term.</td>
+<td>Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF.</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.renewal.lcPerSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.renewal.freeRentMonths</code></td>
@@ -1773,7 +1789,135 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Closing costs at acquisition as a percent of purchase price, added to the initial outflow.</td>
+<td>Closing costs at acquisition as a percent of purchase price, added to the initial outflow. Provide this or acquisitionCosts, not both.</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Itemized acquisition closing costs in source units (dollars, percent of price, $/SF, or $/unit), added to the initial outflow. Alternative to acquisitionCostsPercent.</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>One itemized acquisition or selling cost line in source units.</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Line-item label (e.g. &quot;Legal&quot;, &quot;Title &amp; Escrow&quot;, &quot;Brokerage&quot;, &quot;Due Diligence&quot;).</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts[].category</code></td>
+<td>string</td>
+<td></td>
+<td><code>brokerage</code>, <code>transfer_tax</code>, <code>legal</code>, <code>title_escrow</code>, <code>due_diligence</code>, <code>other</code></td>
+<td></td>
+<td>Optional standardized cost category.</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts[].amount</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price).</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts[].amountUnit</code></td>
+<td>string</td>
+<td></td>
+<td><code>total</code>, <code>percent_of_price</code>, <code>per_sf</code>, <code>per_unit</code></td>
+<td><code>total</code></td>
+<td>Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount.</td>
+</tr>
+<tr>
+<td><code>valuation.acquisitionCosts[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>valuation.transferTax</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional jurisdiction-neutral tiered transfer tax schedule applied to purchasePrice at acquisition, added to the initial outflow alongside acquisitionCostsPercent or acquisitionCosts.</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.name</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional label for the transfer tax schedule (e.g. &quot;Municipal Transfer Tax&quot;).</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.mode</code></td>
+<td>string</td>
+<td></td>
+<td><code>marginal</code>, <code>entire_price</code></td>
+<td><code>marginal</code></td>
+<td>Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode.</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.tiers</code></td>
+<td>array</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Rate brackets ordered by strictly ascending threshold.</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.tiers[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.tiers[].threshold</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Lower price threshold in USD at which this tier activates (price &gt;= threshold).</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.tiers[].ratePercent</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Transfer tax rate in percent (e.g. 4.0 for 4%).</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.tiers[].mode</code></td>
+<td>string</td>
+<td></td>
+<td><code>marginal</code>, <code>entire_price</code></td>
+<td></td>
+<td>Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price.</td>
+</tr>
+<tr>
+<td><code>valuation.transferTax.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td><code>valuation.dcf</code></td>
@@ -1901,7 +2045,135 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Costs of sale as a percent of gross reversion value, deducted to reach net reversion.</td>
+<td>Costs of sale as a percent of gross reversion value, deducted to reach net reversion. Provide this or sellingCosts, not both.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Itemized costs of sale in source units (dollars, percent of gross reversion, $/SF, or $/unit), deducted to reach net reversion. Alternative to sellingCostsPercent.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>One itemized acquisition or selling cost line in source units.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Line-item label (e.g. &quot;Legal&quot;, &quot;Title &amp; Escrow&quot;, &quot;Brokerage&quot;, &quot;Due Diligence&quot;).</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts[].category</code></td>
+<td>string</td>
+<td></td>
+<td><code>brokerage</code>, <code>transfer_tax</code>, <code>legal</code>, <code>title_escrow</code>, <code>due_diligence</code>, <code>other</code></td>
+<td></td>
+<td>Optional standardized cost category.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts[].amount</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price).</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts[].amountUnit</code></td>
+<td>string</td>
+<td></td>
+<td><code>total</code>, <code>percent_of_price</code>, <code>per_sf</code>, <code>per_unit</code></td>
+<td><code>total</code></td>
+<td>Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.sellingCosts[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion value at exit, deducted alongside sellingCostsPercent or sellingCosts.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.name</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional label for the transfer tax schedule (e.g. &quot;Municipal Transfer Tax&quot;).</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.mode</code></td>
+<td>string</td>
+<td></td>
+<td><code>marginal</code>, <code>entire_price</code></td>
+<td><code>marginal</code></td>
+<td>Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.tiers</code></td>
+<td>array</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Rate brackets ordered by strictly ascending threshold.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.tiers[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.tiers[].threshold</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Lower price threshold in USD at which this tier activates (price &gt;= threshold).</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.tiers[].ratePercent</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Transfer tax rate in percent (e.g. 4.0 for 4%).</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.tiers[].mode</code></td>
+<td>string</td>
+<td></td>
+<td><code>marginal</code>, <code>entire_price</code></td>
+<td></td>
+<td>Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price.</td>
+</tr>
+<tr>
+<td><code>valuation.dcf.terminalValue.transferTax.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td><code>valuation.dcf.terminalValue.deductUnfundedObligations</code></td>
@@ -2822,6 +3094,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td><code>0</code></td>
 <td>Origination fee as a percent of loan amount, deducted from proceeds at funding.</td>
+</tr>
+<tr>
+<td><code>debt.exitFeePercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Exit (repayment) fee as a percent of the outstanding loan balance paid off at exit, deducted from levered reversion proceeds.</td>
 </tr>
 <tr>
 <td><code>debt.fundingDate</code></td>
@@ -3999,7 +4279,7 @@ downtime at every later expiry too, and <code>general</code> would never be used
 <tr>
 <td><code>newTenant</code> / <code>renewal</code></td>
 <td>object</td>
-<td>Leasing costs per outcome: <code>tiPerSF</code>, <code>lcPercentOfRent</code>, <code>freeRentMonths</code> — all default 0.</td>
+<td>Leasing costs per outcome: <code>tiPerSF</code>, <code>lcPercentOfRent</code> or <code>lcPerSF</code> (at most one), <code>freeRentMonths</code> — all default 0.</td>
 </tr>
 <tr>
 <td><code>renewalRentPercentOfMarket</code></td>
@@ -4063,7 +4343,17 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tr>
 <td><code>acquisitionCostsPercent</code></td>
 <td>number</td>
-<td>Closing costs, percent of price, added to initial outflow. Default 0.</td>
+<td>Closing costs, percent of price, added to initial outflow. Default 0. Provide this or <code>acquisitionCosts</code>, not both.</td>
+</tr>
+<tr>
+<td><code>acquisitionCosts</code></td>
+<td>array</td>
+<td>Itemized acquisition closing costs in source units: <code>name</code> <strong>(R)</strong>, <code>amount</code> <strong>(R)</strong>, <code>amountUnit</code> (<code>total</code> default, <code>percent_of_price</code>, <code>per_sf</code>, <code>per_unit</code>), optional <code>category</code> (<code>brokerage</code>, <code>transfer_tax</code>, <code>legal</code>, <code>title_escrow</code>, <code>due_diligence</code>, <code>other</code>), <code>notes</code>. Alternative to <code>acquisitionCostsPercent</code>.</td>
+</tr>
+<tr>
+<td><code>transferTax</code></td>
+<td>object</td>
+<td>Optional jurisdiction-neutral tiered transfer tax schedule applied to <code>purchasePrice</code> at acquisition (additive to <code>acquisitionCostsPercent</code> or <code>acquisitionCosts</code>): optional <code>name</code>, <code>mode</code> (<code>marginal</code> default, or <code>entire_price</code> cliff), and <code>tiers[]</code> (<code>threshold</code>, <code>ratePercent</code>, optional per-tier <code>mode</code>) in strictly ascending <code>threshold</code> order.</td>
 </tr>
 <tr>
 <td><code>taxReassessment</code></td>
@@ -4153,7 +4443,17 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tr>
 <td><code>sellingCostsPercent</code></td>
 <td>number</td>
-<td>Percent of gross reversion, default 0.</td>
+<td>Percent of gross reversion, default 0. Provide this or <code>sellingCosts</code>, not both.</td>
+</tr>
+<tr>
+<td><code>sellingCosts</code></td>
+<td>array</td>
+<td>Itemized costs of sale in source units (<code>name</code>, <code>amount</code>, <code>amountUnit</code>, optional <code>category</code>, <code>notes</code> — same shape as <code>valuation.acquisitionCosts</code>), deducted from gross reversion. Alternative to <code>sellingCostsPercent</code>.</td>
+</tr>
+<tr>
+<td><code>transferTax</code></td>
+<td>object</td>
+<td>Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion at exit (same shape as <code>valuation.transferTax</code>, supporting <code>marginal</code> and <code>entire_price</code> cliff modes), deducted alongside <code>sellingCostsPercent</code> or <code>sellingCosts</code>.</td>
 </tr>
 <tr>
 <td><code>deductUnfundedObligations</code></td>
@@ -4418,6 +4718,11 @@ Size by exactly one of <code>loanAmount</code> or <code>ltvPercent</code>.</p>
 <td>Percent of loan amount, deducted from proceeds. Default 0.</td>
 </tr>
 <tr>
+<td><code>exitFeePercent</code></td>
+<td>number</td>
+<td>Percent of outstanding loan balance paid off at exit, deducted from levered reversion proceeds. Default 0.</td>
+</tr>
+<tr>
 <td><code>fundingDate</code></td>
 <td>date</td>
 <td>Defaults to <code>analysisStartDate</code>.</td>
@@ -4670,6 +4975,7 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
+<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -8158,6 +8464,12 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;default&quot;: 0,
       &quot;description&quot;: &quot;Origination fee as a percent of loan amount, deducted from proceeds at funding.&quot;
     },
+    &quot;exitFeePercent&quot;: {
+      &quot;type&quot;: &quot;number&quot;,
+      &quot;minimum&quot;: 0,
+      &quot;default&quot;: 0,
+      &quot;description&quot;: &quot;Exit (repayment) fee as a percent of the outstanding loan balance paid off at exit, deducted from levered reversion proceeds.&quot;
+    },
     &quot;fundingDate&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;format&quot;: &quot;date&quot;,
@@ -8395,9 +8707,11 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;type&quot;: &quot;object&quot;,
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;not&quot;: { &quot;required&quot;: [&quot;lcPercentOfRent&quot;, &quot;lcPerSF&quot;] },
       &quot;properties&quot;: {
         &quot;tiPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Tenant improvement allowance, USD per SF.&quot; },
-        &quot;lcPercentOfRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;default&quot;: 0, &quot;description&quot;: &quot;Leasing commission as a percent of total scheduled base rent over the lease term.&quot; },
+        &quot;lcPercentOfRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;default&quot;: 0, &quot;description&quot;: &quot;Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF.&quot; },
+        &quot;lcPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF.&quot; },
         &quot;freeRentMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Months of full base rent abatement at lease start.&quot; }
       }
     }
@@ -9139,7 +9453,17 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;type&quot;: &quot;number&quot;,
       &quot;minimum&quot;: 0,
       &quot;default&quot;: 0,
-      &quot;description&quot;: &quot;Closing costs at acquisition as a percent of purchase price, added to the initial outflow.&quot;
+      &quot;description&quot;: &quot;Closing costs at acquisition as a percent of purchase price, added to the initial outflow. Provide this or acquisitionCosts, not both.&quot;
+    },
+    &quot;acquisitionCosts&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;minItems&quot;: 1,
+      &quot;description&quot;: &quot;Itemized acquisition closing costs in source units (dollars, percent of price, $/SF, or $/unit), added to the initial outflow. Alternative to acquisitionCostsPercent.&quot;,
+      &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/transactionCostItem&quot; }
+    },
+    &quot;transferTax&quot;: {
+      &quot;$ref&quot;: &quot;#/$defs/transferTax&quot;,
+      &quot;description&quot;: &quot;Optional jurisdiction-neutral tiered transfer tax schedule applied to purchasePrice at acquisition, added to the initial outflow alongside acquisitionCostsPercent or acquisitionCosts.&quot;
     },
     &quot;dcf&quot;: { &quot;$ref&quot;: &quot;#/$defs/dcf&quot; },
     &quot;directCap&quot;: { &quot;$ref&quot;: &quot;#/$defs/directCap&quot; },
@@ -9165,6 +9489,9 @@ self-contained JSON document — every module travels in the one file.</p>
     {
       &quot;if&quot;: { &quot;properties&quot;: { &quot;methods&quot;: { &quot;type&quot;: &quot;array&quot;, &quot;contains&quot;: { &quot;const&quot;: &quot;cost&quot; } } }, &quot;required&quot;: [&quot;methods&quot;] },
       &quot;then&quot;: { &quot;required&quot;: [&quot;costApproach&quot;] }
+    },
+    {
+      &quot;not&quot;: { &quot;required&quot;: [&quot;acquisitionCostsPercent&quot;, &quot;acquisitionCosts&quot;] }
     }
   ],
   &quot;$defs&quot;: {
@@ -9262,7 +9589,17 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;type&quot;: &quot;number&quot;,
           &quot;minimum&quot;: 0,
           &quot;default&quot;: 0,
-          &quot;description&quot;: &quot;Costs of sale as a percent of gross reversion value, deducted to reach net reversion.&quot;
+          &quot;description&quot;: &quot;Costs of sale as a percent of gross reversion value, deducted to reach net reversion. Provide this or sellingCosts, not both.&quot;
+        },
+        &quot;sellingCosts&quot;: {
+          &quot;type&quot;: &quot;array&quot;,
+          &quot;minItems&quot;: 1,
+          &quot;description&quot;: &quot;Itemized costs of sale in source units (dollars, percent of gross reversion, $/SF, or $/unit), deducted to reach net reversion. Alternative to sellingCostsPercent.&quot;,
+          &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/transactionCostItem&quot; }
+        },
+        &quot;transferTax&quot;: {
+          &quot;$ref&quot;: &quot;#/$defs/transferTax&quot;,
+          &quot;description&quot;: &quot;Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion value at exit, deducted alongside sellingCostsPercent or sellingCosts.&quot;
         },
         &quot;deductUnfundedObligations&quot;: {
           &quot;type&quot;: &quot;boolean&quot;,
@@ -9287,6 +9624,9 @@ self-contained JSON document — every module travels in the one file.</p>
         {
           &quot;if&quot;: { &quot;properties&quot;: { &quot;method&quot;: { &quot;const&quot;: &quot;grown_purchase_price&quot; } } },
           &quot;then&quot;: { &quot;required&quot;: [&quot;annualAppreciationPercent&quot;] }
+        },
+        {
+          &quot;not&quot;: { &quot;required&quot;: [&quot;sellingCostsPercent&quot;, &quot;sellingCosts&quot;] }
         }
       ]
     },
@@ -9631,6 +9971,87 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;expenseId&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;expenseId of the reassessable property-tax line. Defaults to the single expenses item with category real_estate_taxes.&quot;
+        }
+      }
+    },
+    &quot;transactionCostItem&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;name&quot;, &quot;amount&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;One itemized acquisition or selling cost line in source units.&quot;,
+      &quot;properties&quot;: {
+        &quot;name&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Line-item label (e.g. \&quot;Legal\&quot;, \&quot;Title &amp; Escrow\&quot;, \&quot;Brokerage\&quot;, \&quot;Due Diligence\&quot;).&quot;
+        },
+        &quot;category&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;brokerage&quot;, &quot;transfer_tax&quot;, &quot;legal&quot;, &quot;title_escrow&quot;, &quot;due_diligence&quot;, &quot;other&quot;],
+          &quot;description&quot;: &quot;Optional standardized cost category.&quot;
+        },
+        &quot;amount&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price).&quot;
+        },
+        &quot;amountUnit&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;total&quot;, &quot;percent_of_price&quot;, &quot;per_sf&quot;, &quot;per_unit&quot;],
+          &quot;default&quot;: &quot;total&quot;,
+          &quot;description&quot;: &quot;Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount.&quot;
+        },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+      }
+    },
+    &quot;transferTax&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;tiers&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;Jurisdiction-neutral tiered transfer tax schedule. Tiers must be ordered by strictly ascending threshold. In marginal mode each tier&#39;s rate applies only to the slice of price between its threshold and the next tier&#39;s threshold; in entire_price (cliff) mode the highest tier whose threshold &lt;= price applies its rate to the entire transaction price.&quot;,
+      &quot;properties&quot;: {
+        &quot;name&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Optional label for the transfer tax schedule (e.g. \&quot;Municipal Transfer Tax\&quot;).&quot;
+        },
+        &quot;mode&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;marginal&quot;, &quot;entire_price&quot;],
+          &quot;default&quot;: &quot;marginal&quot;,
+          &quot;description&quot;: &quot;Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode.&quot;
+        },
+        &quot;tiers&quot;: {
+          &quot;type&quot;: &quot;array&quot;,
+          &quot;minItems&quot;: 1,
+          &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/transferTaxTier&quot; },
+          &quot;description&quot;: &quot;Rate brackets ordered by strictly ascending threshold.&quot;
+        },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+      }
+    },
+    &quot;transferTaxTier&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;threshold&quot;, &quot;ratePercent&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;properties&quot;: {
+        &quot;threshold&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Lower price threshold in USD at which this tier activates (price &gt;= threshold).&quot;
+        },
+        &quot;ratePercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Transfer tax rate in percent (e.g. 4.0 for 4%).&quot;
+        },
+        &quot;mode&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;marginal&quot;, &quot;entire_price&quot;],
+          &quot;description&quot;: &quot;Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price.&quot;
         }
       }
     }

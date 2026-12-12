@@ -17,8 +17,8 @@
 // engine/golden/. Any methodology change must re-lock goldens consciously.
 
 import type {
-  OreFile, Lease, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  OreFile, Lease, LeasingProfile, LeasingCosts, Escalation, GrowthCurve, Warning, LintProblem,
+  DirectCap, Dcf, Debt, RentUnit, ExpenseItem, TransactionCostItem, TransferTax,
 } from "./types.js";
 
 export const ENGINE_VERSION = "0.1.0";
@@ -290,7 +290,7 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
     const Fr = profile.renewal?.freeRentMonths ?? 0;
     leaseSegment(br, t, T, rate0, Fr, nnn, sf, profile.escalation, ctx);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
-    br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
+    br.lc[t]! += leasingCommission(profile.renewal, sf, rate0, profile.escalation, T, ctx);
     addInto(br, rolloverStreams(t + T, sf, next, ctx, memo), 1, h);
     addInto(out, br, p, h);
   }
@@ -306,7 +306,7 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
       leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx);
       if (s < h) {
         bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * sf;
-        bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
+        bn.lc[s]! += leasingCommission(profile.newTenant, sf, rate0, profile.escalation, T, ctx);
       }
       addInto(bn, rolloverStreams(s + T, sf, next, ctx, memo), 1, h);
     }
@@ -378,7 +378,7 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
     const Fr = profile.renewal?.freeRentMonths ?? 0;
     leaseSegment(br, t, ov.termMonths, ov.rate0, Fr, nnn, sf, esc, ctx);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
-    br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(ov.rate0, esc, ov.termMonths, ctx);
+    br.lc[t]! += leasingCommission(profile.renewal, sf, ov.rate0, esc, ov.termMonths, ctx);
     addInto(br, rolloverStreams(t + ov.termMonths, sf, next, ctx, memo), 1, h);
     addInto(out, br, p, h);
   }
@@ -392,7 +392,7 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
     leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx);
     if (s < h) {
       bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * sf;
-      bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
+      bn.lc[s]! += leasingCommission(profile.newTenant, sf, rate0, profile.escalation, T, ctx);
     }
     addInto(bn, rolloverStreams(s + T, sf, next, ctx, memo), 1, h);
     addInto(out, bn, 1 - p, h);
@@ -426,6 +426,107 @@ function termRentTotal(rate0: number, esc: Escalation | undefined, term: number,
     s += esc?.type === "fixed_amount" ? rate0 : rate0 * escalationFactor(esc, t, ctx);
   }
   return s;
+}
+
+function leasingCommission(
+  costs: LeasingCosts | undefined,
+  sf: number,
+  rate0: number,
+  esc: Escalation | undefined,
+  term: number,
+  ctx: EngineCtx,
+): number {
+  if (!costs) return 0;
+  if (costs.lcPerSF != null) return costs.lcPerSF * sf;
+  return ((costs.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, esc, term, ctx);
+}
+
+// --------------------------------------------------- transaction costs
+
+/**
+ * Evaluate a jurisdiction-neutral tiered transfer tax schedule on `price`.
+ * Tiers are expected in ascending threshold order.
+ * - entire_price (cliff): highest tier with price >= threshold applies to full price.
+ * - marginal (graduated): each tier's rate applies to the slice [threshold_i, threshold_{i+1}).
+ */
+export function evaluateTransferTax(tax: TransferTax | undefined, price: number): number {
+  if (!tax || !tax.tiers.length || price <= 0) return 0;
+  const tiers = tax.tiers;
+  const defaultMode = tax.mode ?? "marginal";
+  let highestIdx = -1;
+  for (let i = 0; i < tiers.length; i++) {
+    if (price >= tiers[i]!.threshold) highestIdx = i;
+  }
+  if (highestIdx < 0) return 0;
+  const activeTier = tiers[highestIdx]!;
+  const activeMode = activeTier.mode ?? defaultMode;
+  if (activeMode === "entire_price") {
+    return price * (activeTier.ratePercent / 100);
+  }
+  let total = 0;
+  for (let i = 0; i < tiers.length; i++) {
+    const lower = tiers[i]!.threshold;
+    const upper = i + 1 < tiers.length ? tiers[i + 1]!.threshold : Infinity;
+    const slice = Math.max(0, Math.min(price, upper) - lower);
+    total += slice * (tiers[i]!.ratePercent / 100);
+  }
+  return total;
+}
+
+function evaluateCostItems(
+  items: TransactionCostItem[] | undefined,
+  price: number,
+  deal: OreFile,
+  warnings?: Warnings,
+): number {
+  if (!items || !items.length) return 0;
+  const sf = deal.property.physical.buildingSF;
+  const unitCount = (deal.property.physical.unitCount as number | undefined) ?? null;
+  let total = 0;
+  for (const item of items) {
+    const unit = item.amountUnit ?? "total";
+    if (unit === "total") total += item.amount;
+    else if (unit === "percent_of_price") total += price * (item.amount / 100);
+    else if (unit === "per_sf") total += item.amount * sf;
+    else if (unit === "per_unit") {
+      if (unitCount == null) {
+        warnings?.add(
+          "unit_count_missing",
+          `Transaction cost item "${item.name}" uses amountUnit "per_unit" but property.physical.unitCount is absent; $0 assumed.`,
+          "ucm:" + item.name,
+        );
+      } else {
+        total += item.amount * unitCount;
+      }
+    }
+  }
+  return total;
+}
+
+export function totalAcquisitionCost(deal: OreFile, warnings?: Warnings): number {
+  const v = deal.valuation;
+  if (!v?.purchasePrice) return 0;
+  if (!v.acquisitionCosts?.length && !v.transferTax) {
+    return v.purchasePrice * (1 + (v.acquisitionCostsPercent ?? 0) / 100);
+  }
+  const base = v.acquisitionCosts?.length
+    ? evaluateCostItems(v.acquisitionCosts, v.purchasePrice, deal, warnings)
+    : v.purchasePrice * ((v.acquisitionCostsPercent ?? 0) / 100);
+  const tax = evaluateTransferTax(v.transferTax, v.purchasePrice);
+  return v.purchasePrice + base + tax;
+}
+
+export function netReversionProceeds(deal: OreFile, grossReversion: number, warnings?: Warnings): number {
+  const tv = deal.valuation?.dcf?.terminalValue;
+  if (!tv) return grossReversion;
+  if (!tv.sellingCosts?.length && !tv.transferTax) {
+    return grossReversion * (1 - (tv.sellingCostsPercent ?? 0) / 100);
+  }
+  const base = tv.sellingCosts?.length
+    ? evaluateCostItems(tv.sellingCosts, grossReversion, deal, warnings)
+    : grossReversion * ((tv.sellingCostsPercent ?? 0) / 100);
+  const tax = evaluateTransferTax(tv.transferTax, grossReversion);
+  return grossReversion - base - tax;
 }
 
 // ------------------------------------------------------- in-place contracts
@@ -725,7 +826,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     leaseSegment(bn, s, profile.termMonths, rate0, profile.newTenant?.freeRentMonths ?? 0, nnn, suite.sf, profile.escalation, ctx);
     if (s < horizon) {
       bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * suite.sf;
-      bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, profile.termMonths, ctx);
+      bn.lc[s]! += leasingCommission(profile.newTenant, suite.sf, rate0, profile.escalation, profile.termMonths, ctx);
     }
     addInto(bn, rolloverStreams(s + profile.termMonths, suite.sf, rolloverProfileOf(ctx, profile), ctx, memo), 1, horizon);
     addInto(total, bn, 1, horizon);
@@ -995,7 +1096,7 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
     unfunded = sum(model.free, H, model.free.length); // remaining free rent on leases extending past sale, face value
     terminalGross -= unfunded;
   }
-  const terminalNet = terminalGross * (1 - (tv.sellingCostsPercent ?? 0) / 100);
+  const terminalNet = netReversionProceeds(deal, terminalGross, warnings);
   const pvOperating = pvOf(model.cashFlow, 0, H, dcf.discountRatePercent, timing, convention);
   const rRev = dcf.reversionDiscountRatePercent ?? dcf.discountRatePercent;
   const pvTerminal = terminalNet / Math.pow(1 + rRev / 100, H / 12);
@@ -1091,7 +1192,7 @@ export function computeReturns(deal: OreFile, model: MonthlyModel, dcfRes: DcfRe
   const v = deal.valuation;
   if (!v?.purchasePrice || !dcfRes) return { unlevered: null, levered: null };
   const H = dcfRes.holdMonths;
-  const totalCost = v.purchasePrice * (1 + (v.acquisitionCostsPercent ?? 0) / 100);
+  const totalCost = totalAcquisitionCost(deal);
 
   const cfU: number[] = [-totalCost];
   for (let m = 0; m < H; m++) cfU.push(model.cashFlow[m]!);
@@ -1110,7 +1211,8 @@ export function computeReturns(deal: OreFile, model: MonthlyModel, dcfRes: DcfRe
     const cfL: number[] = [-equity0];
     for (let m = 0; m < H; m++) cfL.push(model.cashFlow[m]! - debt.service[m]!);
     const payoff = debt.balance[H - 1] ?? 0;
-    cfL[H] = cfL[H]! + dcfRes.terminalNet - payoff;
+    const exitFee = payoff * ((deal.debt?.exitFeePercent ?? 0) / 100);
+    cfL[H] = cfL[H]! + dcfRes.terminalNet - payoff - exitFee;
     levered = {
       irrPercent: irrAnnual(cfL),
       equityMultiple: equity0 > 0 ? round2(cfL.slice(1).reduce((s, x) => s + x, 0) / equity0) : null,
@@ -1165,7 +1267,7 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
     for (const cap of caps ?? [null]) {
       const gross = cap != null ? tNOI! / (cap / 100) : fixedGross;
       if (gross == null) return null;
-      const net = (gross - unfunded) * (1 - (tv.sellingCostsPercent ?? 0) / 100);
+      const net = netReversionProceeds(deal, gross - unfunded);
       row.push(round0(pvOp + net / Math.pow(1 + rRev / 100, H / 12)));
     }
     values.push(row);
@@ -1221,7 +1323,7 @@ export function withYieldOnCost(deal: OreFile, model: MonthlyModel, rows: Annual
   return rows.map((row) => {
     if (!v?.purchasePrice) return { ...row, yieldOnCostPercent: null, marketYieldOnCostPercent: null };
     const a = (row.year - 1) * 12, b = a + row.months;
-    const cost = v.purchasePrice * (1 + (v.acquisitionCostsPercent ?? 0) / 100) + sum(model.ti, 0, b) + sum(model.lc, 0, b);
+    const cost = totalAcquisitionCost(deal, warnings) + sum(model.ti, 0, b) + sum(model.lc, 0, b);
     const market = stabilizedAnnualNOI(deal, a, warnings);
     const pct = (noi: number) => (cost > 0 ? round2((noi / cost) * 100) : null);
     return {
@@ -1459,7 +1561,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
     const dcfRes = computeDCF(p.deal, model, wLocal);
     const price = p.deal.valuation?.purchasePrice;
     if (dcfRes && price != null) {
-      const cost = price * (1 + (p.deal.valuation?.acquisitionCostsPercent ?? 0) / 100);
+      const cost = totalAcquisitionCost(p.deal, wLocal);
       costSum += cost;
       cfU[0]! -= cost;
       for (let m = 0; m < H; m++) cfU[m + 1]! += model.cashFlow[m]!;
@@ -1470,7 +1572,9 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       equitySum += cost - net;
       cfL[0]! -= cost - net;
       for (let m = 0; m < H; m++) cfL[m + 1]! += model.cashFlow[m]! - (debt ? debt.service[m]! : 0);
-      cfL[H]! += dcfRes.terminalNet - (debt ? (debt.balance[H - 1] ?? 0) : 0);
+      const payoff = debt ? (debt.balance[H - 1] ?? 0) : 0;
+      const exitFee = payoff * ((p.deal.debt?.exitFeePercent ?? 0) / 100);
+      cfL[H]! += dcfRes.terminalNet - payoff - exitFee;
       includedDeals.push(p.label);
     } else {
       excludedDeals.push(p.label);
@@ -1781,6 +1885,9 @@ export function lint(deal: unknown): LintProblem[] {
     ));
   }
 
+  problems.push(...transferTaxIssues(d.valuation?.transferTax, ["valuation", "transferTax"]));
+  problems.push(...transferTaxIssues(d.valuation?.dcf?.terminalValue?.transferTax, ["valuation", "dcf", "terminalValue", "transferTax"]));
+
   problems.push(...enumIssues(d));
   problems.push(...unusedProfileIssues(d, profiles));
 
@@ -1815,6 +1922,14 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["valuation", "dcf", "terminalValue", "noiBasis"], values: ["forward_year", "trailing_year", "stabilized_at_market"], schema: "valuation.schema.json#/$defs/terminalValue/properties/noiBasis" },
   { path: ["valuation", "directCap", "noiBasis"], values: ["year1", "in_place", "stabilized_at_market", "trailing12", "custom"], schema: "valuation.schema.json#/$defs/directCap/properties/noiBasis" },
   { path: ["valuation", "directCap", "adjustments", "*", "type"], values: ["deduction", "addition"], schema: "valuation.schema.json#/$defs/directCap/properties/adjustments/items/properties/type" },
+  { path: ["valuation", "acquisitionCosts", "*", "category"], values: ["brokerage", "transfer_tax", "legal", "title_escrow", "due_diligence", "other"], schema: "valuation.schema.json#/$defs/transactionCostItem/properties/category" },
+  { path: ["valuation", "acquisitionCosts", "*", "amountUnit"], values: ["total", "percent_of_price", "per_sf", "per_unit"], schema: "valuation.schema.json#/$defs/transactionCostItem/properties/amountUnit" },
+  { path: ["valuation", "transferTax", "mode"], values: ["marginal", "entire_price"], schema: "valuation.schema.json#/$defs/transferTax/properties/mode" },
+  { path: ["valuation", "transferTax", "tiers", "*", "mode"], values: ["marginal", "entire_price"], schema: "valuation.schema.json#/$defs/transferTaxTier/properties/mode" },
+  { path: ["valuation", "dcf", "terminalValue", "sellingCosts", "*", "category"], values: ["brokerage", "transfer_tax", "legal", "title_escrow", "due_diligence", "other"], schema: "valuation.schema.json#/$defs/transactionCostItem/properties/category" },
+  { path: ["valuation", "dcf", "terminalValue", "sellingCosts", "*", "amountUnit"], values: ["total", "percent_of_price", "per_sf", "per_unit"], schema: "valuation.schema.json#/$defs/transactionCostItem/properties/amountUnit" },
+  { path: ["valuation", "dcf", "terminalValue", "transferTax", "mode"], values: ["marginal", "entire_price"], schema: "valuation.schema.json#/$defs/transferTax/properties/mode" },
+  { path: ["valuation", "dcf", "terminalValue", "transferTax", "tiers", "*", "mode"], values: ["marginal", "entire_price"], schema: "valuation.schema.json#/$defs/transferTaxTier/properties/mode" },
 ];
 
 // camelCase or upper case to snake_case: perSFPerYear -> per_sf_per_year,
@@ -1907,6 +2022,26 @@ function unusedProfileIssues(d: OreFile, profiles: Record<string, unknown> | nul
     `Leasing profile "${k}" is not used: no lease or vacant suite has spaceType "${k}", and no profile in use names it as its rolloverProfile.`,
     jsonPointer(["marketAssumptions", "leasingProfiles", k]),
   ));
+}
+
+function transferTaxIssues(tax: TransferTax | undefined, basePath: string[]): LintProblem[] {
+  const out: LintProblem[] = [];
+  if (!tax || typeof tax !== "object" || !Array.isArray(tax.tiers)) return out;
+  let prev: number | null = null;
+  tax.tiers.forEach((tier, j) => {
+    const th = tier?.threshold;
+    if (typeof th !== "number") return;
+    if (prev !== null && th <= prev) {
+      out.push(lintIssue(
+        "error",
+        "transfer_tax_tiers_unordered",
+        `Transfer tax tier threshold ${th} is not greater than earlier tier threshold ${prev}; tiers must be in strictly ascending threshold order.`,
+        jsonPointer([...basePath, "tiers", j, "threshold"]),
+      ));
+    }
+    if (prev === null || th > prev) prev = th;
+  });
+  return out;
 }
 
 function spaceTypeIssue(spaceType: string, profiles: Record<string, unknown> | null, path: string): LintProblem | null {

@@ -81,5 +81,38 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
     console.error("FAIL  portfolio — output differs from portfolio.golden.json");
   }
 }
+// feature-specific fixture goldens (do not affect examples/ or portfolio)
+for (const [fixtureRel, goldenRel] of [
+  ["excel/fixtures/stress-transaction-costs.ore", "transaction-costs/stress-transaction-costs.golden.json"],
+]) {
+  const deal = JSON.parse(readFileSync(join(root, fixtureRel), "utf8"));
+  const actual = computeAll(deal);
+  const goldenPath = join(here, goldenRel);
+  if (update) {
+    writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
+    console.log(`WROTE ${goldenRel}`);
+    continue;
+  }
+  if (!existsSync(goldenPath)) {
+    failures++;
+    console.error(`MISSING golden ${goldenRel} (run with --update)`);
+    continue;
+  }
+  const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
+  const a = JSON.stringify(actual, null, 2);
+  const e = JSON.stringify(expected, null, 2);
+  if (a === e) {
+    console.log(`PASS  ${fixtureRel}`);
+    if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
+      console.log(`PASS  ${fixtureRel} with x- extension keys on every object`);
+    } else {
+      failures++;
+      console.error(`FAIL  ${fixtureRel} with x- extension keys — outputs moved; engines must ignore x- keys`);
+    }
+  } else {
+    failures++;
+    console.error(`FAIL  ${fixtureRel} — output differs from ${goldenRel}`);
+  }
+}
 
 process.exit(failures ? 1 : 0);

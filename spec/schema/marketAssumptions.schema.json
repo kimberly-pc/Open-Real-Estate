@@ -132,9 +132,11 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
+      "not": { "required": ["lcPercentOfRent", "lcPerSF"] },
       "properties": {
         "tiPerSF": { "type": "number", "minimum": 0, "default": 0, "description": "Tenant improvement allowance, USD per SF." },
-        "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term." },
+        "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF." },
+        "lcPerSF": { "type": "number", "minimum": 0, "description": "Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF." },
         "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
       }
     }

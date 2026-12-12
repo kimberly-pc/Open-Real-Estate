@@ -55,6 +55,12 @@
       "default": 0,
       "description": "Origination fee as a percent of loan amount, deducted from proceeds at funding."
     },
+    "exitFeePercent": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Exit (repayment) fee as a percent of the outstanding loan balance paid off at exit, deducted from levered reversion proceeds."
+    },
     "fundingDate": {
       "type": "string",
       "format": "date",

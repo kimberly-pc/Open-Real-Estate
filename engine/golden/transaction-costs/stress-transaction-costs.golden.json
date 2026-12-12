@@ -1,0 +1,264 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "7800 Harbor Commerce Way",
+    "cityState": "Long Beach, CA",
+    "market": "South Bay",
+    "submarket": "Carson / Long Beach",
+    "buildingSF": 60000,
+    "yearBuilt": 2004,
+    "clearHeightFt": 28
+  },
+  "occupancy": {
+    "buildingSF": 60000,
+    "occupiedSF": 60000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 2.62,
+    "waltYearsBySF": 2.6,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 1013760,
+    "inPlaceWARentPerSFPerMonth": 1.41,
+    "marketRentPerSFPerMonth": 1.55,
+    "inPlaceVsMarketPercent": -9.16
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 273000,
+    "belowTheLineAnnual": 9000,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 973568,
+    "stabilizedAtMarketNOI": 1065881
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 1020024,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 312990,
+    "generalVacancy": -39990,
+    "creditLoss": -6465,
+    "effectiveGrossRevenue": 1286559,
+    "operatingExpenses": -273000,
+    "managementFee": -39990,
+    "noi": 973568,
+    "belowTheLine": -9000,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 964568
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 1020024,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 312990,
+        "generalVacancy": -39990,
+        "creditLoss": -6465,
+        "effectiveGrossRevenue": 1286559,
+        "operatingExpenses": -273000,
+        "managementFee": -39990,
+        "noi": 973568,
+        "belowTheLine": -9000,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 964568,
+        "yieldOnCostPercent": 5.3,
+        "marketYieldOnCostPercent": 5.8
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 1053606,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 320246,
+        "generalVacancy": -41216,
+        "creditLoss": -6663,
+        "effectiveGrossRevenue": 1325972,
+        "operatingExpenses": -279030,
+        "managementFee": -41216,
+        "noi": 1005727,
+        "belowTheLine": -9270,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 996457,
+        "yieldOnCostPercent": 5.47,
+        "marketYieldOnCostPercent": 6
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 1018131,
+        "freeRent": -41842,
+        "absorptionVacancy": -83684,
+        "expenseRecoveries": 302461,
+        "generalVacancy": -29491,
+        "creditLoss": -6456,
+        "effectiveGrossRevenue": 1284647,
+        "operatingExpenses": -285198,
+        "managementFee": -39618,
+        "noi": 959831,
+        "belowTheLine": -9548,
+        "tiCosts": -73800,
+        "lcCosts": -103500,
+        "cashFlow": 772983,
+        "yieldOnCostPercent": 5.17,
+        "marketYieldOnCostPercent": 6.15
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 1096312,
+        "freeRent": -28871,
+        "absorptionVacancy": -57742,
+        "expenseRecoveries": 318516,
+        "generalVacancy": -30228,
+        "creditLoss": -6923,
+        "effectiveGrossRevenue": 1377678,
+        "operatingExpenses": -291506,
+        "managementFee": -42445,
+        "noi": 1043726,
+        "belowTheLine": -9835,
+        "tiCosts": -49200,
+        "lcCosts": -69000,
+        "cashFlow": 915692,
+        "yieldOnCostPercent": 5.59,
+        "marketYieldOnCostPercent": 6.33
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 1225583,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 345079,
+        "generalVacancy": -47120,
+        "creditLoss": -7618,
+        "effectiveGrossRevenue": 1515924,
+        "operatingExpenses": -297959,
+        "managementFee": -47120,
+        "noi": 1170845,
+        "belowTheLine": -10130,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 1160716,
+        "yieldOnCostPercent": 6.27,
+        "marketYieldOnCostPercent": 6.55
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 973568,
+    "capRatePercent": 5.5,
+    "grossValue": 17701244,
+    "adjustmentsApplied": [],
+    "indicatedValue": 17701244,
+    "perSF": 295.02
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 7.5,
+    "reversionDiscountRatePercent": 7.5,
+    "pvOperating": 4004822,
+    "terminalGross": 21077605,
+    "terminalNet": 19567173,
+    "pvTerminal": 13629683,
+    "indicatedValue": 17634505,
+    "perSF": 293.91,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 10800000,
+    "netProceeds": 10692000,
+    "year1DebtService": 648000,
+    "dscrYear1": 1.5
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 6.5,
+      "npvAtDiscountRate": -744995,
+      "equityMultiple": 1.33,
+      "totalProfit": 5998089
+    },
+    "levered": {
+      "irrPercent": 6.44,
+      "equityMultiple": 1.34,
+      "initialEquity": 7687500,
+      "totalProfit": 2608129
+    },
+    "yieldOnCost": {
+      "year1Percent": 5.3,
+      "year1MarketPercent": 5.8
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      6.5,
+      7,
+      7.5,
+      8,
+      8.5
+    ],
+    "exitCapRatesPercent": [
+      5.25,
+      5.5,
+      5.75,
+      6,
+      6.25
+    ],
+    "values": [
+      [
+        19742428,
+        19030162,
+        18379833,
+        17783697,
+        17235253
+      ],
+      [
+        19333178,
+        18637400,
+        18002123,
+        17419787,
+        16884037
+      ],
+      [
+        18934892,
+        18255145,
+        17634505,
+        17065586,
+        16542180
+      ],
+      [
+        18547223,
+        17883066,
+        17276661,
+        16720789,
+        16209388
+      ],
+      [
+        18169838,
+        17520843,
+        16928282,
+        16385101,
+        15885375
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 17634505,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": []
+}

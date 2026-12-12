@@ -1,10 +1,19 @@
-import type { OreFile, Warning, LintProblem } from "./types.js";
+import type { OreFile, Warning, LintProblem, TransferTax } from "./types.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
     private seen;
     add(code: string, message: string, dedupeKey?: string): void;
 }
+/**
+ * Evaluate a jurisdiction-neutral tiered transfer tax schedule on `price`.
+ * Tiers are expected in ascending threshold order.
+ * - entire_price (cliff): highest tier with price >= threshold applies to full price.
+ * - marginal (graduated): each tier's rate applies to the slice [threshold_i, threshold_{i+1}).
+ */
+export declare function evaluateTransferTax(tax: TransferTax | undefined, price: number): number;
+export declare function totalAcquisitionCost(deal: OreFile, warnings?: Warnings): number;
+export declare function netReversionProceeds(deal: OreFile, grossReversion: number, warnings?: Warnings): number;
 export interface MonthlyModel {
     sched: number[];
     free: number[];

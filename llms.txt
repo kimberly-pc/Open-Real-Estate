@@ -295,11 +295,13 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `marketAssumptions.leasingProfiles.<key>.renewalProbabilityPercent` | number | yes |  |  | Probability an expiring tenant renews. 100 disables new-tenant outcomes; 0 disables renewals. |
 | `marketAssumptions.leasingProfiles.<key>.newTenant` | object |  |  |  | Leasing costs for the new-tenant outcome. Omitted fields default to 0. |
 | `marketAssumptions.leasingProfiles.<key>.newTenant.tiPerSF` | number |  |  | `0` | Tenant improvement allowance, USD per SF. |
-| `marketAssumptions.leasingProfiles.<key>.newTenant.lcPercentOfRent` | number |  |  | `0` | Leasing commission as a percent of total scheduled base rent over the lease term. |
+| `marketAssumptions.leasingProfiles.<key>.newTenant.lcPercentOfRent` | number |  |  | `0` | Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF. |
+| `marketAssumptions.leasingProfiles.<key>.newTenant.lcPerSF` | number |  |  |  | Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF. |
 | `marketAssumptions.leasingProfiles.<key>.newTenant.freeRentMonths` | number |  |  | `0` | Months of full base rent abatement at lease start. |
 | `marketAssumptions.leasingProfiles.<key>.renewal` | object |  |  |  | Leasing costs for the renewal outcome. Omitted fields default to 0. Renewal rent is market rent unless renewalRentPercentOfMarket is set. |
 | `marketAssumptions.leasingProfiles.<key>.renewal.tiPerSF` | number |  |  | `0` | Tenant improvement allowance, USD per SF. |
-| `marketAssumptions.leasingProfiles.<key>.renewal.lcPercentOfRent` | number |  |  | `0` | Leasing commission as a percent of total scheduled base rent over the lease term. |
+| `marketAssumptions.leasingProfiles.<key>.renewal.lcPercentOfRent` | number |  |  | `0` | Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF. |
+| `marketAssumptions.leasingProfiles.<key>.renewal.lcPerSF` | number |  |  |  | Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF. |
 | `marketAssumptions.leasingProfiles.<key>.renewal.freeRentMonths` | number |  |  | `0` | Months of full base rent abatement at lease start. |
 | `marketAssumptions.leasingProfiles.<key>.renewalRentPercentOfMarket` | number |  |  | `100` | Renewal rent as a percent of market rent, e.g. 95. |
 | `marketAssumptions.leasingProfiles.<key>.rolloverProfile` | string |  |  |  | Key of the leasing profile that applies at every rollover after the first lease this profile generates. This profile's own terms price that first lease: the lease-up of a vacant suite, or the first rollover of an in-place lease. From that lease's expiry on, every renewal and new-tenant outcome uses the named profile. Typical use: a lease-up profile with long downtime and first-generation TI and LC, rolling into a general profile. The named profile must exist and must not itself set rolloverProfile. Omitted: this profile applies at every rollover. |
@@ -314,7 +316,23 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.methods` | array | yes |  |  | Valuation methods this file carries inputs for. Each listed method's parameter object is required. |
 | `valuation.methods[]` | string |  | `dcf`, `direct_cap`, `sales_comparison`, `cost` |  |  |
 | `valuation.purchasePrice` | number |  |  |  | Assumed or actual purchase price, USD. Optional: when present, engines report IRR/NPV against it; when absent, engines report concluded value only. |
-| `valuation.acquisitionCostsPercent` | number |  |  | `0` | Closing costs at acquisition as a percent of purchase price, added to the initial outflow. |
+| `valuation.acquisitionCostsPercent` | number |  |  | `0` | Closing costs at acquisition as a percent of purchase price, added to the initial outflow. Provide this or acquisitionCosts, not both. |
+| `valuation.acquisitionCosts` | array |  |  |  | Itemized acquisition closing costs in source units (dollars, percent of price, $/SF, or $/unit), added to the initial outflow. Alternative to acquisitionCostsPercent. |
+| `valuation.acquisitionCosts[]` | object |  |  |  | One itemized acquisition or selling cost line in source units. |
+| `valuation.acquisitionCosts[].name` | string | yes |  |  | Line-item label (e.g. "Legal", "Title & Escrow", "Brokerage", "Due Diligence"). |
+| `valuation.acquisitionCosts[].category` | string |  | `brokerage`, `transfer_tax`, `legal`, `title_escrow`, `due_diligence`, `other` |  | Optional standardized cost category. |
+| `valuation.acquisitionCosts[].amount` | number | yes |  |  | Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price). |
+| `valuation.acquisitionCosts[].amountUnit` | string |  | `total`, `percent_of_price`, `per_sf`, `per_unit` | `total` | Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount. |
+| `valuation.acquisitionCosts[].notes` | string |  |  |  |  |
+| `valuation.transferTax` | object |  |  |  | Optional jurisdiction-neutral tiered transfer tax schedule applied to purchasePrice at acquisition, added to the initial outflow alongside acquisitionCostsPercent or acquisitionCosts. |
+| `valuation.transferTax.name` | string |  |  |  | Optional label for the transfer tax schedule (e.g. "Municipal Transfer Tax"). |
+| `valuation.transferTax.mode` | string |  | `marginal`, `entire_price` | `marginal` | Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode. |
+| `valuation.transferTax.tiers` | array | yes |  |  | Rate brackets ordered by strictly ascending threshold. |
+| `valuation.transferTax.tiers[]` | object |  |  |  |  |
+| `valuation.transferTax.tiers[].threshold` | number | yes |  |  | Lower price threshold in USD at which this tier activates (price >= threshold). |
+| `valuation.transferTax.tiers[].ratePercent` | number | yes |  |  | Transfer tax rate in percent (e.g. 4.0 for 4%). |
+| `valuation.transferTax.tiers[].mode` | string |  | `marginal`, `entire_price` |  | Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price. |
+| `valuation.transferTax.notes` | string |  |  |  |  |
 | `valuation.dcf` | object |  |  |  | Exactly one of `holdPeriodYears`, `holdPeriodMonths`. |
 | `valuation.dcf.holdPeriodYears` | integer |  |  |  | Hold period in whole years from analysisStartDate. Provide this or holdPeriodMonths, not both. |
 | `valuation.dcf.holdPeriodMonths` | integer |  |  |  | Hold period in months from analysisStartDate, for partial-year holds (e.g. exit timed to a lease event). |
@@ -330,7 +348,23 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.dcf.terminalValue.exitPricePerSF` | number |  |  |  | Gross exit value per building SF. Required when method is exit_price_psf. |
 | `valuation.dcf.terminalValue.fixedValue` | number |  |  |  | Stated gross reversion value, USD. Required when method is fixed_value. |
 | `valuation.dcf.terminalValue.annualAppreciationPercent` | number |  |  |  | Annual appreciation applied to purchasePrice. Required when method is grown_purchase_price. |
-| `valuation.dcf.terminalValue.sellingCostsPercent` | number |  |  | `0` | Costs of sale as a percent of gross reversion value, deducted to reach net reversion. |
+| `valuation.dcf.terminalValue.sellingCostsPercent` | number |  |  | `0` | Costs of sale as a percent of gross reversion value, deducted to reach net reversion. Provide this or sellingCosts, not both. |
+| `valuation.dcf.terminalValue.sellingCosts` | array |  |  |  | Itemized costs of sale in source units (dollars, percent of gross reversion, $/SF, or $/unit), deducted to reach net reversion. Alternative to sellingCostsPercent. |
+| `valuation.dcf.terminalValue.sellingCosts[]` | object |  |  |  | One itemized acquisition or selling cost line in source units. |
+| `valuation.dcf.terminalValue.sellingCosts[].name` | string | yes |  |  | Line-item label (e.g. "Legal", "Title & Escrow", "Brokerage", "Due Diligence"). |
+| `valuation.dcf.terminalValue.sellingCosts[].category` | string |  | `brokerage`, `transfer_tax`, `legal`, `title_escrow`, `due_diligence`, `other` |  | Optional standardized cost category. |
+| `valuation.dcf.terminalValue.sellingCosts[].amount` | number | yes |  |  | Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price). |
+| `valuation.dcf.terminalValue.sellingCosts[].amountUnit` | string |  | `total`, `percent_of_price`, `per_sf`, `per_unit` | `total` | Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount. |
+| `valuation.dcf.terminalValue.sellingCosts[].notes` | string |  |  |  |  |
+| `valuation.dcf.terminalValue.transferTax` | object |  |  |  | Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion value at exit, deducted alongside sellingCostsPercent or sellingCosts. |
+| `valuation.dcf.terminalValue.transferTax.name` | string |  |  |  | Optional label for the transfer tax schedule (e.g. "Municipal Transfer Tax"). |
+| `valuation.dcf.terminalValue.transferTax.mode` | string |  | `marginal`, `entire_price` | `marginal` | Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode. |
+| `valuation.dcf.terminalValue.transferTax.tiers` | array | yes |  |  | Rate brackets ordered by strictly ascending threshold. |
+| `valuation.dcf.terminalValue.transferTax.tiers[]` | object |  |  |  |  |
+| `valuation.dcf.terminalValue.transferTax.tiers[].threshold` | number | yes |  |  | Lower price threshold in USD at which this tier activates (price >= threshold). |
+| `valuation.dcf.terminalValue.transferTax.tiers[].ratePercent` | number | yes |  |  | Transfer tax rate in percent (e.g. 4.0 for 4%). |
+| `valuation.dcf.terminalValue.transferTax.tiers[].mode` | string |  | `marginal`, `entire_price` |  | Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price. |
+| `valuation.dcf.terminalValue.transferTax.notes` | string |  |  |  |  |
 | `valuation.dcf.terminalValue.deductUnfundedObligations` | boolean |  |  | `false` | Deduct outstanding TI/LC and the value of remaining free rent on leases extending past the sale date from the gross reversion — the buyer-assumed-costs adjustment. |
 | `valuation.dcf.terminalValue.notes` | string |  |  |  |  |
 | `valuation.dcf.notes` | string |  |  |  |  |
@@ -446,6 +480,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `debt.amortizationMonths` | integer |  |  |  | Amortization schedule in months (e.g. 360 for 30-year). Omit for interest-only through the full term. |
 | `debt.interestOnlyMonths` | integer |  |  | `0` | Interest-only period in months at the start of the loan, before amortization begins. |
 | `debt.originationFeePercent` | number |  |  | `0` | Origination fee as a percent of loan amount, deducted from proceeds at funding. |
+| `debt.exitFeePercent` | number |  |  | `0` | Exit (repayment) fee as a percent of the outstanding loan balance paid off at exit, deducted from levered reversion proceeds. |
 | `debt.fundingDate` | date |  |  |  | Loan funding date. Defaults to valuation.analysisStartDate. |
 | `debt.notes` | string |  |  |  |  |
 | `provenance` | object |  |  |  | Who produced the file, when, from what source documents, and whom to contact. Provenance is how a recipient judges what they can rely on and what to re-verify. |
@@ -862,7 +897,7 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 | `reimbursementStructure` | enum | `nnn` (default), `nn`, `mg`, `gross`. MG market leases use the first calendar year of the new lease as base year. |
 | `downtimeMonths` **(R)** | number | Vacant months before a new-tenant lease commences. Not applied to renewals. |
 | `renewalProbabilityPercent` **(R)** | number | 0–100. 100 disables new-tenant outcomes; 0 disables renewals. |
-| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent`, `freeRentMonths` — all default 0. |
+| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent` or `lcPerSF` (at most one), `freeRentMonths` — all default 0. |
 | `renewalRentPercentOfMarket` | number | Renewal rent as percent of market, default 100. |
 | `rolloverProfile` | string | Key of the profile used at every rollover after the first lease this profile generates (see above). Must name another profile, and that profile must not set `rolloverProfile` itself: one step, no chains. Omitted: this profile applies at every rollover. |
 
@@ -882,7 +917,9 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `purpose` | enum | `acquisition`, `disposition`, `financing`, `appraisal`, `internal`, `other`. |
 | `methods` **(R)** | array | Any of `dcf`, `direct_cap`, `sales_comparison`, `cost` (min 1, unique). |
 | `purchasePrice` | number | USD. When present, engines report IRR/NPV against it; when absent, concluded value only. |
-| `acquisitionCostsPercent` | number | Closing costs, percent of price, added to initial outflow. Default 0. |
+| `acquisitionCostsPercent` | number | Closing costs, percent of price, added to initial outflow. Default 0. Provide this or `acquisitionCosts`, not both. |
+| `acquisitionCosts` | array | Itemized acquisition closing costs in source units: `name` **(R)**, `amount` **(R)**, `amountUnit` (`total` default, `percent_of_price`, `per_sf`, `per_unit`), optional `category` (`brokerage`, `transfer_tax`, `legal`, `title_escrow`, `due_diligence`, `other`), `notes`. Alternative to `acquisitionCostsPercent`. |
+| `transferTax` | object | Optional jurisdiction-neutral tiered transfer tax schedule applied to `purchasePrice` at acquisition (additive to `acquisitionCostsPercent` or `acquisitionCosts`): optional `name`, `mode` (`marginal` default, or `entire_price` cliff), and `tiers[]` (`threshold`, `ratePercent`, optional per-tier `mode`) in strictly ascending `threshold` order. |
 | `taxReassessment` | object | Opt-in property-tax reassessment on transfer (Prop 13). `effectiveTaxRatePercent` (else derived from current tax ÷ price), `reassessOnAcquisition` (default true — tax resets to price × rate from analysis start), `reassessAtReversion` (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), `expenseId` (default: the real_estate_taxes item). Needs `purchasePrice`. |
 | `reconciliation` | object | Final conclusion across approaches — see below. |
 
@@ -906,7 +943,9 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `noiBasis` | enum | `forward_year` (default): the 12 months after sale. `trailing_year`: the 12 months before. `stabilized_at_market`: all space at market rent/structure at exit — strips residual below-market leases from terminal NOI (the lease-to-market exit). |
 | `deductBelowTheLineItems` | boolean | Capitalize NOI net of reserves. Default false; declared so engines agree. |
 | `exitPricePerSF` / `fixedValue` / `annualAppreciationPercent` | number | Parameter for the respective method. |
-| `sellingCostsPercent` | number | Percent of gross reversion, default 0. |
+| `sellingCostsPercent` | number | Percent of gross reversion, default 0. Provide this or `sellingCosts`, not both. |
+| `sellingCosts` | array | Itemized costs of sale in source units (`name`, `amount`, `amountUnit`, optional `category`, `notes` — same shape as `valuation.acquisitionCosts`), deducted from gross reversion. Alternative to `sellingCostsPercent`. |
+| `transferTax` | object | Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion at exit (same shape as `valuation.transferTax`, supporting `marginal` and `entire_price` cliff modes), deducted alongside `sellingCostsPercent` or `sellingCosts`. |
 | `deductUnfundedObligations` | boolean | Deduct outstanding TI/LC and remaining free rent on leases extending past sale — the buyer-assumed-costs adjustment. Default false. |
 
 ### `valuation.directCap`
@@ -980,6 +1019,7 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `amortizationMonths` | integer | E.g. 360. Omit for interest-only through the term. |
 | `interestOnlyMonths` | integer | IO period before amortization begins. Default 0. |
 | `originationFeePercent` | number | Percent of loan amount, deducted from proceeds. Default 0. |
+| `exitFeePercent` | number | Percent of outstanding loan balance paid off at exit, deducted from levered reversion proceeds. Default 0. |
 | `fundingDate` | date | Defaults to `analysisStartDate`. |
 
 ## `provenance`
@@ -1209,6 +1249,12 @@ These are authoritative; prose above is explanatory.
       "minimum": 0,
       "default": 0,
       "description": "Origination fee as a percent of loan amount, deducted from proceeds at funding."
+    },
+    "exitFeePercent": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Exit (repayment) fee as a percent of the outstanding loan balance paid off at exit, deducted from levered reversion proceeds."
     },
     "fundingDate": {
       "type": "string",
@@ -1453,9 +1499,11 @@ These are authoritative; prose above is explanatory.
       "type": "object",
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
+      "not": { "required": ["lcPercentOfRent", "lcPerSF"] },
       "properties": {
         "tiPerSF": { "type": "number", "minimum": 0, "default": 0, "description": "Tenant improvement allowance, USD per SF." },
-        "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term." },
+        "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term. Provide at most one of lcPercentOfRent or lcPerSF." },
+        "lcPerSF": { "type": "number", "minimum": 0, "description": "Leasing commission as a fixed USD amount per SF (total for the lease). Provide at most one of lcPercentOfRent or lcPerSF." },
         "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
       }
     }
@@ -2209,7 +2257,17 @@ These are authoritative; prose above is explanatory.
       "type": "number",
       "minimum": 0,
       "default": 0,
-      "description": "Closing costs at acquisition as a percent of purchase price, added to the initial outflow."
+      "description": "Closing costs at acquisition as a percent of purchase price, added to the initial outflow. Provide this or acquisitionCosts, not both."
+    },
+    "acquisitionCosts": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Itemized acquisition closing costs in source units (dollars, percent of price, $/SF, or $/unit), added to the initial outflow. Alternative to acquisitionCostsPercent.",
+      "items": { "$ref": "#/$defs/transactionCostItem" }
+    },
+    "transferTax": {
+      "$ref": "#/$defs/transferTax",
+      "description": "Optional jurisdiction-neutral tiered transfer tax schedule applied to purchasePrice at acquisition, added to the initial outflow alongside acquisitionCostsPercent or acquisitionCosts."
     },
     "dcf": { "$ref": "#/$defs/dcf" },
     "directCap": { "$ref": "#/$defs/directCap" },
@@ -2235,6 +2293,9 @@ These are authoritative; prose above is explanatory.
     {
       "if": { "properties": { "methods": { "type": "array", "contains": { "const": "cost" } } }, "required": ["methods"] },
       "then": { "required": ["costApproach"] }
+    },
+    {
+      "not": { "required": ["acquisitionCostsPercent", "acquisitionCosts"] }
     }
   ],
   "$defs": {
@@ -2332,7 +2393,17 @@ These are authoritative; prose above is explanatory.
           "type": "number",
           "minimum": 0,
           "default": 0,
-          "description": "Costs of sale as a percent of gross reversion value, deducted to reach net reversion."
+          "description": "Costs of sale as a percent of gross reversion value, deducted to reach net reversion. Provide this or sellingCosts, not both."
+        },
+        "sellingCosts": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Itemized costs of sale in source units (dollars, percent of gross reversion, $/SF, or $/unit), deducted to reach net reversion. Alternative to sellingCostsPercent.",
+          "items": { "$ref": "#/$defs/transactionCostItem" }
+        },
+        "transferTax": {
+          "$ref": "#/$defs/transferTax",
+          "description": "Optional jurisdiction-neutral tiered transfer tax schedule applied to gross reversion value at exit, deducted alongside sellingCostsPercent or sellingCosts."
         },
         "deductUnfundedObligations": {
           "type": "boolean",
@@ -2357,6 +2428,9 @@ These are authoritative; prose above is explanatory.
         {
           "if": { "properties": { "method": { "const": "grown_purchase_price" } } },
           "then": { "required": ["annualAppreciationPercent"] }
+        },
+        {
+          "not": { "required": ["sellingCostsPercent", "sellingCosts"] }
         }
       ]
     },
@@ -2701,6 +2775,87 @@ These are authoritative; prose above is explanatory.
         "expenseId": {
           "type": "string",
           "description": "expenseId of the reassessable property-tax line. Defaults to the single expenses item with category real_estate_taxes."
+        }
+      }
+    },
+    "transactionCostItem": {
+      "type": "object",
+      "required": ["name", "amount"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "One itemized acquisition or selling cost line in source units.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Line-item label (e.g. \"Legal\", \"Title & Escrow\", \"Brokerage\", \"Due Diligence\")."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["brokerage", "transfer_tax", "legal", "title_escrow", "due_diligence", "other"],
+          "description": "Optional standardized cost category."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Cost magnitude in the declared amountUnit (USD when total/per_sf/per_unit; percent when percent_of_price)."
+        },
+        "amountUnit": {
+          "type": "string",
+          "enum": ["total", "percent_of_price", "per_sf", "per_unit"],
+          "default": "total",
+          "description": "Unit for amount. total: flat USD. percent_of_price: percent of purchase price (acquisition) or gross reversion value (disposition). per_sf: USD per building SF. per_unit: USD per property.physical.unitCount."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "transferTax": {
+      "type": "object",
+      "required": ["tiers"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Jurisdiction-neutral tiered transfer tax schedule. Tiers must be ordered by strictly ascending threshold. In marginal mode each tier's rate applies only to the slice of price between its threshold and the next tier's threshold; in entire_price (cliff) mode the highest tier whose threshold <= price applies its rate to the entire transaction price.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional label for the transfer tax schedule (e.g. \"Municipal Transfer Tax\")."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["marginal", "entire_price"],
+          "default": "marginal",
+          "description": "Schedule-level default calculation mode: marginal (graduated brackets) or entire_price (cliff rate on total price). Individual tiers may override via tier.mode."
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/transferTaxTier" },
+          "description": "Rate brackets ordered by strictly ascending threshold."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "transferTaxTier": {
+      "type": "object",
+      "required": ["threshold", "ratePercent"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "properties": {
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Lower price threshold in USD at which this tier activates (price >= threshold)."
+        },
+        "ratePercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Transfer tax rate in percent (e.g. 4.0 for 4%)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["marginal", "entire_price"],
+          "description": "Optional per-tier override of transferTax.mode. If the highest qualifying tier uses entire_price, its rate applies to the entire transaction price."
         }
       }
     }

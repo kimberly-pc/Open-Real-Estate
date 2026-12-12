@@ -58,6 +58,8 @@ NA = 10      # direct-cap lump-sum adjustments
 NDX = 10     # direct-cap excluded expense ids
 NC = 10      # growth-curve steps
 NY = 25      # growth-curve years tabulated
+NTC = 10     # acquisition / selling cost items
+NTT = 8      # transfer tax tiers
 MAXM = 240   # monthly columns (horizon = max(hold + 36, 48) must fit)
 NYR = 17     # annual cash-flow columns (hold <= 204 months)
 TAPE_ROWS = 6000
@@ -250,6 +252,7 @@ SCALARS = [
     ("zoning", "property.parcels[0].zoning", "t"),
     ("siteAcres", "property.siteAreaAcres", "n"),
     ("bsf", "property.physical.buildingSF", "n"),
+    ("unitCount", "property.physical.unitCount", "n"),
     ("officeSF", "property.physical.officeSF", "n"),
     ("clearHt", "property.physical.clearHeightFt", "n"),
     ("dockDoors", "property.physical.dockHighDoors", "n"),
@@ -276,6 +279,7 @@ SCALARS = [
     ("method4", "valuation.methods[3]", "t"),
     ("price", "valuation.purchasePrice", "n"),
     ("acqPct", "valuation.acquisitionCostsPercent", "n"),
+    ("acqTaxMode", "valuation.transferTax.mode", "t"),
     ("holdYears", "valuation.dcf.holdPeriodYears", "n"),
     ("holdMonths", "valuation.dcf.holdPeriodMonths", "n"),
     ("dr", "valuation.dcf.discountRatePercent", "n"),
@@ -290,6 +294,7 @@ SCALARS = [
     ("tvFixed", "valuation.dcf.terminalValue.fixedValue", "n"),
     ("tvAppr", "valuation.dcf.terminalValue.annualAppreciationPercent", "n"),
     ("tvSell", "valuation.dcf.terminalValue.sellingCostsPercent", "n"),
+    ("tvTaxMode", "valuation.dcf.terminalValue.transferTax.mode", "t"),
     ("tvUnfunded", "valuation.dcf.terminalValue.deductUnfundedObligations", "b"),
     ("tvNotes", "valuation.dcf.terminalValue.notes", "t"),
     ("dcCap", "valuation.directCap.capRatePercent", "n"),
@@ -319,6 +324,7 @@ SCALARS = [
     ("amort", "debt.amortizationMonths", "n"),
     ("io", "debt.interestOnlyMonths", "n"),
     ("origFee", "debt.originationFeePercent", "n"),
+    ("exitFee", "debt.exitFeePercent", "n"),
     ("fundDate", "debt.fundingDate", "d"),
     ("debtNotes", "debt.notes", "t"),
     ("genAt", "provenance.generatedAt", "t"),
@@ -374,8 +380,8 @@ PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term
                ("escFreq", "escalation.frequencyMonths"), ("cpiFloor", "escalation.cpiFloorPercent"),
                ("cpiCap", "escalation.cpiCapPercent"), ("struct", "reimbursementStructure"),
                ("down", "downtimeMonths"), ("renProb", "renewalProbabilityPercent"),
-               ("nTI", "newTenant.tiPerSF"), ("nLC", "newTenant.lcPercentOfRent"), ("nFree", "newTenant.freeRentMonths"),
-               ("rTI", "renewal.tiPerSF"), ("rLC", "renewal.lcPercentOfRent"), ("rFree", "renewal.freeRentMonths"),
+               ("nTI", "newTenant.tiPerSF"), ("nLC", "newTenant.lcPercentOfRent"), ("nLCpsf", "newTenant.lcPerSF"), ("nFree", "newTenant.freeRentMonths"),
+               ("rTI", "renewal.tiPerSF"), ("rLC", "renewal.lcPercentOfRent"), ("rLCpsf", "renewal.lcPerSF"), ("rFree", "renewal.freeRentMonths"),
                ("renPct", "renewalRentPercentOfMarket"), ("roll", "rolloverProfile"), ("notes", "notes")]
 
 VAC_FIELDS = [("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("notes", "notes")]
@@ -628,6 +634,68 @@ def build_data(B):
     B.n["adjSigned"] = f"{D}!$E${afirst}:$E${r-1}"
     r += 1
 
+    # transaction cost items (valuation.acquisitionCosts and valuation.dcf.terminalValue.sellingCosts)
+    for prefix, title, base_path in (
+        ("acq", "Acquisition cost items (valuation.acquisitionCosts)", "valuation.acquisitionCosts"),
+        ("sell", "Selling cost items (valuation.dcf.terminalValue.sellingCosts)", "valuation.dcf.terminalValue.sellingCosts"),
+    ):
+        put(ws, f"A{r}", title, F_SUB)
+        r += 1
+        header_row(ws, r, 1, ["#", "name", "category", "amount", "amountUnit", "exists", "fixedAmt", "pctRate"])
+        r += 1
+        tfirst = r
+        for k in range(NTC):
+            ws.cell(row=r, column=1, value=k).font = F_BASE
+            ws.cell(row=r, column=2, value=f'={LK(S(f"{base_path}[{k}].name"))}').font = F_BASE
+            ws.cell(row=r, column=3, value=f'={LK(S(f"{base_path}[{k}].category"))}').font = F_BASE
+            ws.cell(row=r, column=4, value=f'={LK(S(f"{base_path}[{k}].amount"))}').font = F_BASE
+            ws.cell(row=r, column=5, value=f'={LK(S(f"{base_path}[{k}].amountUnit"))}').font = F_BASE
+            ws.cell(row=r, column=6, value=f'=IF(B{r}<>"",1,0)').font = F_BASE
+            ws.cell(row=r, column=7, value=(
+                f'=IF(F{r}=0,0,IF(OR(E{r}="",E{r}="total"),N(D{r}),'
+                f'IF(E{r}="per_sf",N(D{r})*{B["bsf"]},IF(E{r}="per_unit",N(D{r})*N({B["unitCount"]}),0))))'
+            )).font = F_BASE
+            ws.cell(row=r, column=8, value=f'=IF(AND(F{r}=1,E{r}="percent_of_price"),N(D{r})/100,0)').font = F_BASE
+            r += 1
+        tlast = r - 1
+        ws.cell(row=r, column=1, value="summary").font = F_BASE
+        ws.cell(row=r, column=6, value=f'=IF(SUM(F{tfirst}:F{tlast})>0,1,0)').font = F_BASE
+        ws.cell(row=r, column=7, value=f'=SUM(G{tfirst}:G{tlast})').font = F_BASE
+        ws.cell(row=r, column=8, value=f'=SUM(H{tfirst}:H{tlast})').font = F_BASE
+        B.name(f"{prefix}HasItems", D, "F", r)
+        B.name(f"{prefix}ItemsFixed", D, "G", r)
+        B.name(f"{prefix}ItemsPct", D, "H", r)
+        r += 2
+
+    # transfer tax schedules (valuation.transferTax and valuation.dcf.terminalValue.transferTax)
+    for prefix, title, base_path, mode_key in (
+        ("acqTax", "Acquisition transfer tax tiers (valuation.transferTax.tiers)", "valuation.transferTax.tiers", "acqTaxMode"),
+        ("tvTax", "Reversion transfer tax tiers (valuation.dcf.terminalValue.transferTax.tiers)", "valuation.dcf.terminalValue.transferTax.tiers", "tvTaxMode"),
+    ):
+        put(ws, f"A{r}", title, F_SUB)
+        r += 1
+        header_row(ws, r, 1, ["#", "threshold", "ratePercent", "mode", "exists", "effMode", "upper"])
+        r += 1
+        tfirst = r
+        for k in range(NTT):
+            ws.cell(row=r, column=1, value=k).font = F_BASE
+            ws.cell(row=r, column=2, value=f'={LK(S(f"{base_path}[{k}].threshold"))}').font = F_BASE
+            ws.cell(row=r, column=3, value=f'={LK(S(f"{base_path}[{k}].ratePercent"))}').font = F_BASE
+            ws.cell(row=r, column=4, value=f'={LK(S(f"{base_path}[{k}].mode"))}').font = F_BASE
+            ws.cell(row=r, column=5, value=f'=IF(AND(B{r}<>"",C{r}<>""),1,0)').font = F_BASE
+            ws.cell(row=r, column=6, value=f'=IF(D{r}<>"",D{r},IF({B[mode_key]}<>"",{B[mode_key]},"marginal"))').font = F_BASE
+            if k + 1 < NTT:
+                ws.cell(row=r, column=7, value=f'=IF(E{r}=0,0,IF(E{r+1}=1,B{r+1},1E+30))').font = F_BASE
+            else:
+                ws.cell(row=r, column=7, value=f'=IF(E{r}=0,0,1E+30)').font = F_BASE
+            r += 1
+        tlast = r - 1
+        B.n[f"{prefix}_row0"] = tfirst
+        ws.cell(row=r, column=1, value="hasTax").font = F_BASE
+        ws.cell(row=r, column=5, value=f'=IF(SUM(E{tfirst}:E{tlast})>0,1,0)').font = F_BASE
+        B.name(f"{prefix}Has", D, "E", r)
+        r += 2
+
     # vacant suites
     put(ws, f"A{r}", "Vacant suites (rentRoll.vacantSuites)", F_SUB)
     r += 1
@@ -678,7 +746,7 @@ def build_data(B):
 # Per-profile parameters SpaceParams derives twice: from the space's own profile,
 # which prices the first lease generated for the space, and (suffixed _r) from that
 # profile's rolloverProfile, which prices every rollover after it.
-PROF_PARAMS = ['mkt0', 'T', 'D', 'p', 'renPct', 'Fn', 'Fr', 'tiN', 'tiR', 'lcN', 'lcR', 'escR', 'freq', 'mktNNN', 'A']
+PROF_PARAMS = ['mkt0', 'T', 'D', 'p', 'renPct', 'Fn', 'Fr', 'tiN', 'tiR', 'lcN', 'lcR', 'lcPSFn', 'lcPSFr', 'escR', 'freq', 'mktNNN', 'A']
 
 
 def build_space_params(B):
@@ -774,6 +842,8 @@ def build_space_params(B):
             put_(K("tiR"), f'={PFn("rTI", 0)}')
             put_(K("lcN"), f'={PFn("nLC", 0)}/100')
             put_(K("lcR"), f'={PFn("rLC", 0)}/100')
+            put_(K("lcPSFn"), f'={PFn("nLCpsf", 0)}')
+            put_(K("lcPSFr"), f'={PFn("rLCpsf", 0)}')
             cpi_p = f'MIN(IF({PF("cpiCap")}="",1E+300,{PF("cpiCap")}),MAX(IF({PF("cpiFloor")}="",-1E+300,{PF("cpiFloor")}),{B["cpiModel"]}))'
             put_(K("escR"), f'=IF({P("hasProf")}=0,0,IF({PF("escType")}="fixed_percent",IF({PF("escRate")}="",0,{PF("escRate")})/100,IF({PF("escType")}="cpi",{cpi_p}/100,0)))')
             put_(K("freq"), f'=MAX(1,{PFn("escFreq", 12)})')
@@ -1051,8 +1121,9 @@ def build_space_calc(B, sp_ws):
                      f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("tiN")}*{P("sf")},0)'
                      f'+IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")}),{P("tiAmt")},0))'))
             W("LC", (f'{inH}*({P("mkt0_r")}*{GM(c)}*{P("A_r")}*({P("lcR_r")}*{p}*{P("renPct_r")}*{cell("EL")}+{P("lcN_r")}*{cell("N")})'
-                     f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)'
-                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")},0)'
+                     f'+{P("sf")}*({P("lcPSFr_r")}*{p}*{cell("EL")}+{P("lcPSFn_r")}*{cell("N")})'
+                     f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*({P("lcR")}*{P("rate0")}*{P("A0")}+{P("lcPSFr")}*{P("sf")}),0)'
+                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*({P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")}+{P("lcPSFn")}*{P("sf")}),0)'
                      f'+IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")}),{P("lcAmt")},0))'))
             W("CVM", f'{inH}*{cell("IP")}*{P("hasProf")}*({cell("CR")}-{P("mkt0")}*{GM(c)})')
     B.n["SC_last"] = row0 + NS * BH - 1
@@ -1250,7 +1321,7 @@ def build_monthly(B):
         else:
             pc = mcol(m - 1)
             W("CFU", f'IF(AND(RET_OK=1,{mm}<={H}),{pc}{rows["CF"]}+IF({mm}={H},TV_NET,0),"")')
-            W("CFL", f'IF(AND(RET_OK=1,DEBT_OK=1,{mm}<={H}),{pc}{rows["CF"]}-{pc}{rows["DS"]}+IF({mm}={H},TV_NET-PAYOFF,0),"")')
+            W("CFL", f'IF(AND(RET_OK=1,DEBT_OK=1,{mm}<={H}),{pc}{rows["CF"]}-{pc}{rows["DS"]}+IF({mm}={H},TV_NET-PAYOFF-EXIT_FEE,0),"")')
     return ws
 
 
@@ -1260,6 +1331,36 @@ def build_monthly(B):
 def rowrange(k, B):
     r = B["CF"][k]
     return f"MonthlyCF!$F${r}:${LASTC}${r}"
+
+
+def transfer_tax_formula(B, prefix, price_expr):
+    """Build an Excel formula mirroring evaluateTransferTax(tax, price)."""
+    r0 = B[f"{prefix}_row0"]
+    has = B[f"{prefix}Has"]
+    D = "Data"
+    cliff_flags = []
+    cliff_rates = []
+    marg_terms = []
+    for k in range(NTT):
+        rr = r0 + k
+        ex = f"{D}!$E${rr}"
+        th = f"{D}!$B${rr}"
+        rt = f"{D}!$C${rr}"
+        md = f"{D}!$F${rr}"
+        up = f"{D}!$G${rr}"
+        if k + 1 < NTT:
+            nex = f"{D}!$E${rr+1}"
+            nth = f"{D}!$B${rr+1}"
+            is_hi = f"AND({ex}=1,{price_expr}>={th},OR({nex}=0,{price_expr}<{nth}))"
+        else:
+            is_hi = f"AND({ex}=1,{price_expr}>={th})"
+        cliff_flags.append(f'IF(AND({is_hi},{md}="entire_price"),1,0)')
+        cliff_rates.append(f"IF({is_hi},{rt}/100,0)")
+        marg_terms.append(f"IF({ex}=1,MAX(0,MIN({price_expr},{up})-{th})*{rt}/100,0)")
+    is_cliff = "+".join(cliff_flags)
+    cliff_rate = "+".join(cliff_rates)
+    marg_sum = "+".join(marg_terms)
+    return f"IF(OR({has}=0,{price_expr}<=0),0,IF(({is_cliff})>0,({price_expr})*({cliff_rate}),{marg_sum}))"
 
 
 def build_valuation(B):
@@ -1386,7 +1487,11 @@ def build_valuation(B):
          f'IF(AND({B["dcfOK"]}=1,{B["tvUnfunded"]}=TRUE),{SUMM("FREE", H, h)},"")')
     line("tvGross", "Terminal value, gross", f'IF({B["dcfOK"]}=0,"",{B["tvGross0"]}-N({B["unfunded"]}))', bold=True)
     sell = f'IF({B["tvSell"]}="",0,{B["tvSell"]})/100'
-    line("tvNet", "Terminal value, net of selling costs", f'IF({B["dcfOK"]}=0,"",{B["tvGross"]}*(1-{sell}))')
+    sell_base = f'IF({B["sellHasItems"]}=1,{B["sellItemsFixed"]}+{B["tvGross"]}*{B["sellItemsPct"]},{B["tvGross"]}*{sell})'
+    tv_tax = transfer_tax_formula(B, "tvTax", B["tvGross"])
+    line("tvTaxAmt", "Reversion transfer tax", f'IF({B["dcfOK"]}=0,0,{tv_tax})')
+    line("tvNet", "Terminal value, net of selling costs",
+         f'IF({B["dcfOK"]}=0,"",IF(AND({B["sellHasItems"]}=0,{B["tvTaxHas"]}=0),{B["tvGross"]}*(1-{sell}),{B["tvGross"]}-({sell_base})-{B["tvTaxAmt"]}))')
     line("tvNetR", "  rounded to $1 (the engine's returns use the rounded figure)", f'IF({B["dcfOK"]}=0,"",INT({B["tvNet"]}+0.5))', name="TV_NET")
     line("pvOp", "PV of operating cash flows", f'IF({B["dcfOK"]}=0,"",SUMPRODUCT({R("CF")},{R("HOLD")},{R("DF")}))')
     line("rRev", "Reversion discount rate", f'IF({hasDcf}=0,"",IF({B["revDr"]}="",{B["dr"]},{B["revDr"]})/100)', NF_PCT)
@@ -1411,12 +1516,20 @@ def build_valuation(B):
     line("dscr1", "Year-1 DSCR", f'IF(OR({B["debtOK"]}=0,N({B["ds1"]})<=0),"",{SUMM("NOI", 0, 12)}/{B["ds1"]})', NF_X)
     line("payoff", "Loan payoff at exit (balance at month H-1)",
          f'IF({B["debtOK"]}=0,0,IF({H}>=1,INDEX({R("BAL")},{H}),0))', name="PAYOFF")
+    line("exitFeeAmt", "Loan exit fee at payoff",
+         f'IF({B["debtOK"]}=0,0,{B["payoff"]}*IF({B["exitFee"]}="",0,{B["exitFee"]})/100)', name="EXIT_FEE")
 
     # ---------- returns (computeReturns)
     sec("Returns")
     line("retOK", "Returns computable (purchase price and DCF)", f'IF(AND(N({B["price"]})<>0,{B["dcfOK"]}=1),1,0)', "0", name="RET_OK")
+    acq_tax = transfer_tax_formula(B, "acqTax", B["price"])
+    acq_base = f'IF({B["acqHasItems"]}=1,{B["acqItemsFixed"]}+{B["price"]}*{B["acqItemsPct"]},{B["price"]}*IF({B["acqPct"]}="",0,{B["acqPct"]})/100)'
+    line("acqTaxAmt", "Acquisition transfer tax", f'IF(N({B["price"]})=0,0,{acq_tax})')
+    line("acqTotal", "Total acquisition cost (price + closing costs + transfer tax)",
+         f'IF(N({B["price"]})=0,"",IF(AND({B["acqHasItems"]}=0,{B["acqTaxHas"]}=0),{B["price"]}*(1+IF({B["acqPct"]}="",0,{B["acqPct"]})/100),{B["price"]}+({acq_base})+{B["acqTaxAmt"]}))',
+         name="ACQ_TOTAL")
     line("totalCost", "Total cost (price + acquisition costs)",
-         f'IF({B["retOK"]}=0,"",{B["price"]}*(1+IF({B["acqPct"]}="",0,{B["acqPct"]})/100))', name="TOTAL_COST")
+         f'IF({B["retOK"]}=0,"",{B["acqTotal"]})', name="TOTAL_COST")
     line("equity0", "Initial equity", f'IF(OR({B["retOK"]}=0,{B["debtOK"]}=0),"",{B["totalCost"]}-{B["netProceeds"]})', name="EQUITY0")
     line("irrUm", "Unlevered IRR (monthly)", f'IF({B["retOK"]}=0,"",IFERROR(IRR({R("CFU")},0.01),""))', "0.0000%")
     line("irrU", "Unlevered IRR (annualized)", f'IF({B["irrUm"]}="","",(1+{B["irrUm"]})^12-1)', NF_PCT, bold=True)
@@ -1457,6 +1570,19 @@ def build_valuation(B):
         B.n["sensCaps"].append(f"{V}!${c}${r}")
     r += 1
     sens_unf = f'IF({B["tvUnfunded"]}=TRUE,{SUMM("FREE", H, h)},0)'
+    # helper rows (cols I..M) for per-cap-column gross-after-unfunded and net reversion
+    # (keeps the 5x5 sensitivity grid compact even with tiered transfer tax)
+    r_sgr = r_hdr
+    r_snet = r_hdr + 1
+    for j in range(5):
+        capc = f"{CL(3 + j)}${r_hdr}"
+        gc = CL(9 + j)
+        gross = f'IF({caps_on},{B["tNOI"]}/{capc},{fixed})'
+        gcell = f"${gc}${r_sgr}"
+        ws[f"{gc}{r_sgr}"] = f'=IF(OR({B["dcfOK"]}=0,AND(NOT({caps_on}),{j}<>0),{gross}=""),"",{gross}-{sens_unf})'
+        sbase = f'IF({B["sellHasItems"]}=1,{B["sellItemsFixed"]}+{gcell}*{B["sellItemsPct"]},{gcell}*{sell})'
+        stax = transfer_tax_formula(B, "tvTax", gcell)
+        ws[f"{gc}{r_snet}"] = f'=IF({gcell}="","",IF(AND({B["sellHasItems"]}=0,{B["tvTaxHas"]}=0),{gcell}*(1-{sell}),{gcell}-({sbase})-({stax})))'
     for i, dd in enumerate([-1, -0.5, 0, 0.5, 1]):
         put(ws, f"B{r}", f'=IF({B["dcfOK"]}=0,"",ROUND({B["dr"]}+({dd}),2)/100)', F_BOLD, NF_PCT)
         B.n["sensDRs"].append(f"{V}!$B${r}")
@@ -1465,10 +1591,8 @@ def build_valuation(B):
         pvop = f'SUMPRODUCT({R("CF")},{R("HOLD")},1/(1+{drv})^{R("TPV")})'
         for j in range(5):
             c = CL(3 + j)
-            capc = f"{c}${r_hdr}"
-            gross = f'IF({caps_on},{B["tNOI"]}/{capc},{fixed})'
-            f = (f'=IF({B["dcfOK"]}=0,"",IF(AND(NOT({caps_on}),{j}<>0),"",IF({gross}="","",'
-                 f'{pvop}+({gross}-{sens_unf})*(1-{sell})/(1+{rrev})^({H}/12))))')
+            ncell = f"${CL(9 + j)}${r_snet}"
+            f = f'=IF({ncell}="","",{pvop}+{ncell}/(1+{rrev})^({H}/12))'
             put(ws, f"{c}{r}", f, F_BASE, NF_USD)
         r += 1
     B.n["sensRow0"] = r_hdr + 1
@@ -1526,8 +1650,8 @@ def build_annual(B):
             f = f'=IF({y}*12<{H},{sign}*SUMPRODUCT(({M}>={a})*({M}<{b}),{rowrange(row, B)}),"")'
             put(ws, f"{c}{rr}", f, F_BOLD if bold else F_BASE, NF_NUM, border=B_TOP if bold else None)
         rr += 1
-    # yield on cost (withYieldOnCost): NOI ÷ (price × (1 + acq %) + TI + LC through year end)
-    acq = f'{B["price"]}*(1+IF({B["acqPct"]}="",0,{B["acqPct"]})/100)'
+    # yield on cost (withYieldOnCost): NOI ÷ (total acquisition cost + TI + LC through year end)
+    acq = "ACQ_TOTAL"
     for key, lab in (("yieldOnCostPercent", "Yield on cost"), ("marketYieldOnCostPercent", "Yield on cost, all space at market")):
         put(ws, f"B{rr}", lab, F_BASE)
         B.n["AN_row"][key] = rr
@@ -1855,8 +1979,8 @@ def build_assumptions(B):
               ("Escalation", "escType", None), ("  rate %", "escRate", "0.00"), ("Reimbursement", "struct", None),
               ("Downtime (months)", "down", "0"), ("Renewal probability %", "renProb", "0"),
               ("Renewal rent % of market", "renPct", "0"),
-              ("New tenant: TI $/SF", "nTI", "0.00"), ("New tenant: LC %", "nLC", "0.00"), ("New tenant: free months", "nFree", "0"),
-              ("Renewal: TI $/SF", "rTI", "0.00"), ("Renewal: LC %", "rLC", "0.00"), ("Renewal: free months", "rFree", "0"),
+              ("New tenant: TI $/SF", "nTI", "0.00"), ("New tenant: LC %", "nLC", "0.00"), ("New tenant: LC $/SF", "nLCpsf", "0.00"), ("New tenant: free months", "nFree", "0"),
+              ("Renewal: TI $/SF", "rTI", "0.00"), ("Renewal: LC %", "rLC", "0.00"), ("Renewal: LC $/SF", "rLCpsf", "0.00"), ("Renewal: free months", "rFree", "0"),
               ("Later rollovers use", "roll", None)]
     put(ws, f"B{r}", "Profile", F_BOLD)
     pr0 = int(B["profKeys"].split("$")[2].split(":")[0])
@@ -1902,7 +2026,7 @@ def build_assumptions(B):
         ("Loan amount", f'={B["loan"]}', NF_USD), ("LTV", pct(B["ltv"]), NF_PCT),
         ("Interest rate", pct(B["loanRate"]), NF_PCT), ("Term (months)", f'={B["loanTerm"]}', "0"),
         ("Amortization (months)", f'={B["amort"]}', "0"), ("Interest-only (months)", f'={B["io"]}', "0"),
-        ("Origination fee", pct(B["origFee"]), NF_PCT), ("Funding date", f'={DATEV(B["fundDate"])}', NF_DATE),
+        ("Origination fee", pct(B["origFee"]), NF_PCT), ("Exit fee", pct(B["exitFee"]), NF_PCT), ("Funding date", f'={DATEV(B["fundDate"])}', NF_DATE),
     ]
     for lab, f, nf in items:
         kv(ws, r, lab, f, nf)

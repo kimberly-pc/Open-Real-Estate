@@ -156,7 +156,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 |---|---|---|---|---|
 | Market rent by space type; stepped rent & expense growth; CPI assumption | ✅ | ✅ | | |
 | General vacancy, credit loss | ✅ | ✅ | | de-duplicated against explicit downtime |
-| Renewal probability, downtime, market TI / LC / free rent | ✅ | ✅ | | |
+| Renewal probability, downtime, market TI / LC (`%` of rent or `$/SF`) / free rent | ✅ | ✅ | done (#64) | `leasingCosts` accepts `lcPercentOfRent` or `lcPerSF` (at most one) |
 | Lease-up terms distinct from later rollovers | ✅ | ✅ | done (#60) | `leasingProfiles.<key>.rolloverProfile`: the space's profile prices the first generated lease, the named profile every rollover after it |
 | Per-lease rollover overrides (renewal probability, vacate flag) | ✗ | — | v0.x | #26; today a dedicated profile per tenant, now with `rolloverProfile` back to the general one |
 | Absorption curve for large vacant blocks | ◐ | ◐ | v0.x | single downtime only; no multi-suite lease-up schedule |
@@ -168,7 +168,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | DCF (4 terminal methods, mid/end period, monthly/annual timing) | ✅ | ✅ | | |
 | Direct cap (5 NOI bases, near-term deductions, mark-to-market, adjustments) | ✅ | ✅ | | |
 | Sales comparison; cost approach | ✅ | — | v0.x | carried as structured disclosure; engine output later |
-| Hold, discount rate, terminal, selling costs | ✅ | ✅ | | |
+| Hold, discount rate, terminal, selling & acquisition costs (source units + tiered transfer tax) | ✅ | ✅ | done (#64) | `acquisitionCosts[]`, `sellingCosts[]` (`total`, `percent_of_price`, `per_sf`, `per_unit`), and jurisdiction-neutral tiered `transferTax` (`marginal` or `entire_price` cliff) |
 | Tax reassessment at reversion | ✅ | ✅ | done (G4) | loaded exit cap = cap + effective tax rate |
 | Partial interest / JV promote / waterfall | ✗ | — | scope | |
 | Multiple named scenarios in one file | ✗ | — | v0.x | |
@@ -177,7 +177,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
-| Single fixed-rate loan (amount or LTV), IO, amortization, DSCR | ✅ | ✅ | | |
+| Single fixed-rate loan (amount or LTV), IO, amortization, origination & exit fees, DSCR | ✅ | ✅ | done (#64) | `originationFeePercent` deducted from proceeds; `exitFeePercent` applied to payoff balance at exit |
 | Floating / SOFR+spread, mezz / multiple tranches | ✗ | — | scope | |
 | Prepayment penalty / defeasance / yield maintenance | ✗ | — | scope | |
 | Assumable existing (in-place) debt | ✗ | — | v0.x | |
