@@ -1259,6 +1259,22 @@ export function computeAll(deal) {
         warnings: warnings.list,
     };
 }
+/**
+ * Who a lease's tenant is, for the portfolio roll-up. A lease with a tenantId
+ * groups by that id (the display name is the referenced record's name, else
+ * the lease's embedded name, else the id); a lease without one groups by its
+ * embedded name, as before. The two key spaces are prefixed so a name can
+ * never collide with an id.
+ */
+function tenantIdentity(deal, lease) {
+    const id = typeof lease.tenantId === "string" && lease.tenantId !== "" ? lease.tenantId : undefined;
+    if (id === undefined) {
+        const name = lease.tenant?.name ?? lease.leaseId;
+        return { key: "name:" + name, name };
+    }
+    const rec = Array.isArray(deal.tenants) ? deal.tenants.find((r) => r && r.tenantId === id) : undefined;
+    return { key: "id:" + id, name: rec?.name ?? lease.tenant?.name ?? id, tenantId: id };
+}
 export function computePortfolio(entries) {
     const warnings = new Warnings();
     const per = entries.map((e) => ({ label: e.label, deal: e.deal, out: computeAll(e.deal) }));
@@ -1400,13 +1416,14 @@ export function computePortfolio(entries) {
             e.rent += expiringRent;
             expir.set(year, e);
             const inPlaceRent = contractRate(lease, 0, ctx) * 12;
-            const t = tenants.get(lease.tenant.name) ?? { sf: 0, annualRent: 0, earliestExpiration: lease.expirationDate, deals: new Set() };
+            const who = tenantIdentity(p.deal, lease);
+            const t = tenants.get(who.key) ?? { name: who.name, ...(who.tenantId !== undefined ? { tenantId: who.tenantId } : {}), sf: 0, annualRent: 0, earliestExpiration: lease.expirationDate, deals: new Set() };
             t.sf += lease.leasedSF;
             t.annualRent += inPlaceRent;
             if (lease.expirationDate < t.earliestExpiration)
                 t.earliestExpiration = lease.expirationDate;
             t.deals.add(p.label);
-            tenants.set(lease.tenant.name, t);
+            tenants.set(who.key, t);
         }
     }
     const leaseExpirations = [...expir.entries()].sort((a, b) => a[0] - b[0]).map(([year, e]) => ({
@@ -1415,11 +1432,12 @@ export function computePortfolio(entries) {
         percentOfPortfolioSF: round2((e.sf / buildingSF) * 100),
         expiringAnnualRent: round0(e.rent),
     }));
-    const topTenants = [...tenants.entries()]
-        .sort((a, b) => b[1].annualRent - a[1].annualRent)
+    const topTenants = [...tenants.values()]
+        .sort((a, b) => b.annualRent - a.annualRent)
         .slice(0, 10)
-        .map(([name, t]) => ({
-        name,
+        .map((t) => ({
+        name: t.name,
+        ...(t.tenantId !== undefined ? { tenantId: t.tenantId } : {}),
         sf: round0(t.sf),
         annualRent: round0(t.annualRent),
         percentOfPortfolioRent: inPlaceAnnual > 0 ? round2((t.annualRent / inPlaceAnnual) * 100) : null,
@@ -1516,6 +1534,20 @@ export function lint(deal) {
     const profiles = leasingProfilesOf(d);
     const expenseIds = expenseIdsOf(d);
     const seenLeaseIds = new Map();
+    const tenantById = new Map();
+    if (Array.isArray(d.tenants)) {
+        d.tenants.forEach((rec, i) => {
+            if (rec == null || typeof rec !== "object" || typeof rec.tenantId !== "string")
+                return;
+            const first = tenantById.get(rec.tenantId);
+            if (first !== undefined) {
+                problems.push(lintIssue("error", "tenant_id_duplicate", `tenantId "${rec.tenantId}" is duplicated.`, jsonPointer(["tenants", i, "tenantId"])));
+            }
+            else {
+                tenantById.set(rec.tenantId, rec);
+            }
+        });
+    }
     if (!d.rentRoll)
         problems.push(lintIssue("error", "missing", "rentRoll module is required.", "/rentRoll"));
     else {
@@ -1525,9 +1557,21 @@ export function lint(deal) {
         leases.forEach((l, i) => {
             if (l == null || typeof l !== "object")
                 return;
-            for (const f of ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"]) {
+            for (const f of ["leaseId", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"]) {
                 if (l[f] == null)
                     problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));
+            }
+            if (l.tenant == null && l.tenantId == null) {
+                problems.push(lintIssue("error", "missing", `leases[${i}] needs tenant or tenantId.`, jsonPointer(["rentRoll", "leases", i, "tenant"])));
+            }
+            if (typeof l.tenantId === "string") {
+                const rec = tenantById.get(l.tenantId);
+                if (rec === undefined) {
+                    problems.push(lintIssue("error", "tenant_id_unknown", `tenantId "${l.tenantId}" does not match a tenants[] tenantId.`, jsonPointer(["rentRoll", "leases", i, "tenantId"])));
+                }
+                else if (typeof l.tenant?.name === "string" && typeof rec.name === "string" && l.tenant.name.trim() !== rec.name.trim()) {
+                    problems.push(lintIssue("error", "tenant_name_conflict", `tenant.name "${l.tenant.name}" differs from tenants[] name "${rec.name}" for tenantId "${l.tenantId}".`, jsonPointer(["rentRoll", "leases", i, "tenant", "name"])));
+                }
             }
             if (typeof l.leaseId === "string") {
                 const path = jsonPointer(["rentRoll", "leases", i, "leaseId"]);

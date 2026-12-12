@@ -42,7 +42,8 @@
   "$defs": {
     "lease": {
       "type": "object",
-      "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],
+      "required": ["leaseId", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],
+      "anyOf": [{ "required": ["tenant"] }, { "required": ["tenantId"] }],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
       "properties": {
@@ -51,7 +52,8 @@
           "minLength": 1,
           "description": "Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules."
         },
-        "tenant": { "$ref": "#/$defs/tenant" },
+        "tenant": { "$ref": "#/$defs/tenant", "description": "Embedded tenant identity. Required unless tenantId is given; when both are given, tenant.name must match the referenced record's name." },
+        "tenantId": { "type": "string", "minLength": 1, "description": "References a record in the file's top-level tenants[]. Lets one tenant with several leases be stated once, and lets the portfolio roll-up group by identity rather than by spelling of the name." },
         "suite": {
           "type": "string",
           "description": "Suite or unit identifier. Optional for single-tenant properties."
@@ -158,6 +160,24 @@
         "notes": {
           "type": "string",
           "description": "Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry."
+        }
+      }
+    },
+    "tenantRecords": {
+      "type": "array",
+      "description": "Optional top-level tenant records. Each has a file-unique tenantId that leases reference through lease.tenantId. A lease may instead keep its embedded tenant, so files without tenants[] stay valid.",
+      "items": {
+        "type": "object",
+        "required": ["tenantId", "name"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "tenantId": { "type": "string", "minLength": 1, "description": "Stable identifier for this tenant, unique within the file. The portfolio roll-up groups by it across deals." },
+          "name": { "type": "string", "minLength": 1, "description": "Legal name of the tenant entity." },
+          "dba": { "type": "string", "description": "Trade name, if different from the legal name." },
+          "parentCompany": { "type": "string", "description": "Parent or credit entity, if rent is supported above the lease entity." },
+          "industry": { "type": "string", "description": "Tenant's business / use of the space." },
+          "creditNotes": { "type": "string", "description": "Free-text credit color: public/private, rating if any, years in occupancy." }
         }
       }
     },

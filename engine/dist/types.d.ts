@@ -9,6 +9,7 @@ export interface OreFile {
     formatVersion: string;
     property: Property;
     rentRoll: RentRoll;
+    tenants?: TenantRecord[];
     expenses?: Expenses;
     marketAssumptions?: MarketAssumptions;
     valuation?: Valuation;
@@ -60,15 +61,22 @@ export interface RentRoll {
     vacantSuites?: VacantSuite[];
     notes?: string;
 }
+export interface TenantInfo {
+    name: string;
+    dba?: string;
+    parentCompany?: string;
+    industry?: string;
+    creditNotes?: string;
+}
+export interface TenantRecord extends TenantInfo {
+    tenantId: string;
+}
 export interface Lease {
     leaseId: string;
-    tenant: {
-        name: string;
-        dba?: string;
-        parentCompany?: string;
-        industry?: string;
-        creditNotes?: string;
-    };
+    /** Embedded tenant. Required unless tenantId is given. */
+    tenant?: TenantInfo;
+    /** Reference to a top-level tenants[] record. */
+    tenantId?: string;
     suite?: string;
     spaceType?: string;
     leasedSF: number;

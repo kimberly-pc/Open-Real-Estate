@@ -244,12 +244,13 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
         expiringAnnualRent: number;
     }[];
     topTenants: {
-        name: string;
         sf: number;
         annualRent: number;
         percentOfPortfolioRent: number | null;
         earliestExpiration: string;
         deals: string[];
+        tenantId?: string | undefined;
+        name: string;
     }[];
     warnings: Warning[];
 };

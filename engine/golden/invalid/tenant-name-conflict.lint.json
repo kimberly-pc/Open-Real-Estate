@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "tenant_name_conflict",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/tenant/name"
+    }
+  ]
+}

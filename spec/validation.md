@@ -46,6 +46,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
+| `tenant_id_unknown` | error | A lease's `tenantId` is not a `tenants[].tenantId`. The pointer is the lease's `tenantId`. |
+| `tenant_id_duplicate` | error | `tenantId` repeats an earlier `tenants[]` record. The pointer is the later occurrence. |
+| `tenant_name_conflict` | error | A lease has both a `tenantId` that resolves and an embedded `tenant.name` that differs (after trimming) from the record's `name`. The pointer is the embedded `tenant/name`. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |

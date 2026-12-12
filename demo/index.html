@@ -769,6 +769,9 @@ function spaceTypeEd(deal, path, spaceType) {
   return `${edSel(path, spaceType, keys, { raw: true, blank: `— (uses ${keys[0]})` })} <span class="muted">uses <b>${esc(key)}</b>${why}: ${terms}${roll}</span>`;
 }
 
+// A lease that references tenants[] by tenantId carries no embedded tenant; show the record read-only.
+function tenantRec(deal, l) { return (deal.tenants ?? []).find((r) => r.tenantId === l.tenantId); }
+
 function renderRentRoll(deal, entry) {
   const rr = deal.rentRoll, L = ["rentRoll", "leases"];
   const rows = rr.leases.map((l, i) => {
@@ -777,7 +780,7 @@ function renderRentRoll(deal, entry) {
     const main = `<tr>
       <td>${opBtn("toggleLease", open ? "▾" : "▸", { id: l.leaseId }, "More fields for this lease")}</td>
       <td>${edText([...L, i, "suite"], l.suite, { w: 7 })}</td>
-      <td>${edText([...L, i, "tenant", "name"], l.tenant.name, { req: true, w: Math.min(34, Math.max(12, l.tenant.name.length + 2)) })}<div class="muted">${esc(l.tenant.industry ?? "")}</div></td>
+      <td>${l.tenant ? edText([...L, i, "tenant", "name"], l.tenant.name, { req: true, w: Math.min(34, Math.max(12, l.tenant.name.length + 2)) }) : esc(tenantRec(deal, l)?.name ?? l.tenantId ?? "")}<div class="muted">${esc((l.tenant ?? tenantRec(deal, l))?.industry ?? "")}</div></td>
       <td class="num">${edNum([...L, i, "leasedSF"], l.leasedSF, { req: true, d: 0 })}</td>
       <td>${edDate([...L, i, "commencementDate"], l.commencementDate, { req: true })} → ${edDate([...L, i, "expirationDate"], l.expirationDate, { req: true })}</td>
       <td class="num">${edNum([...L, i, "baseRent", "schedule", j, "amount"], step.amount, { req: true })}<div class="muted">${esc(label(l.baseRent.unit))}${l.baseRent.schedule.length > 1 ? ` · step ${j + 1} of ${l.baseRent.schedule.length}` : ""}</div></td>
@@ -790,7 +793,7 @@ function renderRentRoll(deal, entry) {
     const free = (l.freeRent ?? []).map((f) => `${esc(f.startDate)} → ${esc(f.endDate)}${f.percentAbated != null && f.percentAbated !== 100 ? ` (${f.percentAbated}%)` : ""}`).join("; ");
     return main + `<tr class="detail"><td></td><td colspan="7">
       <table class="form"><tbody>
-        <tr><td>Lease ID</td><td class="code">${esc(l.leaseId)}</td><td>Industry</td><td>${edText([...L, i, "tenant", "industry"], l.tenant.industry, { w: 26 })}</td></tr>
+        <tr><td>Lease ID</td><td class="code">${esc(l.leaseId)}</td><td>Industry</td><td>${l.tenant ? edText([...L, i, "tenant", "industry"], l.tenant.industry, { w: 26 }) : esc(tenantRec(deal, l)?.industry ?? "")}</td></tr>
         <tr><td>Rent unit</td><td>${edSel([...L, i, "baseRent", "unit"], l.baseRent.unit, ENUMS.rentUnit, { req: true })}</td><td>At expiry</td><td>${spaceTypeEd(deal, [...L, i, "spaceType"], l.spaceType)}</td></tr>
         <tr><td>Rent schedule</td><td>${steps}${opBtn("addStep", "+ rent step", { i })}</td><td>Escalation every</td><td>${edNum([...L, i, "escalation", "frequencyMonths"], esc2?.frequencyMonths, { w: 5, d: 0, post: " months" })}${esc2?.type === "cpi" ? ` · floor ${edNum([...L, i, "escalation", "cpiFloorPercent"], esc2.cpiFloorPercent, { w: 5, post: "%" })} cap ${edNum([...L, i, "escalation", "cpiCapPercent"], esc2.cpiCapPercent, { w: 5, post: "%" })}` : ""}</td></tr>
         <tr><td>Recoveries</td><td colspan="3">admin fee ${edNum([...L, i, "reimbursement", "adminFeePercent"], l.reimbursement.adminFeePercent, { w: 5, post: "%" })} · pro-rata share ${edNum([...L, i, "reimbursement", "proRataSharePercent"], l.reimbursement.proRataSharePercent, { w: 6, post: "%" })}${l.reimbursement.structure === "mg" ? ` · base year ${edNum([...L, i, "reimbursement", "baseYear"], l.reimbursement.baseYear, { w: 6, plain: true })} · expense stop ${edNum([...L, i, "reimbursement", "expenseStopPerSF"], l.reimbursement.expenseStopPerSF, { w: 6, pre: "$", post: "/SF" })}` : ""}</td></tr>

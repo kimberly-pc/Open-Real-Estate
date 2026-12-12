@@ -20,6 +20,7 @@
     },
     "property": { "$ref": "property.schema.json" },
     "rentRoll": { "$ref": "rentRoll.schema.json" },
+    "tenants": { "$ref": "rentRoll.schema.json#/$defs/tenantRecords" },
     "expenses": { "$ref": "expenses.schema.json" },
     "marketAssumptions": { "$ref": "marketAssumptions.schema.json" },
     "valuation": { "$ref": "valuation.schema.json" },

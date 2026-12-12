@@ -18,6 +18,7 @@ object other than a keyed map may carry and every reader ignores. See
 | `formatVersion` **(R)** | string | ORE format version (semver). `0.1.x` files validate against the 0.1.0 schema. |
 | `property` **(R)** | object | Property module — see below. |
 | `rentRoll` **(R)** | object | Rent roll module — see below. |
+| `tenants[]` | array | Optional tenant records — see `tenants[]` below. |
 | `expenses` | object | Expenses module — see below. |
 | `marketAssumptions` | object | Market assumptions module — see below. |
 | `valuation` | object | Valuation module — see below. |
@@ -99,12 +100,26 @@ are provided it should equal their sum.
 | `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
 
+### `tenants[]`
+
+Optional top-level tenant records, so a tenant with several leases is stated once. Files without `tenants[]` stay valid and keep an embedded `tenant` on each lease. The portfolio roll-up groups by `tenantId` when a lease carries one (across deals, so use one id per real tenant), and by `tenant.name` otherwise.
+
+| Field | Type | Definition |
+|---|---|---|
+| `tenantId` **(R)** | string | Stable identifier, unique within the file. |
+| `name` **(R)** | string | Legal name of the tenant entity. |
+| `dba` | string | Trade name, if different. |
+| `parentCompany` | string | Parent or credit entity. |
+| `industry` | string | Tenant's business or use of the space. |
+| `creditNotes` | string | Free-text credit color. |
+
 ### `rentRoll.leases[]`
 
 | Field | Type | Definition |
 |---|---|---|
 | `leaseId` **(R)** | string | Stable identifier, unique within the file. |
-| `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
+| `tenant` | object | Embedded tenant: `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. Required unless `tenantId` is given. |
+| `tenantId` | string | References a `tenants[].tenantId`. Required unless `tenant` is given. When both are present, `tenant.name` must equal the record's `name`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
 | `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |

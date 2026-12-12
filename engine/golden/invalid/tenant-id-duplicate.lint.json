@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "tenant_id_duplicate",
+      "severity": "error",
+      "path": "/tenants/1/tenantId"
+    }
+  ]
+}
