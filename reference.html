@@ -1328,6 +1328,102 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 </tr>
 <tr>
+<td><code>expenses.capitalItems</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>One-time or dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Exactly one of <code>startMonth</code>, <code>date</code>.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].itemId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Stable identifier, unique within expenses.capitalItems.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Display name, e.g. &quot;Roof replacement&quot; or &quot;Parking lot repave&quot;.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].category</code></td>
+<td>string</td>
+<td></td>
+<td><code>roof</code>, <code>hvac</code>, <code>exterior</code>, <code>interior_renovation</code>, <code>structural</code>, <code>sitework</code>, <code>seismic</code>, <code>tenant_base_building</code>, <code>other</code></td>
+<td></td>
+<td>Standard capital expenditure category for cross-file comparability.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].startMonth</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td>1-indexed analysis month when expenditure starts (month 1 is valuation.analysisStartDate). Provide startMonth (with optional endMonth) OR date, not both.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].endMonth</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td>1-indexed inclusive final analysis month. Defaults to startMonth (single-month outlay). When greater than startMonth, the amount is spread evenly across months [startMonth..endMonth].</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].date</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>ISO date (YYYY-MM-DD) for a single-month capital outlay, mapped to its analysis month relative to valuation.analysisStartDate. Provide date OR startMonth, not both.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].amount</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Capital expenditure amount in the unit declared by amountUnit, in today&#39;s dollars as of analysisStartDate (grown by expense growth when escalate is true).</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].amountUnit</code></td>
+<td>string</td>
+<td></td>
+<td><code>total</code>, <code>per_sf</code>, <code>per_unit</code></td>
+<td><code>total</code></td>
+<td>total: USD lump sum. per_sf: USD per SF of property.physical.buildingSF. per_unit: USD per unit of property.physical.unitCount.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].escalate</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>false</code></td>
+<td>When true, each monthly outlay grows with marketAssumptions.growth.expenses (annual compounding on anniversaries) to the month incurred.</td>
+</tr>
+<tr>
+<td><code>expenses.capitalItems[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>expenses.notes</code></td>
 <td>string</td>
 <td></td>
@@ -3836,6 +3932,11 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td>Expense items — see below. Min 1.</td>
 </tr>
 <tr>
+<td><code>capitalItems[]</code></td>
+<td>array</td>
+<td>One-time or dated capital expenditures — see below. Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF.</td>
+</tr>
+<tr>
 <td><code>notes</code></td>
 <td>string</td>
 <td>Schedule-level notes (source statements, normalization adjustments).</td>
@@ -3899,6 +4000,68 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td><code>growthOverridePercent</code></td>
 <td>number</td>
 <td>Item-specific annual growth, percent. No effect on <code>percent_of_egr</code> items, which float with revenue.</td>
+</tr>
+</tbody></table>
+<h3><code>expenses.capitalItems[]</code></h3>
+<p>One-time or multi-month dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI, recoveries, direct-cap basis NOI, and terminal NOI; deducted below NOI in cash flows, DCF, returns, and cumulative yield on cost.</p>
+<p><strong>Direct capitalization does not deduct them.</strong> If a direct cap value should reflect a capital project, add a <code>valuation.directCap.adjustments[]</code> entry (category <code>capital_costs</code>). Timing is by calendar month: an item dated before the analysis start month is in no cash flow, and without a DCF only the first 12 months are reported. Both cases produce a warning.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>itemId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Stable identifier, unique within <code>expenses.capitalItems</code>.</td>
+</tr>
+<tr>
+<td><code>name</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Display name, e.g. &quot;Full Roof Replacement&quot; or &quot;Parking Lot Repave&quot;.</td>
+</tr>
+<tr>
+<td><code>category</code></td>
+<td>enum</td>
+<td><code>roof</code>, <code>hvac</code>, <code>exterior</code>, <code>interior_renovation</code>, <code>structural</code>, <code>sitework</code>, <code>seismic</code>, <code>tenant_base_building</code>, <code>other</code>.</td>
+</tr>
+<tr>
+<td><code>startMonth</code></td>
+<td>integer</td>
+<td>1-indexed analysis month when expenditure starts (month 1 = <code>valuation.analysisStartDate</code>). Provide <code>startMonth</code> (with optional <code>endMonth</code>) OR <code>date</code>, not both.</td>
+</tr>
+<tr>
+<td><code>endMonth</code></td>
+<td>integer</td>
+<td>1-indexed inclusive final analysis month (<code>&gt;= startMonth</code>). Defaults to <code>startMonth</code>. When <code>&gt; startMonth</code>, the base amount is spread evenly across months <code>[startMonth..endMonth]</code>.</td>
+</tr>
+<tr>
+<td><code>date</code></td>
+<td>date</td>
+<td>ISO date (<code>YYYY-MM-DD</code>) for a single-month capital outlay, mapped to its analysis month relative to <code>valuation.analysisStartDate</code>. Provide <code>date</code> OR <code>startMonth</code>, not both.</td>
+</tr>
+<tr>
+<td><code>amount</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Capital expenditure amount (<code>&gt;= 0</code>) in <code>amountUnit</code>, in today&#39;s dollars as of <code>analysisStartDate</code>.</td>
+</tr>
+<tr>
+<td><code>amountUnit</code></td>
+<td>enum</td>
+<td><code>total</code> (USD lump sum, default), <code>per_sf</code> (USD per <code>property.physical.buildingSF</code>), <code>per_unit</code> (USD per <code>property.physical.unitCount</code>; a file that uses it without <code>unitCount</code> is invalid).</td>
+</tr>
+<tr>
+<td><code>escalate</code></td>
+<td>boolean</td>
+<td>When <code>true</code>, each monthly outlay grows with <code>marketAssumptions.growth.expenses</code> (annual compounding on anniversaries) to the month incurred. Default <code>false</code>.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free-text notes on scope, bid source, or timing.</td>
 </tr>
 </tbody></table>
 <h2><code>marketAssumptions</code></h2>
@@ -4557,6 +4720,36 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>expenseId</code> repeats an earlier expense item. The pointer is the later occurrence.</td>
 </tr>
 <tr>
+<td><code>capital_item_id_duplicate</code></td>
+<td>error</td>
+<td><code>expenses.capitalItems[].itemId</code> repeats an earlier capital item. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>capital_item_month_range</code></td>
+<td>error</td>
+<td>A capital item&#39;s <code>endMonth</code> is less than its <code>startMonth</code>. The pointer is <code>endMonth</code>.</td>
+</tr>
+<tr>
+<td><code>capital_item_unit_count_missing</code></td>
+<td>error</td>
+<td>A capital item uses <code>amountUnit: &quot;per_unit&quot;</code> when <code>property.physical.unitCount</code> is absent, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is <code>amountUnit</code>.</td>
+</tr>
+<tr>
+<td><code>capital_item_before_start</code></td>
+<td>warning</td>
+<td>A capital item is dated in a month before <code>valuation.analysisStartDate</code> (<code>rentRoll.asOfDate</code> when absent), so it is in no cash flow. The pointer is the capital item.</td>
+</tr>
+<tr>
+<td><code>capital_item_after_horizon</code></td>
+<td>warning</td>
+<td>The file has no <code>valuation.dcf</code> and a capital item runs past month 12, the last month reported, so later outlays are in no output. The pointer is the capital item.</td>
+</tr>
+<tr>
+<td><code>capital_item_after_hold</code></td>
+<td>warning</td>
+<td>A capital item&#39;s timing extends past the DCF hold period (<code>&gt; holdPeriodMonths</code> / <code>holdPeriodYears * 12</code>), so outlays after the hold are excluded from DCF cash flows. The pointer is the capital item.</td>
+</tr>
+<tr>
 <td><code>option_field_mismatch</code></td>
 <td>error</td>
 <td>A renewal-only field (<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>) is set on an option whose <code>type</code> is not <code>renewal</code>, or <code>terminationFee</code> is set on an option whose <code>type</code> is not <code>termination</code>.</td>
@@ -4620,6 +4813,8 @@ the schema.</p>
 <li><code>rentRoll.leases[].options[].rentBasis</code></li>
 <li><code>expenses.items[].category</code></li>
 <li><code>expenses.items[].amountUnit</code></li>
+<li><code>expenses.capitalItems[].category</code></li>
+<li><code>expenses.capitalItems[].amountUnit</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.marketRent.unit</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.escalation.type</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.reimbursementStructure</code></li>
@@ -8183,6 +8378,11 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;minItems&quot;: 1,
       &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/expenseItem&quot; }
     },
+    &quot;capitalItems&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;One-time or dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI and tenant recoveries; deducted below NOI in cash flows and DCF.&quot;,
+      &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/capitalItem&quot; }
+    },
     &quot;notes&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;description&quot;: &quot;Free-text notes on the expense schedule as a whole (source statements, normalization adjustments).&quot;
@@ -8256,6 +8456,81 @@ self-contained JSON document — every module travels in the one file.</p>
       },
       &quot;if&quot;: { &quot;properties&quot;: { &quot;amountUnit&quot;: { &quot;const&quot;: &quot;percent_of_egr&quot; } }, &quot;required&quot;: [&quot;amountUnit&quot;] },
       &quot;else&quot;: { &quot;properties&quot;: { &quot;percentOf&quot;: false } }
+    },
+    &quot;capitalItem&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;itemId&quot;, &quot;name&quot;, &quot;amount&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;oneOf&quot;: [
+        {
+          &quot;required&quot;: [&quot;startMonth&quot;],
+          &quot;not&quot;: { &quot;required&quot;: [&quot;date&quot;] }
+        },
+        {
+          &quot;required&quot;: [&quot;date&quot;],
+          &quot;not&quot;: { &quot;anyOf&quot;: [{ &quot;required&quot;: [&quot;startMonth&quot;] }, { &quot;required&quot;: [&quot;endMonth&quot;] }] }
+        }
+      ],
+      &quot;properties&quot;: {
+        &quot;itemId&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Stable identifier, unique within expenses.capitalItems.&quot;
+        },
+        &quot;name&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Display name, e.g. \&quot;Roof replacement\&quot; or \&quot;Parking lot repave\&quot;.&quot;
+        },
+        &quot;category&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [
+            &quot;roof&quot;,
+            &quot;hvac&quot;,
+            &quot;exterior&quot;,
+            &quot;interior_renovation&quot;,
+            &quot;structural&quot;,
+            &quot;sitework&quot;,
+            &quot;seismic&quot;,
+            &quot;tenant_base_building&quot;,
+            &quot;other&quot;
+          ],
+          &quot;description&quot;: &quot;Standard capital expenditure category for cross-file comparability.&quot;
+        },
+        &quot;startMonth&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 1,
+          &quot;description&quot;: &quot;1-indexed analysis month when expenditure starts (month 1 is valuation.analysisStartDate). Provide startMonth (with optional endMonth) OR date, not both.&quot;
+        },
+        &quot;endMonth&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 1,
+          &quot;description&quot;: &quot;1-indexed inclusive final analysis month. Defaults to startMonth (single-month outlay). When greater than startMonth, the amount is spread evenly across months [startMonth..endMonth].&quot;
+        },
+        &quot;date&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;format&quot;: &quot;date&quot;,
+          &quot;description&quot;: &quot;ISO date (YYYY-MM-DD) for a single-month capital outlay, mapped to its analysis month relative to valuation.analysisStartDate. Provide date OR startMonth, not both.&quot;
+        },
+        &quot;amount&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Capital expenditure amount in the unit declared by amountUnit, in today&#39;s dollars as of analysisStartDate (grown by expense growth when escalate is true).&quot;
+        },
+        &quot;amountUnit&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;total&quot;, &quot;per_sf&quot;, &quot;per_unit&quot;],
+          &quot;default&quot;: &quot;total&quot;,
+          &quot;description&quot;: &quot;total: USD lump sum. per_sf: USD per SF of property.physical.buildingSF. per_unit: USD per unit of property.physical.unitCount.&quot;
+        },
+        &quot;escalate&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;default&quot;: false,
+          &quot;description&quot;: &quot;When true, each monthly outlay grows with marketAssumptions.growth.expenses (annual compounding on anniversaries) to the month incurred.&quot;
+        },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+      }
     }
   }
 }
