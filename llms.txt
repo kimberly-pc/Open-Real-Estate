@@ -732,12 +732,12 @@ Each rule ends with an **Engine** line naming the function or functions in
 | `total_per_year` (rent) | `amount / 12` |
 | `per_sf_per_year` (expense) | `(amount × property.physical.buildingSF) / 12` |
 | `total_per_year` (expense) | `amount / 12` |
-| `percent_of_egr` (expense) | `(amount / 100) × (scheduled base rent + recoveries)`, **before** general vacancy and credit loss |
+| `percent_of_egr` (expense) | `(amount / 100) × base`, where `percentOf` sets the base: `egr` (default) is effective gross revenue after general vacancy and credit loss; `scheduled_rent` is scheduled base rent; `scheduled_total` is scheduled base rent plus recoveries (the last two before vacancy and credit loss) |
 
-- The `percent_of_egr` base is therefore larger than the reported
-  `effectiveGrossRevenue` whenever general vacancy or credit loss applies. This
-  is engine `0.1.0` behaviour and the choice of base is under review
-  (issue 71).
+- With the default `percentOf: "egr"` the fee is the percent times the reported
+  `effectiveGrossRevenue`. `percentOf` is only valid on `percent_of_egr` items.
+  The fee is never negative: where the base falls below zero (a fully abated
+  month in which the general-vacancy allowance exceeds revenue), the fee is zero.
 - `percent_of_egr` items do not grow on a curve and are always above the line.
 
 *Engine: `monthlyTotal`, `expensesAt`, `buildModel`.*
@@ -764,10 +764,8 @@ Each rule ends with an **Engine** line naming the function or functions in
   `recoverable: true` above-the-line operating expenses, excluding any IDs in
   `excludedExpenses`. When a `percent_of_egr` management fee is
   `recoverable: true`, the engine solves the circularity algebraically on the
-  aggregate NNN/NN pool:
-  `EGR = (rentCollected + fixedRecoveries) / (1 - recovFrac × mgmtPct)`.
-  With several percentage items, one marked recoverable causes all of them to be
-  recovered (engine 0.1.0, under review with issue 71).
+  aggregate NNN/NN pool. Each percentage item is recovered only if it is itself
+  `recoverable: true`, and on the base it is charged on (`percentOf`).
   An in-place lease with a non-empty `excludedExpenses` list is billed outside
   that pool and recovers **none** of the percentage fee.
   In v0.1, `nn` is modeled like `nnn`; exclude landlord roof/structure costs by
@@ -826,9 +824,8 @@ Each rule ends with an **Engine** line naming the function or functions in
   - `in_place`: month-0 NOI from the monthly model `× 12`, so any free rent,
     general vacancy or credit loss in month `0` is annualized too.
   - `stabilized_at_market`: full building SF at month-0 blended market rent and
-    the first profile's reimbursement structure, deducting `(gv% + cl%)` from EGR.
-    Unlike the monthly model, the two percentages are added, not applied in turn
-    (under review with issue 71).
+    the first profile's reimbursement structure, deducting general vacancy and credit loss in turn, `(1 - gv%) × (1 - cl%)`, as
+    the monthly model does.
   - `trailing12` / `custom`: uses `directCap.customNOI`.
   - `applyGeneralVacancy: false` adds back Year-1 `generalVacancyLoss + creditLoss`
     (ignored for `custom`/`trailing12`). `deductBelowTheLineItems: true`
@@ -1088,7 +1085,7 @@ errors.
 | **Rent roll** | `rentRoll.leases[]` and `rentRoll.vacantSuites[]` | Occupied and signed-not-yet-commenced leases go in `leases[]`; unleased space goes in `vacantSuites[]`. |
 | **GPR (Gross Potential Rent)** | *Computed* (`scheduledBaseRent + \|freeRent\| + \|absorptionVacancy\|`) | Not an input field. Memos often quote GPR at 100% market rent; in ORE, potential rent is contract rent for in-place leases plus market rent for vacant, downtime and rolled space (a vacant suite with no leasing profile adds nothing). |
 | **Scheduled Base Rent** | *Computed* (`cashFlows.annual[].scheduledBaseRent`) | Collected base rent *after* free rent and downtime, before general vacancy and credit loss. Do not confuse with GPR. |
-| **GOI / EGI / EGR (Gross Operating Income / Effective Gross Income / Effective Gross Revenue)** | *Computed* (`effectiveGrossRevenue`) | All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as `% of EGI` map to `amountUnit: "percent_of_egr"`, but engine 0.1.0 charges that percent on revenue **before** general vacancy and credit loss (see the conversions table), so it can exceed the memo's dollar figure. Say so in `notes`. |
+| **GOI / EGI / EGR (Gross Operating Income / Effective Gross Income / Effective Gross Revenue)** | *Computed* (`effectiveGrossRevenue`) | All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as `% of EGI` map to `amountUnit: "percent_of_egr"`, and the default base, `percentOf: "egr"`, is `effectiveGrossRevenue`. If the memo charges the fee on rent, or on rent plus recoveries, before vacancy, set `percentOf` to `scheduled_rent` or `scheduled_total`. |
 | **Vacant-at-asking (vacant space priced at asking rent)** | `rentRoll.vacantSuites[]` + `leasingProfiles.<key>.marketRent` | Never put vacant space in `leases[]` with a fake tenant. Put it in `vacantSuites[]` with a `spaceType` pointing at a leasing profile; the engine models downtime, lease-up rent, TI, LC, and free rent automatically. |
 | **Loss to lease (LTL)** | *Computed* (`rent.inPlaceVsMarketPercent` output) | No input field. In-place rent per occupied SF against blended market rent per SF (`computeAll`); negative means in-place is below market. |
 | **Concessions, free rent, rent abatement** | `leases[].freeRent[]` (in-place); `renewal.freeRentMonths` / `newTenant.freeRentMonths` (rollover) | Enter `percentAbated` as a positive percent (`100` = full abatement). Abates base rent only unless `abatesReimbursements: true` is set on an in-place entry. |

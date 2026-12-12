@@ -3351,14 +3351,14 @@ on a leasing profile is modeled as flat rent in v0.1 (with warning
 </tr>
 <tr>
 <td><code>percent_of_egr</code> (expense)</td>
-<td><code>(amount / 100) × (scheduled base rent + recoveries)</code>, <strong>before</strong> general vacancy and credit loss</td>
+<td><code>(amount / 100) × base</code>, where <code>percentOf</code> sets the base: <code>egr</code> (default) is effective gross revenue after general vacancy and credit loss; <code>scheduled_rent</code> is scheduled base rent; <code>scheduled_total</code> is scheduled base rent plus recoveries (the last two before vacancy and credit loss)</td>
 </tr>
 </tbody></table>
 <ul>
-<li>The <code>percent_of_egr</code> base is therefore larger than the reported
-<code>effectiveGrossRevenue</code> whenever general vacancy or credit loss applies. This
-is engine <code>0.1.0</code> behaviour and the choice of base is under review
-(issue 71).</li>
+<li>With the default <code>percentOf: &quot;egr&quot;</code> the fee is the percent times the reported
+<code>effectiveGrossRevenue</code>. <code>percentOf</code> is only valid on <code>percent_of_egr</code> items.
+The fee is never negative: where the base falls below zero (a fully abated
+month in which the general-vacancy allowance exceeds revenue), the fee is zero.</li>
 <li><code>percent_of_egr</code> items do not grow on a curve and are always above the line.</li>
 </ul>
 <p><em>Engine: <code>monthlyTotal</code>, <code>expensesAt</code>, <code>buildModel</code>.</em></p>
@@ -3384,10 +3384,8 @@ item.</li>
 <code>recoverable: true</code> above-the-line operating expenses, excluding any IDs in
 <code>excludedExpenses</code>. When a <code>percent_of_egr</code> management fee is
 <code>recoverable: true</code>, the engine solves the circularity algebraically on the
-aggregate NNN/NN pool:
-<code>EGR = (rentCollected + fixedRecoveries) / (1 - recovFrac × mgmtPct)</code>.
-With several percentage items, one marked recoverable causes all of them to be
-recovered (engine 0.1.0, under review with issue 71).
+aggregate NNN/NN pool. Each percentage item is recovered only if it is itself
+<code>recoverable: true</code>, and on the base it is charged on (<code>percentOf</code>).
 An in-place lease with a non-empty <code>excludedExpenses</code> list is billed outside
 that pool and recovers <strong>none</strong> of the percentage fee.
 In v0.1, <code>nn</code> is modeled like <code>nnn</code>; exclude landlord roof/structure costs by
@@ -3450,9 +3448,8 @@ where <code>egr</code> is revenue before both allowances; applied after general 
 <li><code>in_place</code>: month-0 NOI from the monthly model <code>× 12</code>, so any free rent,
 general vacancy or credit loss in month <code>0</code> is annualized too.</li>
 <li><code>stabilized_at_market</code>: full building SF at month-0 blended market rent and
-the first profile&#39;s reimbursement structure, deducting <code>(gv% + cl%)</code> from EGR.
-Unlike the monthly model, the two percentages are added, not applied in turn
-(under review with issue 71).</li>
+the first profile&#39;s reimbursement structure, deducting general vacancy and credit loss in turn, <code>(1 - gv%) × (1 - cl%)</code>, as
+the monthly model does.</li>
 <li><code>trailing12</code> / <code>custom</code>: uses <code>directCap.customNOI</code>.</li>
 <li><code>applyGeneralVacancy: false</code> adds back Year-1 <code>generalVacancyLoss + creditLoss</code>
 (ignored for <code>custom</code>/<code>trailing12</code>). <code>deductBelowTheLineItems: true</code>
@@ -3913,7 +3910,7 @@ errors.</p>
 <tr>
 <td><strong>GOI / EGI / EGR (Gross Operating Income / Effective Gross Income / Effective Gross Revenue)</strong></td>
 <td><em>Computed</em> (<code>effectiveGrossRevenue</code>)</td>
-<td>All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as <code>% of EGI</code> map to <code>amountUnit: &quot;percent_of_egr&quot;</code>, but engine 0.1.0 charges that percent on revenue <strong>before</strong> general vacancy and credit loss (see the conversions table), so it can exceed the memo&#39;s dollar figure. Say so in <code>notes</code>.</td>
+<td>All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as <code>% of EGI</code> map to <code>amountUnit: &quot;percent_of_egr&quot;</code>, and the default base, <code>percentOf: &quot;egr&quot;</code>, is <code>effectiveGrossRevenue</code>. If the memo charges the fee on rent, or on rent plus recoveries, before vacancy, set <code>percentOf</code> to <code>scheduled_rent</code> or <code>scheduled_total</code>.</td>
 </tr>
 <tr>
 <td><strong>Vacant-at-asking (vacant space priced at asking rent)</strong></td>
