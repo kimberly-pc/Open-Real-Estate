@@ -55,6 +55,8 @@ error either: it defaults to the `real_estate_taxes` item.
 | `sizing_amortization_missing` | error | `debt.sizing.minDSCR` is set with `dscrDebtService` `amortizing`, and neither `debt.sizing.dscrAmortizationMonths` nor `debt.amortizationMonths` is present. The pointer is `/debt/sizing/dscrAmortizationMonths`. JSON Schema cannot see across the two objects. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
+A sized loan above the purchase price is not a lint rule, because finding it needs the computed loan. The engine reports it as the warning `sized_loan_above_price` (see `debt.sizing` in the data dictionary).
+
 ## Enum values
 
 | Id | Severity | Rule |
