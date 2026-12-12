@@ -516,7 +516,7 @@
     },
     {
       "code": "property_type_coverage",
-      "message": "[small-multifamily] propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+      "message": "[small-multifamily] propertyType \"multifamily\": units are computed one lease at a time here; loss to lease, concessions and per-unit metrics need rentRoll.unitMix[], and other income is not modeled yet. Every lease in the file is computed as written."
     },
     {
       "code": "tax_reassessment_reversion",

@@ -1,0 +1,281 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Cedar Creek Commons",
+    "cityState": "Raleigh, NC",
+    "market": "Raleigh-Durham",
+    "submarket": "North Raleigh",
+    "buildingSF": 181000,
+    "yearBuilt": 2016,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 181000,
+    "occupiedSF": 171950,
+    "vacantSF": 9050,
+    "occupancyPercent": 95
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": null,
+    "waltYearsBySF": null,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "unitMetrics": {
+    "totalUnits": 200,
+    "occupiedUnits": 190,
+    "occupancyByUnitsPercent": 95,
+    "inPlaceRentPerUnit": 1783.5,
+    "marketRentPerUnit": 1912.5,
+    "lossToLeasePercent": 6.75,
+    "dcfValuePerUnit": 241994,
+    "directCapValuePerUnit": 240752,
+    "purchasePricePerUnit": 220000,
+    "expenseRatioPercent": 33.76
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 4066380,
+    "inPlaceWARentPerSFPerMonth": 1.97,
+    "marketRentPerSFPerMonth": 2.11,
+    "inPlaceVsMarketPercent": -6.75
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 1230000,
+    "belowTheLineAnnual": 60000,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 2648268,
+    "stabilizedAtMarketNOI": 2790584
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 4268100,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 0,
+    "generalVacancy": -229500,
+    "creditLoss": -40386,
+    "effectiveGrossRevenue": 3998214,
+    "operatingExpenses": -1230000,
+    "managementFee": -119946,
+    "noi": 2648268,
+    "belowTheLine": -159000,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 2489268
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 4268100,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -229500,
+        "creditLoss": -40386,
+        "effectiveGrossRevenue": 3998214,
+        "operatingExpenses": -1230000,
+        "managementFee": -119946,
+        "noi": 2648268,
+        "belowTheLine": -159000,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2489268,
+        "yieldOnCostPercent": 5.96,
+        "marketYieldOnCostPercent": 6.28
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 4548789,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -236385,
+        "creditLoss": -43124,
+        "effectiveGrossRevenue": 4269280,
+        "operatingExpenses": -1266900,
+        "managementFee": -128078,
+        "noi": 2874302,
+        "belowTheLine": -163770,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2710532,
+        "yieldOnCostPercent": 6.47,
+        "marketYieldOnCostPercent": 6.47
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 4685253,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -243477,
+        "creditLoss": -44418,
+        "effectiveGrossRevenue": 4397358,
+        "operatingExpenses": -1304907,
+        "managementFee": -131921,
+        "noi": 2960531,
+        "belowTheLine": -168683,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2791848,
+        "yieldOnCostPercent": 6.66,
+        "marketYieldOnCostPercent": 6.66
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 4825810,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -250781,
+        "creditLoss": -45750,
+        "effectiveGrossRevenue": 4529279,
+        "operatingExpenses": -1344054,
+        "managementFee": -135878,
+        "noi": 3049347,
+        "belowTheLine": -173744,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2875603,
+        "yieldOnCostPercent": 6.86,
+        "marketYieldOnCostPercent": 6.86
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 4970585,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -258304,
+        "creditLoss": -47123,
+        "effectiveGrossRevenue": 4665157,
+        "operatingExpenses": -1384376,
+        "managementFee": -139955,
+        "noi": 3140827,
+        "belowTheLine": -178956,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2961871,
+        "yieldOnCostPercent": 7.07,
+        "marketYieldOnCostPercent": 7.07
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 2648268,
+    "capRatePercent": 5.5,
+    "grossValue": 48150320,
+    "adjustmentsApplied": [],
+    "indicatedValue": 48150320,
+    "perSF": 266.02
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8.25,
+    "reversionDiscountRatePercent": 8.25,
+    "pvOperating": 11305064,
+    "terminalGross": 56261769,
+    "terminalNet": 55136534,
+    "pvTerminal": 37093681,
+    "indicatedValue": 48398745,
+    "perSF": 267.4,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 28600000,
+    "netProceeds": 28385500,
+    "year1DebtService": 1673100,
+    "dscrYear1": 1.58
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 10.37,
+      "npvAtDiscountRate": 3958745,
+      "equityMultiple": 1.55,
+      "totalProfit": 24525655
+    },
+    "levered": {
+      "irrPercent": 16.34,
+      "equityMultiple": 2,
+      "initialEquity": 16054500,
+      "totalProfit": 16040814
+    },
+    "yieldOnCost": {
+      "year1Percent": 5.96,
+      "year1MarketPercent": 6.28
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7.25,
+      7.75,
+      8.25,
+      8.75,
+      9.25
+    ],
+    "exitCapRatesPercent": [
+      5.25,
+      5.5,
+      5.75,
+      6,
+      6.25
+    ],
+    "values": [
+      [
+        54123315,
+        52188948,
+        50422788,
+        48803807,
+        47314344
+      ],
+      [
+        53012657,
+        51122757,
+        49397196,
+        47815431,
+        46360208
+      ],
+      [
+        51931477,
+        50084822,
+        48398745,
+        46853175,
+        45431251
+      ],
+      [
+        50878850,
+        49074258,
+        47426587,
+        45916222,
+        44526687
+      ],
+      [
+        49853886,
+        48090212,
+        46479902,
+        45003785,
+        43645756
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 48398745,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "unit_mix_rent_restricted",
+      "message": "20 affordable or rent-controlled units are held at in-place rent (never above market), grown at the market rent growth rate; they do not burn off to market. Turnover, vacancy decontrol, legal rent caps and restriction expiry are not modeled."
+    }
+  ]
+}

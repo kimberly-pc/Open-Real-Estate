@@ -55,6 +55,8 @@ def same(a, b):
 def main():
     filt = sys.argv[1] if len(sys.argv) > 1 else ""
     files = [os.path.join(ROOT, "examples", f) for f in sorted(os.listdir(os.path.join(ROOT, "examples"))) if f.endswith(".ore")]
+    um = os.path.join(ROOT, "examples", "unit-mix")
+    files += [os.path.join(um, f) for f in sorted(os.listdir(um)) if f.endswith(".ore")]
     files += [os.path.join(HERE, "fixtures", f) for f in sorted(os.listdir(os.path.join(HERE, "fixtures"))) if f.endswith(".ore")]
     files = [f for f in files if filt in f]
     office = T.Office()

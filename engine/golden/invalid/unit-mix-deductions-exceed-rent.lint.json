@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "unit_mix_deductions_exceed_rent",
+      "severity": "error",
+      "path": "/marketAssumptions/unitMixAssumptions"
+    }
+  ]
+}

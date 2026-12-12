@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "unit_count_mismatch",
+      "severity": "warning",
+      "path": "/property/physical/unitCount"
+    }
+  ]
+}

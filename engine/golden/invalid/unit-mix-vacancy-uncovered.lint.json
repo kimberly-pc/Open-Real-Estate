@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "unit_mix_vacancy_uncovered",
+      "severity": "warning",
+      "path": "/rentRoll/unitMix"
+    }
+  ]
+}

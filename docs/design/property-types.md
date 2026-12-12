@@ -1,7 +1,7 @@
 # Design note: property types beyond industrial
 
-Date: 2026-11-09. Status: direction adopted (founder decision); unit mix proposed,
-not yet built. Tracking: issues 44, 45, 49, 50.
+Date: 2026-11-09. Status: direction adopted (founder decision); unit mix built
+(see the data dictionary; the proposal below is kept as written). Tracking: issues 44, 45, 49, 50.
 
 ## Decision
 
@@ -138,6 +138,19 @@ unchanged.
    tenant names in a multifamily file that do not look like unit labels.
 5. **Excel workbook.** The workbook mirrors the engine formula by formula. A unit
    mix stream has to be added there in the same change.
+
+### As built
+
+1. A `unitMix` row may have `unitCount: 1`; no unit number, date or status field.
+2. Renovation programs are not modeled.
+3. `rentRestriction` affects cash flows: affordable and rent-controlled units stay
+   at in-place rent. Legal caps, decontrol and expiry are not modeled.
+4. The data dictionary and the authoring guide say never to carry resident names.
+   No validator check.
+5. The workbook mirrors the unit mix.
+
+Not built from the list above: other income (issue 23) and lease-up of vacant
+units, which are assumed to earn rent unless general vacancy covers them.
 
 ## Sequence
 

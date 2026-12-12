@@ -1,0 +1,47 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Lint fixture",
+    "propertyType": "multifamily",
+    "address": {
+      "street1": "1 Test Way",
+      "city": "Testville",
+      "state": "CA",
+      "postalCode": "90000"
+    },
+    "physical": {
+      "buildingSF": 9000,
+      "unitCount": 1
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "unitMix": [
+      {
+        "unitTypeId": "a",
+        "name": "A",
+        "unitCount": 10,
+        "occupiedUnits": 10,
+        "averageUnitSF": 900,
+        "inPlaceRentPerUnitPerMonth": 900,
+        "marketRentPerUnitPerMonth": 1000
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "methods": [
+      "direct_cap"
+    ],
+    "directCap": {
+      "noiBasis": "year1",
+      "capRatePercent": 6
+    }
+  }
+}

@@ -29,6 +29,7 @@ export interface Property {
   siteAreaAcres?: number;
   physical: {
     buildingSF: number;
+    unitCount?: number;
     officeSF?: number;
     clearHeightFt?: number;
     dockHighDoors?: number;
@@ -43,8 +44,23 @@ export interface Property {
 
 export interface RentRoll {
   asOfDate: string;
-  leases: Lease[];
+  leases?: Lease[];
+  unitMix?: UnitType[];
   vacantSuites?: VacantSuite[];
+  notes?: string;
+}
+
+export interface UnitType {
+  unitTypeId: string;
+  name: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  unitCount: number;
+  averageUnitSF?: number;
+  occupiedUnits: number;
+  inPlaceRentPerUnitPerMonth: number;
+  marketRentPerUnitPerMonth: number;
+  rentRestriction?: "market" | "affordable" | "rent_controlled" | "other";
   notes?: string;
 }
 
@@ -112,7 +128,7 @@ export interface ExpenseItem {
   name: string;
   category?: string;
   amount: number;
-  amountUnit: "total_per_year" | "per_sf_per_year" | "percent_of_egr";
+  amountUnit: "total_per_year" | "per_sf_per_year" | "per_unit_per_year" | "percent_of_egr";
   /** Fee base for a percent item; default "egr". Only valid with amountUnit "percent_of_egr". */
   percentOf?: "egr" | "scheduled_rent" | "scheduled_total";
   recoverable: boolean;
@@ -122,12 +138,21 @@ export interface ExpenseItem {
   notes?: string;
 }
 
+export interface UnitMixAssumptions {
+  lossToLeaseBurnOffMonths?: number;
+  concessionsPercent?: number;
+  nonRevenueUnitsPercent?: number;
+  annualTurnoverPercent?: number;
+  turnCostPerUnit?: number;
+}
+
 export interface MarketAssumptions {
   asOfDate?: string;
   growth: { marketRent: GrowthCurve; expenses: GrowthCurve; cpi?: GrowthCurve };
   generalVacancyPercent?: number;
   creditLossPercent?: number;
-  leasingProfiles: Record<string, LeasingProfile>;
+  leasingProfiles?: Record<string, LeasingProfile>;
+  unitMixAssumptions?: UnitMixAssumptions;
   notes?: string;
 }
 

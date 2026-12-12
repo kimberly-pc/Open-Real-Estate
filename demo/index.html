@@ -607,7 +607,7 @@ function runOp(entry, op, a) {
   const changed = commit(entry, (d) => {
     const rr = d.rentRoll, asOf = rr.asOfDate ?? new Date().toISOString().slice(0, 10);
     if (op === "addLease") {
-      const like = rr.leases[rr.leases.length - 1];
+      const like = (rr.leases ??= [])[rr.leases.length - 1];
       const id = uniqueId(rr.leases.map((l) => l.leaseId), "L-");
       rr.leases.push({
         leaseId: id,
@@ -660,11 +660,11 @@ function runOp(entry, op, a) {
       // keep key order (the first profile is the fallback) and repoint every space
       const ma = d.marketAssumptions;
       ma.leasingProfiles = Object.fromEntries(Object.entries(ma.leasingProfiles).map(([k, v]) => [k === a.k ? a.name : k, v]));
-      for (const sp of [...rr.leases, ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) sp.spaceType = a.name;
+      for (const sp of [...(rr.leases ?? []), ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) sp.spaceType = a.name;
       for (const p of Object.values(ma.leasingProfiles)) if (p.rolloverProfile === a.k) p.rolloverProfile = a.name;
     } else if (op === "rmProfile") {
       delete d.marketAssumptions.leasingProfiles[a.k];
-      for (const sp of [...rr.leases, ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) delete sp.spaceType;
+      for (const sp of [...(rr.leases ?? []), ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) delete sp.spaceType;
       for (const p of Object.values(d.marketAssumptions.leasingProfiles)) if (p.rolloverProfile === a.k) delete p.rolloverProfile;
     } else if (op === "growthFlat") {
       // a stepped curve becomes a single rate (its first step)
@@ -724,7 +724,7 @@ function renderSummary(deal, out) {
       ${card("Building SF", edNum(["property", "physical", "buildingSF"], ph.buildingSF, { req: true, d: 0 }))}
       ${units ? card("Units", edNum(["property", "physical", "unitCount"], units, { d: 0 }), value ? `${usd(value / units)} per unit` : "") : ""}
       ${card("Occupancy", o ? pct(o.occupancyPercent) : "—", o ? `${num(o.vacantSF)} SF vacant` : "")}
-      ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / Math.max(1, deal.rentRoll.leases.length))}/unit/mo` : ""}` : "")}
+      ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r && deal.rentRoll.leases?.length ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / deal.rentRoll.leases.length)}/unit/mo` : ""}` : "")}
       ${card("Vs market", r ? gapSpan(r.inPlaceVsMarketPercent) : "—", r?.marketRentPerSFPerMonth != null ? `market $${num(r.marketRentPerSFPerMonth, 2)}/SF/mo` : "")}
       ${out?.leaseMetrics ? card("WALT", out.leaseMetrics.waltYearsByRent != null ? `${num(out.leaseMetrics.waltYearsByRent, 1)} yrs` : "—", `${num(out.leaseMetrics.rollNext12ByRentPercent, 1)}% rolls &lt;12 mo`) : ""}
       ${card("Year built", ph.yearBuilt ?? "—", ph.yearRenovated ? `renovated ${ph.yearRenovated}` : "")}
@@ -771,7 +771,7 @@ function spaceTypeEd(deal, path, spaceType) {
 
 function renderRentRoll(deal, entry) {
   const rr = deal.rentRoll, L = ["rentRoll", "leases"];
-  const rows = rr.leases.map((l, i) => {
+  const rows = (rr.leases ?? []).map((l, i) => {
     const j = currentStep(l, rr.asOfDate), step = l.baseRent.schedule[j], open = entry.open.has(l.leaseId);
     const esc2 = l.escalation;
     const main = `<tr>
@@ -806,6 +806,10 @@ function renderRentRoll(deal, entry) {
     <h2>Rent roll as of ${edDate(["rentRoll", "asOfDate"], rr.asOfDate, { req: true })}</h2>
     <table><thead><tr><th></th><th>Suite</th><th>Tenant</th><th class="num">SF</th><th>Term</th><th class="num">Base rent</th><th>Escalation</th><th>Structure</th></tr></thead>
     <tbody>${rows}${vac}</tbody></table>
+    ${rr.unitMix?.length ? `<h3>Unit mix</h3>
+    <table><thead><tr><th>Unit type</th><th class="num">Units</th><th class="num">Occupied</th><th class="num">Avg SF</th><th class="num">In-place /mo</th><th class="num">Market /mo</th><th>Restriction</th></tr></thead>
+    <tbody>${rr.unitMix.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${num(u.unitCount)}</td><td class="num">${num(u.occupiedUnits)}</td><td class="num">${num(u.averageUnitSF)}</td><td class="num">${usd(u.inPlaceRentPerUnitPerMonth)}</td><td class="num">${usd(u.marketRentPerUnitPerMonth)}</td><td>${esc(u.rentRestriction ?? "")}</td></tr>`).join("")}</tbody></table>
+    <p class="muted">Change the unit mix in Edit JSON.</p>` : ""}
     <p>${opBtn("addLease", "+ Add lease")} ${opBtn("addVacant", "+ Add vacant suite")}</p>
     ${rr.notes ? `<p class="muted">${esc(rr.notes)}</p>` : ""}`;
 }
@@ -839,7 +843,7 @@ function spacesUsing(deal, key) {
   const profs = deal.marketAssumptions?.leasingProfiles ?? {}, keys = Object.keys(profs);
   const uses = (t) => (t != null && keys.includes(t) ? t : keys[0]) === key;
   return [
-    ...deal.rentRoll.leases.filter((l) => uses(l.spaceType)).map((l) => l.tenant?.name || l.leaseId),
+    ...(deal.rentRoll.leases ?? []).filter((l) => uses(l.spaceType)).map((l) => l.tenant?.name || l.leaseId),
     ...(deal.rentRoll.vacantSuites ?? []).filter((v) => uses(v.spaceType)).map((v) => `vacant ${v.suite || fmtNum(v.sf, 0) + " SF"}`),
     ...keys.filter((k) => k !== key && profs[k]?.rolloverProfile === key).map((k) => `later rollovers of ${k}`),
   ];

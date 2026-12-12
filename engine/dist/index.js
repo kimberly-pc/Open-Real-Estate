@@ -62,7 +62,8 @@ function sum(a, from, to) {
 // What the engine does not yet model for each property type beyond industrial.
 // A type with no entry is fully covered. The format carries all of these; this
 // table is how a file is told, in its own warnings, what was left out.
-const UNIT_BASED_GAP = "units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet.";
+const UNIT_BASED_TYPES = new Set(["multifamily", "student_housing", "senior_housing", "manufactured_housing", "self_storage"]);
+const UNIT_BASED_GAP = "units are computed one lease at a time here; loss to lease, concessions and per-unit metrics need rentRoll.unitMix[], and other income is not modeled yet.";
 const OFFICE_GAP = "load factors (rentable vs usable area), expense gross-up to occupancy, and parking income are not modeled yet.";
 const PROPERTY_TYPE_GAPS = {
     office: OFFICE_GAP,
@@ -90,6 +91,29 @@ class Warnings {
         this.list.push({ code, message });
     }
 }
+// ----------------------------------------------------------- unit mix rules
+/** Affordable and rent-controlled unit types keep their in-place rent; they never burn off to market. */
+function isRestricted(u) {
+    return u.rentRestriction === "affordable" || u.rentRestriction === "rent_controlled";
+}
+/** Monthly rent at analysis start by which restricted units sit below market. */
+function restrictedRentGap(unitMix) {
+    let gap = 0;
+    for (const u of unitMix)
+        if (isRestricted(u))
+            gap += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+    return gap;
+}
+/** Message when general vacancy does not cover the units vacant at asOfDate; null when it does. */
+function unitVacancyUncovered(totalUnits, occupiedUnits, gvPercent) {
+    const vacant = totalUnits - occupiedUnits;
+    if (vacant <= 0)
+        return null;
+    const physical = (vacant / totalUnits) * 100;
+    if (gvPercent >= physical - 1e-9)
+        return null;
+    return `${vacant} of ${totalUnits} units are vacant (physical vacancy ${round2(physical)}%), but marketAssumptions.generalVacancyPercent is ${round2(gvPercent)}%. Vacant units are not leased up in the model: they are assumed to earn rent, and only generalVacancyPercent deducts vacancy.`;
+}
 function emptyStreams(h) {
     const z = () => new Array(h).fill(0);
     return { sched: z(), free: z(), pot: z(), occSF: z(), recovNNN: z(), recovMG: z(), ti: z(), lc: z() };
@@ -99,6 +123,22 @@ function addInto(dst, src, weight, h) {
         for (let m = 0; m < h; m++)
             dst[k][m] += weight * src[k][m];
     }
+}
+/** Effective unit count: property.physical.unitCount if positive, else sum of rentRoll.unitMix[].unitCount. */
+function effectiveUnitCount(deal) {
+    const phys = deal.property?.physical?.unitCount;
+    if (typeof phys === "number" && phys > 0)
+        return phys;
+    const um = deal.rentRoll?.unitMix;
+    if (Array.isArray(um) && um.length > 0) {
+        let s = 0;
+        for (const u of um)
+            if (typeof u?.unitCount === "number")
+                s += u.unitCount;
+        if (s > 0)
+            return s;
+    }
+    return null;
 }
 /** Resolve property-tax reassessment config, or null if disabled/inapplicable. */
 function resolveTaxReassessment(deal) {
@@ -113,7 +153,12 @@ function resolveTaxReassessment(deal) {
     if (!taxItem || price == null)
         return null;
     const sf = deal.property.physical.buildingSF;
-    const currentTaxAnnual = taxItem.amountUnit === "per_sf_per_year" ? taxItem.amount * sf : taxItem.amount;
+    const units = effectiveUnitCount(deal) ?? 0;
+    const currentTaxAnnual = taxItem.amountUnit === "per_sf_per_year"
+        ? taxItem.amount * sf
+        : taxItem.amountUnit === "per_unit_per_year"
+            ? taxItem.amount * units
+            : taxItem.amount;
     const rateDerived = tr.effectiveTaxRatePercent == null;
     const ratePct = tr.effectiveTaxRatePercent ?? (currentTaxAnnual / price) * 100;
     return {
@@ -201,7 +246,7 @@ function blendedMarketMonthlyRent(ctx, m) {
         return null;
     let num = 0, den = 0;
     const spaces = [
-        ...ctx.deal.rentRoll.leases.map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
+        ...(ctx.deal.rentRoll.leases ?? []).map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
         ...(ctx.deal.rentRoll.vacantSuites ?? []).map((v) => ({ sf: v.sf, spaceType: v.spaceType })),
     ];
     for (const s of spaces) {
@@ -446,7 +491,11 @@ function expensesAt(ctx, m, excludeIds) {
                 out.pctRec[basis] += f;
             continue;
         }
-        let annual = item.amountUnit === "per_sf_per_year" ? item.amount * ctx.buildingSF : item.amount;
+        let annual = item.amountUnit === "per_sf_per_year"
+            ? item.amount * ctx.buildingSF
+            : item.amountUnit === "per_unit_per_year"
+                ? item.amount * (effectiveUnitCount(ctx.deal) ?? 0)
+                : item.amount;
         if (ctx.taxOverride && item.expenseId === ctx.taxOverride.expenseId)
             annual = ctx.taxOverride.baseAnnual; // property tax reassessed to purchase price
         const curve = item.growthOverridePercent != null ? item.growthOverridePercent : growth;
@@ -526,7 +575,7 @@ export function buildModel(deal, horizon, warnings) {
     const mgRecov = new Array(horizon).fill(0);
     const contractVsMarket = new Array(horizon).fill(0);
     // --- in-place leases (or market terms throughout, if fee simple)
-    for (const lease of deal.rentRoll.leases) {
+    for (const lease of deal.rentRoll.leases ?? []) {
         const profile = profileFor(ctx, lease.spaceType);
         const memo = new Map();
         if (feeSimple) {
@@ -668,11 +717,54 @@ export function buildModel(deal, horizon, warnings) {
         addInto(bn, rolloverStreams(s + profile.termMonths, suite.sf, rolloverProfileOf(ctx, profile), ctx, memo), 1, horizon);
         addInto(total, bn, 1, horizon);
     }
+    // --- unit mix stream (parallel to lease streams; additive for mixed-use)
+    const umDeduct = new Array(horizon).fill(0);
+    const umPot = new Array(horizon).fill(0);
+    const umTurnCost = new Array(horizon).fill(0);
+    const unitMix = deal.rentRoll.unitMix ?? [];
+    if (unitMix.length > 0) {
+        let totalUnits = 0, umMarketRent0 = 0, umGap0 = 0, restrictedUnits = 0, occupiedUnits = 0;
+        const restrictedGap0 = restrictedRentGap(unitMix);
+        for (const u of unitMix) {
+            totalUnits += u.unitCount;
+            occupiedUnits += u.occupiedUnits;
+            umMarketRent0 += u.unitCount * u.marketRentPerUnitPerMonth;
+            if (isRestricted(u))
+                restrictedUnits += u.unitCount;
+            else if (!feeSimple) {
+                umGap0 += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+            }
+        }
+        if (restrictedUnits > 0) {
+            warnings.add("unit_mix_rent_restricted", `${restrictedUnits} affordable or rent-controlled units are held at in-place rent (never above market), grown at the market rent growth rate; they do not burn off to market. Turnover, vacancy decontrol, legal rent caps and restriction expiry are not modeled.`);
+        }
+        const vacancy = unitVacancyUncovered(totalUnits, occupiedUnits, deal.marketAssumptions?.generalVacancyPercent ?? 0);
+        if (vacancy)
+            warnings.add("unit_mix_vacancy_uncovered", vacancy);
+        const uma = deal.marketAssumptions?.unitMixAssumptions;
+        const burnOff = uma?.lossToLeaseBurnOffMonths ?? 12;
+        const concessionsPct = (uma?.concessionsPercent ?? 0) / 100;
+        const nonRevPct = (uma?.nonRevenueUnitsPercent ?? 0) / 100;
+        const turnoverPct = (uma?.annualTurnoverPercent ?? 0) / 100;
+        const turnCostPerUnit = uma?.turnCostPerUnit ?? 0;
+        for (let m = 0; m < horizon; m++) {
+            const g = growthFactor(deal.marketAssumptions?.growth.marketRent, m);
+            const gpr = umMarketRent0 * g;
+            const ltl = burnOff > 0 && m < burnOff ? umGap0 * (1 - m / burnOff) : 0;
+            const deduct = ltl + restrictedGap0 * g + gpr * (concessionsPct + nonRevPct);
+            umPot[m] = gpr;
+            total.pot[m] += gpr;
+            total.sched[m] += gpr - deduct;
+            umDeduct[m] = deduct;
+            umTurnCost[m] = ((totalUnits * turnoverPct) / 12) * turnCostPerUnit * growthFactor(deal.marketAssumptions?.growth.expenses, m);
+        }
+    }
     // --- monthly economics
     const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
     const clPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
     const model = {
         sched: total.sched, free: total.free, pot: total.pot, occSF: total.occSF,
+        umDeduct,
         recoveries: new Array(horizon).fill(0), generalVacancyLoss: new Array(horizon).fill(0),
         creditLoss: new Array(horizon).fill(0), egr: new Array(horizon).fill(0),
         opexFixed: new Array(horizon).fill(0), mgmtFee: new Array(horizon).fill(0),
@@ -687,10 +779,10 @@ export function buildModel(deal, horizon, warnings) {
         // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
         //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
         //   g, c = general-vacancy and credit-loss rates, ev = explicit vacancy (downtime + abated rent),
-        //   gvLoss = g*(POT + Rc) - ev  (active branch; else 0),   cl = c*(G - gvLoss)
+        //   gvLoss = g*(POT + Rc) - ev  (active branch; else g*unit-mix potential),   cl = c*(G - gvLoss)
         //   N (EGR after both allowances) = (1-c)*(G - gvLoss) = a + b*Rc, with
         //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
-        //     gvLoss = 0:    a = (1-c)*R,                       b = (1-c)
+        //     inactive (K = g*unit-mix potential): a = (1-c)*(R - K),  b = (1-c)
         //   Fee = pE*N + pR*R + pT*(R + Rc)        (pE: egr, pR: scheduled_rent, pT: scheduled_total)
         //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the recovery
         //   fraction rf, on top of fixed recoveries Rfix:
@@ -704,8 +796,11 @@ export function buildModel(deal, horizon, warnings) {
         // the larger of their two fixed points.
         const rentCollected = total.sched[m];
         const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m];
-        // explicit vacancy = downtime plus abated (free) rent: both are potential rent already not collected
-        const explicitVacancy = total.pot[m] - total.sched[m];
+        // explicit vacancy = lease downtime plus abated (free) rent: potential rent already not collected.
+        // Netting is a lease-space rule. Unit-mix loss to lease, concessions and non-revenue units are
+        // separate deductions, and unit-mix potential rent carries the full general-vacancy rate.
+        const explicitVacancy = total.pot[m] - total.sched[m] - umDeduct[m];
+        const umVac = gvPct * umPot[m];
         const solveRc = (K, w, pEr) => {
             const a = (1 - clPct) * (rentCollected - K);
             const b = (1 - clPct) * w;
@@ -715,16 +810,17 @@ export function buildModel(deal, horizon, warnings) {
         };
         const solveBranches = (pEr) => {
             const rc = solveRc(gvPct * total.pot[m] - explicitVacancy, 1 - gvPct, pEr);
-            return gvPct * (total.pot[m] + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
+            return gvPct * (total.pot[m] - umPot[m] + rc) - explicitVacancy < 0 ? solveRc(umVac, 1, pEr) : rc;
         };
         const recoveries = Math.max(solveBranches(e.pctRec.egr), solveBranches(0));
         const egr = rentCollected + recoveries;
-        // general vacancy de-duplicated: allowance = max(0, gv% * potential gross − explicit vacancy already modeled)
-        const gvLoss = Math.max(0, gvPct * (total.pot[m] + recoveries) - explicitVacancy);
+        // general vacancy: max(0, gv% * lease potential gross - lease vacancy already modeled), plus gv% of unit-mix potential
+        const gvLoss = umVac + Math.max(0, gvPct * (total.pot[m] - umPot[m] + recoveries) - explicitVacancy);
         const clLoss = clPct * Math.max(0, egr - gvLoss);
         const egrNet = egr - gvLoss - clLoss;
         const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
         const noi = egrNet - e.aboveFixed - mgmt;
+        const below = e.belowLine + umTurnCost[m];
         model.recoveries[m] = recoveries;
         model.generalVacancyLoss[m] = gvLoss;
         model.creditLoss[m] = clLoss;
@@ -732,17 +828,48 @@ export function buildModel(deal, horizon, warnings) {
         model.opexFixed[m] = e.aboveFixed;
         model.mgmtFee[m] = mgmt;
         model.noi[m] = noi;
-        model.belowLine[m] = e.belowLine;
-        model.cashFlow[m] = noi - e.belowLine - total.ti[m] - total.lc[m];
+        model.belowLine[m] = below;
+        model.cashFlow[m] = noi - below - total.ti[m] - total.lc[m];
     }
     return model;
 }
 // -------------------------------------------------------------- valuation
 function stabilizedAnnualNOI(deal, atMonth, warnings) {
+    const unitMix = deal.rentRoll.unitMix ?? [];
     const profiles = deal.marketAssumptions?.leasingProfiles ?? {};
     const key = Object.keys(profiles)[0];
-    if (!key)
-        return null;
+    if (unitMix.length === 0) {
+        if (!key)
+            return null;
+        const reassess = resolveTaxReassessment(deal);
+        const ctx = {
+            deal, start: deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate,
+            buildingSF: deal.property.physical.buildingSF, horizon: atMonth + 1, warnings,
+            cpiAnnualPercent: null,
+            taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
+        };
+        const profile = profiles[key];
+        const rentM = blendedMarketMonthlyRent(ctx, atMonth) ?? marketRate(profile, ctx.buildingSF, atMonth, ctx);
+        const e = expensesAt(ctx, atMonth);
+        const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
+        const recovFrac = nnn ? 1 : 0;
+        // Same fee bases as the monthly model. G = rent + recoveries before allowances; the allowance
+        // here is the monthly model's: credit loss is taken on revenue after general vacancy, so
+        // N = G*(1-g)*(1-c). There is no explicit vacancy to de-duplicate (the stabilized suite is fully
+        // let at market, so potential = scheduled), hence the general-vacancy allowance is exactly g*G.
+        // Fee = pE*N + pR*rent + pT*G, and the recoverable subset is recovered (when NNN):
+        // G = rent + fixed + F_rec, with, writing k = (1-g)*(1-c),
+        //   F_rec = (pEr*k + pTr)*G + pRr*rent
+        //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
+        const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
+        const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
+        const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
+        const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+        return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
+    }
+    // Unit-mix (or mixed-use) stabilized NOI at market: zero loss to lease,
+    // market rent grown to atMonth, concessions/non-revenue applied to unit mix,
+    // lease spaces priced at their own leasing profiles. Restricted units stay at in-place rent.
     const reassess = resolveTaxReassessment(deal);
     const ctx = {
         deal, start: deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate,
@@ -750,24 +877,52 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
         cpiAnnualPercent: null,
         taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
     };
-    const profile = profiles[key];
-    const rentM = blendedMarketMonthlyRent(ctx, atMonth) ?? marketRate(profile, ctx.buildingSF, atMonth, ctx);
+    let umMarketRent0 = 0;
+    for (const u of unitMix)
+        umMarketRent0 += u.unitCount * u.marketRentPerUnitPerMonth;
+    const umGPR = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth);
+    const uma = deal.marketAssumptions?.unitMixAssumptions;
+    const concessionsPct = (uma?.concessionsPercent ?? 0) / 100;
+    const nonRevPct = (uma?.nonRevenueUnitsPercent ?? 0) / 100;
+    const restrictedGap = restrictedRentGap(unitMix) * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth);
+    const umNetRent = umGPR * (1 - concessionsPct - nonRevPct) - restrictedGap;
+    let leaseMarketRent = 0;
+    let leaseRecovSF = 0;
+    if (key) {
+        const spaces = [
+            ...(deal.rentRoll.leases ?? []).map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
+            ...(deal.rentRoll.vacantSuites ?? []).map((v) => ({ sf: v.sf, spaceType: v.spaceType })),
+        ];
+        for (const s of spaces) {
+            const p = profileFor(ctx, s.spaceType);
+            if (!p)
+                continue;
+            leaseMarketRent += marketRate(p, s.sf, atMonth, ctx);
+            const st = p.reimbursementStructure ?? "nnn";
+            if (st === "nnn" || st === "nn")
+                leaseRecovSF += s.sf;
+        }
+    }
     const e = expensesAt(ctx, atMonth);
-    const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
-    const recovFrac = nnn ? 1 : 0;
-    // Same fee bases as the monthly model. G = rent + recoveries before allowances; the allowance
-    // here is the monthly model's: credit loss is taken on revenue after general vacancy, so
-    // N = G*(1-g)*(1-c). There is no explicit vacancy to de-duplicate (the stabilized suite is fully
-    // let at market, so potential = scheduled), hence the general-vacancy allowance is exactly g*G.
-    // Fee = pE*N + pR*rent + pT*G, and the recoverable subset is recovered (when NNN):
-    // G = rent + fixed + F_rec, with, writing k = (1-g)*(1-c),
-    //   F_rec = (pEr*k + pTr)*G + pRr*rent
-    //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
-    const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
-    const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-    const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-    const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
-    return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
+    const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
+    const clPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
+    const recovFrac = Math.min(1, leaseRecovSF / ctx.buildingSF);
+    const rentM = leaseMarketRent + umNetRent;
+    // Same fee bases as the monthly model, with one difference from the lease-only case above:
+    // the potential gross (POT = lease market rent + unit-mix gross potential rent) is larger than
+    // scheduled rent (R) by the unit-mix concessions and non-revenue allowance. There is no explicit
+    // vacancy (downtime) at stabilization, so the general-vacancy allowance is g*(POT + Rc) and
+    //   N = (1-c)*(R + Rc - g*(POT + Rc)) = a + b*Rc, a = (1-c)*(R - g*POT), b = (1-c)*(1-g).
+    // Fee = pE*N + pR*R + pT*(R + Rc); the recoverable subset is recovered on top of fixed recoveries:
+    //   Rc * (1 - rf*(pEr*b + pTr)) = rf*Rfix + rf*(pEr*a + (pRr + pTr)*R)
+    const pot = leaseMarketRent + umGPR;
+    const a = (1 - clPct) * (rentM - gvPct * pot);
+    const b = (1 - clPct) * (1 - gvPct);
+    const den = 1 - recovFrac * (e.pctRec.egr * b + e.pctRec.total);
+    const recoveries = (recovFrac * e.recoverableFixed + recovFrac * (e.pctRec.egr * a + (e.pctRec.rent + e.pctRec.total) * rentM)) / (den <= 0 ? 1 : den);
+    const egrNet = a + b * recoveries;
+    const fee = e.pct.egr * egrNet + e.pct.rent * rentM + e.pct.total * (rentM + recoveries);
+    return (egrNet - e.aboveFixed - fee) * 12;
 }
 function pvOf(cf, from, to, annualRatePct, timing, convention) {
     const r = annualRatePct / 100;
@@ -844,7 +999,7 @@ export function computeDirectCap(deal, model, warnings) {
         const df = (m) => (r == null ? 1 : 1 / Math.pow(1 + r / 100, (m + 1) / 12));
         let lost = 0, freeR = 0, ti = 0, lc = 0;
         for (let m = 0; m < P; m++) {
-            lost += (model.pot[m] - model.sched[m] - model.free[m]) * df(m);
+            lost += (model.pot[m] - model.sched[m] - model.free[m] - model.umDeduct[m]) * df(m);
             freeR += model.free[m] * df(m);
             ti += model.ti[m] * df(m);
             lc += model.lc[m] * df(m);
@@ -856,7 +1011,7 @@ export function computeDirectCap(deal, model, warnings) {
             ["LC", n.includeLC !== false, lc],
         ];
         for (const [name, on, amt] of parts) {
-            if (!on || amt === 0)
+            if (!on || Math.abs(amt) < 0.005)
                 continue;
             value -= amt;
             applied.push({ name: `Near-term ${name} (${n.periodMonths} mo${r != null ? ", PV" : ""})`, amount: -round0(amt) });
@@ -1106,7 +1261,7 @@ export function annualTable(model, H) {
             year: y + 1, months: b - a,
             scheduledBaseRent: round0(sum(model.sched, a, b)),
             freeRent: round0(-sum(model.free, a, b)),
-            absorptionVacancy: round0(-(sum(model.pot, a, b) - sum(model.sched, a, b) - sum(model.free, a, b))),
+            absorptionVacancy: round0(-(sum(model.pot, a, b) - sum(model.sched, a, b) - sum(model.free, a, b) - sum(model.umDeduct, a, b))),
             expenseRecoveries: round0(sum(model.recoveries, a, b)),
             generalVacancy: round0(-sum(model.generalVacancyLoss, a, b)),
             creditLoss: round0(-sum(model.creditLoss, a, b)),
@@ -1140,7 +1295,7 @@ export function withYieldOnCost(deal, model, rows, warnings) {
 }
 function computeLeaseMetrics(deal, start, ctx0) {
     let remRent = 0, totRent = 0, remSF = 0, totSF = 0, rollRent = 0, rollSF = 0;
-    for (const lease of deal.rentRoll.leases) {
+    for (const lease of deal.rentRoll.leases ?? []) {
         const remMonths = Math.max(0, monthIndex(lease.expirationDate, start) + 1);
         const remYears = remMonths / 12;
         const rentAnnual = contractRate(lease, 0, ctx0) * 12;
@@ -1161,39 +1316,90 @@ function computeLeaseMetrics(deal, start, ctx0) {
         rollNext12BySFPercent: totSF > 0 ? round2((rollSF / totSF) * 100) : 0,
     };
 }
-// ------------------------------------------------------------- computeAll
 export function computeAll(deal) {
     const warnings = new Warnings();
     const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
     const sf = deal.property.physical.buildingSF;
     const dcfIn = deal.valuation?.dcf;
     const H = dcfIn ? (dcfIn.holdPeriodMonths ?? dcfIn.holdPeriodYears * 12) : 12;
+    const unitMix = deal.rentRoll.unitMix ?? [];
+    const hasUnitMix = unitMix.length > 0;
     if (dcfIn?.discountTiming === "annual") {
         warnings.add("annual_timing", "discountTiming \"annual\": cash flows aggregated by year and discounted annually, per the file.");
     }
     const coverageGap = PROPERTY_TYPE_GAPS[deal.property.propertyType];
     if (coverageGap) {
-        warnings.add("property_type_coverage", `propertyType "${deal.property.propertyType}": ${coverageGap} Every lease in the file is computed as written.`);
+        if (hasUnitMix && UNIT_BASED_TYPES.has(deal.property.propertyType)) {
+            // Unit-based properties using rentRoll.unitMix[] are modeled; no gap warning.
+        }
+        else if (hasUnitMix && deal.property.propertyType === "mixed_use") {
+            warnings.add("property_type_coverage", `propertyType "mixed_use": conventions specific to non-unit components (percentage rent, load factors) are not modeled yet. Every lease and unit type in the file is computed as written.`);
+        }
+        else {
+            warnings.add("property_type_coverage", `propertyType "${deal.property.propertyType}": ${coverageGap} Every lease in the file is computed as written.`);
+        }
     }
     const horizon = Math.max(H + 36, 48);
     const model = buildModel(deal, horizon, warnings);
     // occupancy at asOf
     let occupiedSF = 0;
-    for (const l of deal.rentRoll.leases)
+    for (const l of deal.rentRoll.leases ?? [])
         occupiedSF += l.leasedSF;
     let vacantSF = 0;
     for (const v of deal.rentRoll.vacantSuites ?? [])
         vacantSF += v.sf;
-    if (Math.abs(occupiedSF + vacantSF - sf) > sf * 0.005) {
+    let allUnitsHaveSF = true;
+    for (const u of unitMix) {
+        if (u.averageUnitSF != null) {
+            occupiedSF += u.occupiedUnits * u.averageUnitSF;
+            vacantSF += (u.unitCount - u.occupiedUnits) * u.averageUnitSF;
+        }
+        else {
+            allUnitsHaveSF = false;
+        }
+    }
+    if (!allUnitsHaveSF) {
+        warnings.add("unit_mix_sf_missing", "A unit type has no averageUnitSF: occupied and vacant SF exclude unit-mix space they cannot measure, and in-place rent per SF is not reported. For a unit-mix-only file, occupancyPercent is by unit count.");
+    }
+    if ((!hasUnitMix || allUnitsHaveSF) && Math.abs(occupiedSF + vacantSF - sf) > sf * 0.005) {
         warnings.add("sf_mismatch", `Leased SF (${occupiedSF}) + vacant SF (${vacantSF}) != building SF (${sf}).`);
     }
     // in-place rent at month 0
     const ctx0 = { deal, start, buildingSF: sf, horizon: 1, warnings, cpiAnnualPercent: null };
     let inPlaceMonthly = 0;
-    for (const lease of deal.rentRoll.leases)
+    for (const lease of deal.rentRoll.leases ?? [])
         inPlaceMonthly += contractRate(lease, 0, ctx0);
-    const waInPlace = occupiedSF > 0 ? inPlaceMonthly / occupiedSF : null;
-    const blended = blendedMarketMonthlyRent({ ...ctx0, horizon: 1 }, 0);
+    let umTotalUnits = 0, umOccupiedUnits = 0, umInPlaceMonthly = 0, umMarketMonthly = 0, umGap0Raw = 0;
+    for (const u of unitMix) {
+        umTotalUnits += u.unitCount;
+        umOccupiedUnits += u.occupiedUnits;
+        umInPlaceMonthly += u.occupiedUnits * u.inPlaceRentPerUnitPerMonth;
+        umMarketMonthly += u.unitCount * u.marketRentPerUnitPerMonth;
+        umGap0Raw += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+    }
+    inPlaceMonthly += umInPlaceMonthly;
+    const waInPlace = allUnitsHaveSF && occupiedSF > 0 ? inPlaceMonthly / occupiedSF : null;
+    const unitsOnly = !allUnitsHaveSF && !(deal.rentRoll.leases?.length) && !(deal.rentRoll.vacantSuites?.length);
+    let blended;
+    if (!hasUnitMix) {
+        blended = blendedMarketMonthlyRent({ ...ctx0, horizon: 1 }, 0);
+    }
+    else {
+        let leaseMkt0 = 0;
+        const profiles = deal.marketAssumptions?.leasingProfiles ?? {};
+        if (Object.keys(profiles).length > 0) {
+            const spaces = [
+                ...(deal.rentRoll.leases ?? []).map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
+                ...(deal.rentRoll.vacantSuites ?? []).map((v) => ({ sf: v.sf, spaceType: v.spaceType })),
+            ];
+            for (const s of spaces) {
+                const p = profileFor({ ...ctx0, horizon: 1 }, s.spaceType);
+                if (p)
+                    leaseMkt0 += marketRate(p, s.sf, 0, { ...ctx0, horizon: 1 });
+            }
+        }
+        blended = leaseMkt0 + umMarketMonthly;
+    }
     const waMarket = blended != null ? blended / sf : null;
     const gapPct = waInPlace != null && waMarket ? round2(((waInPlace - waMarket) / waMarket) * 100) : null;
     const e0 = expensesAt({ ...ctx0, horizon: 1 }, 0);
@@ -1214,6 +1420,24 @@ export function computeAll(deal) {
     }
     const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
     const annual = withYieldOnCost(deal, model, annualTable(model, H), warnings);
+    let unitMetrics;
+    if (hasUnitMix) {
+        const price = deal.valuation?.purchasePrice;
+        const y1Egr = sum(model.egr, 0, 12);
+        const y1Opex = sum(model.opexFixed, 0, 12) + sum(model.mgmtFee, 0, 12);
+        unitMetrics = {
+            totalUnits: umTotalUnits,
+            occupiedUnits: umOccupiedUnits,
+            occupancyByUnitsPercent: umTotalUnits > 0 ? round2((umOccupiedUnits / umTotalUnits) * 100) : 0,
+            inPlaceRentPerUnit: umOccupiedUnits > 0 ? round2(umInPlaceMonthly / umOccupiedUnits) : null,
+            marketRentPerUnit: umTotalUnits > 0 ? round2(umMarketMonthly / umTotalUnits) : null,
+            lossToLeasePercent: umMarketMonthly > 0 ? round2((umGap0Raw / umMarketMonthly) * 100) : 0,
+            dcfValuePerUnit: dcf && umTotalUnits > 0 ? round0(dcf.indicatedValue / umTotalUnits) : null,
+            directCapValuePerUnit: directCap && umTotalUnits > 0 ? round0(directCap.indicatedValue / umTotalUnits) : null,
+            purchasePricePerUnit: price != null && umTotalUnits > 0 ? round0(price / umTotalUnits) : null,
+            expenseRatioPercent: y1Egr > 0 ? round2((y1Opex / y1Egr) * 100) : null,
+        };
+    }
     return {
         engineVersion: ENGINE_VERSION,
         property: {
@@ -1227,9 +1451,10 @@ export function computeAll(deal) {
         },
         occupancy: {
             buildingSF: sf, occupiedSF, vacantSF,
-            occupancyPercent: round2((occupiedSF / sf) * 100),
+            occupancyPercent: round2((unitsOnly ? umOccupiedUnits / umTotalUnits : occupiedSF / sf) * 100),
         },
         leaseMetrics: computeLeaseMetrics(deal, start, ctx0),
+        ...(unitMetrics ? { unitMetrics } : {}),
         rent: {
             inPlaceAnnualBaseRent: round0(inPlaceMonthly * 12),
             inPlaceWARentPerSFPerMonth: waInPlace != null ? round2(waInPlace) : null,
@@ -1323,7 +1548,7 @@ export function computePortfolio(entries) {
     const dealHs = per.map((p) => p.deal.valuation?.dcf ? (p.deal.valuation.dcf.holdPeriodMonths ?? p.deal.valuation.dcf.holdPeriodYears * 12) : 12);
     const maxH = Math.max(...dealHs);
     const modelKeys = [
-        "sched", "free", "pot", "occSF", "recoveries", "generalVacancyLoss", "creditLoss",
+        "sched", "free", "pot", "occSF", "umDeduct", "recoveries", "generalVacancyLoss", "creditLoss",
         "egr", "opexFixed", "mgmtFee", "noi", "belowLine", "ti", "lc", "cashFlow", "contractVsMarket",
     ];
     const combined = Object.fromEntries(modelKeys.map((k) => [k, new Array(maxH).fill(0)]));
@@ -1391,7 +1616,7 @@ export function computePortfolio(entries) {
     const tenants = new Map();
     for (const p of per) {
         const start = p.deal.valuation?.analysisStartDate ?? p.deal.rentRoll.asOfDate;
-        for (const lease of p.deal.rentRoll.leases) {
+        for (const lease of p.deal.rentRoll.leases ?? []) {
             const expiryMonth = Math.max(0, monthIndex(lease.expirationDate, start));
             const ctx = { deal: p.deal, start, buildingSF: p.deal.property.physical.buildingSF, horizon: expiryMonth + 1, warnings: new Warnings(), cpiAnnualPercent: null };
             const expiringRent = contractRate(lease, expiryMonth, ctx) * 12;
@@ -1482,6 +1707,32 @@ function lintIssue(severity, code, message, path) {
     if (path !== undefined)
         problem.path = path;
     return problem;
+}
+// Whole-mix rules: the two unit counts agree, the deductions leave some rent,
+// and general vacancy covers the units vacant today.
+function unitMixIssues(d, unitMix) {
+    const out = [];
+    let units = 0, occupied = 0;
+    for (const u of unitMix) {
+        if (typeof u?.unitCount !== "number" || typeof u.occupiedUnits !== "number")
+            return out;
+        units += u.unitCount;
+        occupied += u.occupiedUnits;
+    }
+    const phys = d.property?.physical?.unitCount;
+    if (typeof phys === "number" && phys !== units) {
+        out.push(lintIssue("warning", "unit_count_mismatch", `property.physical.unitCount (${phys}) differs from the unit mix total (${units}). Per-unit expenses use unitCount; unit metrics use the unit mix.`, "/property/physical/unitCount"));
+    }
+    const uma = d.marketAssumptions?.unitMixAssumptions;
+    const gv = d.marketAssumptions?.generalVacancyPercent ?? 0;
+    const taken = (uma?.concessionsPercent ?? 0) + (uma?.nonRevenueUnitsPercent ?? 0) + gv;
+    if (taken > 100) {
+        out.push(lintIssue("error", "unit_mix_deductions_exceed_rent", `concessionsPercent + nonRevenueUnitsPercent + generalVacancyPercent is ${taken}% of gross potential rent; together they cannot exceed 100%.`, "/marketAssumptions/unitMixAssumptions"));
+    }
+    const vacancy = units > 0 && occupied <= units ? unitVacancyUncovered(units, occupied, gv) : null;
+    if (vacancy)
+        out.push(lintIssue("warning", "unit_mix_vacancy_uncovered", vacancy, "/rentRoll/unitMix"));
+    return out;
 }
 function leasingProfilesOf(deal) {
     const profiles = deal.marketAssumptions?.leasingProfiles;
@@ -1606,20 +1857,55 @@ export function lint(deal) {
                     problems.push(issue);
             });
         }
+        const unitMix = d.rentRoll.unitMix;
+        if (!Array.isArray(d.rentRoll.leases) && !Array.isArray(unitMix)) {
+            problems.push(lintIssue("error", "missing", "rentRoll must include leases or unitMix.", "/rentRoll"));
+        }
+        if (Array.isArray(unitMix)) {
+            const seenUnitTypeIds = new Map();
+            unitMix.forEach((u, i) => {
+                if (u == null || typeof u !== "object")
+                    return;
+                for (const f of ["unitTypeId", "name", "unitCount", "occupiedUnits", "inPlaceRentPerUnitPerMonth", "marketRentPerUnitPerMonth"]) {
+                    if (u[f] == null)
+                        problems.push(lintIssue("error", "missing", `unitMix[${i}] missing ${f}.`, jsonPointer(["rentRoll", "unitMix", i, f])));
+                }
+                if (typeof u.unitTypeId === "string") {
+                    const path = jsonPointer(["rentRoll", "unitMix", i, "unitTypeId"]);
+                    const first = seenUnitTypeIds.get(u.unitTypeId);
+                    if (first !== undefined) {
+                        problems.push(lintIssue("error", "unit_type_id_duplicate", `unitTypeId "${u.unitTypeId}" is duplicated (also at ${first}).`, path));
+                    }
+                    else {
+                        seenUnitTypeIds.set(u.unitTypeId, path);
+                    }
+                }
+                if (typeof u.occupiedUnits === "number" && typeof u.unitCount === "number" && u.occupiedUnits > u.unitCount) {
+                    problems.push(lintIssue("error", "occupied_exceeds_unit_count", `occupiedUnits (${u.occupiedUnits}) exceeds unitCount (${u.unitCount}).`, jsonPointer(["rentRoll", "unitMix", i, "occupiedUnits"])));
+                }
+            });
+            problems.push(...unitMixIssues(d, unitMix));
+        }
     }
     const items = d.expenses?.items;
     if (Array.isArray(items)) {
         const seenExpenseIds = new Map();
+        const effUnits = effectiveUnitCount(d);
         items.forEach((item, i) => {
-            if (item == null || typeof item !== "object" || typeof item.expenseId !== "string")
+            if (item == null || typeof item !== "object")
                 return;
-            const path = jsonPointer(["expenses", "items", i, "expenseId"]);
-            const first = seenExpenseIds.get(item.expenseId);
-            if (first !== undefined) {
-                problems.push(lintIssue("error", "expense_id_duplicate", `expenseId "${item.expenseId}" is duplicated (also at ${first}).`, path));
+            if (typeof item.expenseId === "string") {
+                const path = jsonPointer(["expenses", "items", i, "expenseId"]);
+                const first = seenExpenseIds.get(item.expenseId);
+                if (first !== undefined) {
+                    problems.push(lintIssue("error", "expense_id_duplicate", `expenseId "${item.expenseId}" is duplicated (also at ${first}).`, path));
+                }
+                else {
+                    seenExpenseIds.set(item.expenseId, path);
+                }
             }
-            else {
-                seenExpenseIds.set(item.expenseId, path);
+            if (item.amountUnit === "per_unit_per_year" && (effUnits == null || effUnits <= 0)) {
+                problems.push(lintIssue("error", "per_unit_without_unit_count", `amountUnit "per_unit_per_year" requires property.physical.unitCount or rentRoll.unitMix[].`, jsonPointer(["expenses", "items", i, "amountUnit"])));
             }
         });
     }
@@ -1658,8 +1944,9 @@ export const COMPUTED_ENUMS = [
     { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
     { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
     { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
-    { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
-    { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
+    { path: ["rentRoll", "unitMix", "*", "rentRestriction"], values: ["market", "affordable", "rent_controlled", "other"], schema: "rentRoll.schema.json#/$defs/unitType/properties/rentRestriction" },
+    { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "payroll", "marketing", "turnover", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
+    { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "per_unit_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
     { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },

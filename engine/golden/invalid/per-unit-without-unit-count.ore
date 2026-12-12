@@ -1,0 +1,59 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Fixture: per_unit_per_year without unitCount",
+    "propertyType": "industrial",
+    "address": {
+      "street1": "1 Main St",
+      "city": "Raleigh",
+      "state": "NC",
+      "postalCode": "27601"
+    },
+    "physical": {
+      "buildingSF": 20000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-07-01",
+    "leases": []
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-PAY",
+        "name": "Payroll",
+        "category": "payroll",
+        "amount": 1000,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 3,
+      "expenses": 3
+    },
+    "leasingProfiles": {
+      "office": {
+        "marketRent": {
+          "amount": 1,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 60,
+        "downtimeMonths": 6,
+        "renewalProbabilityPercent": 60
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-07-01",
+    "methods": [
+      "direct_cap"
+    ],
+    "directCap": {
+      "capRatePercent": 5.5,
+      "noiBasis": "year1"
+    }
+  }
+}

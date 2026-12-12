@@ -25,5 +25,22 @@
     "valuation": { "$ref": "valuation.schema.json" },
     "debt": { "$ref": "debt.schema.json" },
     "provenance": { "$ref": "provenance.schema.json" }
+  },
+  "if": {
+    "properties": {
+      "rentRoll": {
+        "type": "object",
+        "required": ["unitMix"],
+        "properties": {
+          "leases": { "type": "array", "maxItems": 0 },
+          "vacantSuites": { "type": "array", "maxItems": 0 }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "marketAssumptions": { "type": "object", "required": ["leasingProfiles"] }
+    }
   }
 }

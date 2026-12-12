@@ -96,18 +96,23 @@ operations, international conventions, debt waterfalls.
   physical fields that do not apply (clear height, dock doors). If the source has
   percentage rent, parking income, or a load factor, put it in the lease or
   property \`notes\`: there is no structured field yet, and you must not invent one.
-- **Multifamily, student housing, self-storage, manufactured housing:** there is no
-  unit mix in the format yet. Write ONE LEASE PER UNIT:
-  \`baseRent.unit: "total_per_month"\` with the unit's monthly rent,
-  \`reimbursement.structure: "gross"\`, \`escalation.type: "none"\`, the unit number
-  in \`suite\`, and a \`spaceType\` naming the unit type (\`one_bed\`, \`two_bed\`).
-  Give each unit type a leasing profile with a 12-month term; market rent is stated
-  per square foot, so divide the monthly market rent by the unit size. Vacant units
-  go in \`vacantSuites\`. Set \`property.physical.unitCount\`. Identify residents by
-  unit ("Unit 2A resident"), NEVER by name. Put other income (parking, laundry,
-  fees) in \`rentRoll.notes\` until the format has a field for it. If the source
-  gives only a unit-mix summary and no unit-level rent roll, write one lease per
-  unit at the average rent for its type and say so in \`rentRoll.notes\`.
+- **Multifamily, student housing, senior housing, self-storage, manufactured
+  housing:** summarize the rent roll by unit type in \`rentRoll.unitMix[]\`: unit
+  count, occupied units, average unit SF, average in-place rent and market rent per
+  unit per month. No leases, tenant names or leasing profiles are needed. Always
+  give \`averageUnitSF\` if the source has it; without it no per-SF rent is reported.
+  Put loss-to-lease burn-off, concessions, non-revenue units and turnover in
+  \`marketAssumptions.unitMixAssumptions\`. **Vacancy:** the engine does not lease
+  up vacant units. They are assumed to earn rent, so set
+  \`marketAssumptions.generalVacancyPercent\` to at least the physical vacancy
+  (1 - occupied / total units), or as the source underwrites it. Mark regulated or
+  income-restricted types with \`rentRestriction\`: \`affordable\` and
+  \`rent_controlled\` units stay at in-place rent, grown with market rent. In-place
+  rent above market is priced at market. Use \`leases[]\` for commercial space in a
+  mixed-use building. Use one lease per unit only when the source is unit-level
+  and the individual dates matter; then identify residents by unit ("Unit 2A
+  resident"), NEVER by name. Put other income (parking, laundry, fees) in
+  \`rentRoll.notes\` until the format has a field for it.
 - **Outside the US:** addresses must currently be US. Say so and stop; do not
   force a foreign address into US fields.
 

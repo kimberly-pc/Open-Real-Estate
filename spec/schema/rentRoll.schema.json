@@ -2,9 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/rentRoll.schema.json",
   "title": "ORE Rent Roll Module",
-  "description": "The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.",
+  "description": "The in-place rent roll: leases encumbering the property as of `asOfDate`, vacant suites available for lease-up, and/or a compact unit mix for unit-based properties (apartments, student housing, self-storage, manufactured housing). A file may carry leases[], unitMix[], or both (mixed-use).",
   "type": "object",
-  "required": ["asOfDate", "leases"],
+  "required": ["asOfDate"],
+  "anyOf": [
+    { "required": ["leases"] },
+    { "required": ["unitMix"] }
+  ],
   "additionalProperties": false,
   "patternProperties": { "^x-": true },
   "properties": {
@@ -15,8 +19,14 @@
     },
     "leases": {
       "type": "array",
-      "description": "All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).",
+      "description": "All leases in place as of asOfDate. Empty array means no lease-based space is occupied (list vacant space under vacantSuites). Optional when unitMix is provided.",
       "items": { "$ref": "#/$defs/lease" }
+    },
+    "unitMix": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Unit-based rent roll summarized by unit type (apartments, student housing, senior housing, manufactured housing, self-storage). May be used alone or alongside leases[] for mixed-use properties.",
+      "items": { "$ref": "#/$defs/unitType" }
     },
     "vacantSuites": {
       "type": "array",
@@ -40,6 +50,76 @@
     }
   },
   "$defs": {
+    "unitType": {
+      "type": "object",
+      "required": [
+        "unitTypeId",
+        "name",
+        "unitCount",
+        "occupiedUnits",
+        "inPlaceRentPerUnitPerMonth",
+        "marketRentPerUnitPerMonth"
+      ],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "One unit type (floor plan or size class) in a unit-based rent roll.",
+      "properties": {
+        "unitTypeId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable identifier for this unit type, unique within the file."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display name, e.g. \"2 Bed / 2 Bath\"."
+        },
+        "bedrooms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Number of bedrooms (0 for studios). Optional; omit for non-residential unit types such as self-storage."
+        },
+        "bathrooms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Number of bathrooms. Optional."
+        },
+        "unitCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Total number of units of this type."
+        },
+        "averageUnitSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Average rentable area per unit in square feet."
+        },
+        "occupiedUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of occupied units as of rentRoll.asOfDate (must not exceed unitCount). Vacant units are not leased up in the model: they are assumed to earn rent, and only marketAssumptions.generalVacancyPercent deducts vacancy."
+        },
+        "inPlaceRentPerUnitPerMonth": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Average in-place monthly contract rent per unit (USD/unit/month) across occupied units as of rentRoll.asOfDate."
+        },
+        "marketRentPerUnitPerMonth": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Current market monthly rent per unit (USD/unit/month) as of rentRoll.asOfDate."
+        },
+        "rentRestriction": {
+          "type": "string",
+          "enum": ["market", "affordable", "rent_controlled", "other"],
+          "description": "Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes on this unit type."
+        }
+      }
+    },
     "lease": {
       "type": "object",
       "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],

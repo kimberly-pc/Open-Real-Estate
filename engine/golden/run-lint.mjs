@@ -14,7 +14,7 @@
 // The rule ids are specified in spec/validation.md. A Python port can run the
 // same fixtures without this harness.
 
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -69,27 +69,35 @@ for (const f of readdirSync(invalidDir).filter((f) => f.endsWith(".ore")).sort()
   if (!messagesOk) console.error("      a lint issue is missing its message");
 }
 
-for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()) {
-  const deal = JSON.parse(readFileSync(join(examplesDir, f), "utf8"));
-  const errors = lint(deal).filter((p) => p.severity === "error");
-  if (errors.length === 0) {
-    console.log(`PASS  example ${f}`);
-  } else {
-    failures++;
-    console.error(`FAIL  example ${f}`);
-    for (const p of errors) console.error(`      ${p.code}: ${p.path ?? ""} ${p.message}`);
-  }
-  // extension policy: x- keys are accepted on every object and lint the same
-  const ext = withExtensions(deal);
-  const extSchemaOk = validateSchema(ext) === true;
-  const extLintSame = JSON.stringify(project(lint(ext))) === JSON.stringify(project(lint(deal)));
-  if (extSchemaOk && extLintSame) {
-    console.log(`PASS  example ${f} with x- extension keys on every object`);
-  } else {
-    failures++;
-    console.error(`FAIL  example ${f} with x- extension keys`);
-    if (!extSchemaOk) console.error(`      schema rejects it: ${JSON.stringify(validateSchema.errors?.slice(0, 3))}`);
-    if (!extLintSame) console.error("      lint results differ from the file without extensions");
+const exampleDirs = [
+  { dir: examplesDir, prefix: "" },
+  { dir: join(examplesDir, "unit-mix"), prefix: "unit-mix/" },
+];
+for (const { dir, prefix } of exampleDirs) {
+  if (!existsSync(dir)) continue;
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".ore")).sort()) {
+    const deal = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    const errors = lint(deal).filter((p) => p.severity === "error");
+    const label = prefix + f;
+    if (errors.length === 0) {
+      console.log(`PASS  example ${label}`);
+    } else {
+      failures++;
+      console.error(`FAIL  example ${label}`);
+      for (const p of errors) console.error(`      ${p.code}: ${p.path ?? ""} ${p.message}`);
+    }
+    // extension policy: x- keys are accepted on every object and lint the same
+    const ext = withExtensions(deal);
+    const extSchemaOk = validateSchema(ext) === true;
+    const extLintSame = JSON.stringify(project(lint(ext))) === JSON.stringify(project(lint(deal)));
+    if (extSchemaOk && extLintSame) {
+      console.log(`PASS  example ${label} with x- extension keys on every object`);
+    } else {
+      failures++;
+      console.error(`FAIL  example ${label} with x- extension keys`);
+      if (!extSchemaOk) console.error(`      schema rejects it: ${JSON.stringify(validateSchema.errors?.slice(0, 3))}`);
+      if (!extLintSame) console.error("      lint results differ from the file without extensions");
+    }
   }
 }
 

@@ -211,4 +211,35 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Unit mix beside leases: restricted types, physical vacancy, stacked deductions, free rent
+#    and a vacant suite on the commercial side, near-term adjustments, stabilized basis.
+def load_unit_mix(name):
+    return load(os.path.join("unit-mix", name))
+
+
+d = load_unit_mix("mixed-use-apartments-retail")
+um = d["rentRoll"]["unitMix"]
+um[0].update({"rentRestriction": "affordable", "inPlaceRentPerUnitPerMonth": um[0]["marketRentPerUnitPerMonth"] * 0.6,
+              "occupiedUnits": um[0]["unitCount"] - 1})
+um[-1]["rentRestriction"] = "rent_controlled"
+um[-1]["inPlaceRentPerUnitPerMonth"] = um[-1]["marketRentPerUnitPerMonth"] + 50  # above market: priced at market
+ma = d["marketAssumptions"]
+ma["generalVacancyPercent"] = 7
+ma["unitMixAssumptions"] = {"lossToLeaseBurnOffMonths": 18, "concessionsPercent": 2, "nonRevenueUnitsPercent": 1.5,
+                            "annualTurnoverPercent": 45, "turnCostPerUnit": 1200}
+lease = d["rentRoll"]["leases"][0]
+lease["freeRent"] = [{"startDate": "2026-03-01", "endDate": "2026-08-31"}]
+d["rentRoll"].setdefault("vacantSuites", []).append({"suite": "R9", "sf": 2500})
+d["valuation"]["purchasePrice"] = 9000000
+d["valuation"]["directCap"] = {"noiBasis": "stabilized_at_market", "capRatePercent": 5.5,
+                               "nearTermAdjustments": {"periodMonths": 24, "discountRatePercent": 7}}
+save("stress-unit-mix-mixed", d)
+
+# 10. Unit mix only with no averageUnitSF on one type: occupancy by units, no per-SF in-place rent.
+d = load_unit_mix("garden-multifamily-200")
+del d["rentRoll"]["unitMix"][0]["averageUnitSF"]
+d["rentRoll"]["unitMix"][1]["rentRestriction"] = "affordable"
+d["valuation"]["purchasePrice"] = 40000000
+save("stress-unit-mix-no-sf", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

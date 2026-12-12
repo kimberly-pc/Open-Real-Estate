@@ -1,0 +1,24 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Fixture: occupiedUnits exceeds unitCount",
+    "propertyType": "multifamily",
+    "address": { "street1": "1 Main St", "city": "Raleigh", "state": "NC", "postalCode": "27601" },
+    "physical": { "buildingSF": 20000, "unitCount": 20 }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-07-01",
+    "unitMix": [
+      {
+        "unitTypeId": "1X1",
+        "name": "1 Bed / 1 Bath",
+        "unitCount": 20,
+        "occupiedUnits": 22,
+        "inPlaceRentPerUnitPerMonth": 1500,
+        "marketRentPerUnitPerMonth": 1600
+      }
+    ]
+  },
+  "marketAssumptions": { "growth": { "marketRent": 3, "expenses": 3 } },
+  "valuation": { "analysisStartDate": "2026-07-01", "methods": ["direct_cap"], "directCap": { "capRatePercent": 5.5, "noiBasis": "year1" } }
+}
