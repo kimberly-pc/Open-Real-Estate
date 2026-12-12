@@ -3195,11 +3195,17 @@ the JSON Schemas alone do not settle, walks through a <strong>worked renewal-ble
 example</strong> verified against the reference engine, and provides a <strong>memo-to-ORE
 glossary</strong> for translating offering memoranda, T-12 statements, and rent rolls
 into <code>.ore</code> files.</p>
-<p>Every rule below is verified against <code>engine/src/index.ts</code> (v0.1.0). Where a
-source document uses a different convention, convert the input to ORE&#39;s basis or
-note the difference in <code>notes</code> — never guess silently.</p>
+<p>The calculation rules below were checked against <code>engine/src/index.ts</code> (v0.1.0),
+and <code>spec/test-conventions.mjs</code> (part of <code>npm test</code>) re-runs the worked example
+and probes the easiest rules to get wrong. The glossary&#39;s advice on how to enter
+a figure is guidance, not engine behaviour. Where a source document uses a
+different convention, convert the input to ORE&#39;s basis or note the difference in
+<code>notes</code>; never guess silently.</p>
 <hr>
 <h2>1. Quotable calculation conventions</h2>
+<p>Each rule ends with an <strong>Engine</strong> line naming the function or functions in
+<code>engine/src/index.ts</code> that implement it. These rules describe what engine
+<code>0.1.0</code> does; they are not a claim that every choice is final.</p>
 <h3>Leasing commission (LC) base</h3>
 <p><strong>Charged on full scheduled base rent over the entire lease term, <em>before</em> free rent is deducted.</strong></p>
 <ul>
@@ -3211,35 +3217,54 @@ Booked in full in the first month of the new lease (not at signing).</li>
 <li><strong>In-place unpaid LCs</strong> (<code>leases[].leasingCommissions.percentOfTotalRent</code>):
 applies to total remaining scheduled contract rent from
 <code>max(analysisStart, commencement)</code> through <code>expirationDate</code>, before free rent.
-Booked in <code>fundingDate</code> (or <code>max(month 1, commencement)</code> if omitted).</li>
+Booked in the month of <code>fundingDate</code> (a date before the analysis start books in
+month <code>0</code>). When <code>fundingDate</code> is omitted it is booked in month <code>1</code> (the second
+analysis month, counting from <code>0</code>), or in the commencement month if later.
+Unpaid in-place TI follows the same timing.</li>
 </ul>
+<p><em>Engine: <code>termRentTotal</code>, <code>rolloverStreams</code>, <code>buildModel</code>.</em></p>
 <h3>Free rent scope</h3>
 <p><strong>Base rent only by default; in-place leases have an explicit switch for reimbursements.</strong></p>
 <ul>
 <li><strong>In-place</strong> (<code>leases[].freeRent[]</code>): abates base rent by <code>percentAbated</code>
-(default <code>100</code>). Recoveries continue to bill unless the entry explicitly sets
-<code>abatesReimbursements: true</code>, in which case recoveries are abated in any month
-where <code>rentFactor &lt; 1</code>. Both <code>startDate</code> and <code>endDate</code> are inclusive.</li>
+(default <code>100</code>); overlapping entries multiply. Recoveries continue to bill
+unless an active entry sets <code>abatesReimbursements: true</code>. In that case, in any
+month where some base rent is abated, <strong>all</strong> of that lease&#39;s recoveries are
+removed, even if <code>percentAbated</code> is below <code>100</code>. Both <code>startDate</code> and
+<code>endDate</code> are inclusive.</li>
 <li><strong>Market / rollover</strong> (<code>newTenant.freeRentMonths</code>, <code>renewal.freeRentMonths</code>):
 abates 100% of base rent for the first <code>freeRentMonths</code> months of the new
 lease. NNN/NN expense recoveries still bill during those months.</li>
 </ul>
+<p><em>Engine: <code>abatement</code>, <code>buildModel</code>, <code>leaseSegment</code>.</em></p>
 <h3>Sign conventions</h3>
-<p><strong>All <code>.ore</code> inputs are positive numbers</strong> (except signed comparable adjustments in <code>valuation.salesComparison.comparables[].adjustments[]</code>).</p>
+<p><strong>Enter losses, costs and deductions as positive numbers.</strong></p>
 <ul>
-<li>Enter vacancy (<code>generalVacancyPercent</code>), credit loss (<code>creditLossPercent</code>),
+<li>Vacancy (<code>generalVacancyPercent</code>), credit loss (<code>creditLossPercent</code>),
 concessions (<code>percentAbated</code>, <code>freeRentMonths</code>), operating expenses
 (<code>expenses.items[].amount</code>), selling costs (<code>sellingCostsPercent</code>),
 acquisition costs (<code>acquisitionCostsPercent</code>), origination fees
 (<code>originationFeePercent</code>), and direct-cap deductions
-(<code>adjustments[].amount</code> with <code>type: &quot;deduction&quot;</code>) as <strong>positive</strong> numbers —
-never negative.</li>
+(<code>adjustments[].amount</code> with <code>type: &quot;deduction&quot;</code>) are never negative; the
+field or <code>type</code> carries the sign.</li>
+<li>Fields that describe a rate of change or a signed adjustment may be negative:
+growth curves and <code>growthOverridePercent</code>, escalation rates and CPI
+floor/cap, <code>annualAppreciationPercent</code>, <code>customNOI</code>, and comparable
+adjustments in <code>valuation.salesComparison.comparables[].adjustments[]</code>.</li>
 <li>In engine <em>outputs</em> (<code>cashFlows.annual[]</code> and <code>noiBridgeYear1</code>), loss and
 outflow lines (<code>freeRent</code>, <code>absorptionVacancy</code>, <code>generalVacancy</code>,
 <code>creditLoss</code>, <code>operatingExpenses</code>, <code>managementFee</code>, <code>belowTheLine</code>,
-<code>tiCosts</code>, <code>lcCosts</code>) are reported as negative numbers so columns sum directly
-to NOI and cash flow.</li>
+<code>tiCosts</code>, <code>lcCosts</code>) are reported as negative numbers.</li>
+<li><code>scheduledBaseRent</code> is <strong>already net of</strong> free rent and downtime, so
+<code>freeRent</code> and <code>absorptionVacancy</code> are memo lines: do not add them again.
+The columns tie as follows (before rounding to whole dollars):<ul>
+<li><code>effectiveGrossRevenue = scheduledBaseRent + expenseRecoveries + generalVacancy + creditLoss</code></li>
+<li><code>noi = effectiveGrossRevenue + operatingExpenses + managementFee</code></li>
+<li><code>cashFlow = noi + belowTheLine + tiCosts + lcCosts</code></li>
 </ul>
+</li>
+</ul>
+<p><em>Engine: <code>annualTable</code>, <code>buildModel</code>, <code>computeDirectCap</code>.</em></p>
 <h3>Date semantics</h3>
 <p><strong>Dates are read to month precision; expiration and free-rent end dates are inclusive; no day-level proration.</strong></p>
 <ul>
@@ -3247,19 +3272,25 @@ to NOI and cash flow.</li>
 year and month only (<code>(year - startYear) × 12 + (month - startMonth)</code>) and
 ignores the day of month. <code>2029-03-01</code> and <code>2029-03-31</code> are the same month.</li>
 <li><strong><code>analysisStartDate</code></strong> (defaulting to <code>rentRoll.asOfDate</code> if <code>valuation</code> is
-omitted) is month <code>0</code> — the first month of analysis year 1. Growth, downtime,
+omitted) is month <code>0</code>, the first month of analysis year 1. Growth, downtime,
 and discounting measure from here.</li>
-<li><strong><code>rentRoll.asOfDate</code></strong> is the snapshot date of the rent roll and the base
-date of annualized operating expenses (<code>expenses.items[].amount</code>).</li>
+<li><strong><code>asOfDate</code> fields do not trend anything.</strong> The schema states expense amounts
+as of <code>rentRoll.asOfDate</code> and market rent as of <code>marketAssumptions.asOfDate</code>,
+but the engine applies both as analysis-year-1 figures. If those dates are well
+before <code>analysisStartDate</code>, trend the amounts yourself and say so in <code>notes</code>.</li>
 <li><strong>Lease boundaries:</strong> a lease is active from <code>commencementDate</code> through
 <code>expirationDate</code> <strong>inclusive</strong>; rollover begins the month after
 <code>expirationDate</code>. Signed-but-not-yet-commenced leases
-(<code>commencementDate &gt; analysisStartDate</code>) produce zero rent, occupancy, and
-recoveries until their commencement month.</li>
+(<code>commencementDate &gt; analysisStartDate</code>) produce no rent, occupancy, or
+recoveries in the monthly cash flows until their commencement month. The
+headline <code>occupancy</code> and <code>rent.inPlace...</code> outputs do count them.
+How a lease that already expired before the analysis start should be treated
+is not settled (issue 81), so this document states no rule for it.</li>
 <li><strong>Partial final years:</strong> when <code>dcf.holdPeriodMonths</code> is not a multiple of 12,
 the final row of <code>cashFlows.annual[]</code> sums only the remaining <code>months</code> and
 reports <code>yieldOnCostPercent: null</code>.</li>
 </ul>
+<p><em>Engine: <code>monthIndex</code>, <code>buildModel</code>, <code>computeAll</code>, <code>annualTable</code>, <code>withYieldOnCost</code>.</em></p>
 <h3>Escalation anchoring</h3>
 <p><strong>Never anchored to the calendar year.</strong></p>
 <ul>
@@ -3271,7 +3302,8 @@ reports <code>yieldOnCostPercent: null</code>.</li>
 <li><code>fixed_amount</code>: <code>lastStepRent + amount × k</code> (in <code>baseRent.unit</code>).</li>
 <li><code>cpi</code>: <code>lastStepRent × (1 + r / 100)^k</code>, where <code>r</code> is Year-1
 <code>marketAssumptions.growth.cpi</code> clamped to <code>[cpiFloorPercent, cpiCapPercent]</code>
-(emits <code>cpi_curve_flattened</code> if a stepped CPI curve is supplied).</li>
+(emits <code>cpi_curve_flattened</code> if a stepped CPI curve is supplied, and
+<code>cpi_assumption_missing</code> with a 0% rate before clamping if none is).</li>
 <li>With a single schedule entry at commencement, escalations fall on the
 commencement anniversary. For a mid-lease rent roll, date the step at the
 most recent escalation anniversary (not <code>asOfDate</code>) with the current rent.</li>
@@ -3283,6 +3315,7 @@ whole months from the new lease&#39;s own start month
 on a leasing profile is modeled as flat rent in v0.1 (with warning
 <code>market_fixed_amount_escalation</code>).</li>
 </ul>
+<p><em>Engine: <code>contractRate</code>, <code>escalationFactor</code>, <code>leaseSegment</code>.</em></p>
 <h3>Area &amp; rent basis conversions</h3>
 <p><strong>Units are always declared explicitly (<code>baseRent.unit</code>, <code>marketRent.unit</code>, <code>expenses.items[].amountUnit</code>) and converted to monthly USD as follows:</strong></p>
 <table>
@@ -3318,11 +3351,19 @@ on a leasing profile is modeled as flat rent in v0.1 (with warning
 </tr>
 <tr>
 <td><code>percent_of_egr</code> (expense)</td>
-<td><code>(amount / 100) × EGR</code> (pre-vacancy/credit-loss EGR; see Recoveries below)</td>
+<td><code>(amount / 100) × (scheduled base rent + recoveries)</code>, <strong>before</strong> general vacancy and credit loss</td>
 </tr>
 </tbody></table>
+<ul>
+<li>The <code>percent_of_egr</code> base is therefore larger than the reported
+<code>effectiveGrossRevenue</code> whenever general vacancy or credit loss applies. This
+is engine <code>0.1.0</code> behaviour and the choice of base is under review
+(issue 71).</li>
+<li><code>percent_of_egr</code> items do not grow on a curve and are always above the line.</li>
+</ul>
+<p><em>Engine: <code>monthlyTotal</code>, <code>expensesAt</code>, <code>buildModel</code>.</em></p>
 <h3>Growth compounding</h3>
-<p><strong>Annual step compounding on each 12-month anniversary of <code>analysisStartDate</code> — never monthly compounding.</strong></p>
+<p><strong>Annual step compounding on each 12-month anniversary of <code>analysisStartDate</code>, never monthly compounding.</strong></p>
 <ul>
 <li>For month <code>m</code> (0-indexed from <code>analysisStartDate</code>), completed analysis years
 are <code>Y = floor(m / 12)</code> and:
@@ -3332,7 +3373,10 @@ step up once by Year 1&#39;s rate; months <code>24–35</code> (Year 3) compound
 rate; and so on.</li>
 <li>For a stepped curve <code>[{ fromYear, annualPercent }, ...]</code>, <code>fromYear</code> is
 1-based (starting at <code>1</code>), and each step applies until the next <code>fromYear</code>.</li>
+<li>An expense item&#39;s <code>growthOverridePercent</code> replaces <code>growth.expenses</code> for that
+item.</li>
 </ul>
+<p><em>Engine: <code>growthFactor</code>, <code>rateForYear</code>, <code>expensesAt</code>, <code>marketRate</code>.</em></p>
 <h3>Recovery &amp; reimbursement mechanics</h3>
 <ul>
 <li><strong><code>nnn</code> and <code>nn</code>:</strong> tenant reimburses its pro-rata share
@@ -3342,17 +3386,27 @@ rate; and so on.</li>
 <code>recoverable: true</code>, the engine solves the circularity algebraically on the
 aggregate NNN/NN pool:
 <code>EGR = (rentCollected + fixedRecoveries) / (1 - recovFrac × mgmtPct)</code>.
+With several percentage items, one marked recoverable causes all of them to be
+recovered (engine 0.1.0, under review with issue 71).
+An in-place lease with a non-empty <code>excludedExpenses</code> list is billed outside
+that pool and recovers <strong>none</strong> of the percentage fee.
 In v0.1, <code>nn</code> is modeled like <code>nnn</code>; exclude landlord roof/structure costs by
 setting <code>recoverable: false</code> on those expense items.</li>
+<li><strong>Market / rollover NNN/NN leases</strong> recover <code>leasedSF / buildingSF</code> of
+recoverable expenses. An in-place lease&#39;s stated share, exclusions, admin fee
+and cap do not carry into the rollover.</li>
 <li><strong><code>mg</code> (modified gross):</strong> tenant reimburses
-<code>max(0, share × (recoverableExpenses - base))</code> each month.<ul>
-<li>With <code>expenseStopPerSF</code>: building-level monthly base is
+<code>max(0, share × (recoverableExpenses - base))</code> each month. The percentage fee
+is not part of <code>recoverableExpenses</code> here. The first of these that is present
+sets the base:<ul>
+<li><code>expenseStopPerSF</code>: building-level monthly base is
 <code>(expenseStopPerSF × leasedSF) / 12 / share</code>.</li>
-<li>With <code>baseYearExpenseAmount</code>: building-level monthly base is
+<li><code>baseYearExpenseAmount</code>: building-level monthly base is
 <code>baseYearExpenseAmount / 12</code> (exact, no warning).</li>
-<li>With <code>baseYear</code> only: building-level monthly base is estimated by deflating
-month-0 recoverable expenses at Year-1 <code>growth.expenses</code>
+<li><code>baseYear</code>: building-level monthly base is estimated by deflating month-0
+recoverable expenses at Year-1 <code>growth.expenses</code>
 (emits <code>mg_base_year_estimated</code>).</li>
+<li>None of them: <code>$0</code> recoveries (emits <code>mg_no_base</code>).</li>
 <li>Market/rollover MG leases model <code>$0</code> recoveries in v0.1
 (emits <code>market_mg_simplified</code>).</li>
 </ul>
@@ -3360,24 +3414,28 @@ month-0 recoverable expenses at Year-1 <code>growth.expenses</code>
 <li><strong><code>gross</code>:</strong> <code>$0</code> recoveries.</li>
 <li><strong><code>adminFeePercent</code>:</strong> adds <code>share × recoverableExpenses × (adminFeePercent / 100)</code>
 as additional recovery income on top of the tenant&#39;s share (e.g. <code>15</code> means
-the tenant pays 115% of its recoverable share). On MG leases, <code>1 + adminFeePercent / 100</code>
-multiplies the overage recovery.</li>
-<li><strong>Controllable-expense caps</strong> (<code>reimbursement.expenseCap</code>, NNN/NN only): caps
-annual growth of recoverable <strong>controllable</strong> expenses (<code>controllable: true</code>;
-when omitted, <code>real_estate_taxes</code>, <code>insurance</code>, and <code>utilities</code> default to
-non-controllable and all other categories default to controllable).
-Non-controllable expenses are uncapped. Let <code>B</code> be <code>baseYearControllableAmount</code>
-(or Year-1 recoverable controllable expenses if omitted) and <code>c = capPercent / 100</code>.
+the tenant pays 115% of its recoverable share, the percentage fee excluded).
+On MG leases, <code>1 + adminFeePercent / 100</code> multiplies the overage recovery.</li>
+<li><strong>Controllable-expense caps</strong> (<code>reimbursement.expenseCap</code>, in-place NNN/NN
+only): caps annual growth of recoverable <strong>controllable</strong> expenses
+(<code>controllable: true</code>; when omitted, <code>real_estate_taxes</code>, <code>insurance</code>, and
+<code>utilities</code> default to non-controllable and all other categories default to
+controllable). Non-controllable expenses are uncapped. Let <code>B</code> be the
+building-level annual <code>baseYearControllableAmount</code> (or Year-1 recoverable
+controllable expenses if omitted) and <code>c = capPercent / 100</code>.
 In analysis year <code>y</code> (<code>y = 1, 2, ...</code>):<ul>
 <li><code>cumulative_compounded</code> (default): <code>ceiling(y) = B × (1 + c)^(y - 1)</code>.</li>
 <li><code>cumulative</code>: <code>ceiling(y) = B × (1 + c × (y - 1))</code>.</li>
 <li><code>non_cumulative</code>: <code>ceiling(1) = B</code>; <code>ceiling(y) = prevPaid × (1 + c)</code>,
 where <code>prevPaid = min(actual(y - 1), ceiling(y - 1))</code>.
-Year 1 always equals <code>B</code>, so a cap never bites in Year 1. Any excess above
-<code>ceiling(y) / 12</code> reduces monthly recoveries by <code>share × excess × (1 + adminFeePercent / 100)</code>.</li>
+Any excess above <code>ceiling(y) / 12</code> reduces monthly recoveries by
+<code>share × excess × (1 + adminFeePercent / 100)</code>. The Year-1 ceiling is <code>B</code>, so
+with <code>baseYearControllableAmount</code> omitted a cap does not bite in Year 1; a
+stated amount below Year-1 expenses <strong>does</strong> bite in Year 1.</li>
 </ul>
 </li>
 </ul>
+<p><em>Engine: <code>buildModel</code>, <code>expensesAt</code>, <code>leaseRecovBase</code>, <code>capCeilingsAnnual</code>, <code>isControllable</code>, <code>leaseSegment</code>.</em></p>
 <h3>Direct cap vs DCF NOI basis &amp; vacancy/credit-loss de-duplication</h3>
 <ul>
 <li><strong>General vacancy de-duplication:</strong> in each month of the monthly model,
@@ -3386,12 +3444,15 @@ Year 1 always equals <code>B</code>, so a cap never bites in Year 1. Any excess 
 <code>generalVacancyLoss = max(0, gv% × (potentialBaseRent + recoveries) - explicitVacancy)</code>.
 General vacancy never double-counts explicit modeled downtime.</li>
 <li><strong>Credit loss:</strong> <code>creditLoss = cl% × max(0, egr - generalVacancyLoss)</code>,
-applied after general vacancy.</li>
+where <code>egr</code> is revenue before both allowances; applied after general vacancy.</li>
 <li><strong>Direct cap <code>noiBasis</code></strong> (<code>valuation.directCap.noiBasis</code>):<ul>
 <li><code>year1</code>: sum of months <code>0–11</code> NOI from the full monthly model.</li>
-<li><code>in_place</code>: <code>model.noi[0] × 12</code> (month-0 run-rate, no rollover).</li>
+<li><code>in_place</code>: month-0 NOI from the monthly model <code>× 12</code>, so any free rent,
+general vacancy or credit loss in month <code>0</code> is annualized too.</li>
 <li><code>stabilized_at_market</code>: full building SF at month-0 blended market rent and
-the first profile&#39;s reimbursement structure, deducting <code>(gv% + cl%)</code> from EGR.</li>
+the first profile&#39;s reimbursement structure, deducting <code>(gv% + cl%)</code> from EGR.
+Unlike the monthly model, the two percentages are added, not applied in turn
+(under review with issue 71).</li>
 <li><code>trailing12</code> / <code>custom</code>: uses <code>directCap.customNOI</code>.</li>
 <li><code>applyGeneralVacancy: false</code> adds back Year-1 <code>generalVacancyLoss + creditLoss</code>
 (ignored for <code>custom</code>/<code>trailing12</code>). <code>deductBelowTheLineItems: true</code>
@@ -3405,30 +3466,33 @@ subtracts Year-1 below-the-line items.</li>
 </ul>
 </li>
 <li><strong>DCF discounting:</strong> <code>discountTiming: &quot;monthly&quot;</code> (default) discounts month
-<code>m</code> at <code>(1 + r)^t</code> with <code>t = (m + 1) / 12</code> (<code>periodConvention: &quot;end&quot;</code>) or
+<code>m</code> by <code>(1 + r)^t</code> with <code>t = (m + 1) / 12</code> (<code>periodConvention: &quot;end&quot;</code>) or
 <code>t = (m + 0.5) / 12</code> (<code>&quot;mid&quot;</code>). <code>discountTiming: &quot;annual&quot;</code> sums each 12-month
-block and discounts at <code>y + 1</code> (<code>&quot;end&quot;</code>) or <code>y + 0.5</code> (<code>&quot;mid&quot;</code>). Net reversion
-always discounts from <code>H / 12</code> at <code>reversionDiscountRatePercent</code> (defaulting
-to <code>discountRatePercent</code>).</li>
+block (year index <code>y</code> from <code>0</code>) and discounts at <code>t = y + 1</code> (<code>&quot;end&quot;</code>) or
+<code>y + 0.5</code> (<code>&quot;mid&quot;</code>). Net reversion always discounts from <code>H / 12</code> at
+<code>reversionDiscountRatePercent</code> (defaulting to <code>discountRatePercent</code>).</li>
 </ul>
+<p><em>Engine: <code>buildModel</code>, <code>computeDirectCap</code>, <code>stabilizedAnnualNOI</code>, <code>computeDCF</code>, <code>pvOf</code>.</em></p>
 <h3>Property-tax reassessment (<code>valuation.taxReassessment</code>)</h3>
 <p>Requires <code>valuation.purchasePrice</code> and a <code>real_estate_taxes</code> expense item (or
 explicit <code>expenseId</code>). If <code>effectiveTaxRatePercent</code> is omitted, the engine
-derives <code>currentTax / purchasePrice</code> and warns (<code>tax_rate_derived</code>).</p>
+derives <code>currentTax / purchasePrice</code> and warns (<code>tax_rate_derived</code>). <strong>One item
+is reassessed:</strong> the one named by <code>expenseId</code>, otherwise the first with
+<code>category: &quot;real_estate_taxes&quot;</code>.</p>
 <ul>
-<li><strong>Going-in (<code>reassessOnAcquisition</code>, default <code>true</code>):</strong> resets the tax item&#39;s
+<li><strong>Going-in (<code>reassessOnAcquisition</code>, default <code>true</code>):</strong> resets that item&#39;s
 Year-1 annual base to <code>purchasePrice × (effectiveTaxRatePercent / 100)</code> from
 month <code>0</code>, then grows it on that item&#39;s growth curve.</li>
-<li><strong>Exit / reversion (<code>reassessAtReversion</code>, default <code>true</code>):</strong> loads the
-terminal cap rate by the effective tax rate so the exit value reflects the
-buyer&#39;s reassessment to the sale price:
+<li><strong>Exit / reversion (<code>reassessAtReversion</code>, default <code>true</code>):</strong> applies to a
+<code>direct_cap</code> terminal value. It loads the terminal cap rate by the effective
+tax rate so the exit value reflects the buyer&#39;s reassessment to the sale price:
 <code>terminalGross = (terminalNOI + sellerTerminalTax) / (capRate + effectiveTaxRate)</code>.</li>
 <li><strong>Ad valorem vs direct assessments:</strong> <code>taxReassessment</code> applies a single
-percentage rate to the targeted tax item. Separate fixed parcel / direct
-assessments (which do not reassess on transfer) into their own expense item
-(e.g. <code>category: &quot;other&quot;</code> or a distinct <code>expenseId</code>) so only ad valorem taxes
-reassess.</li>
+percentage rate to the targeted tax item. Put fixed parcel / direct
+assessments (which do not reassess on transfer) in their own expense item
+(e.g. <code>category: &quot;other&quot;</code>) so only ad valorem taxes reassess.</li>
 </ul>
+<p><em>Engine: <code>resolveTaxReassessment</code>, <code>expensesAt</code>, <code>computeDCF</code>.</em></p>
 <hr>
 <h2>2. Worked renewal-blending example (engine-verified)</h2>
 <p>When a lease expires at month <code>t</code>, the engine constructs two complete streams
@@ -3475,7 +3539,9 @@ branch and <code>1 - p</code> for the new-tenant branch (<code>rolloverStreams</
 </tr>
 </tbody></table>
 <p>After each new term expires, both branches recurse into the next rollover using
-the same two-branch blend (switching to <code>rolloverProfile</code> if set).</p>
+the same two-branch blend (switching to <code>rolloverProfile</code> if set). A vacant
+suite has no renewal branch for its first lease.</p>
+<p><em>Engine: <code>rolloverStreams</code>, <code>leaseSegment</code>, <code>termRentTotal</code>, <code>resolveRenewalOption</code>, <code>rolloverWithRenewalOption</code>.</em></p>
 <h3>Synthetic deal</h3>
 <p>All figures are synthetic and verified directly against <code>computeAll()</code> and
 <code>buildModel()</code> with zero lint errors and zero warnings:</p>
@@ -3837,7 +3903,7 @@ errors.</p>
 <tr>
 <td><strong>GPR (Gross Potential Rent)</strong></td>
 <td><em>Computed</em> (<code>scheduledBaseRent + |freeRent| + |absorptionVacancy|</code>)</td>
-<td>Not an input field. Memos often quote GPR at 100% market rent; in ORE, <code>pot</code> is contract rent for occupied space plus market rent for vacant/downtime space.</td>
+<td>Not an input field. Memos often quote GPR at 100% market rent; in ORE, potential rent is contract rent for in-place leases plus market rent for vacant, downtime and rolled space (a vacant suite with no leasing profile adds nothing).</td>
 </tr>
 <tr>
 <td><strong>Scheduled Base Rent</strong></td>
@@ -3847,7 +3913,7 @@ errors.</p>
 <tr>
 <td><strong>GOI / EGI / EGR (Gross Operating Income / Effective Gross Income / Effective Gross Revenue)</strong></td>
 <td><em>Computed</em> (<code>effectiveGrossRevenue</code>)</td>
-<td>All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as <code>% of EGI</code> map to <code>amountUnit: &quot;percent_of_egr&quot;</code>.</td>
+<td>All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as <code>% of EGI</code> map to <code>amountUnit: &quot;percent_of_egr&quot;</code>, but engine 0.1.0 charges that percent on revenue <strong>before</strong> general vacancy and credit loss (see the conversions table), so it can exceed the memo&#39;s dollar figure. Say so in <code>notes</code>.</td>
 </tr>
 <tr>
 <td><strong>Vacant-at-asking (vacant space priced at asking rent)</strong></td>
@@ -3857,7 +3923,7 @@ errors.</p>
 <tr>
 <td><strong>Loss to lease (LTL)</strong></td>
 <td><em>Computed</em> (<code>rent.inPlaceVsMarketPercent</code> output)</td>
-<td>No input field. Derived from contract rent vs <code>leasingProfiles.&lt;key&gt;.marketRent</code>.</td>
+<td>No input field. In-place rent per occupied SF against blended market rent per SF (<code>computeAll</code>); negative means in-place is below market.</td>
 </tr>
 <tr>
 <td><strong>Concessions, free rent, rent abatement</strong></td>
@@ -3922,12 +3988,12 @@ errors.</p>
 <tr>
 <td><strong>WALT (Weighted Average Lease Term)</strong></td>
 <td><em>Computed</em> (<code>leaseMetrics.waltYearsByRent</code>, <code>leaseMetrics.waltYearsBySF</code>)</td>
-<td>Remaining years from <code>analysisStartDate</code> through <code>expirationDate</code> (inclusive), excluding vacant space. Also emits <code>rollNext12ByRentPercent</code> and <code>rollNext12BySFPercent</code>.</td>
+<td>Remaining years from <code>analysisStartDate</code> through <code>expirationDate</code> (inclusive), excluding vacant space (<code>computeLeaseMetrics</code>). Also emits <code>rollNext12ByRentPercent</code> and <code>rollNext12BySFPercent</code>.</td>
 </tr>
 <tr>
 <td><strong>Yield on Cost (YoC), Development Yield, Stabilized Yield</strong></td>
 <td><em>Computed</em> (<code>cashFlows.annual[].yieldOnCostPercent</code>, <code>marketYieldOnCostPercent</code>)</td>
-<td>Annual NOI divided by cumulative cost (<code>purchasePrice × (1 + acquisitionCostsPercent/100) + cumulative TI + cumulative LC</code> through that year). Requires <code>valuation.purchasePrice</code>; <code>null</code> for partial final years.</td>
+<td>Annual NOI divided by cumulative cost (<code>purchasePrice × (1 + acquisitionCostsPercent/100) + cumulative TI + cumulative LC</code> through that year). Requires <code>valuation.purchasePrice</code>. <code>yieldOnCostPercent</code> is <code>null</code> for a partial final year; <code>marketYieldOnCostPercent</code> uses stabilized market NOI and is still reported (<code>withYieldOnCost</code>).</td>
 </tr>
 </tbody></table>
 </section>
@@ -5416,7 +5482,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
