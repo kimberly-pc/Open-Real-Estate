@@ -136,6 +136,19 @@
             "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." }
           }
         },
+        "rollover": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "Optional per-lease override of the leasing profile's rollover assumptions, for this lease's first rollover only (its expiry). Each field that is present replaces the profile's value for that one event; absent fields inherit from the profile (the lease's spaceType). Every later rollover, on either branch, reverts to the profile, or to its rolloverProfile when it names one. Ignored when the lease has no profile to roll into.",
+          "properties": {
+            "vacate": { "type": "boolean", "description": "true: the tenant is known to leave at expiry. The renewal branch is suppressed entirely (renewal probability 0, and a renewal option on the lease is not exercised); the space re-lets to a new tenant after the downtime. false or omitted: no effect." },
+            "renewalProbabilityPercent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Probability this tenant renews at its expiry, replacing the profile's renewalProbabilityPercent for that event. Ignored when vacate is true." },
+            "downtimeMonths": { "type": "number", "minimum": 0, "description": "Vacant months before a new-tenant lease commences after this lease's expiry, replacing the profile's downtimeMonths for that event. Not applied to the renewal branch." },
+            "renewalRentPercentOfMarket": { "type": "number", "exclusiveMinimum": 0, "description": "Renewal rent as a percent of market rent at expiry, replacing the profile's renewalRentPercentOfMarket for that event. When the lease holds a renewal option with a stated rent (fixed or percent_of_market), the option's rent governs the renewal branch and this field is not used (the engine warns)." },
+            "notes": { "type": "string" }
+          }
+        },
         "options": {
           "type": "array",
           "description": "Tenant options under the lease.",

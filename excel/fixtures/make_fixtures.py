@@ -206,4 +206,23 @@ lease["freeRent"] = [
 ]
 save("stress-fee-floor", d)
 
+# 8. Per-lease rollover overrides (issue 26), the hand-checked engine fixture: a credit tenant
+#    at 90% renewal, a known vacate and a profile-only control. Its expected rent is worked
+#    by hand in engine/golden/rollover-overrides/run-rollover-overrides.mjs.
+with open(os.path.join(ROOT, "engine", "golden", "rollover-overrides", "rollover-overrides.ore")) as f:
+    d = json.load(f)
+save("stress-rollover-override", d)
+
+# 9. Overrides on top of rollover profiles and a renewal option: the first generation takes the
+#    lease's override, every later rollover the profile's rolloverProfile; a vacate beats an
+#    option; an option's stated rent beats a renewal-rent override while the probability override
+#    still weights it; a zero-downtime and a 100% override reach the edges.
+with open(os.path.join(HERE, "stress-rollover-profile.ore")) as f:
+    d = json.load(f)
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["rollover"] = {"renewalProbabilityPercent": 95, "downtimeMonths": 0, "renewalRentPercentOfMarket": 90}
+L200["rollover"] = {"vacate": True, "downtimeMonths": 5}
+L300["rollover"] = {"renewalProbabilityPercent": 20, "renewalRentPercentOfMarket": 80, "downtimeMonths": 12}
+save("stress-rollover-override-profile", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

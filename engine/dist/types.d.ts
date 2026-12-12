@@ -60,6 +60,14 @@ export interface RentRoll {
     vacantSuites?: VacantSuite[];
     notes?: string;
 }
+/** Per-lease override of the leasing profile, for this lease's first rollover only. */
+export interface LeaseRollover {
+    vacate?: boolean;
+    renewalProbabilityPercent?: number;
+    downtimeMonths?: number;
+    renewalRentPercentOfMarket?: number;
+    notes?: string;
+}
 export interface Lease {
     leaseId: string;
     tenant: {
@@ -100,6 +108,7 @@ export interface Lease {
         percentOfTotalRent?: number;
         fundingDate?: string;
     };
+    rollover?: LeaseRollover;
     options?: {
         type: string;
         [k: string]: unknown;
