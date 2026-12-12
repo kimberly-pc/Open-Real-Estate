@@ -1,0 +1,443 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Garvey Industrial Park",
+    "propertyType": "industrial",
+    "propertySubtype": "warehouse_distribution",
+    "tenancy": "multi",
+    "description": "Synthetic example: four-suite multi-tenant infill park with one vacancy and a mix of NNN and modified gross leases. All data in this file is fictional.",
+    "address": {
+      "street1": "11800 Garvey Ave",
+      "city": "El Monte",
+      "state": "CA",
+      "postalCode": "91732",
+      "county": "Los Angeles",
+      "country": "US"
+    },
+    "location": {
+      "market": "Los Angeles",
+      "submarket": "San Gabriel Valley"
+    },
+    "parcels": [
+      {
+        "apn": "8577-014-021",
+        "landAcres": 3.6,
+        "zoning": "M-1"
+      }
+    ],
+    "siteAreaAcres": 3.6,
+    "physical": {
+      "buildingSF": 78400,
+      "officeSF": 7100,
+      "clearHeightFt": 18,
+      "dockHighDoors": 8,
+      "gradeLevelDoors": 6,
+      "yearBuilt": 1979,
+      "stories": 1,
+      "construction": "tilt_up",
+      "sprinkler": "wet",
+      "autoParkingStalls": 88,
+      "coverageRatio": 0.5,
+      "grossAreaSF": 86000,
+      "netRentableAreaSF": 84672,
+      "measurementStandard": "boma_2017"
+    },
+    "notes": "Suite SF per synthetic measurement exhibit; suites 100-400 sum to buildingSF."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-100",
+        "tenant": {
+          "name": "Hermanos Produce Distribution Inc.",
+          "industry": "food distribution",
+          "creditNotes": "Family-owned distributor, 12 years at the property across two leases."
+        },
+        "suite": "100",
+        "leasedSF": 26568,
+        "commencementDate": "2023-04-01",
+        "expirationDate": "2028-03-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-04-01",
+              "amount": 1.31
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 4.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 15
+        },
+        "securityDeposit": {
+          "amount": 32226,
+          "form": "cash"
+        }
+      },
+      {
+        "leaseId": "L-200",
+        "tenant": {
+          "name": "Brightline Cabinet Works LLC",
+          "industry": "millwork manufacturing"
+        },
+        "suite": "200",
+        "leasedSF": 20412,
+        "commencementDate": "2022-01-01",
+        "expirationDate": "2026-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1.18
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "mg",
+          "baseYear": 2022,
+          "baseYearExpenseAmount": 248000,
+          "notes": "Tenant pays pro-rata share of operating expense increases over the 2022 base year. Actual 2022 recoverable expenses ($248k) provided, so the engine uses them directly rather than estimating by deflation."
+        },
+        "securityDeposit": {
+          "amount": 22302,
+          "form": "cash"
+        },
+        "notes": "Near-term rollover: expires 7 months after the as-of date with no remaining options."
+      },
+      {
+        "leaseId": "L-300",
+        "tenant": {
+          "name": "Sunpath Logistics Corp",
+          "dba": "Sunpath Same-Day",
+          "industry": "courier / last-mile delivery"
+        },
+        "suite": "300",
+        "leasedSF": 22356,
+        "commencementDate": "2025-11-01",
+        "expirationDate": "2030-10-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2025-11-01",
+              "amount": 1.45
+            }
+          ]
+        },
+        "escalation": {
+          "type": "cpi",
+          "frequencyMonths": 12,
+          "cpiFloorPercent": 2.0,
+          "cpiCapPercent": 5.0
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "expenseCap": {
+            "capPercent": 2,
+            "basis": "cumulative_compounded"
+          }
+        },
+        "freeRent": [
+          {
+            "startDate": "2026-11-01",
+            "endDate": "2026-11-30",
+            "percentAbated": 100
+          }
+        ],
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 6,
+            "renewalTermMonths": 36,
+            "rentBasis": "market"
+          }
+        ],
+        "securityDeposit": {
+          "amount": 30015,
+          "form": "letter_of_credit"
+        },
+        "notes": "Month 13 of free rent (Nov 2026) remains unburned as of the as-of date."
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "400",
+        "sf": 15336,
+        "spaceType": "small_bay",
+        "notes": "Vacated March 2026; in shell condition pending market TI package."
+      }
+    ],
+    "notes": "Synthetic multi-tenant infill example: NNN, MG base-year, and CPI structures plus one vacant suite."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 198000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "growthOverridePercent": 2.0
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 0.35,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-CAM",
+        "name": "Common Area Maintenance",
+        "category": "cam",
+        "amount": 0.72,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "notes": "Landscaping, sweeping, lighting, fire/life-safety for the shared yard and parking field."
+      },
+      {
+        "expenseId": "E-UTIL",
+        "name": "House Utilities",
+        "category": "utilities",
+        "amount": 0.12,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 3.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Capital Reserves",
+        "category": "reserves",
+        "amount": 0.15,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": 3.5,
+      "expenses": 3.0,
+      "cpi": 2.5
+    },
+    "generalVacancyPercent": 3.0,
+    "creditLossPercent": 0.5,
+    "leasingProfiles": {
+      "small_bay": {
+        "marketRent": {
+          "amount": 1.5,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 48,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 4.0,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 5,
+        "renewalProbabilityPercent": 65,
+        "newTenant": {
+          "tiPerSF": 4,
+          "lcPercentOfRent": 6,
+          "freeRentMonths": 1
+        },
+        "renewal": {
+          "tiPerSF": 1,
+          "lcPercentOfRent": 3
+        },
+        "renewalRentPercentOfMarket": 95,
+        "notes": "Single profile applies to all suites; park leases out in comparable small-bay increments."
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "dcf",
+      "direct_cap",
+      "sales_comparison"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 21200000,
+    "acquisitionCostsPercent": 0.5,
+    "dcf": {
+      "holdPeriodYears": 7,
+      "discountRatePercent": 7.25,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6.0,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 1.5,
+        "deductUnfundedObligations": true,
+        "notes": "Buyer-assumed-costs deduction covers any TI/LC/free rent on leases signed near the exit."
+      }
+    },
+    "directCap": {
+      "capRatePercent": 5.6,
+      "noiBasis": "stabilized_at_market",
+      "applyGeneralVacancy": true,
+      "nearTermAdjustments": {
+        "periodMonths": 18,
+        "includeDowntimeLostRent": true,
+        "includeFreeRent": true,
+        "includeTI": true,
+        "includeLC": true,
+        "notes": "Stabilized capped value less suite 400 lease-up costs and the L-200 (Dec 2026) rollover costs, taken at face value over 18 months."
+      },
+      "markToMarket": {
+        "discountRatePercent": 7.25,
+        "notes": "PV of contract-vs-market differentials on L-100/L-200/L-300 through their expirations, bridging the stabilized basis back to leased-fee as-is."
+      }
+    },
+    "salesComparison": {
+      "unitBasis": "building_sf",
+      "comparables": [
+        {
+          "name": "Comp 1 \u2014 9600 Rush St",
+          "address": {
+            "city": "South El Monte",
+            "state": "CA"
+          },
+          "salePrice": 19850000,
+          "saleDate": "2026-02-12",
+          "buildingSF": 71500,
+          "pricePerUnit": 277.62,
+          "capRatePercent": 5.4,
+          "occupancyPercentAtSale": 100,
+          "yearBuilt": 1984,
+          "clearHeightFt": 20,
+          "propertyRights": "leased_fee",
+          "adjustments": [
+            {
+              "factor": "market_conditions",
+              "percentAdjustment": 1.0,
+              "rationale": "4 months of market growth at ~3.5%/yr."
+            },
+            {
+              "factor": "age_condition",
+              "percentAdjustment": -3.0,
+              "rationale": "Comp is newer vintage with refreshed office."
+            },
+            {
+              "factor": "clear_height",
+              "percentAdjustment": -2.0,
+              "rationale": "20 ft vs subject 18 ft."
+            }
+          ],
+          "adjustedPricePerUnit": 266.7,
+          "source": "public record; listing broker confirmed",
+          "notes": "Fully synthetic comparable."
+        },
+        {
+          "name": "Comp 2 \u2014 4421 Temple City Blvd",
+          "address": {
+            "city": "El Monte",
+            "state": "CA"
+          },
+          "salePrice": 16400000,
+          "saleDate": "2025-10-30",
+          "buildingSF": 64200,
+          "pricePerUnit": 255.45,
+          "occupancyPercentAtSale": 92,
+          "yearBuilt": 1976,
+          "propertyRights": "leased_fee",
+          "adjustments": [
+            {
+              "factor": "market_conditions",
+              "percentAdjustment": 2.0,
+              "rationale": "7 months of market growth."
+            },
+            {
+              "factor": "location",
+              "percentAdjustment": 2.5,
+              "rationale": "Inferior freeway access vs subject."
+            }
+          ],
+          "adjustedPricePerUnit": 267.0,
+          "source": "public record",
+          "notes": "Fully synthetic comparable."
+        },
+        {
+          "name": "Comp 3 \u2014 2800 Durfee Ave",
+          "address": {
+            "city": "El Monte",
+            "state": "CA"
+          },
+          "salePrice": 23900000,
+          "saleDate": "2026-04-22",
+          "buildingSF": 88000,
+          "pricePerUnit": 271.59,
+          "capRatePercent": 5.5,
+          "occupancyPercentAtSale": 100,
+          "yearBuilt": 1981,
+          "propertyRights": "fee_simple",
+          "adjustments": [
+            {
+              "factor": "property_rights",
+              "percentAdjustment": -1.5,
+              "rationale": "Fee-simple sale to owner-user; subject is leased fee."
+            },
+            {
+              "factor": "size",
+              "percentAdjustment": 1.0,
+              "rationale": "Larger building trades at a per-SF discount."
+            }
+          ],
+          "adjustedPricePerUnit": 270.2,
+          "source": "buyer's broker (confirmed)",
+          "notes": "Fully synthetic comparable."
+        }
+      ],
+      "concludedValuePerUnit": 268.0,
+      "indicatedValue": 21011200,
+      "notes": "Comps 1 and 3 weighted most heavily; all three bracket the subject after adjustment."
+    },
+    "reconciliation": {
+      "concludedValue": 21200000,
+      "concludedValuePerSF": 270.41,
+      "primaryMethod": "dcf",
+      "notes": "DCF given most weight for the rollover timing; direct cap and sales comparison corroborate within 1%."
+    },
+    "notes": "Debt module intentionally omitted: unlevered underwriting."
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

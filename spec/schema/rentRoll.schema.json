@@ -247,7 +247,7 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 100,
-          "description": "Tenant's share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted."
+          "description": "Tenant's share of recoverable expenses in percent. Defaults to leasedSF / the area basis × 100 when omitted (area basis: property.physical.netRentableAreaSF when stated, else buildingSF)."
         },
         "baseYear": {
           "type": "integer",

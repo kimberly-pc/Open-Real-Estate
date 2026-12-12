@@ -58,7 +58,7 @@
         "amountUnit": {
           "type": "string",
           "enum": ["total_per_year", "per_sf_per_year", "percent_of_egr"],
-          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5."
+          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of the area basis (property.physical.netRentableAreaSF when stated, else buildingSF) per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5."
         },
         "percentOf": {
           "type": "string",

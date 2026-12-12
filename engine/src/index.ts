@@ -127,6 +127,16 @@ function addInto(dst: Streams, src: Streams, weight: number, h: number) {
   }
 }
 
+/**
+ * The area every per-SF metric and pro-rata share divides by: `netRentableAreaSF` when
+ * the file declares it, otherwise `buildingSF` (today's behaviour). `grossAreaSF` is
+ * descriptive and never a denominator.
+ */
+export function areaBasisSF(physical: { buildingSF: number; netRentableAreaSF?: number }): number {
+  const nra = physical.netRentableAreaSF;
+  return typeof nra === "number" && nra > 0 ? nra : physical.buildingSF;
+}
+
 interface EngineCtx {
   deal: OreFile;
   start: string;
@@ -157,7 +167,7 @@ function resolveTaxReassessment(deal: OreFile): TaxReassessInfo | null {
     ? items.find((i) => i.expenseId === tr.expenseId)
     : items.find((i) => i.category === "real_estate_taxes");
   if (!taxItem || price == null) return null;
-  const sf = deal.property.physical.buildingSF;
+  const sf = areaBasisSF(deal.property.physical);
   const currentTaxAnnual = taxItem.amountUnit === "per_sf_per_year" ? taxItem.amount * sf : taxItem.amount;
   const rateDerived = tr.effectiveTaxRatePercent == null;
   const ratePct = tr.effectiveTaxRatePercent ?? (currentTaxAnnual / price) * 100;
@@ -571,7 +581,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   const reassess = resolveTaxReassessment(deal);
   const ctx: EngineCtx = {
     deal, start,
-    buildingSF: deal.property.physical.buildingSF,
+    buildingSF: areaBasisSF(deal.property.physical),
     horizon,
     warnings,
     cpiAnnualPercent: deal.marketAssumptions?.growth.cpi != null
@@ -812,7 +822,7 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   const reassess = resolveTaxReassessment(deal);
   const ctx: EngineCtx = {
     deal, start: deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate,
-    buildingSF: deal.property.physical.buildingSF, horizon: atMonth + 1, warnings,
+    buildingSF: areaBasisSF(deal.property.physical), horizon: atMonth + 1, warnings,
     cpiAnnualPercent: null,
     taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
   };
@@ -864,7 +874,7 @@ export interface DirectCapResult {
 export function computeDirectCap(deal: OreFile, model: MonthlyModel, warnings: Warnings): DirectCapResult | null {
   const dc: DirectCap | undefined = deal.valuation?.directCap;
   if (!dc) return null;
-  const sf = deal.property.physical.buildingSF;
+  const sf = areaBasisSF(deal.property.physical);
   let basisNOI: number | null = null;
 
   if (dc.excludeExpenseIds?.length) {
@@ -955,7 +965,7 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
   const dcf: Dcf | undefined = deal.valuation?.dcf;
   if (!dcf) return null;
   const H = dcf.holdPeriodMonths ?? dcf.holdPeriodYears! * 12;
-  const sf = deal.property.physical.buildingSF;
+  const sf = areaBasisSF(deal.property.physical);
   const timing = dcf.discountTiming ?? "monthly";
   const convention = dcf.periodConvention ?? "end";
   const tv = dcf.terminalValue;
@@ -1151,7 +1161,7 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
     : null;
 
   const unfunded = tv.deductUnfundedObligations ? sum(model.free, H, model.free.length) : 0;
-  const fixedGross = tv.method === "exit_price_psf" ? tv.exitPricePerSF! * deal.property.physical.buildingSF
+  const fixedGross = tv.method === "exit_price_psf" ? tv.exitPricePerSF! * areaBasisSF(deal.property.physical)
     : tv.method === "fixed_value" ? tv.fixedValue!
     : tv.method === "grown_purchase_price" && deal.valuation?.purchasePrice != null
       ? deal.valuation.purchasePrice * Math.pow(1 + tv.annualAppreciationPercent! / 100, H / 12)
@@ -1270,7 +1280,7 @@ function computeLeaseMetrics(deal: OreFile, start: string, ctx0: EngineCtx): Lea
 export function computeAll(deal: OreFile) {
   const warnings = new Warnings();
   const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
-  const sf = deal.property.physical.buildingSF;
+  const sf = areaBasisSF(deal.property.physical);
   const dcfIn = deal.valuation?.dcf;
   const H = dcfIn ? (dcfIn.holdPeriodMonths ?? dcfIn.holdPeriodYears! * 12) : 12;
   if (dcfIn?.discountTiming === "annual") {
@@ -1289,7 +1299,7 @@ export function computeAll(deal: OreFile) {
   let vacantSF = 0;
   for (const v of deal.rentRoll.vacantSuites ?? []) vacantSF += v.sf;
   if (Math.abs(occupiedSF + vacantSF - sf) > sf * 0.005) {
-    warnings.add("sf_mismatch", `Leased SF (${occupiedSF}) + vacant SF (${vacantSF}) != building SF (${sf}).`);
+    warnings.add("sf_mismatch", `Leased SF (${occupiedSF}) + vacant SF (${vacantSF}) != ${deal.property.physical.netRentableAreaSF ? "net rentable area" : "building SF"} (${sf}).`);
   }
 
   // in-place rent at month 0
@@ -1505,7 +1515,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
     const start = p.deal.valuation?.analysisStartDate ?? p.deal.rentRoll.asOfDate;
     for (const lease of p.deal.rentRoll.leases) {
       const expiryMonth = Math.max(0, monthIndex(lease.expirationDate, start));
-      const ctx: EngineCtx = { deal: p.deal, start, buildingSF: p.deal.property.physical.buildingSF, horizon: expiryMonth + 1, warnings: new Warnings(), cpiAnnualPercent: null };
+      const ctx: EngineCtx = { deal: p.deal, start, buildingSF: areaBasisSF(p.deal.property.physical), horizon: expiryMonth + 1, warnings: new Warnings(), cpiAnnualPercent: null };
       const expiringRent = contractRate(lease, expiryMonth, ctx) * 12;
       const year = yearOf(lease.expirationDate);
       const e = expir.get(year) ?? { sf: 0, rent: 0 };
@@ -1629,6 +1639,12 @@ export function lint(deal: unknown): LintProblem[] {
   else if (!/^0\.1\.\d+$/.test(d.formatVersion)) problems.push(lintIssue("error", "version", `formatVersion ${d.formatVersion} is not 0.1.x.`, "/formatVersion"));
   if (!d.property) problems.push(lintIssue("error", "missing", "property module is required.", "/property"));
   else if (!d.property.physical?.buildingSF) problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
+  else {
+    const ph = d.property.physical;
+    if (typeof ph.grossAreaSF === "number" && typeof ph.netRentableAreaSF === "number" && ph.netRentableAreaSF > ph.grossAreaSF) {
+      problems.push(lintIssue("warning", "area_order", `netRentableAreaSF (${ph.netRentableAreaSF}) exceeds grossAreaSF (${ph.grossAreaSF}); net rentable area is normally the smaller.`, "/property/physical/netRentableAreaSF"));
+    }
+  }
 
   const profiles = leasingProfilesOf(d);
   const expenseIds = expenseIdsOf(d);

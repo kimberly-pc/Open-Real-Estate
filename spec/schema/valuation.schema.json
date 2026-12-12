@@ -138,7 +138,7 @@
         "method": {
           "type": "string",
           "enum": ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price"],
-          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required)."
+          "description": "direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × the area basis (property.physical.netRentableAreaSF when stated, else buildingSF). fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required)."
         },
         "capRatePercent": {
           "type": "number",

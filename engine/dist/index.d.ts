@@ -5,6 +5,15 @@ declare class Warnings {
     private seen;
     add(code: string, message: string, dedupeKey?: string): void;
 }
+/**
+ * The area every per-SF metric and pro-rata share divides by: `netRentableAreaSF` when
+ * the file declares it, otherwise `buildingSF` (today's behaviour). `grossAreaSF` is
+ * descriptive and never a denominator.
+ */
+export declare function areaBasisSF(physical: {
+    buildingSF: number;
+    netRentableAreaSF?: number;
+}): number;
 export interface MonthlyModel {
     sched: number[];
     free: number[];

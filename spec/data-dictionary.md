@@ -70,7 +70,10 @@ are provided it should equal their sum.
 
 | Field | Type | Definition |
 |---|---|---|
-| `buildingSF` **(R)** | number | Total rentable building area, SF. Default denominator for per-SF metrics and pro-rata shares. |
+| `buildingSF` **(R)** | number | Total building area, SF, as the author uses it. Default denominator for per-SF metrics and pro-rata shares; descriptive only when `netRentableAreaSF` is stated. |
+| `grossAreaSF` | number | Gross building area, SF (exterior measurement). Descriptive: no metric divides by it. |
+| `netRentableAreaSF` | number | Net rentable area, SF, including any load factor. When present it replaces `buildingSF` as the denominator for **every** per-SF metric (per-SF expenses, `exit_price_psf`, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the `sf_mismatch` check compares the rent roll against it. Absent: `buildingSF` is used. |
+| `measurementStandard` | enum | `boma_2017`, `sior`, `gross`, `other`. Declares how the areas were measured; the engine does not recompute areas. |
 | `unitCount` | integer | Number of rentable units, for property counted in units (apartments, storage units, pads, beds). |
 | `officeSF` | number | Office build-out, SF, included within `buildingSF`. |
 | `mezzanineSF` | number | Mezzanine area, SF. |
@@ -166,7 +169,7 @@ authoritative over generated ones.
 | Field | Type | Definition |
 |---|---|---|
 | `structure` **(R)** | enum | `nnn` — tenant reimburses pro-rata share of all recoverable expenses. `nn` — as `nnn`, except landlord retains roof/structure. `mg` — tenant reimburses increases over a base year or expense stop. `gross` — no reimbursement. |
-| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
+| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / ` the area basis `× 100` (`netRentableAreaSF` when stated, else `buildingSF`). |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
@@ -220,7 +223,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `name` **(R)** | string | Display name, e.g. "Real Estate Taxes". |
 | `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
-| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
+| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per area-basis SF per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |

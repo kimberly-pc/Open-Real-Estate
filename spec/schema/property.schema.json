@@ -139,7 +139,22 @@
         "buildingSF": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Total rentable building area in square feet. The denominator for per-SF metrics and pro-rata shares unless a lease overrides it."
+          "description": "Total building area in square feet, as the file's author uses it. The denominator for per-SF metrics and pro-rata shares unless `netRentableAreaSF` is also stated, in which case that field is the denominator and buildingSF is descriptive. Files that state neither `grossAreaSF` nor `netRentableAreaSF` behave exactly as before."
+        },
+        "grossAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Gross building area in square feet, measured to the exterior of the enclosing walls (for example the BOMA gross measurement). Descriptive: no engine metric divides by it."
+        },
+        "netRentableAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Net rentable area in square feet: the area tenants are charged for, including any load factor. When present it is the denominator for every per-SF metric and for default pro-rata shares (a lease's leasedSF / netRentableAreaSF), and the rent roll's leased plus vacant SF is checked against it."
+        },
+        "measurementStandard": {
+          "type": "string",
+          "enum": ["boma_2017", "sior", "gross", "other"],
+          "description": "The standard the stated areas were measured under. Declarative only: the engine does not recompute areas. `boma_2017` is the BOMA 2017 measurement standard, `sior` is the SIOR industrial measurement convention, `gross` is simple gross area, `other` is anything else (explain in `notes`)."
         },
         "unitCount": {
           "type": "integer",
