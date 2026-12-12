@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "7800 Harbor Commerce Way",
+    "name": "400 Example Street",
     "propertyType": "industrial",
     "propertySubtype": "warehouse_distribution",
     "tenancy": "multi",
     "description": "Synthetic stress fixture exercising source-unit acquisition/selling costs, marginal and cliff (entire_price) tiered transfer taxes, $/SF leasing commissions, and debt origination/exit fees. All data is fictional.",
     "address": {
-      "street1": "7800 Harbor Commerce Way",
+      "street1": "400 Example Street",
       "city": "Long Beach",
       "state": "CA",
       "postalCode": "90810",
@@ -37,7 +37,7 @@
       {
         "leaseId": "L-101",
         "tenant": {
-          "name": "Bluewater Freight Services LLC",
+          "name": "Example Tenant 14",
           "industry": "logistics"
         },
         "suite": "A",
@@ -63,7 +63,7 @@
       {
         "leaseId": "L-102",
         "tenant": {
-          "name": "Seaside Packaging Supply Inc.",
+          "name": "Example Tenant 15",
           "industry": "light_manufacturing"
         },
         "suite": "B",
