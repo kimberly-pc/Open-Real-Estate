@@ -41,6 +41,7 @@ Header row required; column names are case-insensitive. An unknown column is an 
 | `lease_start` | no | `YYYY-MM-DD` or `M/D/YYYY`. |
 | `lease_end` | no | Same. |
 | `status` | yes | `occupied` (also `notice`, `month_to_month`, `current`), `vacant` (also `available`), or any other word (`manager`, `model`, `down`, ...), which marks a non-revenue unit. |
+| `notes` | no | Carried to the lease's or vacant suite's `notes`, after any note the importer writes. Use it to say how a figure was arrived at, e.g. that an area is estimated. |
 
 How each status and date case is carried:
 
@@ -48,7 +49,7 @@ How each status and date case is carried:
 - **Occupied, `lease_start` only:** the end is assumed `leaseTermMonths` after the start (the day before the anniversary, as in the example), rolled forward by whole terms to the first end after the as-of date. Noted on the lease and counted in the report.
 - **Occupied, no usable dates, or `lease_end` on or before the as-of date:** month to month: the lease expires one month after the as-of date and the engine rolls it at market. Noted on the lease and counted.
 - **Vacant:** a `vacantSuites` entry with the unit's area and type; the engine leases it up at market.
-- **Non-revenue:** counted in `physical.unitCount` and `buildingSF`, left out of the rent roll and of vacant suites, and stated in `provenance.notes`. Because its area stays in `buildingSF`, the engine's occupancy percentage counts it as not occupied.
+- **Non-revenue:** counted in `physical.unitCount`, left out of the rent roll and of vacant suites, and stated in `provenance.notes`. When `buildingSF` is derived, its area is left out too, and `property.notes` says how much: otherwise rent-roll area would fall short of `buildingSF` and the engine's stabilized view would price the gap at market as if it were leasable. If the deal file supplies `buildingSF`, that figure is used as given.
 
 Residents are identified by unit number only (`Unit 101 resident`); the importer has no field that carries a name.
 
@@ -85,7 +86,7 @@ Required (a missing one is an error):
 `capRatePercent`, `discountRatePercent`, `holdPeriodYears` (whole years, 1 to 30).
 
 Optional: `county`, `yearBuilt`, `yearRenovated`, `stories`, `propertySubtype`,
-`buildingSF` (otherwise the sum of unit areas), `purchasePrice`,
+`buildingSF` (otherwise the sum of the leased and leasable unit areas), `purchasePrice`,
 `acquisitionCostsPercent`, `sellingCostsPercent`, `creditLossPercent`,
 `missingUnitSF` (`refuse`, the default, or `type_average`: a blank unit area becomes the mean of the stated areas of units of the same type in the same file; noted on the lease and counted in provenance), `terminalCapRatePercent` (otherwise the cap rate), `turnCostPerSF` (written as
 new-tenant tenant improvements), `renewalRentPercentOfMarket`, `confidentiality`,

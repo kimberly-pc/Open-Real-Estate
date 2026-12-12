@@ -59,7 +59,9 @@ t("counts: 11 units, 8 leases, 2 vacant, 1 non-revenue", () => {
   eq(ore.property.physical.unitCount, 11);
 });
 t("building area is the sum of unit areas", () => {
-  eq(ore.property.physical.buildingSF, 640 + 640 + 655 + 640 + 880 * 2 + 900 + 980 + 1120 * 2 + 880);
+  // the manager unit M1 (880 SF) is left out of the derived area: it is not written as a lease or suite
+  eq(ore.property.physical.buildingSF, 640 + 640 + 655 + 640 + 880 * 2 + 900 + 980 + 1120 * 2);
+  if (!/non-revenue unit\(s\) \(880 SF\)/.test(ore.property.notes)) throw new Error("property.notes should state the excluded non-revenue area");
 });
 t("one lease per unit, residents carry no names", () => {
   eq(ore.rentRoll.leases.length, 8);
@@ -114,6 +116,17 @@ t("a blank sf is refused unless the deal opts in to the same-type average", () =
   refuses(() => run({ rentRollCsv: csv }), /sf is blank/);
   const { ore: o, report: r } = run({ rentRollCsv: csv, deal: { ...deal, missingUnitSF: "type_average" } });
   eq(r.unitSFFromTypeAverage, 1); eq(o.rentRoll.leases.find((l) => l.suite === "102").leasedSF, 645);
+  if (!schema(o)) throw new Error("invalid");
+});
+t("rent-roll SF equals derived buildingSF, so the stabilized view is not grossed up", () => {
+  if (JSON.stringify(computeAll(ore).warnings ?? []).includes("sf_mismatch")) throw new Error("sf_mismatch warning still raised");
+});
+t("an optional notes column is carried to the lease and the vacant suite", () => {
+  const csv = rr.split(/\r?\n/).map((line, i) => i === 0 ? line + ",notes"
+    : line.startsWith("101,") ? line + ",sf estimated" : line.startsWith("104,") ? line + ",sf estimated too" : line ? line + "," : line).join("\n");
+  const { ore: o } = run({ rentRollCsv: csv });
+  if (!/sf estimated$/.test(o.rentRoll.leases.find((l) => l.suite === "101").notes)) throw new Error("lease note missing");
+  eq(o.rentRoll.vacantSuites.find((v) => v.suite === "104").notes, "sf estimated too");
   if (!schema(o)) throw new Error("invalid");
 });
 t("refuses an occupied unit with no rent", () => refuses(() => run({ rentRollCsv: rr.replace(",1425,", ",,") }), /no current_rent/));

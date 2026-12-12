@@ -126,7 +126,7 @@ export const DEFAULTS = {
   propertySubtype: undefined,
 };
 
-const RENT_ROLL_COLUMNS = ["unit", "unit_type", "beds", "baths", "sf", "current_rent", "market_rent", "lease_start", "lease_end", "status"];
+const RENT_ROLL_COLUMNS = ["unit", "unit_type", "beds", "baths", "sf", "current_rent", "market_rent", "lease_start", "lease_end", "status", "notes"];
 const EXPENSE_COLUMNS = ["category", "name", "annual_amount", "unit", "notes"];
 
 const OCCUPIED = new Set(["occupied", "notice", "month_to_month", "mtm", "current"]);
@@ -192,7 +192,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     const kind = OCCUPIED.has(st) ? "occupied" : VACANT.has(st) ? "vacant" : st === "" ? null : "non_revenue";
     if (kind === null) throw new ImportError(`rent roll line ${r._line}: status is blank. Use occupied or vacant.`);
     return {
-      line: r._line, unit: r.unit, type, sf, sfNote: null, kind,
+      line: r._line, unit: r.unit, type, sf, sfNote: null, kind, rowNote: r.notes || null,
       rent: money(r.current_rent, at("current_rent")), market: money(r.market_rent, at("market_rent")),
       start: dateOf(r.lease_start, at("lease_start")), end: dateOf(r.lease_end, at("lease_end")),
     };
@@ -237,7 +237,8 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   for (const u of units) {
     if (u.kind === "non_revenue") { report.nonRevenueUnits++; continue; }
     if (u.kind === "vacant") {
-      vacantSuites.push({ suite: u.unit, sf: u.sf, spaceType: u.type, ...(u.sfNote ? { notes: u.sfNote } : {}) });
+      const vNote = [u.sfNote, u.rowNote].filter(Boolean).join(" ");
+      vacantSuites.push({ suite: u.unit, sf: u.sf, spaceType: u.type, ...(vNote ? { notes: vNote } : {}) });
       continue;
     }
     if (u.rent == null) throw new ImportError(`rent roll line ${u.line}: occupied unit has no current_rent. Unknown is never zero; mark it vacant or supply the rent.`);
@@ -275,7 +276,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
       escalation: { type: "none" },
       reimbursement: { structure: "gross" },
     };
-    if (u.sfNote) note = note ? `${note} ${u.sfNote}` : u.sfNote;
+    note = [note, u.sfNote, u.rowNote].filter(Boolean).join(" ");
     if (note) lease.notes = note;
     leases.push(lease);
   }
@@ -319,8 +320,13 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   report.expenseItems = items.length;
 
   // ---- assemble ----
-  const totalSF = units.reduce((a, u) => a + u.sf, 0);
-  const buildingSF = typeof d.buildingSF === "number" ? d.buildingSF : totalSF;
+  // A derived building area counts only units that are leased or leasable. Non-revenue
+  // units (manager, employee, model, down) are not written as leases or vacant suites,
+  // so counting their area would leave rent-roll SF below buildingSF, and the engine's
+  // stabilized view would price the gap at market (sf_mismatch).
+  const rentableSF = units.filter((u) => u.kind !== "non_revenue").reduce((a, u) => a + u.sf, 0);
+  const nonRevenueSF = units.filter((u) => u.kind === "non_revenue").reduce((a, u) => a + u.sf, 0);
+  const buildingSF = typeof d.buildingSF === "number" ? d.buildingSF : round(rentableSF, 1);
   const physical = { buildingSF, unitCount: units.length };
   if (typeof d.yearBuilt === "number") physical.yearBuilt = d.yearBuilt;
   if (typeof d.yearRenovated === "number") physical.yearRenovated = d.yearRenovated;
@@ -333,7 +339,10 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   property.tenancy = "multi";
   property.address = address;
   property.physical = physical;
-  property.notes = `buildingSF is ${typeof d.buildingSF === "number" ? "the figure supplied in the deal file" : "the sum of unit areas in the rent roll"}. Units are written one lease per unit; residents are identified by unit number only.`;
+  const nrNote = nonRevenueSF > 0 && typeof d.buildingSF !== "number"
+    ? ` It leaves out ${report.nonRevenueUnits} non-revenue unit(s) (${round(nonRevenueSF, 1)} SF), which are not written as leases.`
+    : "";
+  property.notes = `buildingSF is ${typeof d.buildingSF === "number" ? "the figure supplied in the deal file" : "the sum of the leased and leasable unit areas in the rent roll"}.${nrNote} Units are written one lease per unit; residents are identified by unit number only.`;
 
   const market = {
     asOfDate,
