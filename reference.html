@@ -602,10 +602,10 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <tr>
 <td><code>rentRoll.leases[].tenant</code></td>
 <td>object</td>
-<td>yes</td>
 <td></td>
 <td></td>
 <td></td>
+<td>Embedded tenant identity. Required unless tenantId is given; when both are given, tenant.name must match the referenced record&#39;s name.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].tenant.name</code></td>
@@ -646,6 +646,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Free-text credit color: public/private, rating if any, years in occupancy.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].tenantId</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>References a record in the file&#39;s top-level tenants[]. Lets one tenant with several leases be stated once, and lets the portfolio roll-up group by identity rather than by spelling of the name.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].suite</code></td>
@@ -1214,6 +1222,70 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.).</td>
+</tr>
+<tr>
+<td><code>tenants</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional top-level tenant records. Each has a file-unique tenantId that leases reference through lease.tenantId. A lease may instead keep its embedded tenant, so files without tenants[] stay valid.</td>
+</tr>
+<tr>
+<td><code>tenants[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>tenants[].tenantId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Stable identifier for this tenant, unique within the file. The portfolio roll-up groups by it across deals.</td>
+</tr>
+<tr>
+<td><code>tenants[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Legal name of the tenant entity.</td>
+</tr>
+<tr>
+<td><code>tenants[].dba</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Trade name, if different from the legal name.</td>
+</tr>
+<tr>
+<td><code>tenants[].parentCompany</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Parent or credit entity, if rent is supported above the lease entity.</td>
+</tr>
+<tr>
+<td><code>tenants[].industry</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Tenant&#39;s business / use of the space.</td>
+</tr>
+<tr>
+<td><code>tenants[].creditNotes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Free-text credit color: public/private, rating if any, years in occupancy.</td>
 </tr>
 <tr>
 <td><code>expenses</code></td>
@@ -3227,6 +3299,11 @@ object other than a keyed map may carry and every reader ignores. See
 <td>Rent roll module — see below.</td>
 </tr>
 <tr>
+<td><code>tenants[]</code></td>
+<td>array</td>
+<td>Optional tenant records — see <code>tenants[]</code> below.</td>
+</tr>
+<tr>
 <td><code>expenses</code></td>
 <td>object</td>
 <td>Expenses module — see below.</td>
@@ -3524,6 +3601,47 @@ are provided it should equal their sum.</p>
 <td>Rent-roll-level notes (estoppel status, pending amendments).</td>
 </tr>
 </tbody></table>
+<h3><code>tenants[]</code></h3>
+<p>Optional top-level tenant records, so a tenant with several leases is stated once. Files without <code>tenants[]</code> stay valid and keep an embedded <code>tenant</code> on each lease. The portfolio roll-up groups by <code>tenantId</code> when a lease carries one (across deals, so use one id per real tenant), and by <code>tenant.name</code> otherwise.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tenantId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Stable identifier, unique within the file.</td>
+</tr>
+<tr>
+<td><code>name</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Legal name of the tenant entity.</td>
+</tr>
+<tr>
+<td><code>dba</code></td>
+<td>string</td>
+<td>Trade name, if different.</td>
+</tr>
+<tr>
+<td><code>parentCompany</code></td>
+<td>string</td>
+<td>Parent or credit entity.</td>
+</tr>
+<tr>
+<td><code>industry</code></td>
+<td>string</td>
+<td>Tenant&#39;s business or use of the space.</td>
+</tr>
+<tr>
+<td><code>creditNotes</code></td>
+<td>string</td>
+<td>Free-text credit color.</td>
+</tr>
+</tbody></table>
 <h3><code>rentRoll.leases[]</code></h3>
 <table>
 <thead>
@@ -3539,9 +3657,14 @@ are provided it should equal their sum.</p>
 <td>Stable identifier, unique within the file.</td>
 </tr>
 <tr>
-<td><code>tenant</code> <strong>(R)</strong></td>
+<td><code>tenant</code></td>
 <td>object</td>
-<td><code>name</code> <strong>(R)</strong>, <code>dba</code>, <code>parentCompany</code>, <code>industry</code>, <code>creditNotes</code>.</td>
+<td>Embedded tenant: <code>name</code> <strong>(R)</strong>, <code>dba</code>, <code>parentCompany</code>, <code>industry</code>, <code>creditNotes</code>. Required unless <code>tenantId</code> is given.</td>
+</tr>
+<tr>
+<td><code>tenantId</code></td>
+<td>string</td>
+<td>References a <code>tenants[].tenantId</code>. Required unless <code>tenant</code> is given. When both are present, <code>tenant.name</code> must equal the record&#39;s <code>name</code>.</td>
 </tr>
 <tr>
 <td><code>suite</code></td>
@@ -4550,6 +4673,21 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>lease_id_duplicate</code></td>
 <td>error</td>
 <td><code>leaseId</code> repeats an earlier lease. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>tenant_id_unknown</code></td>
+<td>error</td>
+<td>A lease&#39;s <code>tenantId</code> is not a <code>tenants[].tenantId</code>. The pointer is the lease&#39;s <code>tenantId</code>.</td>
+</tr>
+<tr>
+<td><code>tenant_id_duplicate</code></td>
+<td>error</td>
+<td><code>tenantId</code> repeats an earlier <code>tenants[]</code> record. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>tenant_name_conflict</code></td>
+<td>error</td>
+<td>A lease has both a <code>tenantId</code> that resolves and an embedded <code>tenant.name</code> that differs (after trimming) from the record&#39;s <code>name</code>. The pointer is the embedded <code>tenant/name</code>.</td>
 </tr>
 <tr>
 <td><code>expense_id_duplicate</code></td>
@@ -8092,6 +8230,7 @@ self-contained JSON document — every module travels in the one file.</p>
     },
     &quot;property&quot;: { &quot;$ref&quot;: &quot;property.schema.json&quot; },
     &quot;rentRoll&quot;: { &quot;$ref&quot;: &quot;rentRoll.schema.json&quot; },
+    &quot;tenants&quot;: { &quot;$ref&quot;: &quot;rentRoll.schema.json#/$defs/tenantRecords&quot; },
     &quot;expenses&quot;: { &quot;$ref&quot;: &quot;expenses.schema.json&quot; },
     &quot;marketAssumptions&quot;: { &quot;$ref&quot;: &quot;marketAssumptions.schema.json&quot; },
     &quot;valuation&quot;: { &quot;$ref&quot;: &quot;valuation.schema.json&quot; },
@@ -8750,7 +8889,8 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;$defs&quot;: {
     &quot;lease&quot;: {
       &quot;type&quot;: &quot;object&quot;,
-      &quot;required&quot;: [&quot;leaseId&quot;, &quot;tenant&quot;, &quot;leasedSF&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],
+      &quot;required&quot;: [&quot;leaseId&quot;, &quot;leasedSF&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],
+      &quot;anyOf&quot;: [{ &quot;required&quot;: [&quot;tenant&quot;] }, { &quot;required&quot;: [&quot;tenantId&quot;] }],
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
       &quot;properties&quot;: {
@@ -8759,7 +8899,8 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;minLength&quot;: 1,
           &quot;description&quot;: &quot;Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules.&quot;
         },
-        &quot;tenant&quot;: { &quot;$ref&quot;: &quot;#/$defs/tenant&quot; },
+        &quot;tenant&quot;: { &quot;$ref&quot;: &quot;#/$defs/tenant&quot;, &quot;description&quot;: &quot;Embedded tenant identity. Required unless tenantId is given; when both are given, tenant.name must match the referenced record&#39;s name.&quot; },
+        &quot;tenantId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;References a record in the file&#39;s top-level tenants[]. Lets one tenant with several leases be stated once, and lets the portfolio roll-up group by identity rather than by spelling of the name.&quot; },
         &quot;suite&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Suite or unit identifier. Optional for single-tenant properties.&quot;
@@ -8866,6 +9007,24 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;notes&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry.&quot;
+        }
+      }
+    },
+    &quot;tenantRecords&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;Optional top-level tenant records. Each has a file-unique tenantId that leases reference through lease.tenantId. A lease may instead keep its embedded tenant, so files without tenants[] stay valid.&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;tenantId&quot;, &quot;name&quot;],
+        &quot;additionalProperties&quot;: false,
+        &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+        &quot;properties&quot;: {
+          &quot;tenantId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Stable identifier for this tenant, unique within the file. The portfolio roll-up groups by it across deals.&quot; },
+          &quot;name&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Legal name of the tenant entity.&quot; },
+          &quot;dba&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Trade name, if different from the legal name.&quot; },
+          &quot;parentCompany&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Parent or credit entity, if rent is supported above the lease entity.&quot; },
+          &quot;industry&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Tenant&#39;s business / use of the space.&quot; },
+          &quot;creditNotes&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Free-text credit color: public/private, rating if any, years in occupancy.&quot; }
         }
       }
     },
