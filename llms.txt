@@ -258,7 +258,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, special_assessments, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
 | `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue. |
-| `expenses.items[].basis` | string |  | `actual`, `budget`, `estimate` |  | Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimate: the producer's own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated. |
+| `expenses.items[].basis` | string |  | `actual`, `estimated`, `pro_forma`, `budget`, `unknown` |  | Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimated: the producer's own estimate, not taken from a statement. pro_forma: a projected figure for a period that has not happened. unknown: the source does not say; never assume actual or estimated. Disclosure only: the engine does not read it. When omitted the basis is not stated. |
 | `expenses.items[].notes` | string |  |  |  |  |
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
@@ -815,7 +815,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes, special assessments, insurance and utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
-| `basis` | enum | `actual` (a measured figure from statements or invoices), `budget` (the period's budget), `estimate` (the producer's own estimate). Disclosure only: no engine effect. Omitted means not stated. |
+| `basis` | enum | `actual` (a measured figure from statements or invoices), `estimated` (the producer's own estimate, not from a statement), `pro_forma` (a projected figure for a period that has not happened), `budget` (the period's budget), `unknown` (the source does not say; never assume actual or estimated). Disclosure only: no engine effect. Omitted means not stated. |
 
 ## `marketAssumptions`
 
@@ -1316,8 +1316,8 @@ These are authoritative; prose above is explanatory.
         },
         "basis": {
           "type": "string",
-          "enum": ["actual", "budget", "estimate"],
-          "description": "Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimate: the producer's own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated."
+          "enum": ["actual", "estimated", "pro_forma", "budget", "unknown"],
+          "description": "Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimated: the producer's own estimate, not taken from a statement. pro_forma: a projected figure for a period that has not happened. unknown: the source does not say; never assume actual or estimated. Disclosure only: the engine does not read it. When omitted the basis is not stated."
         },
         "notes": { "type": "string" }
       },

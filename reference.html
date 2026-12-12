@@ -1323,9 +1323,9 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>expenses.items[].basis</code></td>
 <td>string</td>
 <td></td>
-<td><code>actual</code>, <code>budget</code>, <code>estimate</code></td>
+<td><code>actual</code>, <code>estimated</code>, <code>pro_forma</code>, <code>budget</code>, <code>unknown</code></td>
 <td></td>
-<td>Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner&#39;s or manager&#39;s budget for the period. estimate: the producer&#39;s own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated.</td>
+<td>Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner&#39;s or manager&#39;s budget for the period. estimated: the producer&#39;s own estimate, not taken from a statement. pro_forma: a projected figure for a period that has not happened. unknown: the source does not say; never assume actual or estimated. Disclosure only: the engine does not read it. When omitted the basis is not stated.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].notes</code></td>
@@ -3911,7 +3911,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>basis</code></td>
 <td>enum</td>
-<td><code>actual</code> (a measured figure from statements or invoices), <code>budget</code> (the period&#39;s budget), <code>estimate</code> (the producer&#39;s own estimate). Disclosure only: no engine effect. Omitted means not stated.</td>
+<td><code>actual</code> (a measured figure from statements or invoices), <code>estimated</code> (the producer&#39;s own estimate, not from a statement), <code>pro_forma</code> (a projected figure for a period that has not happened), <code>budget</code> (the period&#39;s budget), <code>unknown</code> (the source does not say; never assume actual or estimated). Disclosure only: no engine effect. Omitted means not stated.</td>
 </tr>
 </tbody></table>
 <h2><code>marketAssumptions</code></h2>
@@ -4683,7 +4683,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -4737,7 +4736,7 @@ here; its default applies.</p>
 <tr>
 <td><code>mixed-use-apartments.ore</code></td>
 <td>12-unit walk-up with one ground-floor retail space</td>
-<td>A full operating statement for a small multifamily property: every new expense category (<code>payroll</code>, <code>contract_services</code>, <code>regulatory_fees</code>, <code>professional_fees</code>, <code>special_assessments</code>), a <code>basis</code> of <code>actual</code>, <code>budget</code> or <code>estimate</code> on every line, and a flat direct assessment on its own line so <code>valuation.taxReassessment</code> resets the property-tax line and leaves the assessment alone. The NNN retail lease carries a controllable-expense cap, which excludes the assessment by category default</td>
+<td>A full operating statement for a small multifamily property: every new expense category (<code>payroll</code>, <code>contract_services</code>, <code>regulatory_fees</code>, <code>professional_fees</code>, <code>special_assessments</code>), a <code>basis</code> on every line, using each of <code>actual</code>, <code>estimated</code>, <code>pro_forma</code>, <code>budget</code> and <code>unknown</code>, and a flat direct assessment on its own line so <code>valuation.taxReassessment</code> resets the property-tax line and leaves the assessment alone. The NNN retail lease carries a controllable-expense cap, which excludes the assessment by category default</td>
 </tr>
 </tbody></table>
 <p>These files double as the engine&#39;s golden-file inputs. All data is synthetic; no
@@ -6245,7 +6244,7 @@ self-contained JSON document — every module travels in the one file.</p>
     &quot;propertyType&quot;: &quot;multifamily&quot;,
     &quot;propertySubtype&quot;: &quot;walk_up&quot;,
     &quot;tenancy&quot;: &quot;multi&quot;,
-    &quot;description&quot;: &quot;Synthetic example: a 12-unit walk-up apartment building with one ground-floor retail space, carried to show a full operating statement: every expense category a small multifamily property commonly breaks out, a flat special assessment kept apart from the property-tax line, and a stated basis (actual, budget or estimate) on each line. All data in this file is fictional.&quot;,
+    &quot;description&quot;: &quot;Synthetic example: a 12-unit walk-up apartment building with one ground-floor retail space, carried to show a full operating statement: every expense category a small multifamily property commonly breaks out, a flat special assessment kept apart from the property-tax line, and a stated basis (all five values) on each line. All data in this file is fictional.&quot;,
     &quot;address&quot;: {
       &quot;street1&quot;: &quot;310 Birch Ln&quot;,
       &quot;city&quot;: &quot;Concord&quot;,
@@ -6633,7 +6632,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;amount&quot;: 9600,
         &quot;amountUnit&quot;: &quot;total_per_year&quot;,
         &quot;recoverable&quot;: true,
-        &quot;basis&quot;: &quot;estimate&quot;
+        &quot;basis&quot;: &quot;estimated&quot;
       },
       {
         &quot;expenseId&quot;: &quot;E-UTIL&quot;,
@@ -6696,7 +6695,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;amount&quot;: 2600,
         &quot;amountUnit&quot;: &quot;total_per_year&quot;,
         &quot;recoverable&quot;: false,
-        &quot;basis&quot;: &quot;estimate&quot;
+        &quot;basis&quot;: &quot;estimated&quot;
       },
       {
         &quot;expenseId&quot;: &quot;E-ADM&quot;,
@@ -6705,7 +6704,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;amount&quot;: 3000,
         &quot;amountUnit&quot;: &quot;total_per_year&quot;,
         &quot;recoverable&quot;: false,
-        &quot;basis&quot;: &quot;budget&quot;
+        &quot;basis&quot;: &quot;unknown&quot;
       },
       {
         &quot;expenseId&quot;: &quot;E-MGMT&quot;,
@@ -6723,7 +6722,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;amount&quot;: 3600,
         &quot;amountUnit&quot;: &quot;total_per_year&quot;,
         &quot;recoverable&quot;: false,
-        &quot;basis&quot;: &quot;budget&quot;,
+        &quot;basis&quot;: &quot;pro_forma&quot;,
         &quot;belowTheLine&quot;: true,
         &quot;notes&quot;: &quot;$300 per apartment unit per year.&quot;
       }
@@ -8951,8 +8950,8 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;basis&quot;: {
           &quot;type&quot;: &quot;string&quot;,
-          &quot;enum&quot;: [&quot;actual&quot;, &quot;budget&quot;, &quot;estimate&quot;],
-          &quot;description&quot;: &quot;Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner&#39;s or manager&#39;s budget for the period. estimate: the producer&#39;s own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated.&quot;
+          &quot;enum&quot;: [&quot;actual&quot;, &quot;estimated&quot;, &quot;pro_forma&quot;, &quot;budget&quot;, &quot;unknown&quot;],
+          &quot;description&quot;: &quot;Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner&#39;s or manager&#39;s budget for the period. estimated: the producer&#39;s own estimate, not taken from a statement. pro_forma: a projected figure for a period that has not happened. unknown: the source does not say; never assume actual or estimated. Disclosure only: the engine does not read it. When omitted the basis is not stated.&quot;
         },
         &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
       },
