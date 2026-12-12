@@ -258,6 +258,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
 | `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue. |
+| `expenses.items[].basis` | string |  | `actual`, `estimated`, `pro_forma`, `budget`, `unknown` |  | Source basis of this expense line item: actual (historical operating statement), estimated (broker/underwriter estimate), pro_forma (projected), budget (owner budget), or unknown. Mixing actual and estimated/pro_forma lines in the same file triggers a mixed_expense_basis warning. |
 | `expenses.items[].notes` | string |  |  |  |  |
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
@@ -474,6 +475,38 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `provenance.contacts[].phone` | string |  |  |  |  |
 | `provenance.confidentiality` | string |  |  |  | Free-text confidentiality statement or NDA reference governing the file's distribution. |
 | `provenance.notes` | string |  |  |  |  |
+| `statedSummary` | object |  |  |  | Optional figures the producer claims for this deal (NOI, revenue, value, cap rate, IRR). Explicitly non-authoritative: engines never compute from these fields. They compare each claim with the engine figure that means the same thing and say where the two disagree. |
+| `statedSummary.basis` | string | yes | `actual`, `estimated`, `pro_forma`, `budget`, `unknown` |  | What the claimed figures rest on: actual (historical operations), estimated, pro_forma (projected), budget (owner budget), or unknown when the source does not say. |
+| `statedSummary.period` | string | yes | `year1`, `trailing12`, `in_place`, `stabilized_at_market`, `unknown` |  | Which period grossPotentialRent, effectiveGrossRevenue, totalOperatingExpenses, noi and capRatePercent describe: year1 (the 12 months from the analysis start), trailing12, in_place (first month annualized), stabilized_at_market, or unknown. A figure is compared only when the engine computes the same period. |
+| `statedSummary.periodLabel` | string |  |  |  | Human-readable label for the stated period, e.g. "T-12 ending 2026-09-30" or "Pro Forma Year 1". |
+| `statedSummary.asOfDate` | date |  |  |  | As-of date for the stated figures (ISO 8601 date). |
+| `statedSummary.grossPotentialRent` | number |  |  |  | Claimed annual gross potential rent (USD). |
+| `statedSummary.otherIncome` | number |  |  |  | Claimed annual other income (USD). Carried for the record; the engine has no matching line. |
+| `statedSummary.effectiveGrossRevenue` | number |  |  |  | Claimed annual effective gross revenue (USD). |
+| `statedSummary.totalOperatingExpenses` | number |  |  |  | Claimed annual total operating expenses, positive USD. |
+| `statedSummary.noi` | number |  |  |  | Claimed annual net operating income (USD) for the stated period. |
+| `statedSummary.stabilizedAtMarketNOI` | number |  |  |  | Claimed annual NOI with the building fully leased at today's market rent (USD). Not a post-business-plan projection. |
+| `statedSummary.askingPrice` | number |  |  |  | Asking price (USD). The denominator for capRatePercent; valuation.purchasePrice when omitted. |
+| `statedSummary.capRatePercent` | number |  |  |  | Claimed capitalization rate for the stated period, in percent (e.g. 6.25). |
+| `statedSummary.concludedValue` | number |  |  |  | Claimed concluded value (USD). Compared with the engine's computed value, not with valuation.reconciliation.concludedValue. |
+| `statedSummary.directCapValue` | number |  |  |  | Claimed direct capitalization value (USD). |
+| `statedSummary.dcfValue` | number |  |  |  | Claimed discounted cash flow value (USD). |
+| `statedSummary.unleveredIrrPercent` | number |  |  |  | Claimed unlevered IRR, in percent. |
+| `statedSummary.leveredIrrPercent` | number |  |  |  | Claimed levered IRR, in percent. |
+| `statedSummary.tolerancePercent` | object |  |  |  | Per-metric tolerance for money claims, in percent of the engine figure. Omitted metrics use the default: the larger of 2% or $1,000. Readers are told when a file-set tolerance was used. |
+| `statedSummary.tolerancePercent.grossPotentialRent` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.effectiveGrossRevenue` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.totalOperatingExpenses` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.noi` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.stabilizedAtMarketNOI` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.concludedValue` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.directCapValue` | number |  |  |  |  |
+| `statedSummary.tolerancePercent.dcfValue` | number |  |  |  |  |
+| `statedSummary.tolerancePoints` | object |  |  |  | Per-metric tolerance for rate claims, in percentage points. Omitted metrics use the defaults: cap rate 0.10, IRR 0.25. |
+| `statedSummary.tolerancePoints.capRatePercent` | number |  |  |  |  |
+| `statedSummary.tolerancePoints.unleveredIrrPercent` | number |  |  |  |  |
+| `statedSummary.tolerancePoints.leveredIrrPercent` | number |  |  |  |  |
+| `statedSummary.notes` | string |  |  |  | Free-text notes on the claimed figures. |
 
 ---
 
@@ -611,6 +644,7 @@ object other than a keyed map may carry and every reader ignores. See
 | `valuation` | object | Valuation module — see below. |
 | `debt` | object | Optional debt module — see below. |
 | `provenance` | object | Provenance module — see below. |
+| `statedSummary` | object | Optional figures the producer claims for the deal (explicitly non-authoritative) — see below. |
 
 ## `property`
 
@@ -814,6 +848,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+| `basis` | enum | Source basis of the expense line: `actual`, `estimated`, `pro_forma`, `budget`, `unknown`. Mixing `actual` and `estimated`/`pro_forma` lines in the same schedule triggers a `mixed_expense_basis` engine warning. |
 
 ## `marketAssumptions`
 
@@ -993,6 +1028,65 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `contacts[]` | array | `name` **(R)**, `organization`, `role` (free text), `email`, `phone`. |
 | `confidentiality` | string | Confidentiality statement or NDA reference. |
 
+## `statedSummary` (optional, non-authoritative)
+
+What the producer **claims** the deal computes to. Engines never compute cash
+flows or values from this block. They compare each claim with the engine figure
+that means the same thing, so a producer can self-check before sending and a
+recipient can check on receipt.
+
+The block is an optional addition within format 0.1. Readers built before it was
+added reject unknown keys, so a file that carries it does not open in them.
+
+| Field | Type | Definition |
+|---|---|---|
+| `basis` **(R)** | enum | What the figures rest on: `actual`, `estimated`, `pro_forma`, `budget`, `unknown`. Same words as `expenses.items[].basis`. Write `unknown` when the source does not say. |
+| `period` **(R)** | enum | Period of the income figures: `year1`, `trailing12`, `in_place`, `stabilized_at_market`, `unknown`. |
+| `periodLabel` | string | Human-readable period label, e.g. `"T-12 ending 2026-09-30"`. |
+| `asOfDate` | date | As-of date for the claimed figures. |
+| `grossPotentialRent` | number | Claimed annual gross potential rent (USD). |
+| `otherIncome` | number | Claimed annual other income (USD). Never compared: the engine has no matching line. |
+| `effectiveGrossRevenue` | number | Claimed annual effective gross revenue (USD). |
+| `totalOperatingExpenses` | number | Claimed annual total operating expenses, positive USD. |
+| `noi` | number | Claimed annual net operating income (USD) for `period`. |
+| `stabilizedAtMarketNOI` | number | Claimed annual NOI fully leased at today's market rent (USD). |
+| `askingPrice` | number | Asking price (USD), the denominator for `capRatePercent` (else `valuation.purchasePrice`). |
+| `capRatePercent` | number | Claimed capitalization rate for `period`, in percent. |
+| `concludedValue` | number | Claimed concluded value (USD). |
+| `directCapValue` | number | Claimed direct capitalization value (USD). |
+| `dcfValue` | number | Claimed DCF value (USD). |
+| `unleveredIrrPercent` | number | Claimed unlevered IRR, percent. |
+| `leveredIrrPercent` | number | Claimed levered IRR, percent. |
+| `tolerancePercent` | object | Per-metric tolerance for money claims, percent of the engine figure. |
+| `tolerancePoints` | object | Per-metric tolerance for rate claims, percentage points. |
+| `notes` | string | Free-text notes. |
+
+### What each claim is compared with
+
+| Claim | Engine figure | Not compared when |
+|---|---|---|
+| `grossPotentialRent`, `effectiveGrossRevenue`, `totalOperatingExpenses` | Year 1 totals | `period` is not `year1` |
+| `noi` | `year1`: Year 1 NOI. `in_place`: first month NOI x 12. `stabilized_at_market`: stabilized NOI | `period` is `trailing12` or `unknown` |
+| `capRatePercent` | The same NOI divided by the price | as `noi`, or there is no price |
+| `stabilizedAtMarketNOI` | Stabilized NOI at market (whatever `period` says) | no leasing profile |
+| `concludedValue` | The computed value of `valuation.reconciliation.primaryMethod` (default DCF, else direct cap). A producer-stated `reconciliation.concludedValue` is not used | no computable value |
+| `directCapValue`, `dcfValue` | The direct cap and DCF indicated values | that method is not computable |
+| `unleveredIrrPercent`, `leveredIrrPercent` | The returns at `valuation.purchasePrice` | returns are not computable, or `askingPrice` differs from `purchasePrice` |
+
+### Tolerance
+
+Money claims default to the larger of 2% of the engine figure or $1,000.
+`capRatePercent` defaults to 0.10 percentage points and each IRR to 0.25. A file
+may set its own through `tolerancePercent` and `tolerancePoints`; the result
+says `toleranceSource: "file"` wherever it did.
+
+The result is `statedSummaryCheck` in the engine output. Each claim has
+`stated`, `computed`, `variance`, `variancePercent`, `toleranceAllowed`,
+`toleranceSource`, `status` (`within_tolerance`, `outside_tolerance`,
+`not_comparable`) and, when not comparable, a `reason`. Each claim outside
+tolerance adds a `stated_summary_variance` warning. `ore validate` and
+`ore summarize` print the same results; a mismatch does not fail validation.
+
 ## Standards mappings
 
 Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added
@@ -1084,15 +1178,18 @@ Fields checked, in result order:
 7. `rentRoll.leases[].options[].rentBasis`
 8. `expenses.items[].category`
 9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+10. `expenses.items[].basis`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
+20. `statedSummary.basis`
+21. `statedSummary.period`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -1145,7 +1242,172 @@ These are authoritative; prose above is explanatory.
     "marketAssumptions": { "$ref": "marketAssumptions.schema.json" },
     "valuation": { "$ref": "valuation.schema.json" },
     "debt": { "$ref": "debt.schema.json" },
-    "provenance": { "$ref": "provenance.schema.json" }
+    "provenance": { "$ref": "provenance.schema.json" },
+    "statedSummary": {
+      "type": "object",
+      "description": "Optional figures the producer claims for this deal (NOI, revenue, value, cap rate, IRR). Explicitly non-authoritative: engines never compute from these fields. They compare each claim with the engine figure that means the same thing and say where the two disagree.",
+      "required": [
+        "basis",
+        "period"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": true
+      },
+      "properties": {
+        "basis": {
+          "type": "string",
+          "enum": [
+            "actual",
+            "estimated",
+            "pro_forma",
+            "budget",
+            "unknown"
+          ],
+          "description": "What the claimed figures rest on: actual (historical operations), estimated, pro_forma (projected), budget (owner budget), or unknown when the source does not say."
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "year1",
+            "trailing12",
+            "in_place",
+            "stabilized_at_market",
+            "unknown"
+          ],
+          "description": "Which period grossPotentialRent, effectiveGrossRevenue, totalOperatingExpenses, noi and capRatePercent describe: year1 (the 12 months from the analysis start), trailing12, in_place (first month annualized), stabilized_at_market, or unknown. A figure is compared only when the engine computes the same period."
+        },
+        "periodLabel": {
+          "type": "string",
+          "description": "Human-readable label for the stated period, e.g. \"T-12 ending 2026-09-30\" or \"Pro Forma Year 1\"."
+        },
+        "asOfDate": {
+          "type": "string",
+          "format": "date",
+          "description": "As-of date for the stated figures (ISO 8601 date)."
+        },
+        "grossPotentialRent": {
+          "type": "number",
+          "description": "Claimed annual gross potential rent (USD)."
+        },
+        "otherIncome": {
+          "type": "number",
+          "description": "Claimed annual other income (USD). Carried for the record; the engine has no matching line."
+        },
+        "effectiveGrossRevenue": {
+          "type": "number",
+          "description": "Claimed annual effective gross revenue (USD)."
+        },
+        "totalOperatingExpenses": {
+          "type": "number",
+          "description": "Claimed annual total operating expenses, positive USD."
+        },
+        "noi": {
+          "type": "number",
+          "description": "Claimed annual net operating income (USD) for the stated period."
+        },
+        "stabilizedAtMarketNOI": {
+          "type": "number",
+          "description": "Claimed annual NOI with the building fully leased at today's market rent (USD). Not a post-business-plan projection."
+        },
+        "askingPrice": {
+          "type": "number",
+          "description": "Asking price (USD). The denominator for capRatePercent; valuation.purchasePrice when omitted."
+        },
+        "capRatePercent": {
+          "type": "number",
+          "description": "Claimed capitalization rate for the stated period, in percent (e.g. 6.25)."
+        },
+        "concludedValue": {
+          "type": "number",
+          "description": "Claimed concluded value (USD). Compared with the engine's computed value, not with valuation.reconciliation.concludedValue."
+        },
+        "directCapValue": {
+          "type": "number",
+          "description": "Claimed direct capitalization value (USD)."
+        },
+        "dcfValue": {
+          "type": "number",
+          "description": "Claimed discounted cash flow value (USD)."
+        },
+        "unleveredIrrPercent": {
+          "type": "number",
+          "description": "Claimed unlevered IRR, in percent."
+        },
+        "leveredIrrPercent": {
+          "type": "number",
+          "description": "Claimed levered IRR, in percent."
+        },
+        "tolerancePercent": {
+          "type": "object",
+          "description": "Per-metric tolerance for money claims, in percent of the engine figure. Omitted metrics use the default: the larger of 2% or $1,000. Readers are told when a file-set tolerance was used.",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": true
+          },
+          "properties": {
+            "grossPotentialRent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "effectiveGrossRevenue": {
+              "type": "number",
+              "minimum": 0
+            },
+            "totalOperatingExpenses": {
+              "type": "number",
+              "minimum": 0
+            },
+            "noi": {
+              "type": "number",
+              "minimum": 0
+            },
+            "stabilizedAtMarketNOI": {
+              "type": "number",
+              "minimum": 0
+            },
+            "concludedValue": {
+              "type": "number",
+              "minimum": 0
+            },
+            "directCapValue": {
+              "type": "number",
+              "minimum": 0
+            },
+            "dcfValue": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "tolerancePoints": {
+          "type": "object",
+          "description": "Per-metric tolerance for rate claims, in percentage points. Omitted metrics use the defaults: cap rate 0.10, IRR 0.25.",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": true
+          },
+          "properties": {
+            "capRatePercent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unleveredIrrPercent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "leveredIrrPercent": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes on the claimed figures."
+        }
+      }
+    }
   }
 }
 ```
@@ -1306,6 +1568,11 @@ These are authoritative; prose above is explanatory.
         "growthOverridePercent": {
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["actual", "estimated", "pro_forma", "budget", "unknown"],
+          "description": "Source basis of this expense line item: actual (historical operating statement), estimated (broker/underwriter estimate), pro_forma (projected), budget (owner budget), or unknown. Mixing actual and estimated/pro_forma lines in the same file triggers a mixed_expense_basis warning."
         },
         "notes": { "type": "string" }
       },
