@@ -3032,6 +3032,150 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 </tr>
 <tr>
+<td><code>provenance.revision</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>How this file says it is one version of a deal. Optional: a file without it is a standalone file. Same dealId, higher number wins. The producer sets it; a recipient&#39;s own edits go in history[] and do not bump it.</td>
+</tr>
+<tr>
+<td><code>provenance.revision.dealId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Stable identifier the producer assigns once and keeps across every revision of the same deal.</td>
+</tr>
+<tr>
+<td><code>provenance.revision.number</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Revision number. Increases with each distributed version.</td>
+</tr>
+<tr>
+<td><code>provenance.revision.supersedes</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>The earlier file this one replaces.</td>
+</tr>
+<tr>
+<td><code>provenance.revision.supersedes.number</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>The revision number of the replaced file. Must be lower than this file&#39;s number.</td>
+</tr>
+<tr>
+<td><code>provenance.revision.supersedes.contentHash</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional SHA-256 of the replaced file&#39;s bytes, as sha256: followed by 64 lowercase hex digits.</td>
+</tr>
+<tr>
+<td><code>provenance.revision.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>One line on what changed, e.g. &quot;rent roll updated to 1 November; suite 300 renewed&quot;.</td>
+</tr>
+<tr>
+<td><code>provenance.history</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Edits made after the original producer wrote the file, oldest first. A tool appends one entry on each save that changes the file. generatedAt and generatedBy stay the original producer.</td>
+</tr>
+<tr>
+<td><code>provenance.history[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].modifiedAt</code></td>
+<td>date-time</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>When the edit was saved (ISO 8601 date-time with timezone).</td>
+</tr>
+<tr>
+<td><code>provenance.history[].modifiedBy</code></td>
+<td>object</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].modifiedBy.name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].modifiedBy.organization</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].modifiedBy.role</code></td>
+<td>string</td>
+<td></td>
+<td><code>listing_broker</code>, <code>buyer</code>, <code>appraiser</code>, <code>owner</code>, <code>lender</code>, <code>other</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].software</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].software.name</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].software.version</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>provenance.history[].summary</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Short statement of what the edit changed.</td>
+</tr>
+<tr>
 <td><code>provenance.confidentiality</code></td>
 <td>string</td>
 <td></td>
@@ -4458,11 +4602,29 @@ Size by exactly one of <code>loanAmount</code> or <code>ltvPercent</code>.</p>
 <td><code>name</code> <strong>(R)</strong>, <code>organization</code>, <code>role</code> (free text), <code>email</code>, <code>phone</code>.</td>
 </tr>
 <tr>
+<td><code>revision</code></td>
+<td>object</td>
+<td>Optional. How this file says it is one version of a deal: <code>dealId</code> <strong>(R)</strong> (a stable id the producer assigns once and keeps), <code>number</code> <strong>(R)</strong> (integer, 1 or more, increasing with each distributed version), <code>supersedes</code> (<code>number</code> <strong>(R)</strong> of the replaced file, which must be lower than this file&#39;s <code>number</code>, and an optional <code>contentHash</code> of that file&#39;s bytes as <code>sha256:</code> plus 64 lowercase hex digits), <code>notes</code> (one line on what changed).</td>
+</tr>
+<tr>
+<td><code>history[]</code></td>
+<td>array</td>
+<td>Optional. Edits made after the original producer wrote the file, oldest first: <code>modifiedAt</code> <strong>(R)</strong> (date-time), <code>modifiedBy</code> <strong>(R)</strong> (<code>name</code> <strong>(R)</strong>, <code>organization</code>, <code>role</code>), <code>software</code> (<code>name</code>, <code>version</code>), <code>summary</code> <strong>(R)</strong>.</td>
+</tr>
+<tr>
 <td><code>confidentiality</code></td>
 <td>string</td>
 <td>Confidentiality statement or NDA reference.</td>
 </tr>
 </tbody></table>
+<h3>Reading <code>revision</code> and <code>history</code></h3>
+<p>Both blocks are optional. A file without them is a standalone file, as in earlier drafts.</p>
+<ul>
+<li><strong>Which file is current.</strong> Among files with the same <code>revision.dealId</code>, the one with the higher <code>revision.number</code> is current. <code>supersedes</code> names the file it replaced; <code>contentHash</code>, when present, lets a reader confirm they hold that exact earlier file. A file whose <code>supersedes.number</code> is not lower than its own <code>number</code> is wrong (lint <code>revision_supersedes_not_earlier</code>).</li>
+<li><strong>Who sets the revision.</strong> The producer assigns <code>dealId</code> once and raises <code>number</code> for each version it distributes. A recipient who edits the file does not change <code>revision</code>: their edit is a <code>history</code> entry. This is a draft position; see the open question on issue 46.</li>
+<li><strong>Who changed what.</strong> <code>generatedAt</code> and <code>generatedBy</code> stay the original producer. Each <code>history</code> entry is a later save by someone else (or the producer): read the list oldest first, and treat any assumption in the modules as possibly set by the latest editor, not the original producer. <code>history</code> is a disclosure written by the editing tool; it is not signed and proves nothing about who really made the edit. Entries out of time order are an error (lint <code>history_unordered</code>).</li>
+<li><strong>Editing tools.</strong> A tool that saves a changed file appends one entry with the time, the editor&#39;s name (and organization if known), the tool, and a short summary. It adds none when the file did not change, and none to a file with no <code>provenance</code> block, since there is no original producer to keep.</li>
+</ul>
 <h2>Standards mappings</h2>
 <p>Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added
 field-by-field, anchored on <code>expenses.items[].category</code> and the valuation parameters,
@@ -4585,6 +4747,16 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>rent_steps_unordered</code></td>
 <td>error</td>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
+</tr>
+<tr>
+<td><code>revision_supersedes_not_earlier</code></td>
+<td>error</td>
+<td><code>provenance.revision.supersedes.number</code> is equal to or higher than <code>provenance.revision.number</code>: a file cannot replace itself or a later file. The pointer is <code>supersedes.number</code>.</td>
+</tr>
+<tr>
+<td><code>history_unordered</code></td>
+<td>error</td>
+<td>A <code>provenance.history[]</code> entry&#39;s <code>modifiedAt</code> is earlier than the latest entry before it (history is oldest first). Entries with equal times are fine, and an unparseable time is left to the schema. The pointer is each offending <code>modifiedAt</code>.</td>
 </tr>
 </tbody></table>
 <h2>Enum values</h2>
@@ -8694,6 +8866,60 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;role&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Free-text role, e.g. \&quot;co-listing broker\&quot;.&quot; },
           &quot;email&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;email&quot; },
           &quot;phone&quot;: { &quot;type&quot;: &quot;string&quot; }
+        }
+      }
+    },
+    &quot;revision&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;dealId&quot;, &quot;number&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;How this file says it is one version of a deal. Optional: a file without it is a standalone file. Same dealId, higher number wins. The producer sets it; a recipient&#39;s own edits go in history[] and do not bump it.&quot;,
+      &quot;properties&quot;: {
+        &quot;dealId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Stable identifier the producer assigns once and keeps across every revision of the same deal.&quot; },
+        &quot;number&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;description&quot;: &quot;Revision number. Increases with each distributed version.&quot; },
+        &quot;supersedes&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;required&quot;: [&quot;number&quot;],
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;The earlier file this one replaces.&quot;,
+          &quot;properties&quot;: {
+            &quot;number&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;description&quot;: &quot;The revision number of the replaced file. Must be lower than this file&#39;s number.&quot; },
+            &quot;contentHash&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^sha256:[0-9a-f]{64}$&quot;, &quot;description&quot;: &quot;Optional SHA-256 of the replaced file&#39;s bytes, as sha256: followed by 64 lowercase hex digits.&quot; }
+          }
+        },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;One line on what changed, e.g. \&quot;rent roll updated to 1 November; suite 300 renewed\&quot;.&quot; }
+      }
+    },
+    &quot;history&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;Edits made after the original producer wrote the file, oldest first. A tool appends one entry on each save that changes the file. generatedAt and generatedBy stay the original producer.&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;modifiedAt&quot;, &quot;modifiedBy&quot;, &quot;summary&quot;],
+        &quot;additionalProperties&quot;: false,
+        &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+        &quot;properties&quot;: {
+          &quot;modifiedAt&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date-time&quot;, &quot;description&quot;: &quot;When the edit was saved (ISO 8601 date-time with timezone).&quot; },
+          &quot;modifiedBy&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [&quot;name&quot;],
+            &quot;additionalProperties&quot;: false,
+            &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+            &quot;properties&quot;: {
+              &quot;name&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1 },
+              &quot;organization&quot;: { &quot;type&quot;: &quot;string&quot; },
+              &quot;role&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;listing_broker&quot;, &quot;buyer&quot;, &quot;appraiser&quot;, &quot;owner&quot;, &quot;lender&quot;, &quot;other&quot;] }
+            }
+          },
+          &quot;software&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;additionalProperties&quot;: false,
+            &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+            &quot;properties&quot;: { &quot;name&quot;: { &quot;type&quot;: &quot;string&quot; }, &quot;version&quot;: { &quot;type&quot;: &quot;string&quot; } }
+          },
+          &quot;summary&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Short statement of what the edit changed.&quot; }
         }
       }
     },

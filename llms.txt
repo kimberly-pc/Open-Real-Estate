@@ -472,6 +472,24 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `provenance.contacts[].role` | string |  |  |  | Free-text role, e.g. "co-listing broker". |
 | `provenance.contacts[].email` | email |  |  |  |  |
 | `provenance.contacts[].phone` | string |  |  |  |  |
+| `provenance.revision` | object |  |  |  | How this file says it is one version of a deal. Optional: a file without it is a standalone file. Same dealId, higher number wins. The producer sets it; a recipient's own edits go in history[] and do not bump it. |
+| `provenance.revision.dealId` | string | yes |  |  | Stable identifier the producer assigns once and keeps across every revision of the same deal. |
+| `provenance.revision.number` | integer | yes |  |  | Revision number. Increases with each distributed version. |
+| `provenance.revision.supersedes` | object |  |  |  | The earlier file this one replaces. |
+| `provenance.revision.supersedes.number` | integer | yes |  |  | The revision number of the replaced file. Must be lower than this file's number. |
+| `provenance.revision.supersedes.contentHash` | string |  |  |  | Optional SHA-256 of the replaced file's bytes, as sha256: followed by 64 lowercase hex digits. |
+| `provenance.revision.notes` | string |  |  |  | One line on what changed, e.g. "rent roll updated to 1 November; suite 300 renewed". |
+| `provenance.history` | array |  |  |  | Edits made after the original producer wrote the file, oldest first. A tool appends one entry on each save that changes the file. generatedAt and generatedBy stay the original producer. |
+| `provenance.history[]` | object |  |  |  |  |
+| `provenance.history[].modifiedAt` | date-time | yes |  |  | When the edit was saved (ISO 8601 date-time with timezone). |
+| `provenance.history[].modifiedBy` | object | yes |  |  |  |
+| `provenance.history[].modifiedBy.name` | string | yes |  |  |  |
+| `provenance.history[].modifiedBy.organization` | string |  |  |  |  |
+| `provenance.history[].modifiedBy.role` | string |  | `listing_broker`, `buyer`, `appraiser`, `owner`, `lender`, `other` |  |  |
+| `provenance.history[].software` | object |  |  |  |  |
+| `provenance.history[].software.name` | string |  |  |  |  |
+| `provenance.history[].software.version` | string |  |  |  |  |
+| `provenance.history[].summary` | string | yes |  |  | Short statement of what the edit changed. |
 | `provenance.confidentiality` | string |  |  |  | Free-text confidentiality statement or NDA reference governing the file's distribution. |
 | `provenance.notes` | string |  |  |  |  |
 
@@ -991,7 +1009,18 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `software` | object | `name`, `version` of the tool that wrote the file. |
 | `sourceDocuments[]` | array | `name` **(R)**, `type` **(R)** (`lease`, `lease_amendment`, `rent_roll`, `operating_statement`, `budget`, `tax_bill`, `offering_memorandum`, `site_plan`, `estoppel`, `other`), `date`, `description`. Listed for diligence; documents do not travel in the file. |
 | `contacts[]` | array | `name` **(R)**, `organization`, `role` (free text), `email`, `phone`. |
+| `revision` | object | Optional. How this file says it is one version of a deal: `dealId` **(R)** (a stable id the producer assigns once and keeps), `number` **(R)** (integer, 1 or more, increasing with each distributed version), `supersedes` (`number` **(R)** of the replaced file, which must be lower than this file's `number`, and an optional `contentHash` of that file's bytes as `sha256:` plus 64 lowercase hex digits), `notes` (one line on what changed). |
+| `history[]` | array | Optional. Edits made after the original producer wrote the file, oldest first: `modifiedAt` **(R)** (date-time), `modifiedBy` **(R)** (`name` **(R)**, `organization`, `role`), `software` (`name`, `version`), `summary` **(R)**. |
 | `confidentiality` | string | Confidentiality statement or NDA reference. |
+
+### Reading `revision` and `history`
+
+Both blocks are optional. A file without them is a standalone file, as in earlier drafts.
+
+- **Which file is current.** Among files with the same `revision.dealId`, the one with the higher `revision.number` is current. `supersedes` names the file it replaced; `contentHash`, when present, lets a reader confirm they hold that exact earlier file. A file whose `supersedes.number` is not lower than its own `number` is wrong (lint `revision_supersedes_not_earlier`).
+- **Who sets the revision.** The producer assigns `dealId` once and raises `number` for each version it distributes. A recipient who edits the file does not change `revision`: their edit is a `history` entry. This is a draft position; see the open question on issue 46.
+- **Who changed what.** `generatedAt` and `generatedBy` stay the original producer. Each `history` entry is a later save by someone else (or the producer): read the list oldest first, and treat any assumption in the modules as possibly set by the latest editor, not the original producer. `history` is a disclosure written by the editing tool; it is not signed and proves nothing about who really made the edit. Entries out of time order are an error (lint `history_unordered`).
+- **Editing tools.** A tool that saves a changed file appends one entry with the time, the editor's name (and organization if known), the tool, and a short summary. It adds none when the file did not change, and none to a file with no `provenance` block, since there is no original producer to keep.
 
 ## Standards mappings
 
@@ -1058,6 +1087,8 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
+| `revision_supersedes_not_earlier` | error | `provenance.revision.supersedes.number` is equal to or higher than `provenance.revision.number`: a file cannot replace itself or a later file. The pointer is `supersedes.number`. |
+| `history_unordered` | error | A `provenance.history[]` entry's `modifiedAt` is earlier than the latest entry before it (history is oldest first). Entries with equal times are fine, and an unparseable time is left to the schema. The pointer is each offending `modifiedAt`. |
 
 ## Enum values
 
@@ -1758,6 +1789,60 @@ These are authoritative; prose above is explanatory.
           "role": { "type": "string", "description": "Free-text role, e.g. \"co-listing broker\"." },
           "email": { "type": "string", "format": "email" },
           "phone": { "type": "string" }
+        }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "required": ["dealId", "number"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "How this file says it is one version of a deal. Optional: a file without it is a standalone file. Same dealId, higher number wins. The producer sets it; a recipient's own edits go in history[] and do not bump it.",
+      "properties": {
+        "dealId": { "type": "string", "minLength": 1, "description": "Stable identifier the producer assigns once and keeps across every revision of the same deal." },
+        "number": { "type": "integer", "minimum": 1, "description": "Revision number. Increases with each distributed version." },
+        "supersedes": {
+          "type": "object",
+          "required": ["number"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "The earlier file this one replaces.",
+          "properties": {
+            "number": { "type": "integer", "minimum": 1, "description": "The revision number of the replaced file. Must be lower than this file's number." },
+            "contentHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "Optional SHA-256 of the replaced file's bytes, as sha256: followed by 64 lowercase hex digits." }
+          }
+        },
+        "notes": { "type": "string", "description": "One line on what changed, e.g. \"rent roll updated to 1 November; suite 300 renewed\"." }
+      }
+    },
+    "history": {
+      "type": "array",
+      "description": "Edits made after the original producer wrote the file, oldest first. A tool appends one entry on each save that changes the file. generatedAt and generatedBy stay the original producer.",
+      "items": {
+        "type": "object",
+        "required": ["modifiedAt", "modifiedBy", "summary"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "modifiedAt": { "type": "string", "format": "date-time", "description": "When the edit was saved (ISO 8601 date-time with timezone)." },
+          "modifiedBy": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "organization": { "type": "string" },
+              "role": { "type": "string", "enum": ["listing_broker", "buyer", "appraiser", "owner", "lender", "other"] }
+            }
+          },
+          "software": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+          },
+          "summary": { "type": "string", "minLength": 1, "description": "Short statement of what the edit changed." }
         }
       }
     },
