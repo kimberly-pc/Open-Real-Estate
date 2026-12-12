@@ -432,7 +432,7 @@ function isControllable(item) {
     return !(item.category === "real_estate_taxes" || item.category === "insurance" || item.category === "utilities");
 }
 function expensesAt(ctx, m, excludeIds) {
-    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
+    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, recoverableVariable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
     const growth = ctx.deal.marketAssumptions?.growth.expenses;
     for (const item of ctx.deal.expenses?.items ?? []) {
         if (excludeIds?.includes(item.expenseId))
@@ -459,6 +459,8 @@ function expensesAt(ctx, m, excludeIds) {
                 out.recoverableFixed += monthly;
                 if (isControllable(item))
                     out.recoverableControllable += monthly;
+                if (item.variable === true)
+                    out.recoverableVariable += monthly;
             }
         }
     }
@@ -524,6 +526,9 @@ export function buildModel(deal, horizon, warnings) {
     }
     const total = emptyStreams(horizon);
     const mgRecov = new Array(horizon).fill(0);
+    // gross-up provision: recorded per lease-month, resolved once occupancy is known (after rollover and lease-up)
+    const grossUps = [];
+    const buildingGU = deal.expenses?.grossUpOccupancyPercent ?? 0;
     const contractVsMarket = new Array(horizon).fill(0);
     // --- in-place leases (or market terms throughout, if fee simple)
     for (const lease of deal.rentRoll.leases) {
@@ -601,6 +606,9 @@ export function buildModel(deal, horizon, warnings) {
                     if (excess > 0)
                         mgRecov[m] -= share * excess * adminMarkup;
                 }
+                const guPct = lease.reimbursement.grossUpOccupancyPercent ?? buildingGU;
+                if (guPct > 0)
+                    grossUps.push({ m, leaseId: lease.leaseId, share, adminMarkup, gu: guPct / 100, excl: lease.reimbursement.excludedExpenses, capped: !!capCeil });
             }
             if (structure === "mg" && mgBaseMonthly != null && reimbursing) {
                 const recovNow = leaseRecovBase(ctx, m, lease);
@@ -667,6 +675,26 @@ export function buildModel(deal, horizon, warnings) {
         }
         addInto(bn, rolloverStreams(s + profile.termMonths, suite.sf, rolloverProfileOf(ctx, profile), ctx, memo), 1, horizon);
         addInto(total, bn, 1, horizon);
+    }
+    // --- gross-up: variable recoverable expenses billed as if the building were at the stated occupancy.
+    // Recoveries only; the landlord's actual expense is unchanged. Occupancy is the modeled occupied SF
+    // (in-place, rolled-over and leased-up space) over building SF; no gross-up at or above the stated level.
+    const guLeases = new Set();
+    for (const g of grossUps) {
+        const occ = ctx.buildingSF > 0 ? total.occSF[g.m] / ctx.buildingSF : 0;
+        if (!(occ > 0) || occ >= g.gu)
+            continue;
+        const extra = g.share * g.adminMarkup * expensesAt(ctx, g.m, g.excl).recoverableVariable * (g.gu / occ - 1);
+        if (extra <= 0)
+            continue;
+        mgRecov[g.m] += extra;
+        if (!guLeases.has(g.leaseId)) {
+            guLeases.add(g.leaseId);
+            warnings.add("gross_up_applied", `Lease ${g.leaseId}: variable recoverable expenses grossed up to ${round2(g.gu * 100)}% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up.${g.capped ? " The lease's expense cap is tested on actual expenses; the gross-up amount is added outside it." : ""}`, "gu:" + g.leaseId);
+        }
+    }
+    if (grossUps.length > 0 && !(deal.expenses?.items ?? []).some((i) => i.variable === true && i.recoverable)) {
+        warnings.add("gross_up_no_variable_items", "A gross-up occupancy is stated but no recoverable expense item is flagged variable: nothing is grossed up.");
     }
     // --- monthly economics
     const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;

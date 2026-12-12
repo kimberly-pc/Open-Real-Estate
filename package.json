@@ -1,7 +1,7 @@
 {
   "name": "ore-format-repo",
   "private": true,
-  "description": "ORE (Open Real Estate) \u2014 open file format and reference engine for CRE underwriting data. Repo-level tooling; publishable packages live in their own directories.",
+  "description": "ORE (Open Real Estate) — open file format and reference engine for CRE underwriting data. Repo-level tooling; publishable packages live in their own directories.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -14,11 +14,12 @@
     "lint:fixtures": "node engine/golden/run-lint.mjs",
     "golden:fee-basis": "node engine/golden/fee-basis/run-fee-basis.mjs",
     "llms": "node spec/build-llms-txt.mjs",
-    "test": "npm run build && npm run validate && npm run golden && npm run golden:fee-basis && npm run lint:fixtures && node --test validator/init.test.mjs engine/golden/debt.test.mjs && npm run test:standalone",
+    "test": "npm run build && npm run validate && npm run golden && npm run golden:fee-basis && npm run golden:gross-up && npm run lint:fixtures && node --test validator/init.test.mjs engine/golden/debt.test.mjs && npm run test:standalone",
     "test:standalone": "node --test validator/test-standalone.mjs",
     "excel:build": "python3 excel/build_workbook.py && python3 excel/build_xlsm.py",
     "excel:test": "python3 excel/test_workbook.py && python3 excel/test_macro.py",
-    "demo": "npx -y http-server -c-1 -o /demo/ ."
+    "demo": "npx -y http-server -c-1 -o /demo/ .",
+    "golden:gross-up": "node engine/golden/gross-up/run-gross-up.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
