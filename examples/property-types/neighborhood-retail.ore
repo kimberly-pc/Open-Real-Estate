@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Oakridge Commons",
+    "name": "Example Retail Center",
     "propertyType": "retail",
     "propertySubtype": "grocery_anchored",
     "tenancy": "multi",
     "description": "Synthetic example: grocery-anchored neighborhood retail strip center with one anchor grocer, four inline shop tenants, and one vacant inline suite. Exercises enumerated rent steps, CPI escalation with floor/cap, anchor excludedExpenses, controllable CAM cap, admin fee, and renewal options. All data in this file is fictional.",
     "address": {
-      "street1": "7420 Oakridge Blvd",
+      "street1": "500 Example Street",
       "city": "Raleigh",
       "state": "NC",
       "postalCode": "27613",
@@ -45,7 +45,7 @@
       {
         "leaseId": "L-ANCHOR",
         "tenant": {
-          "name": "Harvest Market Grocers LLC",
+          "name": "Example Tenant 05",
           "industry": "grocery / supermarket",
           "creditNotes": "Regional 45-store grocery operator; corporate lease guarantee."
         },
@@ -101,7 +101,7 @@
       {
         "leaseId": "L-102",
         "tenant": {
-          "name": "Piedmont Fitness Studio Inc.",
+          "name": "Example Tenant 08",
           "industry": "fitness / wellness"
         },
         "suite": "102",
@@ -143,7 +143,7 @@
       {
         "leaseId": "L-104",
         "tenant": {
-          "name": "Bluebell Bakery & Cafe LLC",
+          "name": "Example Tenant 06",
           "industry": "fast-casual food and beverage"
         },
         "suite": "104",
@@ -188,7 +188,7 @@
       {
         "leaseId": "L-106",
         "tenant": {
-          "name": "Cedar Creek Veterinary Clinic PC",
+          "name": "Example Tenant 07",
           "industry": "veterinary services"
         },
         "suite": "106",
@@ -222,7 +222,7 @@
       {
         "leaseId": "L-108",
         "tenant": {
-          "name": "Tar Heel Optical & Eyewear LLC",
+          "name": "Example Tenant 09",
           "industry": "optical retail"
         },
         "suite": "108",
