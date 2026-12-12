@@ -12,6 +12,7 @@
     "golden:update": "node engine/golden/run-golden.mjs --update",
     "lint:fixtures": "node engine/golden/run-lint.mjs",
     "golden:fee-basis": "node engine/golden/fee-basis/run-fee-basis.mjs",
+    "golden:rollover-overrides": "node engine/golden/rollover-overrides/run-rollover-overrides.mjs",
     "llms": "node spec/build-llms-txt.mjs",
     "test": "npm run build && npm run validate && npm run golden && npm run golden:fee-basis && npm run golden:rollover-overrides && npm run lint:fixtures && node --test validator/init.test.mjs",
     "excel:build": "python3 excel/build_workbook.py && python3 excel/build_xlsm.py",
