@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "14250 Marigold Avenue",
+    "name": "100 Example Street",
     "propertyType": "industrial",
     "propertySubtype": "warehouse_distribution",
     "tenancy": "single",
     "description": "Synthetic example: single-tenant infill distribution building on a fenced 2.1-acre site. All data in this file is fictional.",
     "address": {
-      "street1": "14250 Marigold Ave",
+      "street1": "100 Example Street",
       "city": "Santa Fe Springs",
       "state": "CA",
       "postalCode": "90670",
@@ -55,7 +55,7 @@
       {
         "leaseId": "L-001",
         "tenant": {
-          "name": "Pacific Coast Fulfillment LLC",
+          "name": "Example Tenant 10",
           "industry": "third-party logistics",
           "creditNotes": "Private regional 3PL, in occupancy since 2021, no late payments per synthetic ledger."
         },
