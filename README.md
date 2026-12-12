@@ -66,6 +66,8 @@ Prefer the terminal? A `.ore` file is just JSON:
 ```bash
 cat examples/single-tenant-nnn.ore | jq .property.name
 npm run cli -- init starter.ore                          # starter deal with placeholder figures
+npm run cli -- set property.name="Test Park" starter.ore # one validated field edit
+npm run cli -- fmt starter.ore                           # canonical key order, 2-space indent (--check for CI)
 npm run cli -- summarize examples/single-tenant-nnn.ore   # occupancy, WALT, NOI, value, returns
 npm run cli -- compute examples/single-tenant-nnn.ore | jq .returns
 npm test           # builds the engine, validates examples, reproduces golden outputs
@@ -112,7 +114,7 @@ JSON; tools that refuse unknown extensions can use `.ore.json`.
 | Viewer / demo | [`demo/`](demo/) | Working: drag `.ore` files → deal view or multi-file portfolio roll-up; watches files for live refresh; click any value to change it, see outputs move, and save the file back (`npm run demo`) |
 | Example deal files | [`examples/`](examples/) | Eight examples, all validating (`npm run validate`), one structured on a real underwrite and [benchmarked against an institutional model](docs/design/institutional-model-benchmark.md) |
 | Format reference | [`reference.html`](https://graham1776.github.io/Open-Real-Estate/reference.html), [`llms.txt`](llms.txt) | Published; generated from the spec (`npm run llms`) |
-| Validator CLI | [`validator/`](validator/) | Working: `init` / `validate` / `summarize` / `compute` / `tape` / `excel` (`npm run cli -- validate examples`) |
+| Validator CLI | [`validator/`](validator/) | Working: `init` / `set` / `fmt` / `validate` / `summarize` / `compute` / `tape` / `excel` (`npm run cli -- validate examples`) |
 | Excel workbook | [`excel/`](excel/) | Working: reader sheets + engine in native formulas; matches the engine on every example and stress fixture (`npm run excel:test`); Import button in the `.xlsm` |
 | Documentation site | [`docs/`](docs/) | Decision and design notes; site not started |
 

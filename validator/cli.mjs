@@ -4,6 +4,8 @@
 // (/engine): the same checks the browser viewer runs, packaged for the shell.
 //
 //   ore init deal.ore
+//   ore set path=value deal.ore [--force] [--string]
+//   ore fmt deal.ore [more.ore ...] [--check]
 //   ore validate deal.ore [more.ore | dir ...]
 //   ore summarize deal.ore [more.ore ...] [--json]
 //   ore compute deal.ore
@@ -17,6 +19,7 @@ import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
+import { canonicalText, parsePath, parseValue, setPath } from "./writer.mjs";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
 
@@ -123,6 +126,85 @@ function cmdInit(args) {
   }
 
   console.log("wrote " + target + " (starter deal with placeholder figures)");
+}
+
+// ---------- set ----------
+
+const show = (v) => (v === undefined ? "(unset)" : JSON.stringify(v));
+
+function cmdSet(args) {
+  const force = args.includes("--force");
+  const asString = args.includes("--string");
+  const pos = args.filter((a) => !a.startsWith("--"));
+  if (pos.length !== 2) fail("Usage: ore set <path>=<value> <file.ore> [--force] [--string]");
+  const [assignment, file] = pos;
+  const eq = assignment.indexOf("=");
+  if (eq < 1) fail("Usage: ore set <path>=<value> <file.ore> (the first = separates path from value).");
+  const pathText = assignment.slice(0, eq);
+  let segs;
+  try {
+    segs = parsePath(pathText);
+  } catch (e) {
+    fail(`Bad path "${pathText}": ${e.message}`);
+  }
+  let deal;
+  try {
+    deal = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    fail(`Could not read ${file} as JSON: ${e.message}`);
+  }
+  const value = parseValue(assignment.slice(eq + 1), segs, { asString });
+  let change;
+  try {
+    change = setPath(deal, pathText, value);
+  } catch (e) {
+    fail(`${e.message} (nothing written)`);
+  }
+  const text = JSON.stringify(deal, null, 2) + "\n";
+  const tmp = join(dirname(file), `.ore-set-${process.pid}.tmp`);
+  writeFileSync(tmp, text, "utf8");
+  let r;
+  try {
+    r = checkFile(tmp, buildSchemaValidator());
+  } finally {
+    unlinkSync(tmp);
+  }
+  if (isBlocked(r) && !force) {
+    console.error(`refused: ${change.path} = ${show(value)} would leave ${basename(file)} failing validation (nothing written; --force overrides):`);
+    for (const e of r.schemaErrors) console.error(`      schema: ${e}`);
+    for (const p of r.problems.filter(isLintError)) console.error(`      ${formatProblem(p)}`);
+    process.exit(1);
+  }
+  writeFileSync(file, text, "utf8");
+  console.log(`${change.path}: ${show(change.before)} -> ${show(change.after)}${change.created ? " (new)" : ""}`);
+  if (isBlocked(r)) console.log(`warning: ${basename(file)} now fails validation (--force).`);
+}
+
+// ---------- fmt ----------
+
+function cmdFmt(args) {
+  const check = args.includes("--check");
+  const files = args.filter((a) => !a.startsWith("--"));
+  if (files.length === 0) fail("Usage: ore fmt <file.ore> [more.ore ...] [--check]");
+  let dirty = 0;
+  for (const path of collectFiles(files)) {
+    let original, deal;
+    try {
+      original = readFileSync(path, "utf8");
+      deal = JSON.parse(original);
+    } catch (e) {
+      fail(`Could not read ${path} as JSON: ${e.message}`);
+    }
+    const text = canonicalText(deal);
+    if (text === original) continue;
+    dirty++;
+    if (check) console.error(`needs formatting: ${path}`);
+    else {
+      writeFileSync(path, text, "utf8");
+      console.log(`formatted ${path}`);
+    }
+  }
+  if (check && dirty) process.exit(1);
 }
 
 // ---------- validate ----------
@@ -276,6 +358,16 @@ const USAGE = `ORE validator CLI v${CLI_VERSION} (engine v${ENGINE_VERSION})
 Usage:
   ore init <file.ore | file.ore.json>   Create a starter deal with placeholder
                                         figures. Existing files are protected.
+  ore set <path>=<value> <file.ore> [--force] [--string]
+                                        Edit one field. Path is a JSON pointer
+                                        (/property/name) or dotted
+                                        (rentRoll.leases[0].leasedSF); the value
+                                        is JSON (5, true, null, {...}) or text.
+                                        Refuses a result that fails validation
+                                        unless --force; --string keeps text.
+  ore fmt <file.ore> [...] [--check]    Rewrite in canonical form (schema key
+                                        order, 2-space indent). --check only
+                                        reports; exit 1 if any file differs.
   ore validate <file.ore | dir> [...]   Check files against the JSON Schema and
                                         structural rules. Exit 0 = all pass.
   ore summarize <file.ore> [...] [--json]
@@ -325,6 +417,14 @@ const paths = rest.filter((a) => !a.startsWith("--"));
 if (!command || command === "help" || command === "--help" || command === "-h") {
   console.log(USAGE);
   process.exit(command ? 0 : 2);
+}
+if (command === "set") {
+  cmdSet(rest0);
+  process.exit(0);
+}
+if (command === "fmt") {
+  cmdFmt(rest0);
+  process.exit(0);
 }
 if (!["validate", "summarize", "compute", "tape", "excel"].includes(command)) {
   fail(`Unknown command: ${command}. Run \`ore help\` for usage.`);
