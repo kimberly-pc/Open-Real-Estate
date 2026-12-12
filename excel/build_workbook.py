@@ -53,6 +53,7 @@ MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
 NE = 25      # expense line items
+NCX = 20     # dated capital items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
 NDX = 10     # direct-cap excluded expense ids
@@ -250,6 +251,7 @@ SCALARS = [
     ("zoning", "property.parcels[0].zoning", "t"),
     ("siteAcres", "property.siteAreaAcres", "n"),
     ("bsf", "property.physical.buildingSF", "n"),
+    ("unitCount", "property.physical.unitCount", "n"),
     ("officeSF", "property.physical.officeSF", "n"),
     ("clearHt", "property.physical.clearHeightFt", "n"),
     ("dockDoors", "property.physical.dockHighDoors", "n"),
@@ -368,6 +370,10 @@ for k in range(MO):
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
               ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"), ("notes", "notes")]
+
+CAPEX_FIELDS = [("id", "itemId"), ("name", "name"), ("cat", "category"),
+                ("startM", "startMonth"), ("endM", "endMonth"), ("date", "date"),
+                ("amt", "amount"), ("unit", "amountUnit"), ("esc", "escalate"), ("notes", "notes")]
 
 PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term", "termMonths"),
                ("escType", "escalation.type"), ("escRate", "escalation.rate"),
@@ -559,6 +565,51 @@ def build_data(B):
     for f, c in ecol.items():
         B.n["E_" + f] = f"{D}!${c}${efirst}:${c}${elast}"
     r += 1
+
+    # ---- dated capital items (expenses.capitalItems)
+    put(ws, f"A{r}", "Dated capital items (expenses.capitalItems) + derived schedule fields", F_SUB)
+    r += 1
+    cx_derived = ["exists", "mStart", "mEnd", "span", "baseTotal", "monthlyBase", "escFlag"]
+    header_row(ws, r, 1, ["#"] + [f for f, _ in CAPEX_FIELDS] + cx_derived)
+    r += 1
+    cxfirst = r
+    B.n["CX_row0"] = cxfirst
+    cxcol = {}
+    for j, (f, _) in enumerate(CAPEX_FIELDS):
+        cxcol[f] = CL(2 + j)
+    for j, f in enumerate(cx_derived):
+        cxcol[f] = CL(2 + len(CAPEX_FIELDS) + j)
+    for k in range(NCX):
+        ws.cell(row=r, column=1, value=k).font = F_BASE
+        for f, p in CAPEX_FIELDS:
+            ws[f"{cxcol[f]}{r}"] = f'={LK(S(f"expenses.capitalItems[{k}].{p}"))}'
+            ws[f"{cxcol[f]}{r}"].font = F_BASE
+        cx = lambda f: f"${cxcol[f]}{r}"
+        ws[f"{cxcol['exists']}{r}"] = f'=IF({cx("id")}<>"",1,0)'
+        ws[f"{cxcol['mStart']}{r}"] = (
+            f'=IF({cx("exists")}=0,-1,IF({cx("date")}<>"",{DK(cx("date"))}-{B["startK"]},'
+            f'IF({cx("startM")}<>"",{cx("startM")}-1,-1)))'
+        )
+        ws[f"{cxcol['mEnd']}{r}"] = (
+            f'=IF({cx("exists")}=0,-1,IF({cx("date")}<>"",{cx("mStart")},'
+            f'IF({cx("endM")}<>"",{cx("endM")}-1,{cx("mStart")})))'
+        )
+        ws[f"{cxcol['span']}{r}"] = f'=IF(AND({cx("exists")}=1,{cx("mEnd")}>={cx("mStart")}),{cx("mEnd")}-{cx("mStart")}+1,0)'
+        ws[f"{cxcol['baseTotal']}{r}"] = (
+            f'=IF({cx("exists")}=0,0,IF({cx("unit")}="per_sf",{cx("amt")}*{B["bsf"]},'
+            f'IF({cx("unit")}="per_unit",IF({B["unitCount"]}<>"",{cx("amt")}*{B["unitCount"]},0),{cx("amt")})))'
+        )
+        ws[f"{cxcol['monthlyBase']}{r}"] = f'=IF({cx("span")}>0,{cx("baseTotal")}/{cx("span")},0)'
+        ws[f"{cxcol['escFlag']}{r}"] = f'=IF({cx("esc")}=TRUE,1,0)'
+        r += 1
+    cxlast = r - 1
+    for f, c in cxcol.items():
+        B.n["CX_" + f] = f"{D}!${c}${cxfirst}:${c}${cxlast}"
+    ws.cell(row=r, column=1, value="hasCapex").font = F_BASE
+    ws.cell(row=r, column=3, value=f'=IF(SUM({B["CX_exists"]})>0,1,0)').font = F_BASE
+    B.name("hasCapex", D, "C", r)
+    B.wb.defined_names["HAS_CAPEX"] = DefinedName("HAS_CAPEX", attr_text=B["hasCapex"])
+    r += 2
 
     # tax reassessment (resolveTaxReassessment)
     put(ws, f"A{r}", "Tax reassessment (resolveTaxReassessment)", F_SUB)
@@ -1123,6 +1174,35 @@ def build_exp_calc(B):
         put(ws, f"A{r+1+j}", desc + " (as fraction)", F_BOLD)
         ws[f"C{r+1+j}"] = f'=SUMIF({B[flag]},1,{B["E_amt"]})/100'
         B.name(nm, "ExpCalc", "C", r + 1 + j)
+    # dated capital items (expenses.capitalItems)
+    cx0 = r + 9
+    put(ws, f"A{cx0-1}", "Dated capital expenditures (expenses.capitalItems)", F_SUB)
+    cx_data0 = B["CX_row0"]
+    for k in range(NCX):
+        rr = cx0 + k
+        dr = cx_data0 + k
+        def C(f):
+            return B["CX_" + f].split(":")[0].replace(f"${cx_data0}", f"${dr}")
+        put(ws, f"A{rr}", f'=IF({C("exists")}=1,{C("id")}&" "&{C("name")},"")')
+        put(ws, f"B{rr}", f"capex {k+1}", F_NOTE)
+        for m in range(MAXM):
+            c = mcol(m)
+            ws[f"{c}{rr}"] = (
+                f'=IF(AND({C("span")}>0,{c}$2>={C("mStart")},{c}$2<={C("mEnd")}),'
+                f'{C("monthlyBase")}*IF({C("escFlag")}=1,MonthlyCF!{c}$5,1),0)'
+            )
+            ws[f"{c}{rr}"].font = F_BASE
+            ws[f"{c}{rr}"].number_format = NF_NUM2
+    r_cx = cx0 + NCX + 1
+    put(ws, f"A{r_cx}", "dated capital expenditures total", F_BOLD)
+    put(ws, f"B{r_cx}", "CAPEX", F_BOLD)
+    B.n["EX_CAPEX"] = r_cx
+    B.n["EX_CX0"] = cx0
+    for m in range(MAXM):
+        c = mcol(m)
+        ws[f"{c}{r_cx}"] = f"=SUM({c}${cx0}:{c}${cx0+NCX-1})"
+        ws[f"{c}{r_cx}"].font = F_BASE
+        ws[f"{c}{r_cx}"].number_format = NF_NUM2
     return ws
 
 
@@ -1135,7 +1215,8 @@ CF_ROWS = [
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
-    ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
+    ("BELOW", "Below-the-line items"), ("CAPEX", "Capital expenditures (dated)"),
+    ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
     ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
     ("RCB", "Recoveries, no vacancy allowance"),
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
@@ -1204,7 +1285,7 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"].number_format = nf
         for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
-        for k in ("ABOVE", "RECOV", "BELOW"):
+        for k in ("ABOVE", "RECOV", "BELOW", "CAPEX"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
         W("RFRAC", f'IF(N({bsf})=0,0,MIN(1,{g("RSF")}/{bsf}))', NF_PCT)
         W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}')
@@ -1230,7 +1311,7 @@ def build_monthly(B):
         W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
         W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")})')
         W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
-        W("CF", f'{g("NOI")}-{g("BELOW")}-{g("TI")}-{g("LC")}')
+        W("CF", f'{g("NOI")}-{g("BELOW")}-{g("CAPEX")}-{g("TI")}-{g("LC")}')
         W("HOLD", f'IF({mm}<{H},1,0)', "0")
         W("TPV", f'IF({timing_annual},INT({mm}/12)+IF({mid},0.5,1),({mm}+IF({mid},0.5,1))/12)', "0.000")
         W("DF", f'IF({hasDcf}=1,1/(1+{B["dr"]}/100)^{g("TPV")},0)', "0.000000")
@@ -1491,6 +1572,7 @@ ANNUAL = [
     ("managementFee", "Management fee", "MGMT", -1),
     ("noi", "Net operating income", "NOI", 1),
     ("belowTheLine", "Below-the-line items (reserves)", "BELOW", -1),
+    ("capitalItems", "Capital expenditures (dated)", "CAPEX", -1),
     ("tiCosts", "Tenant improvements", "TI", -1),
     ("lcCosts", "Leasing commissions", "LC", -1),
     ("cashFlow", "Cash flow before debt service", "CF", 1),
@@ -1534,7 +1616,7 @@ def build_annual(B):
         for y in range(NYR):
             c = CL(3 + y)
             b = f"MIN({H},{y}*12+12)"
-            cost = f'({acq}+SUMPRODUCT(({M}<{b}),{rowrange("TI", B)})+SUMPRODUCT(({M}<{b}),{rowrange("LC", B)}))'
+            cost = f'({acq}+SUMPRODUCT(({M}<{b}),{rowrange("TI", B)})+SUMPRODUCT(({M}<{b}),{rowrange("LC", B)})+SUMPRODUCT(({M}<{b}),{rowrange("CAPEX", B)}))'
             noi = (f'IF({c}{r+1}<12,"",{c}{B.n["AN_row"]["noi"]})' if key == "yieldOnCostPercent"
                    else B.stab(f"{y}*12"))
             f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IF({noi}="","",{noi}/{cost})))'
@@ -1817,6 +1899,54 @@ def build_expenses(B):
     put(ws, f"G{r+2}", f'=IF({B["mgmtPct"]}=0,"",{B["mgmtPct"]})', F_BASE, NF_PCT)
     B.n["EXP_MGMT"] = f"Expenses!$G${r+2}"
     put(ws, f"B{r+4}", f'={B["expNotes"]}', F_NOTE)
+    # dated capital expenditures table
+    cr = r + 6
+    section(ws, cr, 2, "Dated Capital Expenditures (expenses.capitalItems)", 12)
+    cr += 1
+    cx_hdr = ["ID", "Name", "Category", "Timing", "Amount", "Unit", "Base $", "Escalate", "Hold $", "", "", "Notes"]
+    header_row(ws, cr, 2, cx_hdr)
+    cr += 1
+    cx_first = cr
+    cx0 = B["CX_row0"]
+    ex_cx0 = B["EX_CX0"]
+    M = f"MonthlyCF!$F$2:${LASTC}$2"
+    H = B["H"]
+    for k in range(NCX):
+        dr = cx0 + k
+        er = ex_cx0 + k
+        def C(f):
+            return B["CX_" + f].split(":")[0].replace(f"${cx0}", f"${dr}")
+        ex = f'{C("exists")}=0'
+        timing_f = (
+            f'=IF({ex},"",IF({C("date")}<>"",{C("date")},'
+            f'IF({C("endM")}<>"","M"&{C("startM")}&"–M"&{C("endM")},"M"&{C("startM")})))'
+        )
+        hold_f = f'=IF({ex},"",SUMPRODUCT(({M}<{H}),ExpCalc!$F${er}:${LASTC}${er}))'
+        vals = [
+            (f'=IF({ex},"",{C("id")})', None),
+            (f'=IF({ex},"",{C("name")})', None),
+            (f'=IF({ex},"",{C("cat")})', None),
+            (timing_f, None),
+            (f'=IF({ex},"",{C("amt")})', NF_NUM2),
+            (f'=IF({ex},"",IF({C("unit")}="","total",{C("unit")}))', None),
+            (f'=IF({ex},"",{C("baseTotal")})', NF_USD),
+            (f'=IF({ex},"",IF({C("escFlag")}=1,"yes","no"))', None),
+            (hold_f, NF_USD),
+            ("", None),
+            ("", None),
+            (f'=IF({ex},"",{C("notes")})', None),
+        ]
+        for j, (f, nf) in enumerate(vals):
+            c = ws.cell(row=cr, column=2 + j, value=f)
+            c.font = F_BASE
+            c.border = B_BOTTOM
+            if nf:
+                c.number_format = nf
+        cr += 1
+    put(ws, f"B{cr}", "Total dated capital expenditures (in hold)", F_BOLD, border=B_TOP)
+    put(ws, f"H{cr}", f"=SUM(H{cx_first}:H{cr-1})", F_BOLD, NF_USD, border=B_TOP)
+    put(ws, f"J{cr}", f"=SUM(J{cx_first}:J{cr-1})", F_BOLD, NF_USD, border=B_TOP)
+    B.n["EXP_CAPEX_TOTAL"] = f"Expenses!$J${cr}"
     ws.freeze_panes = "C5"
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
@@ -2009,14 +2139,19 @@ def build_check(B):
     add("Above-line expenses, annual", "EXP_Y0_ABOVE", "expenses.aboveLineAnnualExclMgmt")
     add("Below-line items, annual", "EXP_Y0_BELOW", "expenses.belowTheLineAnnual")
     add("Management fee % of EGR", f'IF({B["mgmtPct"]}=0,"",{B["mgmtPct"]}*100)', "expenses.managementFeePercentOfEGR", 2)
+    add("Dated capital items, hold total", f'IF(HAS_CAPEX=0,"",{B["EXP_CAPEX_TOTAL"]})', "expenses.capitalItemsTotal")
     add("Year-1 NOI", f"'Annual CF'!$C${br['noi']}", "noi.year1NOI")
     add("Stabilized NOI at market", B["stab0"], "noi.stabilizedAtMarketNOI")
     for key, lab, _, _ in ANNUAL:
-        add(f"NOI bridge Y1: {lab}", f"'Annual CF'!$C${br[key]}", f"noiBridgeYear1.{key}")
+        cell = f"'Annual CF'!$C${br[key]}"
+        wbf = f'IF(HAS_CAPEX=0,"",{cell})' if key == "capitalItems" else cell
+        add(f"NOI bridge Y1: {lab}", wbf, f"noiBridgeYear1.{key}")
     for y in range(NYR):
         c = CL(3 + y)
         for key, lab, _, _ in ANNUAL:
-            add(f"Year {y+1}: {lab}", f"'Annual CF'!${c}${an[key]}", f"cashFlows.annual[{y}].{key}")
+            cell = f"'Annual CF'!${c}${an[key]}"
+            wbf = f'IF(HAS_CAPEX=0,"",{cell})' if key == "capitalItems" else cell
+            add(f"Year {y+1}: {lab}", wbf, f"cashFlows.annual[{y}].{key}")
         for key, lab in (("yieldOnCostPercent", "Yield on cost %"), ("marketYieldOnCostPercent", "Market yield on cost %")):
             cell = f"'Annual CF'!${c}${an[key]}"
             add(f"Year {y+1}: {lab}", f'IF({cell}="","",{cell}*100)', f"cashFlows.annual[{y}].{key}", 2)
@@ -2106,7 +2241,7 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("expenses.capitalItems[{NCX}].itemId",TapeP,0)),{B["nProf"]}>{NP}),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2203,7 +2338,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Capital items", NCX), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)
