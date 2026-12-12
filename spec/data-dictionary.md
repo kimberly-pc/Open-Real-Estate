@@ -233,6 +233,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 |---|---|---|
 | `asOfDate` | date | When the assumptions were struck. Defaults to `rentRoll.asOfDate`. |
 | `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. |
+| `growthCompounding` | enum | `annual_anniversary` (default): growth factors step once a year, on each anniversary of the analysis start. `monthly`: the rate of the curve year in progress accrues smoothly, factor = (factor at the last anniversary) × (1+rate)^(k/12) at k months into the year. The two agree on every anniversary. Applies to `growth.marketRent`, `growth.expenses` and expense `growthOverridePercent`; lease escalations (including CPI) keep their own anniversaries. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0. |
 | `creditLossPercent` | number | Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0. |
 | `leasingProfiles` **(R)** | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. |
@@ -240,7 +241,8 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 **Growth curve:** either a flat annual rate in percent (`3.0`), or a stepped array of
 `{ fromYear, annualPercent }` where `fromYear` is the 1-based analysis year and each
 entry applies until the next. The first entry must have `fromYear: 1`. Growth
-compounds annually on each anniversary of the analysis start.
+compounds annually on each anniversary of the analysis start unless
+`growthCompounding` declares `monthly`.
 
 ### `marketAssumptions.leasingProfiles.<spaceType>`
 
@@ -306,6 +308,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `discountRatePercent` **(R)** | number | Annual rate applied to unlevered operating cash flows. |
 | `reversionDiscountRatePercent` | number | Separate rate for the reversion where terminal risk is priced differently. Defaults to `discountRatePercent`. |
 | `discountTiming` | enum | `monthly` (default): cash flows at the equivalent monthly rate ((1+r)^(1/12)−1). `annual`: year-end aggregation. Declared so every engine produces the identical NPV. |
+| `irrConvention` | enum | `monthly_compounded` (default): IRR solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12−1. `annual_cash_flows`: monthly flows summed into year-end flows (month t falls in year ceil(t/12), as for `discountTiming` `annual`) and the IRR solved directly on that annual series. The two differ on identical cash flows, so the file declares which it reports. Independent of `discountTiming`. A portfolio IRR follows the convention only when every included deal declares `annual_cash_flows`. |
 | `periodConvention` | enum | `end` (default) or `mid` period discounting (mid is common in appraisal DCF). Reversion always discounts from the end of the final period. |
 | `terminalValue` **(R)** | object | How gross reversion value is computed — see below. |
 
