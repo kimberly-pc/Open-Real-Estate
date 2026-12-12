@@ -1024,6 +1024,54 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].rollover</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional per-lease override of the leasing profile&#39;s rollover assumptions, for this lease&#39;s first rollover only (its expiry). Each field that is present replaces the profile&#39;s value for that one event; absent fields inherit from the profile (the lease&#39;s spaceType). Every later rollover, on either branch, reverts to the profile, or to its rolloverProfile when it names one. Ignored when the lease has no profile to roll into.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].rollover.vacate</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td></td>
+<td>true: the tenant is known to leave at expiry. The renewal branch is suppressed entirely (renewal probability 0, and a renewal option on the lease is not exercised); the space re-lets to a new tenant after the downtime. false or omitted: no effect.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].rollover.renewalProbabilityPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Probability this tenant renews at its expiry, replacing the profile&#39;s renewalProbabilityPercent for that event. Ignored when vacate is true.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].rollover.downtimeMonths</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Vacant months before a new-tenant lease commences after this lease&#39;s expiry, replacing the profile&#39;s downtimeMonths for that event. Not applied to the renewal branch.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].rollover.renewalRentPercentOfMarket</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Renewal rent as a percent of market rent at expiry, replacing the profile&#39;s renewalRentPercentOfMarket for that event. When the lease holds a renewal option with a stated rent (fixed or percent_of_market), the option&#39;s rent governs the renewal branch and this field is not used (the engine warns).</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].rollover.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].options</code></td>
 <td>array</td>
 <td></td>
@@ -3599,6 +3647,11 @@ are provided it should equal their sum.</p>
 <td>Unpaid LCs: exactly one of <code>amountPerSF</code>, <code>totalAmount</code>, or <code>percentOfTotalRent</code>; optional <code>fundingDate</code>.</td>
 </tr>
 <tr>
+<td><code>rollover</code></td>
+<td>object</td>
+<td>Optional per-lease override of the leasing profile at this lease&#39;s first rollover — see <code>lease.rollover</code> below.</td>
+</tr>
+<tr>
 <td><code>options[]</code></td>
 <td>array</td>
 <td>Tenant options — see below.</td>
@@ -3745,6 +3798,49 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <td><code>excludedExpenses[]</code></td>
 <td>string[]</td>
 <td><code>expenseId</code>s this lease excludes from recovery, overriding expense-level flags.</td>
+</tr>
+</tbody></table>
+<h3><code>lease.rollover</code></h3>
+<p>Optional per-lease override of the leasing profile (the profile named by the lease&#39;s
+<code>spaceType</code>), for the lease&#39;s <strong>first rollover only</strong>, its expiry. A credit tenant at
+90% renewal probability, a known vacate, a below-market renewal on one suite: set it
+here instead of building a single-lease profile. Each field present replaces the
+profile&#39;s value for that one event; absent fields inherit from the profile. Every
+later rollover, on both the renewal and the new-tenant branch, reverts to the profile
+(or to its <code>rolloverProfile</code> when it names one). Without the block the lease behaves
+exactly as before. A fee-simple valuation has no expiry, so the block is not used there.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>vacate</code></td>
+<td>boolean</td>
+<td><code>true</code>: the tenant is known to leave. The renewal branch is suppressed entirely (probability 0), including any renewal option on the lease; the space re-lets after the downtime.</td>
+</tr>
+<tr>
+<td><code>renewalProbabilityPercent</code></td>
+<td>number</td>
+<td>0–100. Replaces the profile&#39;s renewal probability for the first rollover. Ignored when <code>vacate</code> is true (lint warns).</td>
+</tr>
+<tr>
+<td><code>downtimeMonths</code></td>
+<td>number</td>
+<td>Vacant months before the new-tenant lease starts, replacing the profile&#39;s downtime for the first rollover.</td>
+</tr>
+<tr>
+<td><code>renewalRentPercentOfMarket</code></td>
+<td>number</td>
+<td>Renewal rent as percent of market at expiry (above 0), replacing the profile&#39;s for the first rollover. When the lease holds a renewal option with a stated rent, the option&#39;s rent governs and this is not used (the engine warns <code>rollover_renewal_rent_option_governs</code>).</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free text.</td>
 </tr>
 </tbody></table>
 <h3><code>lease.options[]</code></h3>
@@ -4585,6 +4681,16 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>rent_steps_unordered</code></td>
 <td>error</td>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
+</tr>
+<tr>
+<td><code>rollover_value_range</code></td>
+<td>error</td>
+<td>A <code>lease.rollover</code> number is out of range: <code>renewalProbabilityPercent</code> outside 0 to 100, <code>downtimeMonths</code> below 0, or <code>renewalRentPercentOfMarket</code> at or below 0. The pointer is the offending field. JSON Schema rejects the same values; the rule repeats them so a file read without a schema validator is still caught.</td>
+</tr>
+<tr>
+<td><code>rollover_vacate_conflict</code></td>
+<td>warning</td>
+<td>A <code>lease.rollover</code> sets <code>vacate: true</code> together with <code>renewalProbabilityPercent</code> above 0 or any <code>renewalRentPercentOfMarket</code>. A vacating tenant has no renewal branch, so both are ignored. The pointer is the ignored field.</td>
 </tr>
 </tbody></table>
 <h2>Enum values</h2>
@@ -8842,6 +8948,19 @@ self-contained JSON document — every module travels in the one file.</p>
             &quot;totalAmount&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Total USD.&quot; },
             &quot;percentOfTotalRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;description&quot;: &quot;Percentage of total scheduled base rent over the lease term.&quot; },
             &quot;fundingDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.&quot; }
+          }
+        },
+        &quot;rollover&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;Optional per-lease override of the leasing profile&#39;s rollover assumptions, for this lease&#39;s first rollover only (its expiry). Each field that is present replaces the profile&#39;s value for that one event; absent fields inherit from the profile (the lease&#39;s spaceType). Every later rollover, on either branch, reverts to the profile, or to its rolloverProfile when it names one. Ignored when the lease has no profile to roll into.&quot;,
+          &quot;properties&quot;: {
+            &quot;vacate&quot;: { &quot;type&quot;: &quot;boolean&quot;, &quot;description&quot;: &quot;true: the tenant is known to leave at expiry. The renewal branch is suppressed entirely (renewal probability 0, and a renewal option on the lease is not exercised); the space re-lets to a new tenant after the downtime. false or omitted: no effect.&quot; },
+            &quot;renewalProbabilityPercent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;description&quot;: &quot;Probability this tenant renews at its expiry, replacing the profile&#39;s renewalProbabilityPercent for that event. Ignored when vacate is true.&quot; },
+            &quot;downtimeMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Vacant months before a new-tenant lease commences after this lease&#39;s expiry, replacing the profile&#39;s downtimeMonths for that event. Not applied to the renewal branch.&quot; },
+            &quot;renewalRentPercentOfMarket&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Renewal rent as a percent of market rent at expiry, replacing the profile&#39;s renewalRentPercentOfMarket for that event. When the lease holds a renewal option with a stated rent (fixed or percent_of_market), the option&#39;s rent governs the renewal branch and this field is not used (the engine warns).&quot; },
+            &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
           }
         },
         &quot;options&quot;: {

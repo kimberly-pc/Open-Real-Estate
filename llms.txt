@@ -221,6 +221,12 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].leasingCommissions.totalAmount` | number |  |  |  | Total USD. |
 | `rentRoll.leases[].leasingCommissions.percentOfTotalRent` | number |  |  |  | Percentage of total scheduled base rent over the lease term. |
 | `rentRoll.leases[].leasingCommissions.fundingDate` | date |  |  |  | Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted. |
+| `rentRoll.leases[].rollover` | object |  |  |  | Optional per-lease override of the leasing profile's rollover assumptions, for this lease's first rollover only (its expiry). Each field that is present replaces the profile's value for that one event; absent fields inherit from the profile (the lease's spaceType). Every later rollover, on either branch, reverts to the profile, or to its rolloverProfile when it names one. Ignored when the lease has no profile to roll into. |
+| `rentRoll.leases[].rollover.vacate` | boolean |  |  |  | true: the tenant is known to leave at expiry. The renewal branch is suppressed entirely (renewal probability 0, and a renewal option on the lease is not exercised); the space re-lets to a new tenant after the downtime. false or omitted: no effect. |
+| `rentRoll.leases[].rollover.renewalProbabilityPercent` | number |  |  |  | Probability this tenant renews at its expiry, replacing the profile's renewalProbabilityPercent for that event. Ignored when vacate is true. |
+| `rentRoll.leases[].rollover.downtimeMonths` | number |  |  |  | Vacant months before a new-tenant lease commences after this lease's expiry, replacing the profile's downtimeMonths for that event. Not applied to the renewal branch. |
+| `rentRoll.leases[].rollover.renewalRentPercentOfMarket` | number |  |  |  | Renewal rent as a percent of market rent at expiry, replacing the profile's renewalRentPercentOfMarket for that event. When the lease holds a renewal option with a stated rent (fixed or percent_of_market), the option's rent governs the renewal branch and this field is not used (the engine warns). |
+| `rentRoll.leases[].rollover.notes` | string |  |  |  |  |
 | `rentRoll.leases[].options` | array |  |  |  | Tenant options under the lease. |
 | `rentRoll.leases[].options[]` | object |  |  |  | Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market. |
 | `rentRoll.leases[].options[].type` | string | yes | `renewal`, `termination`, `purchase`, `expansion`, `right_of_first_refusal`, `right_of_first_offer` |  | Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence. |
@@ -704,6 +710,7 @@ are provided it should equal their sum.
 | `freeRent[]` | array | Remaining abatement periods: `startDate` **(R)**, `endDate` **(R)** (inclusive), `percentAbated` (default 100), `abatesReimbursements` (default false). |
 | `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`). |
 | `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`. |
+| `rollover` | object | Optional per-lease override of the leasing profile at this lease's first rollover — see `lease.rollover` below. |
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
@@ -761,6 +768,25 @@ authoritative over generated ones.
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
 | `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
 | `excludedExpenses[]` | string[] | `expenseId`s this lease excludes from recovery, overriding expense-level flags. |
+
+### `lease.rollover`
+
+Optional per-lease override of the leasing profile (the profile named by the lease's
+`spaceType`), for the lease's **first rollover only**, its expiry. A credit tenant at
+90% renewal probability, a known vacate, a below-market renewal on one suite: set it
+here instead of building a single-lease profile. Each field present replaces the
+profile's value for that one event; absent fields inherit from the profile. Every
+later rollover, on both the renewal and the new-tenant branch, reverts to the profile
+(or to its `rolloverProfile` when it names one). Without the block the lease behaves
+exactly as before. A fee-simple valuation has no expiry, so the block is not used there.
+
+| Field | Type | Definition |
+|---|---|---|
+| `vacate` | boolean | `true`: the tenant is known to leave. The renewal branch is suppressed entirely (probability 0), including any renewal option on the lease; the space re-lets after the downtime. |
+| `renewalProbabilityPercent` | number | 0–100. Replaces the profile's renewal probability for the first rollover. Ignored when `vacate` is true (lint warns). |
+| `downtimeMonths` | number | Vacant months before the new-tenant lease starts, replacing the profile's downtime for the first rollover. |
+| `renewalRentPercentOfMarket` | number | Renewal rent as percent of market at expiry (above 0), replacing the profile's for the first rollover. When the lease holds a renewal option with a stated rent, the option's rent governs and this is not used (the engine warns `rollover_renewal_rent_option_governs`). |
+| `notes` | string | Free text. |
 
 ### `lease.options[]`
 
@@ -1058,6 +1084,8 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
+| `rollover_value_range` | error | A `lease.rollover` number is out of range: `renewalProbabilityPercent` outside 0 to 100, `downtimeMonths` below 0, or `renewalRentPercentOfMarket` at or below 0. The pointer is the offending field. JSON Schema rejects the same values; the rule repeats them so a file read without a schema validator is still caught. |
+| `rollover_vacate_conflict` | warning | A `lease.rollover` sets `vacate: true` together with `renewalProbabilityPercent` above 0 or any `renewalRentPercentOfMarket`. A vacating tenant has no renewal branch, so both are ignored. The pointer is the ignored field. |
 
 ## Enum values
 
@@ -1909,6 +1937,19 @@ These are authoritative; prose above is explanatory.
             "totalAmount": { "type": "number", "minimum": 0, "description": "Total USD." },
             "percentOfTotalRent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Percentage of total scheduled base rent over the lease term." },
             "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." }
+          }
+        },
+        "rollover": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "Optional per-lease override of the leasing profile's rollover assumptions, for this lease's first rollover only (its expiry). Each field that is present replaces the profile's value for that one event; absent fields inherit from the profile (the lease's spaceType). Every later rollover, on either branch, reverts to the profile, or to its rolloverProfile when it names one. Ignored when the lease has no profile to roll into.",
+          "properties": {
+            "vacate": { "type": "boolean", "description": "true: the tenant is known to leave at expiry. The renewal branch is suppressed entirely (renewal probability 0, and a renewal option on the lease is not exercised); the space re-lets to a new tenant after the downtime. false or omitted: no effect." },
+            "renewalProbabilityPercent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Probability this tenant renews at its expiry, replacing the profile's renewalProbabilityPercent for that event. Ignored when vacate is true." },
+            "downtimeMonths": { "type": "number", "minimum": 0, "description": "Vacant months before a new-tenant lease commences after this lease's expiry, replacing the profile's downtimeMonths for that event. Not applied to the renewal branch." },
+            "renewalRentPercentOfMarket": { "type": "number", "exclusiveMinimum": 0, "description": "Renewal rent as a percent of market rent at expiry, replacing the profile's renewalRentPercentOfMarket for that event. When the lease holds a renewal option with a stated rent (fixed or percent_of_market), the option's rent governs the renewal branch and this field is not used (the engine warns)." },
+            "notes": { "type": "string" }
           }
         },
         "options": {
