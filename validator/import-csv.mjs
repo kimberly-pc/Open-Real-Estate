@@ -183,7 +183,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     if (seen.has(r.unit)) throw new ImportError(`rent roll line ${r._line}: unit "${r.unit}" appears twice.`);
     seen.add(r.unit);
     const sf = money(r.sf, at("sf"));
-    if (sf == null || !(sf > 0)) throw new ImportError(`rent roll line ${r._line}: sf is blank or not positive. Unit area is required; the importer will not estimate it.`);
+    if (sf != null && !(sf > 0)) throw new ImportError(`rent roll line ${r._line}: sf must be above zero.`);
     const beds = r.beds === "" ? null : Number(r.beds);
     if (beds !== null && !Number.isFinite(beds)) throw new ImportError(at("beds") + ` "${r.beds}" is not a number.`);
     const type = r.unit_type ? slug(r.unit_type) : beds !== null ? (BED_KEYS[beds] ?? `${beds}_bed`) : "";
@@ -192,12 +192,25 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     const kind = OCCUPIED.has(st) ? "occupied" : VACANT.has(st) ? "vacant" : st === "" ? null : "non_revenue";
     if (kind === null) throw new ImportError(`rent roll line ${r._line}: status is blank. Use occupied or vacant.`);
     return {
-      line: r._line, unit: r.unit, type, sf, kind,
+      line: r._line, unit: r.unit, type, sf, sfNote: null, kind,
       rent: money(r.current_rent, at("current_rent")), market: money(r.market_rent, at("market_rent")),
       start: dateOf(r.lease_start, at("lease_start")), end: dateOf(r.lease_end, at("lease_end")),
     };
   });
   report.units = units.length;
+
+  // Unit area is required. Blank is an error unless the deal file opts in with
+  // missingUnitSF: "type_average", which gives a blank unit the mean of the
+  // stated areas of its own type in this file (never across types or files).
+  const allowAvg = d.missingUnitSF === "type_average";
+  if (d.missingUnitSF !== undefined && !allowAvg && d.missingUnitSF !== "refuse") throw new ImportError('deal: missingUnitSF must be "refuse" or "type_average".');
+  for (const u of units.filter((x) => x.sf == null)) {
+    const same = units.filter((x) => x.type === u.type && x.sf != null);
+    if (!allowAvg || same.length === 0) throw new ImportError(`rent roll line ${u.line}: sf is blank. Unit area is required; the importer will not estimate it${allowAvg ? ` (no unit of type "${u.type}" states one)` : " unless the deal file sets missingUnitSF to type_average"}.`);
+    u.sf = round(same.reduce((a, x) => a + x.sf, 0) / same.length, 1);
+    u.sfNote = `sf blank in source; set to the average of the ${same.length} unit(s) of this type that state one.`;
+    report.unitSFFromTypeAverage = (report.unitSFFromTypeAverage ?? 0) + 1;
+  }
 
   // Profiles price a type from the market rent of its rentable units (occupied
   // or vacant). A type with no market rent at all cannot be priced.
@@ -224,7 +237,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   for (const u of units) {
     if (u.kind === "non_revenue") { report.nonRevenueUnits++; continue; }
     if (u.kind === "vacant") {
-      vacantSuites.push({ suite: u.unit, sf: u.sf, spaceType: u.type });
+      vacantSuites.push({ suite: u.unit, sf: u.sf, spaceType: u.type, ...(u.sfNote ? { notes: u.sfNote } : {}) });
       continue;
     }
     if (u.rent == null) throw new ImportError(`rent roll line ${u.line}: occupied unit has no current_rent. Unknown is never zero; mark it vacant or supply the rent.`);
@@ -262,6 +275,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
       escalation: { type: "none" },
       reimbursement: { structure: "gross" },
     };
+    if (u.sfNote) note = note ? `${note} ${u.sfNote}` : u.sfNote;
     if (note) lease.notes = note;
     leases.push(lease);
   }
@@ -360,6 +374,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     report.monthToMonthAssumed ? `${report.monthToMonthAssumed} lease(s) carried month to month for want of usable dates.` : "",
     report.leaseEndRolledFromStart ? `${report.leaseEndRolledFromStart} lease end(s) assumed from lease_start and the term length.` : "",
     report.nonRevenueUnits ? `${report.nonRevenueUnits} unit(s) with a non-revenue status are counted in unitCount and left out of the rent roll.` : "",
+    report.unitSFFromTypeAverage ? `${report.unitSFFromTypeAverage} unit area(s) set to the same-type average because the source left them blank.` : "",
     report.expensesFoldedIntoOther ? `${report.expensesFoldedIntoOther} expense label(s) had no ORE category and are carried as other.` : "",
     typeof d.notes === "string" ? d.notes : "",
   ].filter(Boolean).join(" ");

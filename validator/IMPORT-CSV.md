@@ -35,7 +35,7 @@ Header row required; column names are case-insensitive. An unknown column is an 
 | `unit_type` | one of `unit_type` or `beds` | Free-text type, e.g. `2 Bed / 1 Bath`. Becomes the leasing-profile key (lower-case, underscores). Units of one type share one profile. |
 | `beds` | see above | Bedroom count. Used for the type key (`studio`, `one_bed`, `two_bed`, ...) when `unit_type` is blank. |
 | `baths` | no | Accepted and not carried: ORE has no bath field yet. |
-| `sf` | yes | Net rentable area of the unit, in square feet, above zero. |
+| `sf` | yes | Net rentable area of the unit, in square feet, above zero. Blank is an error unless the deal file sets `missingUnitSF` to `type_average` (below). |
 | `current_rent` | occupied units | In-place rent, dollars per month. Blank on an occupied unit is an error. Ignored on vacant units. `$1,450` and `(…)` forms parse. |
 | `market_rent` | at least one unit per type | Market rent, dollars per month. A type's profile rent is the area-weighted average over that type's occupied and vacant units that state one. A type with none is an error; the importer will not copy in-place rent in its place. |
 | `lease_start` | no | `YYYY-MM-DD` or `M/D/YYYY`. |
@@ -87,7 +87,7 @@ Required (a missing one is an error):
 Optional: `county`, `yearBuilt`, `yearRenovated`, `stories`, `propertySubtype`,
 `buildingSF` (otherwise the sum of unit areas), `purchasePrice`,
 `acquisitionCostsPercent`, `sellingCostsPercent`, `creditLossPercent`,
-`terminalCapRatePercent` (otherwise the cap rate), `turnCostPerSF` (written as
+`missingUnitSF` (`refuse`, the default, or `type_average`: a blank unit area becomes the mean of the stated areas of units of the same type in the same file; noted on the lease and counted in provenance), `terminalCapRatePercent` (otherwise the cap rate), `turnCostPerSF` (written as
 new-tenant tenant improvements), `renewalRentPercentOfMarket`, `confidentiality`,
 `notes`, `preparedBy` (`name`, `organization`, `role`, `email`), `generatedAt`
 (otherwise now), and `loan`:

@@ -109,6 +109,13 @@ t("CSV parser handles quotes, embedded commas and CRLF", () => {
 });
 
 t("refuses a blank sf", () => refuses(() => run({ rentRollCsv: rr.replace("101,1 Bed / 1 Bath,1,1,640", "101,1 Bed / 1 Bath,1,1,") }), /sf is blank/));
+t("a blank sf is refused unless the deal opts in to the same-type average", () => {
+  const csv = rr.replace("102,1 Bed / 1 Bath,1,1,640", "102,1 Bed / 1 Bath,1,1,");
+  refuses(() => run({ rentRollCsv: csv }), /sf is blank/);
+  const { ore: o, report: r } = run({ rentRollCsv: csv, deal: { ...deal, missingUnitSF: "type_average" } });
+  eq(r.unitSFFromTypeAverage, 1); eq(o.rentRoll.leases.find((l) => l.suite === "102").leasedSF, 645);
+  if (!schema(o)) throw new Error("invalid");
+});
 t("refuses an occupied unit with no rent", () => refuses(() => run({ rentRollCsv: rr.replace(",1425,", ",,") }), /no current_rent/));
 t("refuses a type with no market rent anywhere", () => refuses(() => run({ rentRollCsv: rr.replace(/,(1500|1510),/g, ",,") }), /no unit of type/));
 t("refuses a blank expense amount", () => refuses(() => run({ expensesCsv: ex.replace("8800", "") }), /annual_amount is blank/));
