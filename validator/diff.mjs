@@ -8,6 +8,34 @@ import { computeAll } from "../engine/dist/index.js";
 
 const DEFAULT_MAX_IMPACT_GROUPS = 25;
 
+/** Version tag carried by every diffDeals() result. */
+export const DIFF_SCHEMA = "ore.diff/1";
+
+/** Code-point string order: independent of locale, so output is byte-stable. */
+function cmp(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Deep copy with object keys sorted, so embedded before/after values do not
+ * depend on the order a file happened to write its keys. The one exception is
+ * a `leasingProfiles` object (when keepOrder is set for the value itself, or
+ * met as a member): the engine falls back to its first profile, so its key
+ * order carries meaning and is kept.
+ */
+function canon(v, keepOrder = false) {
+  if (Array.isArray(v)) return v.map((x) => canon(x));
+  if (isPlainObject(v)) {
+    const keys = keepOrder ? Object.keys(v) : Object.keys(v).sort(cmp);
+    const out = {};
+    for (const k of keys) {
+      if (v[k] !== undefined) out[k] = canon(v[k], k === "leasingProfiles");
+    }
+    return out;
+  }
+  return structuredClone(v);
+}
+
 // ---------- identity key extraction for domain arrays ----------
 
 function isPlainObject(v) {
@@ -127,7 +155,7 @@ function diffValues(base, target, path, out) {
     if (keyFn) {
       const baseMap = indexArrayByKey(base, keyFn);
       const targetMap = indexArrayByKey(target, keyFn);
-      const allKeys = new Set([...baseMap.keys(), ...targetMap.keys()]);
+      const allKeys = [...new Set([...baseMap.keys(), ...targetMap.keys()])].sort(cmp);
       for (const key of allKeys) {
         const elemPath = `${path}[${key}]`;
         const inBase = baseMap.has(key);
@@ -136,7 +164,7 @@ function diffValues(base, target, path, out) {
           out.push({
             path: elemPath,
             kind: "removed",
-            before: structuredClone(baseMap.get(key)),
+            before: canon(baseMap.get(key)),
             after: null,
             group: groupForPath(elemPath),
           });
@@ -145,7 +173,7 @@ function diffValues(base, target, path, out) {
             path: elemPath,
             kind: "added",
             before: null,
-            after: structuredClone(targetMap.get(key)),
+            after: canon(targetMap.get(key)),
             group: groupForPath(elemPath),
           });
         } else {
@@ -164,14 +192,14 @@ function diffValues(base, target, path, out) {
           path: elemPath,
           kind: "added",
           before: null,
-          after: structuredClone(target[i]),
+          after: canon(target[i]),
           group: groupForPath(elemPath),
         });
       } else if (i >= target.length) {
         out.push({
           path: elemPath,
           kind: "removed",
-          before: structuredClone(base[i]),
+          before: canon(base[i]),
           after: null,
           group: groupForPath(elemPath),
         });
@@ -184,7 +212,7 @@ function diffValues(base, target, path, out) {
 
   // Plain objects
   if (isPlainObject(base) && isPlainObject(target)) {
-    const keys = new Set([...Object.keys(base), ...Object.keys(target)]);
+    const keys = [...new Set([...Object.keys(base), ...Object.keys(target)])].sort(cmp);
     for (const k of keys) {
       const childPath = path ? `${path}.${k}` : k;
       const inBase = Object.prototype.hasOwnProperty.call(base, k) && base[k] !== undefined;
@@ -193,7 +221,7 @@ function diffValues(base, target, path, out) {
         out.push({
           path: childPath,
           kind: "removed",
-          before: structuredClone(base[k]),
+          before: canon(base[k], k === "leasingProfiles"),
           after: null,
           group: groupForPath(childPath),
         });
@@ -202,7 +230,7 @@ function diffValues(base, target, path, out) {
           path: childPath,
           kind: "added",
           before: null,
-          after: structuredClone(target[k]),
+          after: canon(target[k], k === "leasingProfiles"),
           group: groupForPath(childPath),
         });
       } else {
@@ -216,8 +244,8 @@ function diffValues(base, target, path, out) {
   out.push({
     path,
     kind: "changed",
-    before: structuredClone(base),
-    after: structuredClone(target),
+    before: canon(base),
+    after: canon(target),
     group: groupForPath(path),
   });
 }
@@ -429,7 +457,7 @@ function computeImpact(base, target, changes, maxImpactGroups) {
 
   groups.sort((a, b) => {
     const diff = impactMagnitude(b) - impactMagnitude(a);
-    return diff !== 0 ? diff : a.group.localeCompare(b.group);
+    return diff !== 0 ? diff : cmp(a.group, b.group);
   });
 
   // Interaction residual = totalDelta - sum(group deltas), so the bridge reconciles exactly.
@@ -466,6 +494,39 @@ function computeImpact(base, target, changes, maxImpactGroups) {
     interactionResidual,
     omittedGroups,
   };
+}
+
+// ---------- warnings ----------
+
+/**
+ * The engine falls back to the FIRST leasing profile when a space type has no
+ * profile of its own, so the key order of marketAssumptions.leasingProfiles can
+ * change results while every value stays equal. Report that instead of calling
+ * two such files identical.
+ */
+function profileOrderWarnings(base, target) {
+  const a = base?.marketAssumptions?.leasingProfiles;
+  const b = target?.marketAssumptions?.leasingProfiles;
+  if (!isPlainObject(a) || !isPlainObject(b)) return [];
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length < 2 && kb.length < 2) return [];
+  const inB = new Set(kb);
+  const inA = new Set(ka);
+  const commonA = ka.filter((k) => inB.has(k));
+  const commonB = kb.filter((k) => inA.has(k));
+  const sameRelativeOrder = commonA.length === commonB.length && commonA.every((k, i) => k === commonB[i]);
+  if (ka[0] === kb[0] && sameRelativeOrder) return [];
+  return [
+    {
+      code: "leasing_profile_order_changed",
+      path: "marketAssumptions.leasingProfiles",
+      message:
+        "The leasing profiles are written in a different order. A space type with no profile of its own is priced by the first profile, so the order can change the results even though no value changed.",
+      before: ka,
+      after: kb,
+    },
+  ];
 }
 
 // ---------- public API ----------
@@ -509,12 +570,15 @@ export function diffDeals(base, target, options = {}) {
       const ra = groupRank.get(a.group) ?? Number.MAX_SAFE_INTEGER;
       const rb = groupRank.get(b.group) ?? Number.MAX_SAFE_INTEGER;
       if (ra !== rb) return ra - rb;
-      return a.path.localeCompare(b.path);
+      return cmp(a.path, b.path);
     });
   }
 
+  const warnings = profileOrderWarnings(base, target);
+
   return {
-    identical: changes.length === 0,
+    schema: DIFF_SCHEMA,
+    identical: changes.length === 0 && warnings.length === 0,
     summary: {
       totalChanges: changes.length,
       added,
@@ -523,6 +587,7 @@ export function diffDeals(base, target, options = {}) {
       groupsChanged: groupSet.size,
     },
     changes,
+    warnings,
     impact,
   };
 }
@@ -581,8 +646,16 @@ export function formatDiffText(result, baseLabel, targetLabel) {
   const lines = [];
   lines.push(`Diff: ${baseLabel} -> ${targetLabel}`);
 
+  const warnings = result.warnings ?? [];
+  const warnLines = warnings.map((w) => `Warning (${w.code}): ${w.message}`);
+
   if (result.identical) {
     lines.push("No semantic differences found.");
+    return lines.join("\n");
+  }
+  if (result.changes.length === 0) {
+    lines.push("No value changes.");
+    lines.push(...warnLines);
     return lines.join("\n");
   }
 
@@ -591,6 +664,8 @@ export function formatDiffText(result, baseLabel, targetLabel) {
     `Summary: ${s.totalChanges} change${s.totalChanges === 1 ? "" : "s"} across ${s.groupsChanged} group${s.groupsChanged === 1 ? "" : "s"} ` +
     `(${s.added} added, ${s.removed} removed, ${s.changed} changed)`,
   );
+
+  lines.push(...warnLines);
 
   // Impact attribution bridge (when --impact is enabled)
   if (result.impact) {

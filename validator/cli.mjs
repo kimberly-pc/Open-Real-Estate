@@ -305,11 +305,8 @@ function cmdDiff(paths, asJson, withImpact, flags) {
     fail(`Could not compute diff: ${e.message}`);
   }
   if (asJson) {
-    console.log(JSON.stringify({
-      base: basename(basePath),
-      target: basename(targetPath),
-      ...result,
-    }, null, 2));
+    // No file names: the result depends only on the two files' contents.
+    console.log(JSON.stringify(result, null, 2));
   } else {
     console.log(formatDiffText(result, basename(basePath), basename(targetPath)));
   }

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { diffDeals, formatDiffText, groupForPath, applyGroupPatch } from "./diff.mjs";
+import { computeAll } from "../engine/dist/index.js";
 
 const cli = fileURLToPath(new URL("./cli.mjs", import.meta.url));
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -284,4 +285,158 @@ test("CLI ore diff executes cleanly for text, --json, --impact, and error cases"
   // Smoke-check formatDiffText directly
   const formatted = formatDiffText(diffDeals(base, mod, { impact: false }), "a.ore", "b.ore");
   assert.match(formatted, /Before -> After/);
+});
+
+// ---------- result tag, byte stability, leasing-profile order ----------
+
+function reverseKeys(obj) {
+  return Object.fromEntries(Object.entries(obj).reverse());
+}
+
+/** Rewrite every object with its keys reversed (arrays keep their order). */
+function reverseAllKeys(v) {
+  if (Array.isArray(v)) return v.map(reverseAllKeys);
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reverseAllKeys(x)]));
+  }
+  return v;
+}
+
+test("result carries the ore.diff/1 tag and no file names", (t) => {
+  const base = loadExample("multi-tenant-infill.ore");
+  const target = structuredClone(base);
+  target.expenses.items[0].amount += 1000;
+  const res = diffDeals(base, target);
+  assert.equal(res.schema, "ore.diff/1");
+  assert.deepEqual(res.warnings, []);
+
+  const cwd = mkdtempSync(join(tmpdir(), "ore-diff-tag-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, "first-name.ore"), JSON.stringify(base), "utf8");
+  writeFileSync(join(cwd, "second-name.ore"), JSON.stringify(target), "utf8");
+  const out = spawnSync(process.execPath, [cli, "diff", join(cwd, "first-name.ore"), join(cwd, "second-name.ore"), "--json"], { cwd, encoding: "utf8" });
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /first-name|second-name/);
+  const parsed = JSON.parse(out.stdout);
+  assert.equal(parsed.schema, "ore.diff/1");
+  assert.equal("base" in parsed, false);
+  assert.equal("target" in parsed, false);
+});
+
+test("same two deals give identical bytes from any folder, file name, and key order", (t) => {
+  const base = loadExample("multi-tenant-infill.ore");
+  const target = structuredClone(base);
+  target.rentRoll.leases[0].baseRent.schedule[0].amount = 1.45;
+  target.rentRoll.leases.push({
+    leaseId: "L-900",
+    tenant: { name: "Synthetic Tenant Co" },
+    suite: "900",
+    leasedSF: 5000,
+    commencementDate: "2026-06-01",
+    expirationDate: "2031-05-31",
+    baseRent: { unit: "per_sf_per_month", schedule: [{ startDate: "2026-06-01", amount: 1.5 }] },
+    reimbursement: { structure: "nnn" },
+  });
+  target.expenses.items[0].amount = 210000;
+  target.valuation.dcf.discountRatePercent = 7.25;
+
+  const dirA = mkdtempSync(join(tmpdir(), "ore-diff-a-"));
+  const dirB = mkdtempSync(join(tmpdir(), "ore-diff-b-"));
+  t.after(() => {
+    rmSync(dirA, { recursive: true, force: true });
+    rmSync(dirB, { recursive: true, force: true });
+  });
+  // Copy B: other folder, other names, every object's keys written in reverse
+  // (the profile map here has one entry, so its order carries no meaning).
+  writeFileSync(join(dirA, "v1.ore"), JSON.stringify(base, null, 2), "utf8");
+  writeFileSync(join(dirA, "v2.ore"), JSON.stringify(target, null, 2), "utf8");
+  writeFileSync(join(dirB, "package-rev-A.ore.json"), JSON.stringify(reverseAllKeys(base)), "utf8");
+  writeFileSync(join(dirB, "package-rev-B.ore.json"), JSON.stringify(reverseAllKeys(target)), "utf8");
+
+  const run = (dir, a, b, ...flags) =>
+    spawnSync(process.execPath, [cli, "diff", join(dir, a), join(dir, b), "--json", ...flags], { cwd: dir, encoding: "utf8" });
+
+  for (const flags of [[], ["--impact"]]) {
+    const first = run(dirA, "v1.ore", "v2.ore", ...flags);
+    const second = run(dirA, "v1.ore", "v2.ore", ...flags);
+    const other = run(dirB, "package-rev-A.ore.json", "package-rev-B.ore.json", ...flags);
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(other.status, 0, other.stderr);
+    assert.equal(first.stdout, second.stdout);
+    assert.equal(first.stdout, other.stdout, `bytes differ with flags ${flags.join(" ")}`);
+  }
+});
+
+test("changes are listed in a fixed order whatever order the keys were written in", () => {
+  const base = loadExample("single-tenant-nnn.ore");
+  const target = structuredClone(base);
+  target.valuation.dcf.discountRatePercent = 7.25;
+  target.debt.interestRatePercent = 6.25;
+  target.rentRoll.leases[0].leasedSF = 46000;
+  const a = diffDeals(base, target).changes.map((c) => c.path);
+  const b = diffDeals(reverseAllKeys(base), reverseAllKeys(target)).changes.map((c) => c.path);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, [...a].sort());
+});
+
+test("reordering leasing profiles is not called identical when the order can change results", () => {
+  const base = JSON.parse(readFileSync(join(root, "excel", "fixtures", "stress-multi-tenant.ore"), "utf8"));
+  const names = Object.keys(base.marketAssumptions.leasingProfiles);
+  assert.ok(names.length >= 2);
+  const target = structuredClone(base);
+  target.marketAssumptions.leasingProfiles = reverseKeys(base.marketAssumptions.leasingProfiles);
+
+  // Premise: same values, different results. The engine prices a space type with no profile
+  // of its own by the first profile.
+  assert.notEqual(computeAll(base).dcf.indicatedValue, computeAll(target).dcf.indicatedValue);
+
+  const res = diffDeals(base, target);
+  assert.equal(res.changes.length, 0);
+  assert.equal(res.identical, false);
+  assert.equal(res.warnings.length, 1);
+  assert.equal(res.warnings[0].code, "leasing_profile_order_changed");
+  assert.deepEqual(res.warnings[0].before, names);
+  assert.deepEqual(res.warnings[0].after, [...names].reverse());
+  assert.match(formatDiffText(res, "a", "b"), /leasing_profile_order_changed/);
+  assert.doesNotMatch(formatDiffText(res, "a", "b"), /No semantic differences/);
+
+  // With --impact the shift shows up in the total.
+  const withImpact = diffDeals(base, target, { impact: true });
+  assert.notEqual(withImpact.impact.totalDelta.deltaDcfValue, 0);
+
+  // An order change that keeps the same first profile and relative order raises nothing,
+  // and neither does the same order.
+  assert.deepEqual(diffDeals(base, structuredClone(base)).warnings, []);
+  assert.equal(diffDeals(base, structuredClone(base)).identical, true);
+});
+
+test("leasing-profile reorder is flagged only when order can matter", () => {
+  const base = loadExample("single-tenant-nnn.ore"); // one profile
+  const target = structuredClone(base);
+  assert.equal(diffDeals(base, target).identical, true);
+
+  // Two profiles, one key added at the end: first profile and relative order unchanged.
+  const two = structuredClone(base);
+  two.marketAssumptions.leasingProfiles.extra = structuredClone(two.marketAssumptions.leasingProfiles.warehouse);
+  const res = diffDeals(base, two);
+  assert.deepEqual(res.warnings, []);
+  assert.equal(res.changes.length, 1);
+  assert.equal(res.changes[0].path, "marketAssumptions.leasingProfiles.extra");
+});
+
+test("an empty added list and a very large keyed list diff without error", () => {
+  const base = loadExample("single-tenant-nnn.ore");
+  const target = structuredClone(base);
+  target.rentRoll.vacantSuites = [];
+  const empty = diffDeals(base, target);
+  assert.equal(empty.schema, "ore.diff/1");
+
+  const big = structuredClone(base);
+  const big2 = structuredClone(base);
+  const mk = (i) => ({ ...structuredClone(base.rentRoll.leases[0]), leaseId: `L-${i}`, suite: `S-${i}` });
+  big.rentRoll.leases = Array.from({ length: 3000 }, (_, i) => mk(i));
+  big2.rentRoll.leases = Array.from({ length: 3000 }, (_, i) => mk(i)).reverse();
+  assert.equal(diffDeals(big, big2).identical, true);
+  big2.rentRoll.leases[7].leasedSF += 1;
+  assert.equal(diffDeals(big, big2).changes.length, 1);
 });
