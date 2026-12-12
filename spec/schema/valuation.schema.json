@@ -235,7 +235,7 @@
         "excludeExpenseIds": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "expenseIds excluded from the capped NOI (e.g. an owner-specific expense a buyer would not inherit)."
+          "description": "expenseIds excluded from the capped NOI (e.g. an owner-specific expense a buyer would not inherit). Added back on the year1, in_place and stabilized_at_market bases, percent fees included; not applied to a stated custom or trailing12 NOI."
         },
         "nearTermAdjustments": {
           "type": "object",

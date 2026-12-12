@@ -8,7 +8,8 @@ non-cumulative and simple-cumulative caps, partial and reimbursement-abating
 free rent, signed-not-yet-commenced leases, fixed-amount and CPI escalations,
 CPI and MG market profiles, percent-of-rent commissions,
 annual and mid-period discounting, every terminal-value method, trailing and
-in-place NOI bases, custom NOI, direct-cap exclusions and lump-sum adjustments,
+in-place NOI bases, custom NOI, direct-cap exclusions (on each computed NOI
+basis) and lump-sum adjustments,
 derived-rate tax reassessment, LTV debt with amortization, growth curves, and
 rollover profiles (first-generation terms that differ from later rollovers),
 and fully abated months where the percent fee floors at zero.
@@ -205,10 +206,29 @@ lease["freeRent"] = [
     {"startDate": "2026-08-01", "endDate": "2026-09-30"},
 ]
 save("stress-fee-floor", d)
-
 # 8. A 0% amortizing loan (issue 78): the level payment is principal / months.
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+
+# 9. Direct-cap exclusions (issue 79): a fixed item and percent fees on all three bases excluded, on
+#    each computed NOI basis, with recoverable fees, general vacancy, credit loss and a rent step inside
+#    year 1 so that the three bases differ.
+for basis in ("year1", "in_place", "stabilized_at_market"):
+    d = load("multi-tenant-infill")
+    d["marketAssumptions"]["generalVacancyPercent"] = 6
+    d["marketAssumptions"]["creditLossPercent"] = 1.5
+    for i in [i for i in d["expenses"]["items"] if i["amountUnit"] == "percent_of_egr"]:
+        d["expenses"]["items"].remove(i)
+    d["expenses"]["items"] += [
+        {"expenseId": "E-F1", "name": "Fee on EGR", "category": "management_fee", "amount": 3, "amountUnit": "percent_of_egr", "recoverable": True},
+        {"expenseId": "E-F2", "name": "Fee on scheduled rent", "category": "management_fee", "amount": 1.5, "amountUnit": "percent_of_egr", "percentOf": "scheduled_rent", "recoverable": False},
+        {"expenseId": "E-F3", "name": "Fee on scheduled total", "category": "administrative", "amount": 1, "amountUnit": "percent_of_egr", "percentOf": "scheduled_total", "recoverable": True},
+        {"expenseId": "E-F4", "name": "Fee that stays", "category": "administrative", "amount": 0.5, "amountUnit": "percent_of_egr", "recoverable": False},
+        {"expenseId": "E-OWN", "name": "Owner-only cost", "category": "other", "amount": 18000, "amountUnit": "total_per_year", "recoverable": False},
+    ]
+    d["valuation"]["directCap"] = {"capRatePercent": 5.5, "noiBasis": basis,
+                                   "excludeExpenseIds": ["E-OWN", "E-F1", "E-F2", "E-F3"]}
+    save("stress-excl-" + basis.replace("_", "-"), d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

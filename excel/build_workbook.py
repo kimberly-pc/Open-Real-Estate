@@ -1123,6 +1123,14 @@ def build_exp_calc(B):
         put(ws, f"A{r+1+j}", desc + " (as fraction)", F_BOLD)
         ws[f"C{r+1+j}"] = f'=SUMIF({B[flag]},1,{B["E_amt"]})/100'
         B.name(nm, "ExpCalc", "C", r + 1 + j)
+    # the same fee bases for the items named in directCap.excludeExpenseIds
+    for j, (nm, flag, desc) in enumerate([
+            ("feeEgrX", "E_pEgr", "direct-cap excluded: egr"),
+            ("feeRentX", "E_pRent", "direct-cap excluded: scheduled_rent"),
+            ("feeTotX", "E_pTot", "direct-cap excluded: scheduled_total")]):
+        put(ws, f"A{r+7+j}", desc + " (as fraction)", F_BOLD)
+        ws[f"C{r+7+j}"] = f'=SUMPRODUCT({B["E_amt"]},{B[flag]},{B["E_dcExcl"]})/100'
+        B.name(nm, "ExpCalc", "C", r + 7 + j)
     return ws
 
 
@@ -1322,7 +1330,8 @@ def build_valuation(B):
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
 
-    def stab(mexpr):
+    def stab(mexpr, addback=False):
+        """stabilizedAnnualNOI; with addback, the annual charge of the direct-cap excluded items instead"""
         rent = f'({B["blend0"]}*INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1))'
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
@@ -1330,6 +1339,10 @@ def build_valuation(B):
         den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
         egr = (f'(({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
         fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
+        if addback:
+            excl = f'INDEX(ExpCalc!$F${B["EX_DCEXCL"]}:${LASTC}${B["EX_DCEXCL"]},{mexpr}+1)'
+            return (f'IF({B["nProf"]}=0,0,({excl}+{B["feeEgrX"]}*{egr}*(1-{gvcl})'
+                    f'+{B["feeRentX"]}*{rent}+{B["feeTotX"]}*{egr})*12)')
         return f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
@@ -1338,10 +1351,19 @@ def build_valuation(B):
     # ---------- direct cap (computeDirectCap)
     sec("Direct capitalization")
     hasDC = B["hasDC"]
-    line("dcExclAmt", "Excluded expenses added back (year 1)", f'IF(AND({hasDC}=1,{B["dcHasExcl"]}=1,{B["dcBasis"]}="year1"),SUMPRODUCT((ExpCalc!$F$2:${LASTC}$2<12)*ExpCalc!$F${B["EX_DCEXCL"]}:${LASTC}${B["EX_DCEXCL"]}),0)')
     basis = B["dcBasis"]
-    raw = (f'IF({basis}="year1",{SUMM("NOI", 0, 12)}+{B["dcExclAmt"]},IF({basis}="in_place",{AT("NOI", 0)}*12,'
-           f'IF({basis}="stabilized_at_market",{B["stab0"]},IF(OR({basis}="custom",{basis}="trailing12"),{B["dcCustom"]},""))))')
+    # excludeExpenseIds (computeDirectCap): fixed amounts plus each percent fee on the base it names,
+    # as charged on that NOI basis. Nothing is added back to a stated (custom, trailing12) NOI.
+    excl_row = f'ExpCalc!$F${B["EX_DCEXCL"]}:${LASTC}${B["EX_DCEXCL"]}'
+    fee_x = lambda rev: f'{B["feeEgrX"]}*{rev("EGR")}+{B["feeRentX"]}*{rev("SCHED")}+{B["feeTotX"]}*{rev("EGRG")}'
+    x_year1 = f'SUMPRODUCT((ExpCalc!$F$2:${LASTC}$2<12)*{excl_row})+{fee_x(lambda k: SUMM(k, 0, 12))}'
+    x_in_place = f'12*(INDEX({excl_row},1)+{fee_x(lambda k: AT(k, 0))})'
+    line("dcExclAmt", "Excluded expenses added back to basis NOI",
+         f'IF(AND({hasDC}=1,{B["dcHasExcl"]}=1),IF({basis}="year1",{x_year1},IF({basis}="in_place",{x_in_place},'
+         f'IF({basis}="stabilized_at_market",{stab("0", addback=True)},0))),0)')
+    raw = (f'IF({basis}="year1",{SUMM("NOI", 0, 12)}+{B["dcExclAmt"]},IF({basis}="in_place",{AT("NOI", 0)}*12+{B["dcExclAmt"]},'
+           f'IF({basis}="stabilized_at_market",IF({B["stab0"]}="","",{B["stab0"]}+{B["dcExclAmt"]}),'
+           f'IF(OR({basis}="custom",{basis}="trailing12"),{B["dcCustom"]},""))))')
     line("dcRaw", "Basis NOI before vacancy/below-line adjustments", f'IF({hasDC}=0,"",{raw})')
     addgv = f'IF(AND({B["dcGV"]}=FALSE,{B["dcGV"]}<>"",{basis}<>"custom",{basis}<>"trailing12"),{SUMM("GV", 0, 12)}+{SUMM("CL", 0, 12)},0)'
     btl = f'IF({B["dcBTL"]}=TRUE,{SUMM("BELOW", 0, 12)},0)'
@@ -2106,7 +2128,8 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP},'
+            f'ISNUMBER(MATCH("valuation.directCap.excludeExpenseIds[{NDX}]",TapeP,0))),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2204,7 +2227,7 @@ def build_start(B, macro):
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
             ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
-            ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
+            ("Direct-cap excluded expense ids", NDX), ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)
         put(ws, f"C{r}", b, F_BASE, align=Alignment(horizontal="left"))

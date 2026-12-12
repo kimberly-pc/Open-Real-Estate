@@ -464,6 +464,19 @@ function expensesAt(ctx, m, excludeIds) {
     }
     return out;
 }
+/**
+ * Monthly dollars charged for the items in `ids`: their above-the-line fixed amounts, plus each
+ * percent fee on the base it names, taken from an already solved month (`base`). Recoveries are
+ * not re-solved without those items.
+ */
+function chargedFor(ctx, m, ids, base) {
+    const all = expensesAt(ctx, m);
+    const rest = expensesAt(ctx, m, ids);
+    return all.aboveFixed - rest.aboveFixed
+        + (all.pct.egr - rest.pct.egr) * base.egr
+        + (all.pct.rent - rest.pct.rent) * base.rent
+        + (all.pct.total - rest.pct.total) * base.total;
+}
 /** Recoverable fixed expenses for a single lease's recovery base (handles per-lease exclusions). */
 function leaseRecovBase(ctx, m, lease) {
     return expensesAt(ctx, m, lease.reimbursement.excludedExpenses).recoverableFixed;
@@ -737,7 +750,8 @@ export function buildModel(deal, horizon, warnings) {
     return model;
 }
 // -------------------------------------------------------------- valuation
-function stabilizedAnnualNOI(deal, atMonth, warnings) {
+/** `addBackIds` (direct cap only): expense items whose charge is added back to the result. */
+function stabilizedAnnualNOI(deal, atMonth, warnings, addBackIds = []) {
     const profiles = deal.marketAssumptions?.leasingProfiles ?? {};
     const key = Object.keys(profiles)[0];
     if (!key)
@@ -766,7 +780,8 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
     const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
     const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
     const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
-    return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
+    const addBack = chargedFor(ctx, atMonth, addBackIds, { egr: egr * (1 - gv), rent: rentM, total: egr });
+    return (egr * (1 - gv) - e.aboveFixed - fee + addBack) * 12;
 }
 function pvOf(cf, from, to, annualRatePct, timing, convention) {
     const r = annualRatePct / 100;
@@ -786,39 +801,60 @@ function pvOf(cf, from, to, annualRatePct, timing, convention) {
     }
     return pv;
 }
+/** Say what excludeExpenseIds did, item by item: only claim an add-back that happened. */
+function warnExclusions(deal, dc, stated, warnings) {
+    const ids = [...new Set(dc.excludeExpenseIds)];
+    if (stated) {
+        warnings.add("exclusions_not_applied", `directCap.excludeExpenseIds: nothing added back for ${ids.join(", ")}. The "${dc.noiBasis}" NOI is stated by the file (customNOI) and is used as given.`);
+        return;
+    }
+    const added = [], below = [], unknown = [];
+    for (const id of ids) {
+        const items = (deal.expenses?.items ?? []).filter((i) => i.expenseId === id);
+        if (!items.length)
+            unknown.push(id);
+        else if (items.some((i) => i.amountUnit === "percent_of_egr" || !i.belowTheLine))
+            added.push(id);
+        else
+            below.push(id);
+    }
+    if (added.length)
+        warnings.add("exclusions_added_back", `directCap.excludeExpenseIds: ${added.join(", ")} added back to basis NOI (recovery interaction not re-solved).`);
+    if (below.length)
+        warnings.add("exclusions_not_applied", `directCap.excludeExpenseIds: ${below.join(", ")} not added back (below the line${dc.deductBelowTheLineItems ? "; still deducted by deductBelowTheLineItems" : ""}).`);
+    if (unknown.length)
+        warnings.add("exclusions_not_applied", `directCap.excludeExpenseIds: ${unknown.join(", ")} not added back (no such expense item).`);
+}
 export function computeDirectCap(deal, model, warnings) {
     const dc = deal.valuation?.directCap;
     if (!dc)
         return null;
     const sf = deal.property.physical.buildingSF;
     let basisNOI = null;
-    if (dc.excludeExpenseIds?.length) {
-        // rebuild a small context to price the excluded items in year 1
+    const exclude = dc.excludeExpenseIds ?? [];
+    const stated = dc.noiBasis === "custom" || dc.noiBasis === "trailing12";
+    if (stated)
+        basisNOI = dc.customNOI ?? null;
+    else if (dc.noiBasis === "stabilized_at_market")
+        basisNOI = stabilizedAnnualNOI(deal, 0, warnings, exclude);
+    else if (dc.noiBasis === "year1" || dc.noiBasis === "in_place") {
         const rx = resolveTaxReassessment(deal);
         const ctx = { deal, start: deal.valuation.analysisStartDate, buildingSF: sf, horizon: 12, warnings, cpiAnnualPercent: null, taxOverride: rx?.reassessAcq ? { expenseId: rx.expenseId, baseAnnual: rx.baseAnnual } : undefined };
-        let excluded = 0;
-        for (let m = 0; m < 12; m++) {
-            excluded += expensesAt(ctx, m).aboveFixed - expensesAt(ctx, m, dc.excludeExpenseIds).aboveFixed;
-        }
-        warnings.add("exclusions_added_back", `directCap.excludeExpenseIds: ${dc.excludeExpenseIds.join(", ")} added back to basis NOI (recovery interaction not re-solved).`);
-        basisNOI = (dc.noiBasis === "year1" ? sum(model.noi, 0, 12) : null) ?? null;
-        if (basisNOI != null)
-            basisNOI += excluded;
-    }
-    if (basisNOI == null) {
-        if (dc.noiBasis === "year1")
+        const addBack = (m) => chargedFor(ctx, m, exclude, { egr: model.egr[m], rent: model.sched[m], total: model.sched[m] + model.recoveries[m] });
+        if (dc.noiBasis === "in_place")
+            basisNOI = (model.noi[0] + addBack(0)) * 12;
+        else {
             basisNOI = sum(model.noi, 0, 12);
-        else if (dc.noiBasis === "in_place")
-            basisNOI = model.noi[0] * 12;
-        else if (dc.noiBasis === "stabilized_at_market")
-            basisNOI = stabilizedAnnualNOI(deal, 0, warnings);
-        else if (dc.noiBasis === "custom" || dc.noiBasis === "trailing12")
-            basisNOI = dc.customNOI ?? null;
+            for (let m = 0; m < 12; m++)
+                basisNOI += addBack(m);
+        }
     }
     if (basisNOI == null) {
         warnings.add("direct_cap_incomputable", `Direct cap NOI basis "${dc.noiBasis}" could not be computed from this file.`);
         return null;
     }
+    if (exclude.length)
+        warnExclusions(deal, dc, stated, warnings);
     if (dc.applyGeneralVacancy === false && dc.noiBasis !== "custom" && dc.noiBasis !== "trailing12") {
         basisNOI += sum(model.generalVacancyLoss, 0, 12) + sum(model.creditLoss, 0, 12);
     }
