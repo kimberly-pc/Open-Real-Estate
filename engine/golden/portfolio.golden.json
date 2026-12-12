@@ -43,7 +43,7 @@
     },
     {
       "label": "mixed-use-apartments",
-      "name": "Birch Lane Flats",
+      "name": "Example Mixed-Use Apartments",
       "cityState": "Concord, NH",
       "buildingSF": 11800,
       "occupancyPercent": 92.37,

@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Birch Lane Flats",
+    "name": "Example Mixed-Use Apartments",
     "propertyType": "multifamily",
     "propertySubtype": "walk_up",
     "tenancy": "multi",
     "description": "Synthetic example: a 12-unit walk-up apartment building with one ground-floor retail space, carried to show a full operating statement: every expense category a small multifamily property commonly breaks out, a flat special assessment kept apart from the property-tax line, and a stated basis (all five values) on each line. All data in this file is fictional.",
     "address": {
-      "street1": "310 Birch Ln",
+      "street1": "700 Example Street",
       "city": "Concord",
       "state": "NH",
       "postalCode": "03301",
