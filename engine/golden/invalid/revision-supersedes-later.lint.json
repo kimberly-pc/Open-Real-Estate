@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "revision_supersedes_not_earlier",
+      "severity": "error",
+      "path": "/provenance/revision/supersedes/number"
+    }
+  ]
+}

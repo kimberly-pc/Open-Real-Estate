@@ -1,4 +1,5 @@
 import type { OreFile, Warning, LintProblem } from "./types.js";
+export * from "./history.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
@@ -260,4 +261,3 @@ export declare const COMPUTED_ENUMS: readonly {
     values: readonly string[];
     schema: string;
 }[];
-export {};

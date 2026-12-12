@@ -403,7 +403,18 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `software` | object | `name`, `version` of the tool that wrote the file. |
 | `sourceDocuments[]` | array | `name` **(R)**, `type` **(R)** (`lease`, `lease_amendment`, `rent_roll`, `operating_statement`, `budget`, `tax_bill`, `offering_memorandum`, `site_plan`, `estoppel`, `other`), `date`, `description`. Listed for diligence; documents do not travel in the file. |
 | `contacts[]` | array | `name` **(R)**, `organization`, `role` (free text), `email`, `phone`. |
+| `revision` | object | Optional. How this file says it is one version of a deal: `dealId` **(R)** (a stable id the producer assigns once and keeps), `number` **(R)** (integer, 1 or more, increasing with each distributed version), `supersedes` (`number` **(R)** of the replaced file, which must be lower than this file's `number`, and an optional `contentHash` of that file's bytes as `sha256:` plus 64 lowercase hex digits), `notes` (one line on what changed). |
+| `history[]` | array | Optional. Edits made after the original producer wrote the file, oldest first: `modifiedAt` **(R)** (date-time), `modifiedBy` **(R)** (`name` **(R)**, `organization`, `role`), `software` (`name`, `version`), `summary` **(R)**. |
 | `confidentiality` | string | Confidentiality statement or NDA reference. |
+
+### Reading `revision` and `history`
+
+Both blocks are optional. A file without them is a standalone file, as in earlier drafts.
+
+- **Which file is current.** Among files with the same `revision.dealId`, the one with the higher `revision.number` is current. `supersedes` names the file it replaced; `contentHash`, when present, lets a reader confirm they hold that exact earlier file. A file whose `supersedes.number` is not lower than its own `number` is wrong (lint `revision_supersedes_not_earlier`).
+- **Who sets the revision.** The producer assigns `dealId` once and raises `number` for each version it distributes. A recipient who edits the file does not change `revision`: their edit is a `history` entry. This is a draft position; see the open question on issue 46.
+- **Who changed what.** `generatedAt` and `generatedBy` stay the original producer. Each `history` entry is a later save by someone else (or the producer): read the list oldest first, and treat any assumption in the modules as possibly set by the latest editor, not the original producer. `history` is a disclosure written by the editing tool; it is not signed and proves nothing about who really made the edit. Entries out of time order are an error (lint `history_unordered`).
+- **Editing tools.** A tool that saves a changed file appends one entry with the time, the editor's name (and organization if known), the tool, and a short summary. It adds none when the file did not change, and none to a file with no `provenance` block, since there is no original producer to keep.
 
 ## Standards mappings
 

@@ -21,6 +21,8 @@ import type {
   DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
 } from "./types.js";
 
+export * from "./history.js";
+
 export const ENGINE_VERSION = "0.1.0";
 
 // ---------------------------------------------------------------- utilities
@@ -1619,6 +1621,40 @@ function expenseIdsOf(deal: OreFile): Set<string> {
   return ids;
 }
 
+// provenance.revision and provenance.history: orderings JSON Schema cannot
+// compare. Both blocks are optional; a file without them lints as before.
+function revisionIssues(d: OreFile): LintProblem[] {
+  const problems: LintProblem[] = [];
+  const prov = d.provenance;
+  if (prov == null || typeof prov !== "object" || Array.isArray(prov)) return problems;
+  const p = prov as { revision?: unknown; history?: unknown };
+  const rev = p.revision;
+  if (rev != null && typeof rev === "object" && !Array.isArray(rev)) {
+    const r = rev as { number?: unknown; supersedes?: unknown };
+    const sup = r.supersedes;
+    if (sup != null && typeof sup === "object" && !Array.isArray(sup)) {
+      const sn = (sup as { number?: unknown }).number;
+      if (typeof sn === "number" && typeof r.number === "number" && sn >= r.number) {
+        problems.push(lintIssue("error", "revision_supersedes_not_earlier",
+          sn === r.number ? `revision.supersedes.number ${sn} is this file's own revision number; a file cannot replace itself.` : `revision.supersedes.number ${sn} is higher than revision.number ${r.number}; a file replaces an earlier one.`,
+          "/provenance/revision/supersedes/number"));
+      }
+    }
+  }
+  if (Array.isArray(p.history)) {
+    let latest = NaN;
+    p.history.forEach((e, i) => {
+      const at = e != null && typeof e === "object" ? (e as { modifiedAt?: unknown }).modifiedAt : undefined;
+      const t = typeof at === "string" ? Date.parse(at) : NaN;
+      if (Number.isNaN(t)) return;
+      if (!Number.isNaN(latest) && t < latest) {
+        problems.push(lintIssue("error", "history_unordered", `history[${i}].modifiedAt is earlier than an entry before it; history is oldest first.`, jsonPointer(["provenance", "history", i, "modifiedAt"])));
+      } else latest = t;
+    });
+  }
+  return problems;
+}
+
 export function lint(deal: unknown): LintProblem[] {
   const problems: LintProblem[] = [];
   if (typeof deal !== "object" || deal == null || Array.isArray(deal)) {
@@ -1782,6 +1818,7 @@ export function lint(deal: unknown): LintProblem[] {
   }
 
   problems.push(...enumIssues(d));
+  problems.push(...revisionIssues(d));
   problems.push(...unusedProfileIssues(d, profiles));
 
   if (!d.marketAssumptions) problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));

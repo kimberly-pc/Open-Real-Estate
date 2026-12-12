@@ -88,6 +88,60 @@
         }
       }
     },
+    "revision": {
+      "type": "object",
+      "required": ["dealId", "number"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "How this file says it is one version of a deal. Optional: a file without it is a standalone file. Same dealId, higher number wins. The producer sets it; a recipient's own edits go in history[] and do not bump it.",
+      "properties": {
+        "dealId": { "type": "string", "minLength": 1, "description": "Stable identifier the producer assigns once and keeps across every revision of the same deal." },
+        "number": { "type": "integer", "minimum": 1, "description": "Revision number. Increases with each distributed version." },
+        "supersedes": {
+          "type": "object",
+          "required": ["number"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "The earlier file this one replaces.",
+          "properties": {
+            "number": { "type": "integer", "minimum": 1, "description": "The revision number of the replaced file. Must be lower than this file's number." },
+            "contentHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "Optional SHA-256 of the replaced file's bytes, as sha256: followed by 64 lowercase hex digits." }
+          }
+        },
+        "notes": { "type": "string", "description": "One line on what changed, e.g. \"rent roll updated to 1 November; suite 300 renewed\"." }
+      }
+    },
+    "history": {
+      "type": "array",
+      "description": "Edits made after the original producer wrote the file, oldest first. A tool appends one entry on each save that changes the file. generatedAt and generatedBy stay the original producer.",
+      "items": {
+        "type": "object",
+        "required": ["modifiedAt", "modifiedBy", "summary"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "modifiedAt": { "type": "string", "format": "date-time", "description": "When the edit was saved (ISO 8601 date-time with timezone)." },
+          "modifiedBy": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "organization": { "type": "string" },
+              "role": { "type": "string", "enum": ["listing_broker", "buyer", "appraiser", "owner", "lender", "other"] }
+            }
+          },
+          "software": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+          },
+          "summary": { "type": "string", "minLength": 1, "description": "Short statement of what the edit changed." }
+        }
+      }
+    },
     "confidentiality": {
       "type": "string",
       "description": "Free-text confidentiality statement or NDA reference governing the file's distribution."

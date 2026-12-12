@@ -15,6 +15,7 @@
 //
 // Conformance: engine outputs are locked by the golden files in
 // engine/golden/. Any methodology change must re-lock goldens consciously.
+export * from "./history.js";
 export const ENGINE_VERSION = "0.1.0";
 // ---------------------------------------------------------------- utilities
 function monthIndex(dateStr, startStr) {
@@ -1499,6 +1500,41 @@ function expenseIdsOf(deal) {
     }
     return ids;
 }
+// provenance.revision and provenance.history: orderings JSON Schema cannot
+// compare. Both blocks are optional; a file without them lints as before.
+function revisionIssues(d) {
+    const problems = [];
+    const prov = d.provenance;
+    if (prov == null || typeof prov !== "object" || Array.isArray(prov))
+        return problems;
+    const p = prov;
+    const rev = p.revision;
+    if (rev != null && typeof rev === "object" && !Array.isArray(rev)) {
+        const r = rev;
+        const sup = r.supersedes;
+        if (sup != null && typeof sup === "object" && !Array.isArray(sup)) {
+            const sn = sup.number;
+            if (typeof sn === "number" && typeof r.number === "number" && sn >= r.number) {
+                problems.push(lintIssue("error", "revision_supersedes_not_earlier", sn === r.number ? `revision.supersedes.number ${sn} is this file's own revision number; a file cannot replace itself.` : `revision.supersedes.number ${sn} is higher than revision.number ${r.number}; a file replaces an earlier one.`, "/provenance/revision/supersedes/number"));
+            }
+        }
+    }
+    if (Array.isArray(p.history)) {
+        let latest = NaN;
+        p.history.forEach((e, i) => {
+            const at = e != null && typeof e === "object" ? e.modifiedAt : undefined;
+            const t = typeof at === "string" ? Date.parse(at) : NaN;
+            if (Number.isNaN(t))
+                return;
+            if (!Number.isNaN(latest) && t < latest) {
+                problems.push(lintIssue("error", "history_unordered", `history[${i}].modifiedAt is earlier than an entry before it; history is oldest first.`, jsonPointer(["provenance", "history", i, "modifiedAt"])));
+            }
+            else
+                latest = t;
+        });
+    }
+    return problems;
+}
 export function lint(deal) {
     const problems = [];
     if (typeof deal !== "object" || deal == null || Array.isArray(deal)) {
@@ -1636,6 +1672,7 @@ export function lint(deal) {
         problems.push(lintIssue("error", "expense_ref_unknown", `taxReassessment.expenseId "${taxExpenseId}" does not match an expenses.items expenseId.`, "/valuation/taxReassessment/expenseId"));
     }
     problems.push(...enumIssues(d));
+    problems.push(...revisionIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
     if (!d.marketAssumptions)
         problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));

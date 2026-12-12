@@ -144,7 +144,7 @@
 </footer>
 
 <script type="module">
-import { computeAll, computePortfolio, lint } from "../engine/dist/index.js";
+import { computeAll, computePortfolio, lint, textForSave } from "../engine/dist/index.js";
 import { createStarterDeal } from "../validator/starter-deal.js";
 
 const $ = (id) => document.getElementById(id);
@@ -1072,16 +1072,41 @@ function applyDraft(entry) {
   return true;
 }
 
+// Who is saving: asked once, then remembered in this browser. Declining records
+// the edit as by an unidentified editor rather than leaving it undisclosed.
+function editorIdentity() {
+  try {
+    const cached = JSON.parse(localStorage.getItem("ore-editor") ?? "null");
+    if (cached?.name) return cached;
+  } catch { /* storage blocked or corrupt: ask again */ }
+  const name = (prompt("Who is saving this file? Your name is added to the file's edit history (provenance.history). Cancel to save as unidentified.") ?? "").trim();
+  if (!name) return { name: "(unidentified)" };
+  const org = (prompt("Organization (optional)") ?? "").trim();
+  const who = org ? { name, organization: org } : { name };
+  try { localStorage.setItem("ore-editor", JSON.stringify(who)); } catch { /* not remembered */ }
+  return who;
+}
+
+// The text to write: the file as edited, plus one provenance.history entry when
+// its content changed since it was opened or last saved. Nothing is committed to
+// the entry until the write succeeds, so a cancelled save adds no entry.
+function textToSave(entry) {
+  if (entry.text === entry.savedText || !entry.deal?.provenance) return entry.text;
+  return textForSave(entry.savedText, entry.text, { modifiedAt: new Date().toISOString(), modifiedBy: editorIdentity(), software: { name: "ORE viewer" } });
+}
+function commitSavedText(entry, out) { if (out !== entry.text) applyText(entry, out); markSaved(entry); }
+
 async function saveEntry(entry) {
   if (isDirty(entry) && !applyDraft(entry)) return; // what saves is exactly what was applied
   if (canWriteInPlace(entry)) {
     try {
+      const out = textToSave(entry);
       const w = await entry.source.handle.createWritable();
-      await w.write(entry.text);
+      await w.write(out);
       await w.close();
       const f = await entry.source.handle.getFile();
       entry.source.lastModified = f.lastModified; // don't re-import our own save via the watcher
-      markSaved(entry);
+      commitSavedText(entry, out);
       render();
       flash(`Saved ${entry.name}`);
       return;
@@ -1101,13 +1126,14 @@ async function saveAsEntry(entry) {
         suggestedName: entry.name,
         types: [{ description: "ORE deal files", accept: { "application/json": [".ore", ".json"] } }],
       });
+      const out = textToSave(entry);
       const w = await handle.createWritable();
-      await w.write(entry.text);
+      await w.write(out);
       await w.close();
       const f = await handle.getFile();
       entry.name = f.name;
       entry.source = { kind: "handle", handle, lastModified: f.lastModified }; // now watchable and savable in place
-      markSaved(entry);
+      commitSavedText(entry, out);
       render();
       flash(`Saved ${entry.name}`);
       return;
@@ -1117,9 +1143,10 @@ async function saveAsEntry(entry) {
   }
   // No file-system access in this browser: the download is the save. The copy in
   // the browser stops tracking its old source so a refresh can't undo the edits.
-  downloadEntry(entry);
+  const out = textToSave(entry);
+  downloadEntry(entry, out);
   if (entry.source.kind !== "handle") entry.source = { kind: "memory" };
-  markSaved(entry);
+  commitSavedText(entry, out);
   render();
 }
 
@@ -1142,8 +1169,8 @@ async function downloadExcel(entry) {
   }
 }
 
-function downloadEntry(entry) {
-  const blob = new Blob([entry.draft ?? entry.text], { type: "application/json" });
+function downloadEntry(entry, text) {
+  const blob = new Blob([text ?? entry.draft ?? entry.text], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = entry.name;
