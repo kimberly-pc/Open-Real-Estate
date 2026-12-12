@@ -4,7 +4,7 @@
 // refused by name, never filled in.
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, readdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -80,6 +80,8 @@ t("an expired or undated lease is carried month to month", () => {
   const none = ore.rentRoll.leases.find((x) => x.suite === "202");
   eq(exp.expirationDate, "2026-07-01"); eq(none.expirationDate, "2026-07-01");
   eq(report.monthToMonthAssumed, 2);
+  eq(report.leaseEndRolledFromStart, 1);
+  eq(report.leaseStartBackfilled, 1); // Unit 202 had blank lease_start backfilled to asOfDate; 203 kept its stated start
 });
 t("market rent per SF is the area-weighted average of the type", () => {
   const p = ore.marketAssumptions.leasingProfiles["1_bed_1_bath"];
@@ -162,6 +164,235 @@ t("refuses an unknown column", () => refuses(() => run({ rentRollCsv: rr.replace
 t("refuses a duplicate unit", () => refuses(() => run({ rentRollCsv: rr.replace("102,", "101,") }), /appears twice/));
 t("refuses a missing deal field", () => { const d = { ...deal }; delete d.capRatePercent; refuses(() => run({ deal: d }), /capRatePercent/); });
 t("refuses a loan sized by LTV with no price", () => { const d = { ...deal }; delete d.purchasePrice; refuses(() => run({ deal: d }), /purchasePrice/); });
+
+// ---- leaseDatePolicy & date-assumption auditability (fixed-date synthetic cases) ----
+
+const synthDeal = {
+  name: "Synthetic Control Apartments",
+  street1: "100 Main St",
+  city: "Testville",
+  state: "ZZ",
+  postalCode: "00000",
+  asOfDate: "2030-01-01",
+  generalVacancyPercent: 0,
+  creditLossPercent: 0,
+  marketRentGrowthPercent: 0,
+  expenseGrowthPercent: 0,
+  capRatePercent: 6,
+  discountRatePercent: 8,
+  holdPeriodYears: 5,
+  leaseTermMonths: 12,
+  downtimeMonths: 0,
+  renewalProbabilityPercent: 100,
+  generatedAt: "2030-01-01T00:00:00Z",
+};
+const synthEx = "category,annual_amount\ninsurance,2400\n";
+const synthRr = (...rows) => [
+  "unit,unit_type,beds,baths,sf,current_rent,market_rent,lease_start,lease_end,status",
+  ...rows,
+].join("\n") + "\n";
+
+t("synthetic two-case NOI proof: stated expiry ($9,600) vs blank expiry ($12,600) and strict refusal", () => {
+  const rrStated = synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,2034-12-31,occupied");
+  const rrBlank = synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied");
+
+  // Control: stated expiry accepted in both default and strict modes -> Year 1 NOI $9,600, stabilized $15,600
+  for (const policy of [undefined, "assume_missing", "require_stated"]) {
+    const d = policy === undefined ? synthDeal : { ...synthDeal, leaseDatePolicy: policy };
+    const { ore: o, report: r } = importCsv({ rentRollCsv: rrStated, expensesCsv: synthEx, deal: d });
+    if (!schema(o)) throw new Error("stated case failed schema");
+    const lintErrs = lint(o).filter((p) => (p.severity ? p.severity === "error" : p.code !== "advice"));
+    eq(lintErrs.length, 0, "stated case lint errors");
+    eq(r.leaseStartBackfilled, 0); eq(r.leaseEndRolledFromStart, 0); eq(r.monthToMonthAssumed, 0);
+    eq(o.rentRoll.leases[0].commencementDate, "2029-07-01");
+    eq(o.rentRoll.leases[0].expirationDate, "2034-12-31");
+    eq(o.rentRoll.leases[0].notes, undefined);
+    const out = computeAll(o);
+    eq(out.noi.year1NOI, 9600);
+    eq(out.noi.stabilizedAtMarketNOI, 15600);
+  }
+
+  // Blank expiry in compatibility mode: supplies 2030-06-30 -> rolls mid-year -> Year 1 NOI $12,600
+  const { ore: ob, report: rb } = importCsv({ rentRollCsv: rrBlank, expensesCsv: synthEx, deal: synthDeal });
+  if (!schema(ob)) throw new Error("blank case failed schema");
+  const blankLintErrs = lint(ob).filter((p) => (p.severity ? p.severity === "error" : p.code !== "advice"));
+  eq(blankLintErrs.length, 0, "blank case lint errors");
+  eq(ob.rentRoll.leases[0].expirationDate, "2030-06-30");
+  eq(rb.leaseStartBackfilled, 0); eq(rb.leaseEndRolledFromStart, 1); eq(rb.monthToMonthAssumed, 0);
+  if (!/Assumed expirationDate \(2030-06-30\)/.test(ob.rentRoll.leases[0].notes)) throw new Error(`missing assumption label: ${ob.rentRoll.leases[0].notes}`);
+  if (!/1 lease expiration date\(s\) assumed/.test(ob.provenance.notes)) throw new Error(`missing provenance note: ${ob.provenance.notes}`);
+  const outB = computeAll(ob);
+  eq(outB.noi.year1NOI, 12600);
+  eq(outB.noi.stabilizedAtMarketNOI, 15600);
+
+  // Blank expiry in strict mode: refused naming row and lease_end
+  refuses(
+    () => importCsv({ rentRollCsv: rrBlank, expensesCsv: synthEx, deal: { ...synthDeal, leaseDatePolicy: "require_stated" } }),
+    /rent roll line 2:.*lease_end is blank.*require_stated/,
+  );
+});
+
+t("strict leaseDatePolicy refuses every missing or unusable date category by row and field", () => {
+  const strictDeal = { ...synthDeal, leaseDatePolicy: "require_stated" };
+  // Blank lease_start with future lease_end (would backfill start)
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,,2034-12-31,occupied"), expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_start is blank.*require_stated/,
+  );
+  // Blank both dates (would assume MTM)
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,,,occupied"), expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_start is blank.*lease_end is blank.*require_stated/,
+  );
+  // Month-to-month status with blank dates, and with stated start + blank end
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,,,month_to_month"), expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_start is blank.*lease_end is blank.*require_stated/,
+  );
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,,mtm"), expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_end is blank.*require_stated/,
+  );
+  // Stale lease_end strictly before asOfDate
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,2029-01-01,2029-12-31,occupied"), expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_end \(2029-12-31\) is on or before asOfDate \(2030-01-01\).*require_stated/,
+  );
+  // Omitted lease_end column altogether
+  const noEndCol = "unit,unit_type,sf,current_rent,market_rent,lease_start,status\n101,1 Bed,1000,1000,1500,2029-07-01,occupied\n";
+  refuses(
+    () => importCsv({ rentRollCsv: noEndCol, expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_end is blank.*require_stated/,
+  );
+  // lease_start >= lease_end
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,2034-12-31,2034-12-31,occupied"), expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_start is not before lease_end/,
+  );
+});
+
+t("as-of-day boundary vs ORE month-inclusive engine convention", () => {
+  const strictDeal = { ...synthDeal, leaseDatePolicy: "require_stated" };
+  // lease_end === asOfDate (2030-01-01):
+  // - default mode treats end <= asOfDate as unusable and rewrites to 2030-02-01 (MTM assumed),
+  //   which under ORE's month-inclusive engine yields 2 months in-place + 10 at market -> NOI $14,600.
+  // - strict mode refuses it because the default importer would repair it.
+  const rrOnAsOf = synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,2030-01-01,occupied");
+  refuses(
+    () => importCsv({ rentRollCsv: rrOnAsOf, expensesCsv: synthEx, deal: strictDeal }),
+    /rent roll line 2:.*lease_end \(2030-01-01\) is on or before asOfDate \(2030-01-01\).*require_stated/,
+  );
+  const { ore: oOn, report: rOn } = importCsv({ rentRollCsv: rrOnAsOf, expensesCsv: synthEx, deal: synthDeal });
+  eq(oOn.rentRoll.leases[0].expirationDate, "2030-02-01");
+  eq(rOn.monthToMonthAssumed, 1); eq(rOn.leaseStartBackfilled, 0);
+  eq(computeAll(oOn).noi.year1NOI, 14600);
+
+  // lease_end === day after asOfDate (2030-01-02):
+  // - accepted verbatim in both modes; ORE's month-inclusive engine runs Jan 2030 in-place and rolls Feb-Dec -> NOI $15,100,
+  //   identical to 2030-01-31.
+  for (const endDate of ["2030-01-02", "2030-01-31"]) {
+    const rrAfter = synthRr(`101,1 Bed,1,1,1000,1000,1500,2029-07-01,${endDate},occupied`);
+    const { ore: oAfter, report: rAfter } = importCsv({ rentRollCsv: rrAfter, expensesCsv: synthEx, deal: strictDeal });
+    if (!schema(oAfter)) throw new Error(`boundary ${endDate} invalid`);
+    eq(oAfter.rentRoll.leases[0].expirationDate, endDate);
+    eq(rAfter.leaseStartBackfilled, 0); eq(rAfter.leaseEndRolledFromStart, 0); eq(rAfter.monthToMonthAssumed, 0);
+    eq(computeAll(oAfter).noi.year1NOI, 15100);
+  }
+});
+
+t("strict leaseDatePolicy leaves vacant and non-revenue rows on their existing paths", () => {
+  const rrMixed = synthRr(
+    "101,1 Bed,1,1,1000,1000,1500,2029-07-01,2034-12-31,occupied",
+    "102,1 Bed,1,1,1000,,1500,,,vacant",
+    "M1,1 Bed,1,1,1000,0,,,,manager",
+  );
+  const { ore: o, report: r } = importCsv({
+    rentRollCsv: rrMixed, expensesCsv: synthEx, deal: { ...synthDeal, leaseDatePolicy: "require_stated" },
+  });
+  if (!schema(o)) throw new Error("mixed strict case failed schema");
+  eq(r.units, 3); eq(r.leases, 1); eq(r.vacantSuites, 1); eq(r.nonRevenueUnits, 1);
+  eq(r.leaseStartBackfilled, 0); eq(r.leaseEndRolledFromStart, 0); eq(r.monthToMonthAssumed, 0);
+  // Unit 101 ($12,000) + Unit 102 vacant leased up at market with 0 downtime ($18,000) - $2,400 = $27,600
+  eq(computeAll(o).noi.year1NOI, 27600);
+});
+
+t("compatibility mode distinguishes all three date-assumption categories and labels month_to_month status as an assumption", () => {
+  const rrAudit = synthRr(
+    "101,1 Bed,1,1,1000,1000,1500,,2034-12-31,occupied",          // backfilled commencement only
+    "102,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied",          // expiration rolled from start
+    "103,1 Bed,1,1,1000,1000,1500,2028-01-01,2028-12-31,occupied",// stale end -> MTM assumed (start kept)
+    "104,1 Bed,1,1,1000,1000,1500,,,month_to_month",              // blank both + MTM status -> MTM + start backfilled
+    "105,1 Bed,1,1,1000,1000,1500,2029-07-01,,mtm",               // stated start + blank end + mtm status -> rolled & labeled
+  );
+  const { ore: o, report: r } = importCsv({ rentRollCsv: rrAudit, expensesCsv: synthEx, deal: synthDeal });
+  if (!schema(o)) throw new Error("audit case failed schema");
+  eq(r.leaseStartBackfilled, 2);      // 101 and 104
+  eq(r.leaseEndRolledFromStart, 2);   // 102 and 105
+  eq(r.monthToMonthAssumed, 2);       // 103 and 104
+  const byUnit = Object.fromEntries(o.rentRoll.leases.map((l) => [l.suite, l]));
+  eq(byUnit["101"].commencementDate, "2033-12-31");
+  if (!/Assumed commencementDate.*importer assumption/.test(byUnit["101"].notes)) throw new Error(byUnit["101"].notes);
+  if (!/Assumed expirationDate.*inferred by rolling/.test(byUnit["102"].notes)) throw new Error(byUnit["102"].notes);
+  if (!/Assumed expirationDate.*on or before asOfDate/.test(byUnit["103"].notes)) throw new Error(byUnit["103"].notes);
+  if (!/source status "month_to_month".*importer assumption/.test(byUnit["104"].notes)) throw new Error(byUnit["104"].notes);
+  if (!/Assumed commencementDate \(2030-01-01\)/.test(byUnit["104"].notes)) throw new Error(byUnit["104"].notes);
+  if (!/source status "mtm".*importer assumption/.test(byUnit["105"].notes)) throw new Error(byUnit["105"].notes);
+  if (!/2 lease commencement date\(s\) assumed/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+  if (!/2 lease expiration date\(s\) assumed \(inferred/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+  if (!/2 lease expiration date\(s\) assumed as month-to-month/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+});
+
+t("rejects invalid leaseDatePolicy values", () => {
+  for (const bad of ["strict", "", null, 123, true]) {
+    refuses(
+      () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,2034-12-31,occupied"), expensesCsv: synthEx, deal: { ...synthDeal, leaseDatePolicy: bad } }),
+      /leaseDatePolicy must be "assume_missing" or "require_stated"/,
+    );
+  }
+});
+
+t("CLI: strict leaseDatePolicy creates no file on failure, preserves existing output, and writes valid output on success", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-strict-"));
+  try {
+    const cli = join(here, "cli.mjs");
+    const exPath = join(dir, "ex.csv"), dealPath = join(dir, "deal.json");
+    const rrBadPath = join(dir, "rr-bad.csv"), rrGoodPath = join(dir, "rr-good.csv");
+    writeFileSync(exPath, synthEx);
+    writeFileSync(dealPath, JSON.stringify({ ...synthDeal, leaseDatePolicy: "require_stated" }));
+    writeFileSync(rrBadPath, synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied"));
+    writeFileSync(rrGoodPath, synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,2034-12-31,occupied"));
+
+    // 1. Failure creates no .ore file
+    const missingOut = join(dir, "should-not-exist.ore");
+    const r1 = spawnSync(process.execPath, [cli, "import-csv", "--rent-roll", rrBadPath, "--expenses", exPath, "--deal", dealPath, "-o", missingOut], { encoding: "utf8" });
+    eq(r1.status, 2, r1.stderr);
+    if (!/rent roll line 2:.*lease_end is blank/.test(r1.stderr)) throw new Error(`unexpected stderr: ${r1.stderr}`);
+    eq(existsSync(missingOut), false, "failed strict import must not create output file");
+
+    // 2. Failure leaves an existing output file untouched
+    const existingOut = join(dir, "existing.ore");
+    const sentinel = '{"sentinel": true}\n';
+    writeFileSync(existingOut, sentinel);
+    const r2 = spawnSync(process.execPath, [cli, "import-csv", "--rent-roll", rrBadPath, "--expenses", exPath, "--deal", dealPath, "-o", existingOut], { encoding: "utf8" });
+    eq(r2.status, 2, r2.stderr);
+    eq(readFileSync(existingOut, "utf8"), sentinel, "failed strict import must leave existing output intact");
+
+    // 3. Success writes valid .ore that validates and computes exact Year 1 NOI ($9,600)
+    const okOut = join(dir, "ok.ore");
+    const r3 = spawnSync(process.execPath, [cli, "import-csv", "--rent-roll", rrGoodPath, "--expenses", exPath, "--deal", dealPath, "-o", okOut, "--report"], { encoding: "utf8" });
+    eq(r3.status, 0, r3.stderr + r3.stdout);
+    if (!/"leaseStartBackfilled": 0/.test(r3.stdout) || !/"leaseEndRolledFromStart": 0/.test(r3.stdout) || !/"monthToMonthAssumed": 0/.test(r3.stdout)) {
+      throw new Error(`expected zero date-assumption counters in CLI --report output: ${r3.stdout}`);
+    }
+    const v = spawnSync(process.execPath, [cli, "validate", okOut], { encoding: "utf8" });
+    eq(v.status, 0, v.stderr + v.stdout);
+    const c = spawnSync(process.execPath, [cli, "compute", okOut], { encoding: "utf8", maxBuffer: 1 << 26 });
+    eq(c.status, 0, c.stderr);
+    const computed = JSON.parse(c.stdout);
+    eq(computed.noi.year1NOI, 9600);
+    eq(computed.noi.stabilizedAtMarketNOI, 15600);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 t("CLI: import-csv writes a file that `validate` and `compute` accept", () => {
   const dir = mkdtempSync(join(tmpdir(), "ore-import-"));

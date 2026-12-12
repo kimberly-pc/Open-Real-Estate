@@ -297,23 +297,25 @@ function cmdImportCsv(args) {
     if (e instanceof ImportError) fail(e.message);
     throw e;
   }
-  const text = JSON.stringify(result.ore, null, 2) + "\n";
-  if (opt.out) writeFileSync(opt.out, text);
-  else process.stdout.write(text);
-  // Same gate as `ore validate`: schema, then structural lint.
+  // Same gate as `ore validate`: schema, then structural lint, before writing output
+  // so a failed import never creates or clobbers the target file.
   const validateSchema = buildSchemaValidator();
   const bad = [];
   if (!validateSchema(result.ore)) bad.push(...validateSchema.errors.map((e) => `schema: ${e.instancePath || "/"} ${e.message}`));
   const problems = lint(result.ore);
   for (const p of problems.filter(isLintError)) bad.push(formatProblem(p));
   const log = opt.out ? console.log : console.error;
-  if (opt.out) log(`wrote ${opt.out}: ${result.report.leases} lease(s), ${result.report.vacantSuites} vacant suite(s), ${result.report.expenseItems} expense item(s)`);
-  if (withReport) log(JSON.stringify(result.report, null, 2));
   if (bad.length) {
+    if (withReport) console.error(JSON.stringify(result.report, null, 2));
     console.error("FAIL  the generated file does not validate:");
     for (const b of bad) console.error(`      ${b}`);
     process.exit(1);
   }
+  const text = JSON.stringify(result.ore, null, 2) + "\n";
+  if (opt.out) writeFileSync(opt.out, text);
+  else process.stdout.write(text);
+  if (opt.out) log(`wrote ${opt.out}: ${result.report.leases} lease(s), ${result.report.vacantSuites} vacant suite(s), ${result.report.expenseItems} expense item(s)`);
+  if (withReport) log(JSON.stringify(result.report, null, 2));
   log("PASS  the generated file validates.");
 }
 

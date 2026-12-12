@@ -43,13 +43,30 @@ Header row required; column names are case-insensitive. An unknown column is an 
 | `status` | yes | `occupied` (also `notice`, `month_to_month`, `current`), `vacant` (also `available`), or any other word (`manager`, `model`, `down`, ...), which marks a non-revenue unit. |
 | `notes` | no | Carried to the lease's or vacant suite's `notes`, after any note the importer writes. Use it to say how a figure was arrived at, e.g. that an area is estimated. |
 
-How each status and date case is carried:
+How each status and date case is carried (with the default `leaseDatePolicy: "assume_missing"`):
 
-- **Occupied, with a future `lease_end`:** a lease from `lease_start` to `lease_end`. If `lease_start` is blank it is set `leaseTermMonths` before the end, and the lease says so in `notes`.
-- **Occupied, `lease_start` only:** the end is assumed `leaseTermMonths` after the start (the day before the anniversary, as in the example), rolled forward by whole terms to the first end after the as-of date. Noted on the lease and counted in the report.
-- **Occupied, no usable dates, or `lease_end` on or before the as-of date:** month to month: the lease expires one month after the as-of date and the engine rolls it at market. Noted on the lease and counted.
+- **Occupied, with a future `lease_end` (`lease_end > asOfDate`):** a lease from `lease_start` to `lease_end`. If `lease_start` is blank it is backfilled `leaseTermMonths` before `lease_end`, labeled as an importer assumption in lease `notes` and `provenance.notes`, and counted in `report.leaseStartBackfilled`.
+- **Occupied, `lease_start` only (`lease_end` blank):** the expiration is assumed `leaseTermMonths` after `lease_start` (the day before the anniversary, as in the example), rolled forward by whole terms to the first end after `asOfDate`. Labeled as an importer assumption on the lease and in `provenance.notes`, and counted in `report.leaseEndRolledFromStart`.
+- **Occupied, no usable dates, or `lease_end <= asOfDate`:** assumed month to month: `expirationDate` is set to one month after `asOfDate` (`addMonths(asOfDate, 1)`) and the engine rolls it at market. If `lease_start` is blank or after `asOfDate`, `commencementDate` is backfilled to `asOfDate` and counted in `report.leaseStartBackfilled`. Even when the source row uses a `month_to_month` / `mtm` status, the written dates are labeled as importer assumptions (not stated contract terms) on the lease and in `provenance.notes`, and counted in `report.monthToMonthAssumed`.
 - **Vacant:** a `vacantSuites` entry with the unit's area and type; the engine leases it up at market.
 - **Non-revenue:** counted in `physical.unitCount`, left out of the rent roll and of vacant suites, and stated in `provenance.notes`. When `buildingSF` is derived, its area is left out too, and `property.notes` says how much: otherwise rent-roll area would fall short of `buildingSF` and the engine's stabilized view would price the gap at market as if it were leasable. If the deal file supplies `buildingSF`, that figure is used as given.
+
+### Strict lease-date policy (`leaseDatePolicy: "require_stated"`) and the as-of-day boundary
+
+ORE v0.1 requires dated lease terms (`commencementDate` and `expirationDate`). When an occupied residential row omits `lease_end` or states a stale date, the compatibility behavior above supplies an assumed expiration inside year one, which causes the reference engine to roll that unit to market rent during year one.
+
+Set `"leaseDatePolicy": "require_stated"` in `deal.json` to prevent any date assumption on occupied rows:
+
+- Every occupied row (`occupied`, `notice`, `month_to_month`, `mtm`, `current`) must state both `lease_start` and `lease_end`, with `lease_start < lease_end` and `lease_end > asOfDate`.
+- Any occupied row the default importer would repair — blank `lease_start`, blank `lease_end`, both blank, or `lease_end <= asOfDate` — is refused with exit code 2 naming the CSV line and the missing or unusable date. No `.ore` file is created, and any existing output file at `-o` is left intact.
+- Vacant and non-revenue rows stay on their existing paths (their lease-date columns are not required).
+- **As-of-day boundary vs. ORE's month-inclusive engine:** the reference engine models every lease as active through the calendar month of `expirationDate` (`expiry = monthIndex(expirationDate, analysisStartDate) + 1`). By contrast, the importer's usability check compares exact ISO dates (`lease_end > asOfDate`):
+  - `lease_end === asOfDate` (e.g., `2030-01-01` when `asOfDate` is `2030-01-01`) fails `lease_end > asOfDate`: default mode overwrites it to `2030-02-01` (`monthToMonthAssumed`), which gives **two** in-place months (Jan and Feb) under the month-inclusive engine rather than one; `require_stated` mode refuses it because the default importer would repair it.
+  - `lease_end > asOfDate` inside the as-of month (e.g., `2030-01-02` or `2030-01-31` when `asOfDate` is `2030-01-01`) passes verbatim in both modes with zero repair, and the month-inclusive engine keeps the lease active for January and rolls it starting February.
+
+### Authoring note: choosing a policy for residential rent rolls
+
+Use `leaseDatePolicy: "require_stated"` whenever you want the importer to guarantee that every lease expiration in the generated `.ore` file came from the source rent roll rather than an assumption. For example, on a single 1,000 SF unit with `asOfDate: 2030-01-01`, `lease_start: 2029-07-01`, `$1,000/mo` in-place rent, `$1,500/mo` market rent, `$2,400/yr` fixed insurance, 0% growth/vacancy/credit loss, 100% renewal, and 0 downtime, a stated `2034-12-31` expiry produces `$9,600` Year-1 NOI (`$15,600` stabilized), whereas leaving `lease_end` blank causes default mode to assume `2030-06-30` and lifts Year-1 NOI to `$12,600` (+31.3%) with no lint error. When importing a rent roll that legitimately contains month-to-month or undated tenancies in v0.1, either inspect `--report` (`leaseStartBackfilled`, `leaseEndRolledFromStart`, `monthToMonthAssumed`) and `provenance.notes` explicitly before relying on Year-1 NOI, or hold those files back until ORE adds native open-ended residential tenancy semantics in v0.2.
 
 Residents are identified by unit number only (`Unit 101 resident`); the importer has no field that carries a name.
 
@@ -88,7 +105,7 @@ Required (a missing one is an error):
 Optional: `county`, `yearBuilt`, `yearRenovated`, `stories`, `propertySubtype`,
 `buildingSF` (otherwise the sum of the leased and leasable unit areas), `purchasePrice`,
 `acquisitionCostsPercent`, `sellingCostsPercent`, `creditLossPercent`,
-`missingUnitSF` (`refuse`, the default, or `type_average`: a blank unit area becomes the mean of the stated areas of units of the same type in the same file; noted on the lease and counted in provenance), `terminalCapRatePercent` (otherwise the cap rate), `turnCostPerSF` (written as
+`missingUnitSF` (`refuse`, the default, or `type_average`: a blank unit area becomes the mean of the stated areas of units of the same type in the same file; noted on the lease and counted in provenance), `leaseDatePolicy` (`assume_missing`, the default compatibility behavior, or `require_stated`: refuse any occupied row with blank or `<= asOfDate` lease dates instead of backfilling commencements, rolling terms forward, or assuming month-to-month), `terminalCapRatePercent` (otherwise the cap rate), `turnCostPerSF` (written as
 new-tenant tenant improvements), `renewalRentPercentOfMarket`, `confidentiality`,
 `notes`, `preparedBy` (`name`, `organization`, `role`, `email`), `generatedAt`
 (otherwise now), and `loan`:

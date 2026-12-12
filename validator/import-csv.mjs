@@ -59,7 +59,7 @@ function readTable(text, label, known) {
 // ---------- scalar parsing ----------
 
 function money(s, where) {
-  if (s === "") return null;
+  if (s == null || s === "") return null;
   const t = s.replace(/[$,\s]/g, "");
   const neg = /^\(.*\)$/.test(t);
   const n = Number(neg ? t.slice(1, -1) : t);
@@ -68,7 +68,7 @@ function money(s, where) {
 }
 
 function dateOf(s, where) {
-  if (s === "") return null;
+  if (s == null || s === "") return null;
   let m;
   if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return check(+m[1], +m[2], +m[3], s, where);
   if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) return check(+m[3], +m[1], +m[2], s, where);
@@ -130,6 +130,7 @@ const RENT_ROLL_COLUMNS = ["unit", "unit_type", "beds", "baths", "sf", "current_
 const EXPENSE_COLUMNS = ["category", "name", "annual_amount", "unit", "notes"];
 
 const OCCUPIED = new Set(["occupied", "notice", "month_to_month", "mtm", "current"]);
+const MONTH_TO_MONTH_STATUS = new Set(["month_to_month", "mtm"]);
 const VACANT = new Set(["vacant", "vacant_unrented", "vacant_rented", "available"]);
 
 const BED_KEYS = ["studio", "one_bed", "two_bed", "three_bed", "four_bed", "five_bed"];
@@ -169,8 +170,15 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   const downtimeMonths = pick("downtimeMonths");
   const renewalPct = pick("renewalProbabilityPercent");
 
+  const leaseDatePolicy = d.leaseDatePolicy === undefined ? "assume_missing" : d.leaseDatePolicy;
+  if (leaseDatePolicy !== "assume_missing" && leaseDatePolicy !== "require_stated") {
+    throw new ImportError('deal: leaseDatePolicy must be "assume_missing" or "require_stated".');
+  }
+  const requireStatedDates = leaseDatePolicy === "require_stated";
+
   const report = {
-    units: 0, leases: 0, vacantSuites: 0, nonRevenueUnits: 0, monthToMonthAssumed: 0, leaseEndRolledFromStart: 0,
+    units: 0, leases: 0, vacantSuites: 0, nonRevenueUnits: 0,
+    leaseStartBackfilled: 0, leaseEndRolledFromStart: 0, monthToMonthAssumed: 0,
     expenseItems: 0, expensesFoldedIntoOther: 0, defaultsApplied, spaceTypes: 0,
   };
 
@@ -184,12 +192,13 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     seen.add(r.unit);
     const sf = money(r.sf, at("sf"));
     if (sf != null && !(sf > 0)) throw new ImportError(`rent roll line ${r._line}: sf must be above zero.`);
-    const beds = r.beds === "" ? null : Number(r.beds);
+    const beds = r.beds == null || r.beds === "" ? null : Number(r.beds);
     if (beds !== null && !Number.isFinite(beds)) throw new ImportError(at("beds") + ` "${r.beds}" is not a number.`);
     const type = r.unit_type ? slug(r.unit_type) : beds !== null ? (BED_KEYS[beds] ?? `${beds}_bed`) : "";
     if (!type) throw new ImportError(`rent roll line ${r._line}: give unit_type or beds so the unit can be priced at rollover.`);
     const rent = money(r.current_rent, at("current_rent"));
-    const st = slug(r.status);
+    const rawStatus = r.status ?? "";
+    const st = slug(rawStatus);
     let kind = OCCUPIED.has(st) ? "occupied" : VACANT.has(st) ? "vacant" : st === "" ? null : "non_revenue";
     if (kind === null) throw new ImportError(`rent roll line ${r._line}: status is blank. Use occupied or vacant.`);
     let statusNote = null;
@@ -201,7 +210,8 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
       }
     }
     return {
-      line: r._line, unit: r.unit, type, sf, sfNote: null, statusNote, kind, rowNote: r.notes || null,
+      line: r._line, unit: r.unit, type, sf, sfNote: null, statusNote, kind,
+      rawStatus, isMonthToMonthStatus: MONTH_TO_MONTH_STATUS.has(st), rowNote: r.notes || null,
       rent, market: money(r.market_rent, at("market_rent")),
       start: dateOf(r.lease_start, at("lease_start")), end: dateOf(r.lease_end, at("lease_end")),
     };
@@ -253,11 +263,21 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     if (u.rent == null) throw new ImportError(`rent roll line ${u.line}: occupied unit has no current_rent. Unknown is never zero; mark it vacant or supply the rent.`);
     if (u.rent < 0) throw new ImportError(`rent roll line ${u.line}: current_rent is negative.`);
     let start = u.start, end = u.end, note;
-    if (end != null && end > asOfDate) {
+    if (requireStatedDates) {
+      const issues = [];
+      if (start == null) issues.push("lease_start is blank");
+      if (end == null) issues.push("lease_end is blank");
+      else if (end <= asOfDate) issues.push(`lease_end (${end}) is on or before asOfDate (${asOfDate})`);
+      if (start != null && end != null && start >= end) issues.push("lease_start is not before lease_end");
+      if (issues.length) {
+        throw new ImportError(`rent roll line ${u.line}: ${issues.join(" and ")} (leaseDatePolicy is "require_stated").`);
+      }
+    } else if (end != null && end > asOfDate) {
       if (start != null && start >= end) throw new ImportError(`rent roll line ${u.line}: lease_start is not before lease_end.`);
       if (start == null) {
         start = addMonths(end, -termMonths);
-        note = `lease_start absent in source; set ${termMonths} months before lease_end.`;
+        report.leaseStartBackfilled++;
+        note = `Assumed commencementDate (${start}): lease_start absent in source; backfilled ${termMonths} months before stated lease_end (importer assumption, not a stated contract date).`;
       }
     } else if (end == null && start != null) {
       // roll the start forward by whole terms to the first term end after the as-of date
@@ -266,15 +286,28 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
       let e = termEnd(1), k = 1;
       while (e <= asOfDate) { k++; e = termEnd(k); }
       end = e; report.leaseEndRolledFromStart++;
-      note = `lease_end absent in source; assumed ${termMonths}-month terms from lease_start, rolled to the next term end.`;
+      const statusTag = u.isMonthToMonthStatus ? ` (source status "${u.rawStatus}")` : "";
+      note = `Assumed expirationDate (${end}): lease_end absent in source${statusTag}; inferred by rolling ${termMonths}-month terms from stated lease_start (importer assumption, not a stated contract term).`;
     } else {
-      // no usable dates, or the stated end has passed: month to month
-      start = start != null && start <= asOfDate ? start : asOfDate;
+      // no usable dates, or the stated end is on/before asOfDate: assume month to month
+      const origStart = start;
+      const startBackfilled = origStart == null || origStart > asOfDate;
+      if (startBackfilled) {
+        start = asOfDate;
+        report.leaseStartBackfilled++;
+      }
       end = addMonths(asOfDate, 1);
       report.monthToMonthAssumed++;
-      note = u.end != null
-        ? "Stated lease_end is on or before the as-of date; carried as month to month."
-        : "No usable lease dates in source; carried as month to month.";
+      const statusTag = u.isMonthToMonthStatus ? ` (source status "${u.rawStatus}")` : "";
+      const reason = u.end != null
+        ? `stated lease_end (${u.end}) is on or before asOfDate (${asOfDate})`
+        : "no usable lease dates in source";
+      const startPart = startBackfilled
+        ? origStart != null
+          ? ` Assumed commencementDate (${start}): stated lease_start (${origStart}) is after asOfDate.`
+          : ` Assumed commencementDate (${start}): lease_start absent in source; backfilled to asOfDate.`
+        : "";
+      note = `Assumed expirationDate (${end}): ${reason}${statusTag}; modeled as month-to-month ending one month after asOfDate (importer assumption, not a stated contract term).${startPart}`;
     }
     const lease = {
       leaseId: `U-${u.unit}`.replace(/\s+/g, "-"),
@@ -389,8 +422,9 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   const notes = [
     "Built by the ORE CSV importer from a unit rent roll, an expense list and a deal-level file.",
     defaultsApplied.length ? `Defaults applied because the deal file omitted them: ${defaultsApplied.join(", ")}.` : "",
-    report.monthToMonthAssumed ? `${report.monthToMonthAssumed} lease(s) carried month to month for want of usable dates.` : "",
-    report.leaseEndRolledFromStart ? `${report.leaseEndRolledFromStart} lease end(s) assumed from lease_start and the term length.` : "",
+    report.leaseStartBackfilled ? `${report.leaseStartBackfilled} lease commencement date(s) assumed (backfilled by the importer because lease_start was absent or unusable).` : "",
+    report.leaseEndRolledFromStart ? `${report.leaseEndRolledFromStart} lease expiration date(s) assumed (inferred by rolling lease_start forward in ${termMonths}-month terms because lease_end was absent).` : "",
+    report.monthToMonthAssumed ? `${report.monthToMonthAssumed} lease expiration date(s) assumed as month-to-month ending one month after asOfDate (lease_end was absent with no usable start or on/before asOfDate).` : "",
     report.nonRevenueUnits ? `${report.nonRevenueUnits} unit(s) with a non-revenue status are counted in unitCount and left out of the rent roll.` : "",
     report.unitSFFromTypeAverage ? `${report.unitSFFromTypeAverage} unit area(s) set to the same-type average because the source left them blank.` : "",
     report.expensesFoldedIntoOther ? `${report.expensesFoldedIntoOther} expense label(s) had no ORE category and are carried as other.` : "",
