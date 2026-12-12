@@ -13,16 +13,19 @@ A result has:
 | `path` | JSON Pointer (RFC 6901) to the offending value. Omitted only when the whole document is the problem and no pointer applies; `not_object` uses `/`. |
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
-Results follow the file: structural checks, then each lease (required fields,
-duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
-suites, then duplicate `expenseId`s, then each leasing profile's
-`rolloverProfile` (in profile order), then `excludeExpenseIds`, then
-`taxReassessment.expenseId`, then unrecognised enum values (in the order of
-the [enum table](#enum-values), and within a row in file order), then unused
-leasing profiles (in profile order), then warning-level advice. Option fields on a
-non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
-`rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
-field is present on a non-termination.
+Results follow the file: structural checks, then `property.buildings[]`
+(duplicate `buildingId`, `building_sf_mismatch`), then each lease (required
+fields, duplicate `leaseId`, `buildingId`, `premises[]` (`buildingId`,
+`spaceType`, `premises_sf_mismatch`), `spaceType`, `excludedExpenses`, options,
+rent steps), then vacant suites (`buildingId`, `spaceType`), then duplicate
+`expenseId`s, then each leasing profile's `rolloverProfile` (in profile order),
+then `excludeExpenseIds`, then `taxReassessment.expenseId`, then unrecognised
+enum values (in the order of the [enum table](#enum-values), and within a row
+in file order), then unused leasing profiles (in profile order), then
+warning-level advice. Option fields on a non-renewal are reported in the order
+`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`,
+`percentOfMarket`, then `terminationFee` when that field is present on a
+non-termination.
 
 Conformance fixtures live in [`engine/golden/invalid/`](../engine/golden/invalid/).
 Most are invalid; a fixture whose expected issues are all warnings (e.g.
@@ -42,8 +45,12 @@ error either: it defaults to the `real_estate_taxes` item.
 
 | Id | Severity | Rule |
 |---|---|---|
-| `space_type_unknown` | error | A lease or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
-| `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
+| `building_id_duplicate` | error | `property.buildings[].buildingId` repeats an earlier building. The pointer is the later occurrence. |
+| `building_id_unknown` | error | `lease.buildingId`, `lease.premises[].buildingId`, or `vacantSuites[].buildingId` references a `buildingId` not in `property.buildings[]`. |
+| `building_sf_mismatch` | warning | When `buildingSF` is set on every item of `property.buildings[]`, their sum differs from `property.physical.buildingSF` by more than 1%. The pointer is `/property/buildings`. |
+| `premises_sf_mismatch` | warning | When `lease.premises[]` is present alongside `lease.leasedSF`, the sum of `premises[].leasedSF` differs from `lease.leasedSF` by more than 0.5%. The pointer is the lease's `premises` array. |
+| `space_type_unknown` | error | A lease, lease-premises, or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
+| `space_type_without_profiles` | warning | A lease, lease-premises, or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |

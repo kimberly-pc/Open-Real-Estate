@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "premises_sf_mismatch",
+      "severity": "warning",
+      "path": "/rentRoll/leases/0/premises"
+    }
+  ]
+}

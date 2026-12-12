@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "building_sf_mismatch",
+      "severity": "warning",
+      "path": "/property/buildings"
+    }
+  ]
+}

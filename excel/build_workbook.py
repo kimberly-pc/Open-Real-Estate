@@ -52,6 +52,7 @@ MS = 12      # rent schedule steps per lease
 MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
+MP = 4       # premises per lease (leasedSF is summed from them when the lease omits its own)
 NE = 25      # expense line items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
@@ -654,6 +655,10 @@ def build_data(B):
         ws.cell(row=r, column=1, value=i).font = F_BASE
         for f, p in LEASE_FIELDS:
             ws[f"{lcol[f]}{r}"] = f'={LK(S(f"rentRoll.leases[{i}].{p}"))}'
+        # a lease that omits leasedSF takes the sum of its premises[].leasedSF, as the engine does
+        own = LK(S(f"rentRoll.leases[{i}].leasedSF"))
+        prem = "+".join(f'N({LK(S(f"rentRoll.leases[{i}].premises[{k}].leasedSF"))})' for k in range(MP))
+        ws[f"{lcol['sf']}{r}"] = f'=IF({own}<>"",{own},IF(({prem})=0,"",{prem}))'
         r += 1
     # inclusion masks: expense row k, lease i -> 1 unless lease i excludes the item
     for i in range(NL):
@@ -2106,7 +2111,8 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP},'
+            f'SUMPRODUCT(--ISNUMBER(SEARCH("].premises[{MP}].",TapeP)))>0),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2203,7 +2209,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Premises per lease", MP), ("Expense items", NE), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)
