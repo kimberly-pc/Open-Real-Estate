@@ -265,6 +265,7 @@ SCALARS = [
     ("clPct", "marketAssumptions.creditLossPercent", "n"),
     ("maNotes", "marketAssumptions.notes", "t"),
     ("expNotes", "expenses.notes", "t"),
+    ("guPct", "expenses.grossUpOccupancyPercent", "n"),
     ("anStart", "valuation.analysisStartDate", "d"),
     ("valueDate", "valuation.valueDate", "d"),
     ("interest", "valuation.interestAppraised", "t"),
@@ -347,6 +348,7 @@ LEASE_FIELDS = [
     ("stop", "reimbursement.expenseStopPerSF"), ("admin", "reimbursement.adminFeePercent"),
     ("capPct", "reimbursement.expenseCap.capPercent"), ("capBasis", "reimbursement.expenseCap.basis"),
     ("capBase", "reimbursement.expenseCap.baseYearControllableAmount"),
+    ("gu", "reimbursement.grossUpOccupancyPercent"),
     ("tiPSF", "tenantImprovements.amountPerSF"), ("tiTot", "tenantImprovements.totalAmount"),
     ("tiDate", "tenantImprovements.fundingDate"),
     ("lcPSF", "leasingCommissions.amountPerSF"), ("lcTot", "leasingCommissions.totalAmount"),
@@ -366,7 +368,7 @@ for k in range(MO):
                      (f"om{k}", f"options[{k}].renewalTermMonths"), (f"oc{k}", f"options[{k}].renewalCount")]
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
-              ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
+              ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"), ("var", "variable"),
               ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"), ("notes", "notes")]
 
 PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term", "termMonths"),
@@ -514,7 +516,7 @@ def build_data(B):
     put(ws, f"A{r}", "Expense items (expenses.items) + derived flags + per-lease inclusion masks", F_SUB)
     r += 1
     derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
-               "ctlAbove", "below", "dcExcl", "ctlFlag"]
+               "ctlAbove", "below", "dcExcl", "ctlFlag", "varAbove"]
     hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)]
     header_row(ws, r, 1, hdr)
     r += 1
@@ -553,6 +555,7 @@ def build_data(B):
         ws[f"{ecol['ctlFlag']}{r}"] = (f'=IF({e("ctl")}<>"",IF({e("ctl")}=TRUE,1,0),'
                                        f'IF(OR({e("cat")}="real_estate_taxes",{e("cat")}="insurance",{e("cat")}="utilities"),0,1))')
         ws[f"{ecol['ctlAbove']}{r}"] = f'={e("recAbove")}*{e("ctlFlag")}'
+        ws[f"{ecol['varAbove']}{r}"] = f'=IF(AND({e("recAbove")}=1,{e("var")}=TRUE),1,0)'
         ws[f"{ecol['dcExcl']}{r}"] = "=0"  # filled below
         r += 1
     elast = r - 1
@@ -703,7 +706,7 @@ def build_space_params(B):
         "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "cEscRm", "addM", "cf", "cr0m",
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}")] + [
-        "isNNN", "isMG", "share", "admin", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
+        "isNNN", "isMG", "share", "admin", "gu", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
         "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "inclCol",
     ]
     cols = keys
@@ -845,6 +848,8 @@ def build_space_params(B):
             put_("isMG", f'=IF({L("struct")}="mg",1,0)')
             put_("share", f'=IF({P("exists")}=0,0,IF({L("share")}="",{P("sf")}/{B["bsf"]},{L("share")}/100))')
             put_("admin", f'=IF({L("admin")}="",0,{L("admin")}/100)')
+            # gross-up occupancy: the lease's own, else the building default; 0 = none (NNN/NN in-place leases only)
+            put_("gu", f'=IF(AND({P("isIP")}=1,{P("isNNN")}=1),IF({L("gu")}<>"",{L("gu")}/100,IF({B["guPct"]}="",0,{B["guPct"]}/100)),0)')
             xr = f"{D}!${lc['x0']}${lr}:${lc[f'x{MX-1}']}${lr}"
             put_("hasExcl", f'=IF(SUMPRODUCT(--({xr}<>""))>0,1,0)')
             put_("hasCap", f'=IF(AND({P("isIP")}=1,{P("isNNN")}=1,{L("capPct")}<>""),1,0)')
@@ -861,7 +866,7 @@ def build_space_params(B):
             put_("lcFm", f'=IF({L("lcDate")}<>"",MAX(0,{DK(L("lcDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
             put_("inclCol", B["E_inclCol0"] + i)
         else:
-            for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin",
+            for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin", "gu",
                       "hasExcl", "hasCap", "capC", "capBase", "mgOK", "mgBase", "needRB", "tiAmt", "lcAmt", "la", "fa"]:
                 put_(k, 0)
             put_("fs", BIG)
@@ -1064,6 +1069,51 @@ def build_space_calc(B, sp_ws):
 
 
 # =====================================================================
+# GrossUp: recoveries from grossing variable expenses up to a stated occupancy
+# =====================================================================
+GU_R0 = 5  # first lease row on the GrossUp sheet
+
+
+def build_gross_up(B):
+    """Per in-place lease, extra recoveries when occupancy is below the lease's gross-up percent (engine: grossUps).
+    Kept off SpaceCalc: it reads total occupancy, which sums SpaceCalc rows, so a cell there would be circular."""
+    ws = B.sheet("GrossUp", "7F7F7F")
+    put(ws, "A1", "GrossUp: extra recoveries from billing variable recoverable expenses as if the building were at the stated "
+                  "occupancy. Share x (1 + admin fee) x variable recoverable expenses x (stated / actual occupancy - 1) while actual < stated. "
+                  "Recoveries only; the landlord's expense is unchanged.", F_SUB)
+    month_header(ws, B)
+    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["B"].width = 8
+    ws.column_dimensions["C"].width = 40
+    col = B["SP_col"]
+    e0, e1 = B["E_row0"], B["E_row0"] + NE - 1
+    var_flag = B["E_varAbove"]
+    occ_row = B.n["CF"]["OCC"]
+    bsf = B["bsf"]
+    for s in range(NL):
+        r = GU_R0 + s
+        spr = B["SP_row0"] + s
+        P = lambda k: f"SpaceParams!${col[k]}${spr}"
+        top = 5 + s * BH
+        rw = {k: top + 1 + j for j, k in enumerate(BLOCK)}
+        incl = CL(B["E_inclCol0"] + s)
+        put(ws, f"A{r}", f'=IF({P("label")}="","(lease {s+1} unused)",{P("label")})', F_BOLD)
+        put(ws, f"B{r}", "GUX")
+        put(ws, f"C{r}", "gross-up extra recoveries", F_NOTE)
+        for m in range(MAXM):
+            c = mcol(m)
+            sc = lambda k: f"SpaceCalc!{c}{rw[k]}"
+            occ = f"(MonthlyCF!{c}{occ_row}/{bsf})"
+            reimb = f'NOT(AND({sc("ABR")}=1,{sc("AB")}<1))'
+            vb = f"SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{var_flag},Data!${incl}${e0}:${incl}${e1})"
+            ws[f"{c}{r}"] = (f'=IF(AND({P("gu")}>0,N({bsf})>0),{c}$3*IF(AND({sc("IP")}=1,{reimb}),'
+                             f'IF(AND({occ}>0,{occ}<{P("gu")}),{P("share")}*(1+{P("admin")})*{vb}*({P("gu")}/{occ}-1),0),0),0)')
+            ws[f"{c}{r}"].font = F_BASE
+            ws[f"{c}{r}"].number_format = NF_NUM2
+    return ws
+
+
+# =====================================================================
 # ExpCalc: monthly expenses per item (expensesAt)
 # =====================================================================
 def build_exp_calc(B):
@@ -1132,7 +1182,7 @@ def build_exp_calc(B):
 CF_ROWS = [
     # key, label
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
-    ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
+    ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries (incl. gross-up)"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
@@ -1203,7 +1253,8 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
         for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM"):
-            W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
+            W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})'
+                 + (f'+SUM(GrossUp!{c}${GU_R0}:{c}${GU_R0 + NL - 1})' if k == "MGR" else ""))
         for k in ("ABOVE", "RECOV", "BELOW"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
         W("RFRAC", f'IF(N({bsf})=0,0,MIN(1,{g("RSF")}/{bsf}))', NF_PCT)
@@ -2227,6 +2278,7 @@ def build(path, macro=False):
     build_exp_calc(B)
     build_monthly(B)  # refers to names defined later (TV_NET etc.) by name only
     build_space_calc(B, sp)
+    build_gross_up(B)
     build_expenses(B)
     val = build_valuation(B)
     build_metrics(B, val)
@@ -2237,7 +2289,7 @@ def build(path, macro=False):
     build_check(B)
     build_start(B, macro)
     order = ["Start Here", "Summary", "Rent Roll", "Expenses", "Assumptions", "Annual CF", "Valuation", "Check",
-             "Tape", "Data", "SpaceParams", "SpaceCalc", "ExpCalc", "MonthlyCF"]
+             "Tape", "Data", "SpaceParams", "SpaceCalc", "GrossUp", "ExpCalc", "MonthlyCF"]
     B.wb._sheets = [B.wb[n] for n in order]
     B.wb.active = 0
     for ws in B.wb.worksheets:
