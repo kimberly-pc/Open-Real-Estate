@@ -226,7 +226,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes, special assessments, insurance and utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
-| `basis` | enum | `actual` (a measured figure from statements or invoices), `budget` (the period's budget), `estimate` (the producer's own estimate). Disclosure only: no engine effect. Omitted means not stated. |
+| `basis` | enum | `actual` (a measured figure from statements or invoices), `estimated` (the producer's own estimate, not from a statement), `pro_forma` (a projected figure for a period that has not happened), `budget` (the period's budget), `unknown` (the source does not say; never assume actual or estimated). Disclosure only: no engine effect. Omitted means not stated. |
 
 ## `marketAssumptions`
 

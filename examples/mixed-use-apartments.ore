@@ -6,7 +6,7 @@
     "propertyType": "multifamily",
     "propertySubtype": "walk_up",
     "tenancy": "multi",
-    "description": "Synthetic example: a 12-unit walk-up apartment building with one ground-floor retail space, carried to show a full operating statement: every expense category a small multifamily property commonly breaks out, a flat special assessment kept apart from the property-tax line, and a stated basis (actual, budget or estimate) on each line. All data in this file is fictional.",
+    "description": "Synthetic example: a 12-unit walk-up apartment building with one ground-floor retail space, carried to show a full operating statement: every expense category a small multifamily property commonly breaks out, a flat special assessment kept apart from the property-tax line, and a stated basis (all five values) on each line. All data in this file is fictional.",
     "address": {
       "street1": "310 Birch Ln",
       "city": "Concord",
@@ -394,7 +394,7 @@
         "amount": 9600,
         "amountUnit": "total_per_year",
         "recoverable": true,
-        "basis": "estimate"
+        "basis": "estimated"
       },
       {
         "expenseId": "E-UTIL",
@@ -457,7 +457,7 @@
         "amount": 2600,
         "amountUnit": "total_per_year",
         "recoverable": false,
-        "basis": "estimate"
+        "basis": "estimated"
       },
       {
         "expenseId": "E-ADM",
@@ -466,7 +466,7 @@
         "amount": 3000,
         "amountUnit": "total_per_year",
         "recoverable": false,
-        "basis": "budget"
+        "basis": "unknown"
       },
       {
         "expenseId": "E-MGMT",
@@ -484,7 +484,7 @@
         "amount": 3600,
         "amountUnit": "total_per_year",
         "recoverable": false,
-        "basis": "budget",
+        "basis": "pro_forma",
         "belowTheLine": true,
         "notes": "$300 per apartment unit per year."
       }

@@ -143,7 +143,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
-| Taxes, insurance, CAM, R&M, utilities, mgmt fee (%EGR), admin, payroll, contract services, regulatory and professional fees, special assessments, reserves | ✅ | ✅ | | category enum maps toward NCREIF expense taxonomy; `special_assessments` is non-controllable by default and is not reset by `taxReassessment`; `basis` (actual/budget/estimate) discloses each line's source |
+| Taxes, insurance, CAM, R&M, utilities, mgmt fee (%EGR), admin, payroll, contract services, regulatory and professional fees, special assessments, reserves | ✅ | ✅ | | category enum maps toward NCREIF expense taxonomy; `special_assessments` is non-controllable by default and is not reset by `taxReassessment`; `basis` (actual/estimated/pro_forma/budget/unknown) discloses each line's source |
 | Recoverable flag, per-item growth override, below-the-line | ✅ | ✅ | | |
 | Property-tax reassessment on sale (CA Prop 13) | ✅ | ✅ | done (G4) | `valuation.taxReassessment`; going-in resets tax to price × rate, reversion loads the exit cap by the rate |
 | **One-time / dated capital expenditures (roof in yr 2)** | ✗ | — | **v0.2** | only a recurring `reserves` line today |

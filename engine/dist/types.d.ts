@@ -157,7 +157,7 @@ export interface ExpenseItem {
     controllable?: boolean;
     belowTheLine?: boolean;
     growthOverridePercent?: number;
-    basis?: "actual" | "budget" | "estimate";
+    basis?: "actual" | "estimated" | "pro_forma" | "budget" | "unknown";
     notes?: string;
 }
 export interface MarketAssumptions {

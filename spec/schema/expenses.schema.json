@@ -89,8 +89,8 @@
         },
         "basis": {
           "type": "string",
-          "enum": ["actual", "budget", "estimate"],
-          "description": "Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimate: the producer's own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated."
+          "enum": ["actual", "estimated", "pro_forma", "budget", "unknown"],
+          "description": "Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimated: the producer's own estimate, not taken from a statement. pro_forma: a projected figure for a period that has not happened. unknown: the source does not say; never assume actual or estimated. Disclosure only: the engine does not read it. When omitted the basis is not stated."
         },
         "notes": { "type": "string" }
       },
