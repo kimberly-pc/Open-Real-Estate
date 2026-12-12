@@ -262,7 +262,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
 | `marketAssumptions.asOfDate` | date |  |  |  | Date the market assumptions were struck. Defaults to rentRoll.asOfDate. |
-| `marketAssumptions.growth` | object | yes |  |  | Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start. |
+| `marketAssumptions.growth` | object | yes |  |  | Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start unless marketAssumptions.growthCompounding declares monthly. |
 | `marketAssumptions.growth.marketRent` | number or array | yes |  |  | Market rent growth. |
 | `marketAssumptions.growth.marketRent[]` | object |  |  |  |  |
 | `marketAssumptions.growth.marketRent[].fromYear` | integer | yes |  |  |  |
@@ -275,6 +275,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `marketAssumptions.growth.cpi[]` | object |  |  |  |  |
 | `marketAssumptions.growth.cpi[].fromYear` | integer | yes |  |  |  |
 | `marketAssumptions.growth.cpi[].annualPercent` | number | yes |  |  |  |
+| `marketAssumptions.growthCompounding` | string |  | `annual_anniversary`, `monthly` | `annual_anniversary` | How the growth curves (marketRent, expenses, and expense growth overrides) compound within a year. annual_anniversary: the factor steps once per year, on each anniversary of the analysis start. monthly: the rate of the curve year in progress accrues smoothly, so the factor at k months into a year is (factor at the last anniversary) x (1 + rate)^(k/12); the two conventions agree on every anniversary. Does not affect lease escalations (including CPI), which follow their own anniversaries. |
 | `marketAssumptions.generalVacancyPercent` | number |  |  | `0` | General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime. Engines must not double-count: months absorbed by explicit downtime are excluded from the general vacancy base. |
 | `marketAssumptions.creditLossPercent` | number |  |  | `0` | Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss). |
 | `marketAssumptions.leasingProfiles` | map | yes |  |  | Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file's first profile. |
@@ -321,6 +322,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.dcf.discountRatePercent` | number | yes |  |  | Annual discount rate applied to unlevered operating cash flows, in percent. |
 | `valuation.dcf.reversionDiscountRatePercent` | number |  |  |  | Separate annual discount rate for the reversion, where the shop rates terminal value risk differently. Defaults to discountRatePercent. |
 | `valuation.dcf.discountTiming` | string |  | `monthly`, `annual` | `monthly` | monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV. |
+| `valuation.dcf.irrConvention` | string |  | `monthly_compounded`, `annual_cash_flows` | `monthly_compounded` | How the reported IRR is solved. monthly_compounded: solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12-1. annual_cash_flows: monthly flows are summed into year-end flows (month t falls in year ceil(t/12), the same grouping as discountTiming annual) and the IRR is solved directly on that annual series. The two differ on identical cash flows; declared so two engines cannot disagree on the headline return. Independent of discountTiming. |
 | `valuation.dcf.periodConvention` | string |  | `end`, `mid` | `end` | Whether cash flows are discounted as received at period end or mid-period (common in appraisal DCF). The reversion is always discounted from the end of the final period. |
 | `valuation.dcf.terminalValue` | object | yes |  |  | How the gross reversion value is computed at the end of the hold. |
 | `valuation.dcf.terminalValue.method` | string | yes | `direct_cap`, `exit_price_psf`, `fixed_value`, `grown_purchase_price` |  | direct_cap: capitalize terminal NOI per noiBasis at capRatePercent. exit_price_psf: exitPricePerSF × property.physical.buildingSF. fixed_value: the stated fixedValue. grown_purchase_price: purchasePrice compounded at annualAppreciationPercent over the hold (purchasePrice required). |
@@ -821,6 +823,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 |---|---|---|
 | `asOfDate` | date | When the assumptions were struck. Defaults to `rentRoll.asOfDate`. |
 | `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. |
+| `growthCompounding` | enum | `annual_anniversary` (default): growth factors step once a year, on each anniversary of the analysis start. `monthly`: the rate of the curve year in progress accrues smoothly, factor = (factor at the last anniversary) × (1+rate)^(k/12) at k months into the year. The two agree on every anniversary. Applies to `growth.marketRent`, `growth.expenses` and expense `growthOverridePercent`; lease escalations (including CPI) keep their own anniversaries. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0. |
 | `creditLossPercent` | number | Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0. |
 | `leasingProfiles` **(R)** | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. |
@@ -828,7 +831,8 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 **Growth curve:** either a flat annual rate in percent (`3.0`), or a stepped array of
 `{ fromYear, annualPercent }` where `fromYear` is the 1-based analysis year and each
 entry applies until the next. The first entry must have `fromYear: 1`. Growth
-compounds annually on each anniversary of the analysis start.
+compounds annually on each anniversary of the analysis start unless
+`growthCompounding` declares `monthly`.
 
 ### `marketAssumptions.leasingProfiles.<spaceType>`
 
@@ -894,6 +898,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `discountRatePercent` **(R)** | number | Annual rate applied to unlevered operating cash flows. |
 | `reversionDiscountRatePercent` | number | Separate rate for the reversion where terminal risk is priced differently. Defaults to `discountRatePercent`. |
 | `discountTiming` | enum | `monthly` (default): cash flows at the equivalent monthly rate ((1+r)^(1/12)−1). `annual`: year-end aggregation. Declared so every engine produces the identical NPV. |
+| `irrConvention` | enum | `monthly_compounded` (default): IRR solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12−1. `annual_cash_flows`: monthly flows summed into year-end flows (month t falls in year ceil(t/12), as for `discountTiming` `annual`) and the IRR solved directly on that annual series. The two differ on identical cash flows, so the file declares which it reports. Independent of `discountTiming`. A portfolio IRR follows the convention only when every included deal declares `annual_cash_flows`. |
 | `periodConvention` | enum | `end` (default) or `mid` period discounting (mid is common in appraisal DCF). Reversion always discounts from the end of the final period. |
 | `terminalValue` **(R)** | object | How gross reversion value is computed — see below. |
 
@@ -1088,11 +1093,13 @@ Fields checked, in result order:
 11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
 12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
 13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+14. `valuation.dcf.irrConvention`
+15. `marketAssumptions.growthCompounding`
+16. `valuation.dcf.periodConvention`
+17. `valuation.dcf.terminalValue.method`
+18. `valuation.dcf.terminalValue.noiBasis`
+19. `valuation.directCap.noiBasis`
+20. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -1339,12 +1346,18 @@ These are authoritative; prose above is explanatory.
       "required": ["marketRent", "expenses"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start.",
+      "description": "Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start unless marketAssumptions.growthCompounding declares monthly.",
       "properties": {
         "marketRent": { "$ref": "#/$defs/growthCurve", "description": "Market rent growth." },
         "expenses": { "$ref": "#/$defs/growthCurve", "description": "Operating expense growth (items may carry their own override)." },
         "cpi": { "$ref": "#/$defs/growthCurve", "description": "CPI assumption used by leases with cpi escalations. Required if any lease escalates on CPI." }
       }
+    },
+    "growthCompounding": {
+      "type": "string",
+      "enum": ["annual_anniversary", "monthly"],
+      "default": "annual_anniversary",
+      "description": "How the growth curves (marketRent, expenses, and expense growth overrides) compound within a year. annual_anniversary: the factor steps once per year, on each anniversary of the analysis start. monthly: the rate of the curve year in progress accrues smoothly, so the factor at k months into a year is (factor at the last anniversary) x (1 + rate)^(k/12); the two conventions agree on every anniversary. Does not affect lease escalations (including CPI), which follow their own anniversaries."
     },
     "generalVacancyPercent": {
       "type": "number",
@@ -2275,6 +2288,12 @@ These are authoritative; prose above is explanatory.
           "enum": ["monthly", "annual"],
           "default": "monthly",
           "description": "monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV."
+        },
+        "irrConvention": {
+          "type": "string",
+          "enum": ["monthly_compounded", "annual_cash_flows"],
+          "default": "monthly_compounded",
+          "description": "How the reported IRR is solved. monthly_compounded: solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12-1. annual_cash_flows: monthly flows are summed into year-end flows (month t falls in year ceil(t/12), the same grouping as discountTiming annual) and the IRR is solved directly on that annual series. The two differ on identical cash flows; declared so two engines cannot disagree on the headline return. Independent of discountTiming."
         },
         "periodConvention": {
           "type": "string",
