@@ -380,7 +380,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 ## `debt` (optional)
 
 Single fixed-rate loan; waterfalls and floating rates are out of scope for v0.1.
-Size by exactly one of `loanAmount` or `ltvPercent`.
+Size by `loanAmount`, `ltvPercent`, or `sizing` (stated lender constraints). `loanAmount` and `ltvPercent` are mutually exclusive.
 
 | Field | Type | Definition |
 |---|---|---|
@@ -393,6 +393,26 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `interestOnlyMonths` | integer | IO period before amortization begins. Default 0. |
 | `originationFeePercent` | number | Percent of loan amount, deducted from proceeds. Default 0. |
 | `fundingDate` | date | Defaults to `analysisStartDate`. |
+| `sizing` | object | Lender sizing constraints; see below. |
+
+### `debt.sizing` (optional)
+
+States the tests a lender sizes a loan against, so a file can ask what loan it supports instead of stating an amount. The engine computes the largest loan each stated constraint allows. With no `loanAmount` or `ltvPercent`, the smallest result is the loan, and it drives debt service and levered returns. With one of them, that loan stands and each constraint is reported as a test of it: `passes`, and `headroom` (maximum loan less stated loan; negative = over the limit). Output: `debt.sizing` in the engine result, which names `bindingConstraint` (`ltv`, `dscr` or `debtYield`; ties go in that order).
+
+The tests run on the NOI this file's model produces, on the basis `noiBasis` names. A lender's own NOI (vacancy and management-fee floors, reserves, tenant haircuts) is not modeled; see the open design question in the issue that proposed this module.
+
+| Field | Type | Definition |
+|---|---|---|
+| `noiBasis` **(R)** | enum | `year1` (first twelve months) or `stabilized_at_market`. |
+| `maxLTVPercent` | number | Maximum loan-to-value, percent. Needs `valueBasis`. |
+| `valueBasis` | enum | `purchase_price` or `concluded_value`. Required with `maxLTVPercent`. |
+| `minDSCR` | number | Minimum DSCR as a multiple (1.25 = 1.25x). Needs `dscrDebtService`. |
+| `dscrDebtService` | enum | `interest_only` (interest at the test rate) or `amortizing` (level payment over the test amortization, regardless of the loan's own interest-only period). Required with `minDSCR`. |
+| `dscrRatePercent` | number | Test rate, percent. Defaults to `interestRatePercent`. |
+| `dscrAmortizationMonths` | integer | Test amortization. Defaults to `amortizationMonths`; an amortizing test with neither is the lint error `sizing_amortization_missing`. |
+| `minDebtYieldPercent` | number | Minimum debt yield (NOI over loan), percent. |
+
+At least one of `maxLTVPercent`, `minDSCR`, `minDebtYieldPercent` is required. Engine output also reports `actual`: LTV, DSCR (on the test's debt service) and debt yield at the loan used.
 
 ## `provenance`
 

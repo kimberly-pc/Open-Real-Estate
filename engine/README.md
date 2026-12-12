@@ -23,7 +23,7 @@ npm test         # build + schema validation + golden reproduction + lint fixtur
   face or PV, mark-to-market, lump-sum adjustments) and DCF (four terminal
   value methods, mid/end period, monthly/annual timing, unfunded free-rent
   obligations deducted at exit)
-- Debt: amortization schedule with IO period, DSCR, levered cash flows
+- Debt: amortization schedule with IO period, DSCR, levered cash flows; optional `debt.sizing` (max loan by LTV, DSCR and debt yield, binding constraint, or pass/fail tests of a stated loan)
 - Returns: unlevered/levered IRR, NPV vs price, equity multiples
 - Yield on cost, every year of the annual table (needs `purchasePrice`):
   `yieldOnCostPercent` = that year's NOI ÷ total cost to date, and

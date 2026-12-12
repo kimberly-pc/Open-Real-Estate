@@ -52,6 +52,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `sizing_amortization_missing` | error | `debt.sizing.minDSCR` is set with `dscrDebtService` `amortizing`, and neither `debt.sizing.dscrAmortizationMonths` nor `debt.amortizationMonths` is present. The pointer is `/debt/sizing/dscrAmortizationMonths`. JSON Schema cannot see across the two objects. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -88,6 +89,9 @@ Fields checked, in result order:
 16. `valuation.dcf.terminalValue.noiBasis`
 17. `valuation.directCap.noiBasis`
 18. `valuation.directCap.adjustments[].type`
+19. `debt.sizing.noiBasis`
+20. `debt.sizing.valueBasis`
+21. `debt.sizing.dscrDebtService`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

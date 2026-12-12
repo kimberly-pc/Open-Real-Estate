@@ -1,13 +1,13 @@
 {
   "name": "ore-format-repo",
   "private": true,
-  "description": "ORE (Open Real Estate) \u2014 open file format and reference engine for CRE underwriting data. Repo-level tooling; publishable packages live in their own directories.",
+  "description": "ORE (Open Real Estate) — open file format and reference engine for CRE underwriting data. Repo-level tooling; publishable packages live in their own directories.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "build": "tsc -p engine",
     "build:standalone": "npm run build && node validator/build-standalone.mjs",
-    "validate": "node validator/cli.mjs validate examples",
+    "validate": "node validator/cli.mjs validate examples examples/lender-view excel/fixtures",
     "cli": "node validator/cli.mjs",
     "golden": "node engine/golden/run-golden.mjs",
     "golden:update": "node engine/golden/run-golden.mjs --update",
