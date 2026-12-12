@@ -54,7 +54,7 @@ dates and IDs stay text.
 | Valuation | Direct cap and DCF walks, debt, returns, sensitivity grid, lease metrics |
 | Check | Every engine output beside the workbook's own, PASS/FAIL |
 | Tape | The file, one row per value. The only input |
-| Data, SpaceParams, SpaceCalc, ExpCalc, MonthlyCF | The engine, in formulas |
+| Data, SpaceParams, SpaceCalc, GrossUp, ExpCalc, MonthlyCF | The engine, in formulas |
 
 The five reader sheets print cleanly (landscape where wide, print areas sized to
 the deal). Blue text is input (the Tape); black is formula.
