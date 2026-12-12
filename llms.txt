@@ -277,6 +277,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `marketAssumptions.growth.cpi[].annualPercent` | number | yes |  |  |  |
 | `marketAssumptions.generalVacancyPercent` | number |  |  | `0` | General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime and abated (free) rent. Engines must not double-count: the allowance is the percent of potential gross revenue less the potential rent already not collected (downtime and abated rent), floored at zero, so a fully abated month carries no general vacancy. |
 | `marketAssumptions.creditLossPercent` | number |  |  | `0` | Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss). |
+| `marketAssumptions.creditLossBasis` | string |  | `post_vacancy`, `potential_gross` | `post_vacancy` | What creditLossPercent is a percent of. post_vacancy (default): revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss). potential_gross: revenue before either allowance, so the two add: effective gross revenue = gross x (1 - general vacancy - credit loss). In a month with explicit downtime or abated rent, potential_gross takes credit loss on the revenue actually billed (scheduled rent plus recoveries). Declare it so a reader knows which convention produced the NOI; it is never inferred. |
 | `marketAssumptions.leasingProfiles` | map | yes |  |  | Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file's first profile. |
 | `marketAssumptions.leasingProfiles.<key>` | object |  |  |  | Assumptions for a new market lease of this space type, used for vacant-suite lease-up and lease rollover. At each lease expiration, engines blend renewal and new-tenant outcomes by renewalProbabilityPercent. |
 | `marketAssumptions.leasingProfiles.<key>.marketRent` | object | yes |  |  |  |
@@ -822,7 +823,8 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `asOfDate` | date | When the assumptions were struck. Defaults to `rentRoll.asOfDate`. |
 | `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime and abated (free) rent. Engines must not double-count downtime months or abated rent: the allowance is the percent of potential gross revenue less the potential rent already not collected, floored at zero, so a fully abated month carries no general vacancy. Default 0. |
-| `creditLossPercent` | number | Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0. |
+| `creditLossPercent` | number | Credit loss allowance, a percent of the base named by `creditLossBasis` (by default revenue remaining after general vacancy, so the two compound). Default 0. |
+| `creditLossBasis` | enum | What `creditLossPercent` is a percent of. `post_vacancy` (default): revenue after the general vacancy allowance, so EGR = gross x (1 - general vacancy) x (1 - credit loss). `potential_gross`: revenue before either allowance, so the two add and EGR = gross x (1 - general vacancy - credit loss); the two bases differ by credit loss x general vacancy x gross. In a month with explicit downtime or abated rent, `potential_gross` takes credit loss on the revenue actually billed (scheduled rent plus recoveries). Declared in the file, never inferred. Applies to the monthly cash flows and the stabilized-at-market view alike. |
 | `leasingProfiles` **(R)** | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. |
 
 **Growth curve:** either a flat annual rate in percent (`3.0`), or a stepped array of
@@ -1359,6 +1361,12 @@ These are authoritative; prose above is explanatory.
       "maximum": 100,
       "default": 0,
       "description": "Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss)."
+    },
+    "creditLossBasis": {
+      "type": "string",
+      "enum": ["post_vacancy", "potential_gross"],
+      "default": "post_vacancy",
+      "description": "What creditLossPercent is a percent of. post_vacancy (default): revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss). potential_gross: revenue before either allowance, so the two add: effective gross revenue = gross x (1 - general vacancy - credit loss). In a month with explicit downtime or abated rent, potential_gross takes credit loss on the revenue actually billed (scheduled rent plus recoveries). Declare it so a reader knows which convention produced the NOI; it is never inferred."
     },
     "leasingProfiles": {
       "type": "object",
