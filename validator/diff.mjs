@@ -29,7 +29,10 @@ function canon(v, keepOrder = false) {
     const keys = keepOrder ? Object.keys(v) : Object.keys(v).sort(cmp);
     const out = {};
     for (const k of keys) {
-      if (v[k] !== undefined) out[k] = canon(v[k], k === "leasingProfiles");
+      // defineProperty, not assignment: out["__proto__"] = x would set the prototype and drop the member.
+      if (v[k] !== undefined) {
+        Object.defineProperty(out, k, { value: canon(v[k], k === "leasingProfiles"), enumerable: true, writable: true, configurable: true });
+      }
     }
     return out;
   }

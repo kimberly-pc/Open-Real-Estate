@@ -440,3 +440,12 @@ test("an empty added list and a very large keyed list diff without error", () =>
   big2.rentRoll.leases[7].leasedSF += 1;
   assert.equal(diffDeals(big, big2).changes.length, 1);
 });
+
+test("a member named __proto__ is shown in embedded before/after values, not dropped", () => {
+  const hostile = JSON.parse('{"__proto__":{"k":1},"a":1}');
+  const res = diffDeals({}, { extra: hostile });
+  assert.equal(res.changes.length, 1);
+  const after = res.changes[0].after;
+  assert.deepEqual(Object.keys(after).sort(), ["__proto__", "a"]);
+  assert.equal(JSON.stringify(after), '{"__proto__":{"k":1},"a":1}');
+});
