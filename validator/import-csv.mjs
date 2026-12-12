@@ -179,6 +179,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   const report = {
     units: 0, leases: 0, vacantSuites: 0, nonRevenueUnits: 0,
     leaseStartBackfilled: 0, monthToMonthAssumed: 0, commencementAssumedUnits: [], monthToMonthUnits: [],
+    dateContradictions: 0, dateContradictionUnits: [],
     expenseItems: 0, expensesFoldedIntoOther: 0, defaultsApplied, spaceTypes: 0,
   };
 
@@ -290,6 +291,8 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
       if (assumedStart) start = asOfDate;
       end = addMonths(asOfDate, 1);
       report.monthToMonthUnits.push(u.unit);
+      // both dates stated, the start after an end that has already passed: the value is unchanged, the contradiction is counted
+      if (u.start != null && u.end != null && u.start > u.end) report.dateContradictionUnits.push(u.unit);
       const statusTag = u.isMonthToMonthStatus ? ` (source status "${u.rawStatus}")` : "";
       const reason = u.end == null
         ? "lease_end is blank in the source"
@@ -317,6 +320,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
   report.leases = leases.length;
   report.leaseStartBackfilled = report.commencementAssumedUnits.length;
   report.monthToMonthAssumed = report.monthToMonthUnits.length;
+  report.dateContradictions = report.dateContradictionUnits.length;
   report.vacantSuites = vacantSuites.length;
   const ids = new Set();
   for (const l of leases) {
@@ -417,6 +421,7 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
     "Built by the ORE CSV importer from a unit rent roll, an expense list and a deal-level file.",
     defaultsApplied.length ? `Defaults applied because the deal file omitted them: ${defaultsApplied.join(", ")}.` : "",
     report.monthToMonthAssumed ? `${report.monthToMonthAssumed} lease(s) assumed month to month because lease_end is blank or on or before asOfDate: expirationDate is one month after asOfDate and is not a stated contract term.` : "",
+    report.dateContradictions ? `${report.dateContradictions} lease(s) state a lease_start after a lease_end that had already passed; they are written month to month and the source dates should be checked.` : "",
     report.leaseStartBackfilled ? `${report.leaseStartBackfilled} lease commencement date(s) assumed because lease_start is blank, or is after asOfDate on a month-to-month unit.` : "",
     report.nonRevenueUnits ? `${report.nonRevenueUnits} unit(s) with a non-revenue status are counted in unitCount and left out of the rent roll.` : "",
     report.unitSFFromTypeAverage ? `${report.unitSFFromTypeAverage} unit area(s) set to the same-type average because the source left them blank.` : "",
@@ -471,12 +476,13 @@ export function importCsv({ rentRollCsv, expensesCsv, deal, now = new Date() }) 
 // ---------- CLI glue ----------
 
 // The human-readable account of every date the rent roll did not state.
-export function assumedDatesSummary({ monthToMonthUnits: m2m, commencementAssumedUnits: starts }) {
+export function assumedDatesSummary({ monthToMonthUnits: m2m, commencementAssumedUnits: starts, dateContradictionUnits: contra = [] }) {
   const total = m2m.length + starts.length;
   if (total === 0) return "assumed dates: 0 (every lease date is as stated in the rent roll)";
   const lines = [`assumed dates: ${total} (not stated in the rent roll; each is labelled in the lease notes)`];
   if (m2m.length) lines.push(`  assumed month to month: ${m2m.length} unit(s): ${m2m.join(", ")}`);
   if (starts.length) lines.push(`  assumed commencementDate: ${starts.length} unit(s): ${starts.join(", ")}`);
+  if (contra.length) lines.push(`  warning: lease_start is after a lease_end that had already passed (kept month to month, check the source dates): ${contra.length} unit(s): ${contra.join(", ")}`);
   return lines.join("\n");
 }
 

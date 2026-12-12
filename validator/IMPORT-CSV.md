@@ -62,6 +62,7 @@ So the importer reports every assumed date:
 - the command prints the number of assumed dates and the unit ids (to stderr when the file goes to stdout);
 - `--report` carries `monthToMonthAssumed` and `leaseStartBackfilled`, with the ids in `monthToMonthUnits` and `commencementAssumedUnits`;
 - `provenance.notes` states both counts;
+- a row that states both dates with the start after a lease_end that has already passed is still written month to month (the value is unchanged), counted in `dateContradictions` (ids in `dateContradictionUnits`), printed as a warning line, and named in `provenance.notes`. A stated future start and end raises no warning;
 - each affected lease is labelled in its `notes`.
 
 ### Refusing instead: `leaseDatePolicy: "require_stated"`

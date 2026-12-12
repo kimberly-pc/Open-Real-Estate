@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { importCsv, ImportError, parseCsv, mapExpenseCategory } from "./import-csv.mjs";
+import { importCsv, ImportError, parseCsv, mapExpenseCategory, assumedDatesSummary } from "./import-csv.mjs";
 import { computeAll, lint } from "../engine/dist/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -357,6 +357,40 @@ t("every assumed date is labelled on the lease, counted and listed by unit", () 
   if (!/4 lease commencement date\(s\) assumed/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
 });
 
+t("a stated start after an already-passed stated end is counted, listed and still month to month", () => {
+  const rr = synthRr(
+    "101,1 Bed,1,1,1000,1000,1500,2029-06-01,2028-12-31,occupied",  // start after a passed end, start already passed
+    "102,1 Bed,1,1,1000,1000,1500,2030-03-01,2028-12-31,occupied",  // start after a passed end, start in the future
+    "103,1 Bed,1,1,1000,1000,1500,2028-12-31,2028-12-31,occupied",  // start equals end: not after it
+    "104,1 Bed,1,1,1000,1000,1500,2028-01-01,2028-12-31,occupied",  // ordinary stale end
+    "105,1 Bed,1,1,1000,1000,1500,2031-01-01,2032-12-31,occupied",  // stated future start and end: as stated, no warning
+    "106,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied",            // blank end: assumed, but no contradiction
+  );
+  const { ore: o, report: r } = importCsv({ rentRollCsv: rr, expensesCsv: synthEx, deal: synthDeal });
+  if (!schema(o)) throw new Error("contradiction case failed schema");
+  eq(r.dateContradictions, 2);
+  eq(r.dateContradictionUnits.join(), "101,102");
+  eq(r.monthToMonthUnits.join(), "101,102,103,104,106");
+  const by = Object.fromEntries(o.rentRoll.leases.map((l) => [l.suite, l]));
+  // the value is unchanged: month to month, exactly as for any other passed end
+  eq(by["101"].commencementDate, "2029-06-01"); eq(by["101"].expirationDate, "2030-02-01");
+  eq(by["102"].commencementDate, "2030-01-01"); eq(by["102"].expirationDate, "2030-02-01");
+  eq(by["104"].expirationDate, "2030-02-01");
+  // a stated future start and end is kept and is not warned about
+  eq(by["105"].commencementDate, "2031-01-01"); eq(by["105"].expirationDate, "2032-12-31");
+  if (!/^Assumed month to month: /.test(by["101"].notes)) throw new Error(by["101"].notes);
+  if (!/2 lease\(s\) state a lease_start after a lease_end that had already passed/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+  const none = importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,2031-01-01,2032-12-31,occupied", "102,1 Bed,1,1,1000,1000,1500,2028-01-01,2028-12-31,occupied"), expensesCsv: synthEx, deal: synthDeal });
+  eq(none.report.dateContradictions, 0);
+  if (/after a lease_end that had already passed/.test(none.ore.provenance.notes)) throw new Error("warned on a clean roll");
+  if (/after a lease_end/.test(assumedDatesSummary(none.report))) throw new Error("summary warned on a clean roll");
+  if (!/warning: lease_start is after a lease_end that had already passed.*2 unit\(s\): 101, 102/.test(assumedDatesSummary(r))) throw new Error(assumedDatesSummary(r));
+  refuses(
+    () => importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,2029-06-01,2028-12-31,occupied"), expensesCsv: synthEx, deal: { ...synthDeal, leaseDatePolicy: "require_stated" } }),
+    /lease_start is not before lease_end|on or before asOfDate/,
+  );
+});
+
 t("an occupied unit with a blank start and a distant end still pays its rent in year 1", () => {
   const { ore: o } = importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,,2034-12-31,occupied"), expensesCsv: synthEx, deal: synthDeal });
   eq(computeAll(o).noi.year1NOI, 9600);
@@ -377,6 +411,22 @@ t("CLI: prints the count and unit ids of assumed dates, on stderr when the file 
   for (const line of ["assumed dates: 4 ", "assumed month to month: 3 unit(s): 102, 202, 203", "assumed commencementDate: 1 unit(s): 202"]) {
     if (!a.stderr.includes(line)) throw new Error(`missing "${line}" in: ${a.stderr}`);
   }
+});
+
+t("CLI: prints a warning line for a start after a passed end, and --report carries the count", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-contra-"));
+  try {
+    const cli = join(here, "cli.mjs");
+    const exPath = join(dir, "ex.csv"), dealPath = join(dir, "deal.json"), rrPath = join(dir, "rr.csv");
+    writeFileSync(exPath, synthEx);
+    writeFileSync(dealPath, JSON.stringify(synthDeal));
+    writeFileSync(rrPath, synthRr("101,1 Bed,1,1,1000,1000,1500,2029-06-01,2028-12-31,occupied"));
+    const r = spawnSync(process.execPath, [cli, "import-csv", "--rent-roll", rrPath, "--expenses", exPath, "--deal", dealPath, "--report"], { encoding: "utf8" });
+    eq(r.status, 0, r.stderr);
+    JSON.parse(r.stdout);
+    if (!/warning: lease_start is after a lease_end that had already passed .*1 unit\(s\): 101/.test(r.stderr)) throw new Error(r.stderr);
+    if (!/"dateContradictions": 1/.test(r.stderr)) throw new Error(r.stderr);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 t("rejects invalid leaseDatePolicy values", () => {
