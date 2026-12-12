@@ -18,7 +18,7 @@
 
 import type {
   OreFile, Lease, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  DirectCap, Dcf, Debt, RentUnit, ExpenseItem, StatedSummaryBasis,
 } from "./types.js";
 
 export const ENGINE_VERSION = "0.1.0";
@@ -1265,6 +1265,74 @@ function computeLeaseMetrics(deal: OreFile, start: string, ctx0: EngineCtx): Lea
   };
 }
 
+// --------------------------------------------------- stated summary check
+
+export interface StatedMetricCheck {
+  stated: number;
+  computed: number | null;
+  variance: number | null;
+  variancePercent: number | null;
+}
+
+export interface StatedSummaryCheck {
+  basis: StatedSummaryBasis;
+  periodLabel?: string;
+  asOfDate?: string;
+  grossPotentialRent?: StatedMetricCheck;
+  effectiveGrossRevenue?: StatedMetricCheck;
+  totalOperatingExpenses?: StatedMetricCheck;
+  noi?: StatedMetricCheck;
+  capRatePercent?: StatedMetricCheck;
+}
+
+function compareStatedMetric(stated: number, computedRaw: number | null, digits: 0 | 2): StatedMetricCheck {
+  if (computedRaw == null) {
+    return { stated, computed: null, variance: null, variancePercent: null };
+  }
+  const round = digits === 2 ? round2 : round0;
+  const computed = round(computedRaw);
+  const variance = round(stated - computedRaw);
+  const variancePercent = computedRaw !== 0 ? round2(((stated - computedRaw) / Math.abs(computedRaw)) * 100) : null;
+  return { stated, computed, variance, variancePercent };
+}
+
+function computeStatedSummaryCheck(deal: OreFile, model: MonthlyModel, warnings: Warnings): StatedSummaryCheck | undefined {
+  const ss = deal.statedSummary;
+  if (!ss) return undefined;
+
+  const y1GPR = sum(model.pot, 0, 12);
+  const y1EGR = sum(model.egr, 0, 12);
+  const y1Opex = sum(model.opexFixed, 0, 12) + sum(model.mgmtFee, 0, 12);
+  const y1NOI = sum(model.noi, 0, 12);
+  const price = ss.askingPrice ?? deal.valuation?.purchasePrice ?? null;
+  const y1CapRate = price != null && price > 0 ? (y1NOI / price) * 100 : null;
+
+  const out: StatedSummaryCheck = { basis: ss.basis };
+  if (ss.periodLabel !== undefined) out.periodLabel = ss.periodLabel;
+  if (ss.asOfDate !== undefined) out.asOfDate = ss.asOfDate;
+  if (ss.grossPotentialRent !== undefined) out.grossPotentialRent = compareStatedMetric(ss.grossPotentialRent, y1GPR, 0);
+  if (ss.effectiveGrossRevenue !== undefined) out.effectiveGrossRevenue = compareStatedMetric(ss.effectiveGrossRevenue, y1EGR, 0);
+  if (ss.totalOperatingExpenses !== undefined) out.totalOperatingExpenses = compareStatedMetric(ss.totalOperatingExpenses, y1Opex, 0);
+  if (ss.noi !== undefined) {
+    const noiCheck = compareStatedMetric(ss.noi, y1NOI, 0);
+    out.noi = noiCheck;
+    const diff = Math.abs(ss.noi - y1NOI);
+    const threshold = Math.max(1000, Math.abs(y1NOI) * 0.02);
+    if (diff > threshold) {
+      const sign = noiCheck.variance! >= 0 ? "+" : "-";
+      const pctSign = noiCheck.variancePercent != null && noiCheck.variancePercent >= 0 ? "+" : "";
+      const pctText = noiCheck.variancePercent != null ? ` (${pctSign}${noiCheck.variancePercent}%)` : "";
+      warnings.add(
+        "stated_summary_variance",
+        `Stated NOI ($${round0(ss.noi)}) diverges from computed Year 1 NOI ($${round0(y1NOI)}) by ${sign}$${Math.abs(noiCheck.variance!)}${pctText}.`
+      );
+    }
+  }
+  if (ss.capRatePercent !== undefined) out.capRatePercent = compareStatedMetric(ss.capRatePercent, y1CapRate, 2);
+
+  return out;
+}
+
 // ------------------------------------------------------------- computeAll
 
 export function computeAll(deal: OreFile) {
@@ -1323,6 +1391,22 @@ export function computeAll(deal: OreFile) {
   const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
   const annual = withYieldOnCost(deal, model, annualTable(model, H), warnings);
 
+  // mixed expense basis warning (actual + estimated/pro_forma in the same schedule)
+  let actualExpCount = 0;
+  let estProFormaExpCount = 0;
+  for (const item of deal.expenses?.items ?? []) {
+    if (item.basis === "actual") actualExpCount++;
+    else if (item.basis === "estimated" || item.basis === "pro_forma") estProFormaExpCount++;
+  }
+  if (actualExpCount > 0 && estProFormaExpCount > 0) {
+    warnings.add(
+      "mixed_expense_basis",
+      `Expense schedule mixes ${actualExpCount} actual line(s) with ${estProFormaExpCount} estimated/pro_forma line(s); verify consistency before comparing NOI.`
+    );
+  }
+
+  const statedSummaryCheck = computeStatedSummaryCheck(deal, model, warnings);
+
   return {
     engineVersion: ENGINE_VERSION,
     property: {
@@ -1366,6 +1450,7 @@ export function computeAll(deal: OreFile) {
     },
     sensitivity,
     concluded: { value: concludedValue != null ? round0(concludedValue) : null, source: concludedSource },
+    ...(statedSummaryCheck ? { statedSummaryCheck } : {}),
     warnings: warnings.list,
   };
 }
@@ -1806,6 +1891,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
+  { path: ["expenses", "items", "*", "basis"], values: ["actual", "estimated", "pro_forma", "budget", "unknown"], schema: "expenses.schema.json#/$defs/expenseItem/properties/basis" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },
@@ -1815,6 +1901,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["valuation", "dcf", "terminalValue", "noiBasis"], values: ["forward_year", "trailing_year", "stabilized_at_market"], schema: "valuation.schema.json#/$defs/terminalValue/properties/noiBasis" },
   { path: ["valuation", "directCap", "noiBasis"], values: ["year1", "in_place", "stabilized_at_market", "trailing12", "custom"], schema: "valuation.schema.json#/$defs/directCap/properties/noiBasis" },
   { path: ["valuation", "directCap", "adjustments", "*", "type"], values: ["deduction", "addition"], schema: "valuation.schema.json#/$defs/directCap/properties/adjustments/items/properties/type" },
+  { path: ["statedSummary", "basis"], values: ["t12", "annualized", "in_place", "pro_forma", "stabilized", "broker_estimate", "other"], schema: "ore.schema.json#/properties/statedSummary/properties/basis" },
 ];
 
 // camelCase or upper case to snake_case: perSFPerYear -> per_sf_per_year,

@@ -82,6 +82,11 @@
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
         },
+        "basis": {
+          "type": "string",
+          "enum": ["actual", "estimated", "pro_forma", "budget", "unknown"],
+          "description": "Source basis of this expense line item: actual (historical operating statement), estimated (broker/underwriter estimate), pro_forma (projected), budget (owner budget), or unknown. Mixing actual and estimated/pro_forma lines in the same file triggers a mixed_expense_basis warning."
+        },
         "notes": { "type": "string" }
       },
       "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },

@@ -4,6 +4,21 @@ export type GrowthCurve = number | {
     fromYear: number;
     annualPercent: number;
 }[];
+export type ExpenseBasis = "actual" | "estimated" | "pro_forma" | "budget" | "unknown";
+export type StatedSummaryBasis = "t12" | "annualized" | "in_place" | "pro_forma" | "stabilized" | "broker_estimate" | "other";
+export interface StatedSummary {
+    basis: StatedSummaryBasis;
+    periodLabel?: string;
+    asOfDate?: string;
+    grossPotentialRent?: number;
+    otherIncome?: number;
+    effectiveGrossRevenue?: number;
+    totalOperatingExpenses?: number;
+    noi?: number;
+    askingPrice?: number;
+    capRatePercent?: number;
+    notes?: string;
+}
 export interface OreFile {
     $schema?: string;
     formatVersion: string;
@@ -14,6 +29,7 @@ export interface OreFile {
     valuation?: Valuation;
     debt?: Debt;
     provenance?: unknown;
+    statedSummary?: StatedSummary;
 }
 export interface Property {
     name: string;
@@ -157,6 +173,7 @@ export interface ExpenseItem {
     controllable?: boolean;
     belowTheLine?: boolean;
     growthOverridePercent?: number;
+    basis?: ExpenseBasis;
     notes?: string;
 }
 export interface MarketAssumptions {

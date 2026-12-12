@@ -79,15 +79,17 @@ Fields checked, in result order:
 7. `rentRoll.leases[].options[].rentBasis`
 8. `expenses.items[].category`
 9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+10. `expenses.items[].basis`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
+20. `statedSummary.basis`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

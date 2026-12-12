@@ -145,6 +145,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 |---|---|---|---|---|
 | Taxes, insurance, CAM, R&M, utilities, mgmt fee (%EGR), admin, reserves | ✅ | ✅ | | category enum maps toward NCREIF expense taxonomy |
 | Recoverable flag, per-item growth override, below-the-line | ✅ | ✅ | | |
+| Per-line expense basis (`actual` / `estimated` / `pro_forma` / `budget` / `unknown`) | ✅ | ✅ | | `expenses.items[].basis`; engine emits `mixed_expense_basis` warning when actual and estimated/pro_forma lines are mixed |
 | Property-tax reassessment on sale (CA Prop 13) | ✅ | ✅ | done (G4) | `valuation.taxReassessment`; going-in resets tax to price × rate, reversion loads the exit cap by the rate |
 | **One-time / dated capital expenditures (roof in yr 2)** | ✗ | — | **v0.2** | only a recurring `reserves` line today |
 | Tax appeal / PILOT / abatement / special assessment | ✗ | — | v0.x | |
@@ -189,6 +190,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
 | Producer identity & role, source documents, contacts, confidentiality | ✅ | — | | |
+| Producer-stated summary block (non-authoritative, engine-verified) | ✅ | ✅ | | `statedSummary`; engine emits `statedSummaryCheck` and warns (`stated_summary_variance`) if stated NOI diverges by > 2% or $1,000 |
 | Data-as-of dates (`asOfDate`, `analysisStartDate`) | ✅ | ✅ | | |
 | Currency declaration | ✗ | — | v0.x | USD implicit; fine for US-only v0.1 |
 

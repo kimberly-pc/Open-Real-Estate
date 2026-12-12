@@ -24,6 +24,61 @@
     "marketAssumptions": { "$ref": "marketAssumptions.schema.json" },
     "valuation": { "$ref": "valuation.schema.json" },
     "debt": { "$ref": "debt.schema.json" },
-    "provenance": { "$ref": "provenance.schema.json" }
+    "provenance": { "$ref": "provenance.schema.json" },
+    "statedSummary": {
+      "type": "object",
+      "description": "Optional producer-stated summary metrics (claimed NOI, revenue, expenses, asking price, cap rate). Explicitly non-authoritative: engines never compute from these fields, and instead compare them against engine-computed Year 1 results so recipients can verify whether a file reproduces its producer's headline claims.",
+      "required": ["basis"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "properties": {
+        "basis": {
+          "type": "string",
+          "enum": ["t12", "annualized", "in_place", "pro_forma", "stabilized", "broker_estimate", "other"],
+          "description": "Basis of the producer-stated figures (e.g. t12, annualized, in_place, pro_forma, stabilized, broker_estimate, other)."
+        },
+        "periodLabel": {
+          "type": "string",
+          "description": "Human-readable label for the stated period, e.g. \"T-12 ending 2026-09-30\" or \"Broker Pro Forma Year 1\"."
+        },
+        "asOfDate": {
+          "type": "string",
+          "format": "date",
+          "description": "As-of date for the stated summary figures (ISO 8601 date)."
+        },
+        "grossPotentialRent": {
+          "type": "number",
+          "description": "Producer-stated annual gross potential rent (USD)."
+        },
+        "otherIncome": {
+          "type": "number",
+          "description": "Producer-stated annual other income (USD)."
+        },
+        "effectiveGrossRevenue": {
+          "type": "number",
+          "description": "Producer-stated annual effective gross revenue (USD)."
+        },
+        "totalOperatingExpenses": {
+          "type": "number",
+          "description": "Producer-stated annual total operating expenses, positive USD."
+        },
+        "noi": {
+          "type": "number",
+          "description": "Producer-stated annual net operating income (USD)."
+        },
+        "askingPrice": {
+          "type": "number",
+          "description": "Producer-stated asking price (USD)."
+        },
+        "capRatePercent": {
+          "type": "number",
+          "description": "Producer-stated capitalization rate, in percent (e.g. 6.25)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes on the producer-stated summary."
+        }
+      }
+    }
   }
 }

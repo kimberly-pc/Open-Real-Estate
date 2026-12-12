@@ -7,7 +7,7 @@
 // reproduced exactly or consciously re-locked with --update and a justification
 // in the commit message.
 
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeAll, computePortfolio } from "../dist/index.js";
@@ -79,6 +79,39 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
   } else {
     failures++;
     console.error("FAIL  portfolio — output differs from portfolio.golden.json");
+  }
+}
+
+// stated-summary fixture golden (keeps examples/*.golden.json and portfolio.golden.json untouched)
+{
+  const fixturePath = join(root, "excel", "fixtures", "stress-stated-summary.ore");
+  const goldenDir = join(here, "stated-summary");
+  const goldenPath = join(goldenDir, "stress-stated-summary.golden.json");
+  const deal = JSON.parse(readFileSync(fixturePath, "utf8"));
+  const actual = computeAll(deal);
+  if (update) {
+    mkdirSync(goldenDir, { recursive: true });
+    writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
+    console.log("WROTE stated-summary/stress-stated-summary.golden.json");
+  } else if (!existsSync(goldenPath)) {
+    failures++;
+    console.error("MISSING golden for stated-summary/stress-stated-summary.ore (run with --update)");
+  } else {
+    const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
+    const a = JSON.stringify(actual, null, 2);
+    const e = JSON.stringify(expected, null, 2);
+    if (a === e) {
+      console.log("PASS  stated-summary/stress-stated-summary.ore");
+      if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
+        console.log("PASS  stated-summary/stress-stated-summary.ore with x- extension keys on every object");
+      } else {
+        failures++;
+        console.error("FAIL  stated-summary/stress-stated-summary.ore with x- extension keys — outputs moved; engines must ignore x- keys");
+      }
+    } else {
+      failures++;
+      console.error("FAIL  stated-summary/stress-stated-summary.ore — output differs from stated-summary/stress-stated-summary.golden.json");
+    }
   }
 }
 

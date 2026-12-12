@@ -331,6 +331,17 @@ SCALARS = [
     ("swVer", "provenance.software.version", "t"),
     ("confid", "provenance.confidentiality", "t"),
     ("provNotes", "provenance.notes", "t"),
+    ("ssBasis", "statedSummary.basis", "t"),
+    ("ssPeriod", "statedSummary.periodLabel", "t"),
+    ("ssAsOf", "statedSummary.asOfDate", "d"),
+    ("ssGPR", "statedSummary.grossPotentialRent", "n"),
+    ("ssOtherInc", "statedSummary.otherIncome", "n"),
+    ("ssEGR", "statedSummary.effectiveGrossRevenue", "n"),
+    ("ssOpex", "statedSummary.totalOperatingExpenses", "n"),
+    ("ssNOI", "statedSummary.noi", "n"),
+    ("ssAskPrice", "statedSummary.askingPrice", "n"),
+    ("ssCapRate", "statedSummary.capRatePercent", "n"),
+    ("ssNotes", "statedSummary.notes", "t"),
     ("engVersion", "$engine.engineVersion", "t"),
 ]
 
@@ -367,7 +378,8 @@ for k in range(MO):
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
-              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"), ("notes", "notes")]
+              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"),
+              ("basis", "basis"), ("notes", "notes")]
 
 PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term", "termMonths"),
                ("escType", "escalation.type"), ("escRate", "escalation.rate"),
@@ -411,6 +423,7 @@ def build_data(B):
         "hasMTM": f'IF({B["mtmDr"]}<>"",1,0)',
         "hasDebt": f'IF({B["loanRate"]}<>"",1,0)',
         "hasTR": f'IF(OR({B["trRate"]}<>"",{B["trAcq"]}<>"",{B["trRev"]}<>"",{B["trId"]}<>"",{B["trEmpty"]}<>""),1,0)',
+        "hasSS": f'IF({B["ssBasis"]}<>"",1,0)',
         "hasEngine": f'IF({B["engVersion"]}<>"",1,0)',
         "startK": f'IF({B["anStartK"]}<>"",{B["anStartK"]},{B["asOfK"]})',
         "startYear": f'INT(({B["anStartK"]}-1)/12)',
@@ -1956,6 +1969,48 @@ def build_metrics(B, ws):
         B.wb.defined_names[nm] = DefinedName(nm, attr_text=B[nm])
         r += 1
 
+    # ---------- producer-stated summary verification (computeStatedSummaryCheck)
+    r += 1
+    section(ws, r, 2, "Producer-stated summary verification (statedSummaryCheck)", 6)
+    r += 1
+    mrow = f"MonthlyCF!$F$2:${LASTC}$2"
+    sum12 = lambda k: f"SUMPRODUCT(({mrow}<12),{rowrange(k, B)})"
+    y1_gpr = sum12("POT")
+    y1_egr = sum12("EGR")
+    y1_opex = f'({sum12("ABOVE")}+{sum12("MGMT")})'
+    y1_noi = sum12("NOI")
+    put(ws, f"B{r}", "Stated summary basis")
+    put(ws, f"C{r}", f'={B["ssBasis"]}', F_BASE)
+    r += 1
+    put(ws, f"B{r}", "Stated summary period label")
+    put(ws, f"C{r}", f'={B["ssPeriod"]}', F_BASE)
+    r += 1
+    put(ws, f"B{r}", "Price denominator (asking price, else purchase price)")
+    put(ws, f"C{r}", f'=IF({B["ssAskPrice"]}<>"",{B["ssAskPrice"]},{B["price"]})', F_BASE, NF_USD)
+    B.n["SS_PRICE"] = f"Valuation!$C${r}"
+    B.wb.defined_names["SS_PRICE"] = DefinedName("SS_PRICE", attr_text=B["SS_PRICE"])
+    r += 1
+    y1_cap = f'IF(OR(SS_PRICE="",N(SS_PRICE)<=0),"",({y1_noi})/SS_PRICE*100)'
+    ss_metrics = [
+        ("SS_GPR", "Gross potential rent", B["ssGPR"], y1_gpr, NF_USD),
+        ("SS_EGR", "Effective gross revenue", B["ssEGR"], y1_egr, NF_USD),
+        ("SS_OPEX", "Total operating expenses", B["ssOpex"], y1_opex, NF_USD),
+        ("SS_NOI", "Net operating income (Year 1)", B["ssNOI"], y1_noi, NF_USD),
+        ("SS_CAP", "Cap rate (%)", B["ssCapRate"], y1_cap, NF_NUM2),
+    ]
+    for pfx, lab, sref, comp_expr, nf in ss_metrics:
+        for suffix, sublab, formula, cell_nf in (
+            ("COMP", f"{lab} — computed", f'=IF(OR({B["hasSS"]}=0,{sref}=""),"",{comp_expr})', nf),
+            ("VAR", f"{lab} — variance (stated - computed)", f'=IF(OR({B["hasSS"]}=0,{sref}="",{pfx}_COMP=""),"",{sref}-{pfx}_COMP)', nf),
+            ("VARPCT", f"{lab} — variance %", f'=IF(OR({B["hasSS"]}=0,{sref}="",{pfx}_COMP="",N({pfx}_COMP)=0),"",({sref}-{pfx}_COMP)/ABS({pfx}_COMP)*100)', NF_NUM2),
+        ):
+            nm = f"{pfx}_{suffix}"
+            put(ws, f"B{r}", sublab)
+            put(ws, f"C{r}", formula, F_BASE, cell_nf)
+            B.n[nm] = f"Valuation!$C${r}"
+            B.wb.defined_names[nm] = DefinedName(nm, attr_text=B[nm])
+            r += 1
+
 
 # =====================================================================
 # Check: workbook vs reference engine
@@ -2058,6 +2113,16 @@ def build_check(B):
             cellref = f"Valuation!${CL(3 + j)}${B['sensRow0'] + i}"
             add(f"Sensitivity [{i}][{j}]", cellref, f"sensitivity.values[{i}][{j}]")
     add("Concluded value", B["concluded"], "concluded.value")
+    for pfx, lab, path_key, digits in (
+        ("SS_GPR", "GPR", "grossPotentialRent", 0),
+        ("SS_EGR", "EGR", "effectiveGrossRevenue", 0),
+        ("SS_OPEX", "Operating expenses", "totalOperatingExpenses", 0),
+        ("SS_NOI", "NOI", "noi", 0),
+        ("SS_CAP", "Cap rate %", "capRatePercent", 2),
+    ):
+        add(f"Stated summary {lab}: computed", f"{pfx}_COMP", f"statedSummaryCheck.{path_key}.computed", digits)
+        add(f"Stated summary {lab}: variance", f"{pfx}_VAR", f"statedSummaryCheck.{path_key}.variance", digits)
+        add(f"Stated summary {lab}: variance %", f"{pfx}_VARPCT", f"statedSummaryCheck.{path_key}.variancePercent", 2)
 
     # engine adjustment list -> small lookup table at the right (names + amounts)
     put(ws, "I8", "Engine direct-cap adjustments (from Tape)", F_BOLD)

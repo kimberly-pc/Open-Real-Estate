@@ -1,0 +1,298 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "7400 Cypress Logistics Center",
+    "cityState": "Ontario, CA",
+    "market": "Inland Empire",
+    "submarket": "Airport Area",
+    "buildingSF": 68000,
+    "yearBuilt": 2004,
+    "clearHeightFt": 28
+  },
+  "occupancy": {
+    "buildingSF": 68000,
+    "occupiedSF": 68000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 2.4,
+    "waltYearsBySF": 2.41,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 996480,
+    "inPlaceWARentPerSFPerMonth": 1.22,
+    "marketRentPerSFPerMonth": 1.35,
+    "inPlaceVsMarketPercent": -9.54
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 253200,
+    "belowTheLineAnnual": 10200,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 925944,
+    "stabilizedAtMarketNOI": 1024781
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 996480,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 291850,
+    "generalVacancy": -64416,
+    "creditLoss": -6120,
+    "effectiveGrossRevenue": 1217794,
+    "operatingExpenses": -253200,
+    "managementFee": -38650,
+    "noi": 925944,
+    "belowTheLine": -10200,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 915744
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 996480,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 291850,
+        "generalVacancy": -64416,
+        "creditLoss": -6120,
+        "effectiveGrossRevenue": 1217794,
+        "operatingExpenses": -253200,
+        "managementFee": -38650,
+        "noi": 925944,
+        "belowTheLine": -10200,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 915744,
+        "yieldOnCostPercent": 5.56,
+        "marketYieldOnCostPercent": 6.15
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 1029374,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 298719,
+        "generalVacancy": -66405,
+        "creditLoss": -6308,
+        "effectiveGrossRevenue": 1255380,
+        "operatingExpenses": -258876,
+        "managementFee": -39843,
+        "noi": 956661,
+        "belowTheLine": -10506,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 946155,
+        "yieldOnCostPercent": 5.74,
+        "marketYieldOnCostPercent": 6.37
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 1003715,
+        "freeRent": -17354,
+        "absorptionVacancy": -69415,
+        "expenseRecoveries": 285809,
+        "generalVacancy": -46543,
+        "creditLoss": -6215,
+        "effectiveGrossRevenue": 1236767,
+        "operatingExpenses": -264684,
+        "managementFee": -38686,
+        "noi": 933397,
+        "belowTheLine": -10821,
+        "tiCosts": -44000,
+        "lcCosts": -117720,
+        "cashFlow": 760856,
+        "yieldOnCostPercent": 5.55,
+        "marketYieldOnCostPercent": 6.53
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 1113322,
+        "freeRent": -12573,
+        "absorptionVacancy": -50291,
+        "expenseRecoveries": 300296,
+        "generalVacancy": -49783,
+        "creditLoss": -6819,
+        "effectiveGrossRevenue": 1357017,
+        "operatingExpenses": -270627,
+        "managementFee": -42409,
+        "noi": 1043981,
+        "belowTheLine": -11146,
+        "tiCosts": -30800,
+        "lcCosts": -85288,
+        "cashFlow": 916747,
+        "yieldOnCostPercent": 6.16,
+        "marketYieldOnCostPercent": 6.71
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 1215593,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 322862,
+        "generalVacancy": -76923,
+        "creditLoss": -7308,
+        "effectiveGrossRevenue": 1454224,
+        "operatingExpenses": -276708,
+        "managementFee": -46154,
+        "noi": 1131362,
+        "belowTheLine": -11480,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 1119882,
+        "yieldOnCostPercent": 6.68,
+        "marketYieldOnCostPercent": 6.95
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 925944,
+    "capRatePercent": 5.75,
+    "grossValue": 16103373,
+    "adjustmentsApplied": [],
+    "indicatedValue": 16103373,
+    "perSF": 236.81
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 7.25,
+    "reversionDiscountRatePercent": 7.25,
+    "pvOperating": 3892373,
+    "terminalGross": 19519256,
+    "terminalNet": 19226467,
+    "pvTerminal": 13549179,
+    "indicatedValue": 17441552,
+    "perSF": 256.49,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 8.36,
+      "npvAtDiscountRate": 776552,
+      "equityMultiple": 1.43,
+      "totalProfit": 7220851
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 5.56,
+      "year1MarketPercent": 6.15
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      6.25,
+      6.75,
+      7.25,
+      7.75,
+      8.25
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        19474382,
+        18800916,
+        18183573,
+        17615617,
+        17091349
+      ],
+      [
+        19068384,
+        18410543,
+        17807522,
+        17252743,
+        16740640
+      ],
+      [
+        18673296,
+        18030647,
+        17441552,
+        16899585,
+        16399308
+      ],
+      [
+        18288772,
+        17660896,
+        17085343,
+        16555834,
+        16067057
+      ],
+      [
+        17914479,
+        17300970,
+        16738587,
+        16221195,
+        15743602
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 17441552,
+    "source": "computed (dcf, engine)"
+  },
+  "statedSummaryCheck": {
+    "basis": "broker_estimate",
+    "periodLabel": "Broker Pro Forma Year 1",
+    "asOfDate": "2026-06-01",
+    "grossPotentialRent": {
+      "stated": 1020000,
+      "computed": 996480,
+      "variance": 23520,
+      "variancePercent": 2.36
+    },
+    "effectiveGrossRevenue": {
+      "stated": 1295000,
+      "computed": 1217794,
+      "variance": 77206,
+      "variancePercent": 6.34
+    },
+    "totalOperatingExpenses": {
+      "stated": 285000,
+      "computed": 291850,
+      "variance": -6850,
+      "variancePercent": -2.35
+    },
+    "noi": {
+      "stated": 1010000,
+      "computed": 925944,
+      "variance": 84056,
+      "variancePercent": 9.08
+    },
+    "capRatePercent": {
+      "stated": 6.12,
+      "computed": 5.61,
+      "variance": 0.51,
+      "variancePercent": 9.06
+    }
+  },
+  "warnings": [
+    {
+      "code": "mixed_expense_basis",
+      "message": "Expense schedule mixes 2 actual line(s) with 2 estimated/pro_forma line(s); verify consistency before comparing NOI."
+    },
+    {
+      "code": "stated_summary_variance",
+      "message": "Stated NOI ($1010000) diverges from computed Year 1 NOI ($925944) by +$84056 (+9.08%)."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import type { OreFile, Warning, LintProblem } from "./types.js";
+import type { OreFile, Warning, LintProblem, StatedSummaryBasis } from "./types.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
@@ -111,7 +111,25 @@ export interface LeaseMetrics {
     rollNext12ByRentPercent: number;
     rollNext12BySFPercent: number;
 }
+export interface StatedMetricCheck {
+    stated: number;
+    computed: number | null;
+    variance: number | null;
+    variancePercent: number | null;
+}
+export interface StatedSummaryCheck {
+    basis: StatedSummaryBasis;
+    periodLabel?: string;
+    asOfDate?: string;
+    grossPotentialRent?: StatedMetricCheck;
+    effectiveGrossRevenue?: StatedMetricCheck;
+    totalOperatingExpenses?: StatedMetricCheck;
+    noi?: StatedMetricCheck;
+    capRatePercent?: StatedMetricCheck;
+}
 export declare function computeAll(deal: OreFile): {
+    warnings: Warning[];
+    statedSummaryCheck?: StatedSummaryCheck | undefined;
     engineVersion: string;
     property: {
         name: string;
@@ -179,7 +197,6 @@ export declare function computeAll(deal: OreFile): {
         value: number | null;
         source: string | null;
     };
-    warnings: Warning[];
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {

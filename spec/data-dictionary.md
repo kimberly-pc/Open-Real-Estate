@@ -23,6 +23,7 @@ object other than a keyed map may carry and every reader ignores. See
 | `valuation` | object | Valuation module — see below. |
 | `debt` | object | Optional debt module — see below. |
 | `provenance` | object | Provenance module — see below. |
+| `statedSummary` | object | Optional producer-stated summary metrics (explicitly non-authoritative) — see below. |
 
 ## `property`
 
@@ -226,6 +227,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+| `basis` | enum | Source basis of the expense line: `actual`, `estimated`, `pro_forma`, `budget`, `unknown`. Mixing `actual` and `estimated`/`pro_forma` lines in the same schedule triggers a `mixed_expense_basis` engine warning. |
 
 ## `marketAssumptions`
 
@@ -404,6 +406,29 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `sourceDocuments[]` | array | `name` **(R)**, `type` **(R)** (`lease`, `lease_amendment`, `rent_roll`, `operating_statement`, `budget`, `tax_bill`, `offering_memorandum`, `site_plan`, `estoppel`, `other`), `date`, `description`. Listed for diligence; documents do not travel in the file. |
 | `contacts[]` | array | `name` **(R)**, `organization`, `role` (free text), `email`, `phone`. |
 | `confidentiality` | string | Confidentiality statement or NDA reference. |
+
+## `statedSummary` (optional, non-authoritative)
+
+Producer-stated headline figures carried for mechanical self-checking. Engines
+never compute cash flows or valuations from `statedSummary`; instead, when
+present, the reference engine compares each stated metric against its Year 1
+computed value in `statedSummaryCheck` (`{ stated, computed, variance, variancePercent }`)
+and emits a `stated_summary_variance` warning if stated `noi` diverges from
+computed Year 1 NOI by more than 2% (or $1,000, whichever is larger).
+
+| Field | Type | Definition |
+|---|---|---|
+| `basis` **(R)** | enum | Basis of the stated figures: `t12`, `annualized`, `in_place`, `pro_forma`, `stabilized`, `broker_estimate`, `other`. |
+| `periodLabel` | string | Human-readable period label, e.g. `"T-12 ending 2026-09-30"`. |
+| `asOfDate` | date | As-of date for the stated summary figures. |
+| `grossPotentialRent` | number | Producer-stated annual gross potential rent (USD). |
+| `otherIncome` | number | Producer-stated annual other income (USD). |
+| `effectiveGrossRevenue` | number | Producer-stated annual effective gross revenue (USD). |
+| `totalOperatingExpenses` | number | Producer-stated annual total operating expenses, positive USD. |
+| `noi` | number | Producer-stated annual net operating income (USD). |
+| `askingPrice` | number | Producer-stated asking price (USD). Used as the cap-rate denominator when comparing `capRatePercent` (falls back to `valuation.purchasePrice`). |
+| `capRatePercent` | number | Producer-stated capitalization rate, in percent (e.g. `6.25`). |
+| `notes` | string | Free-text notes on the producer-stated summary. |
 
 ## Standards mappings
 
