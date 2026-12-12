@@ -1917,8 +1917,9 @@ def build_expenses(B):
         def C(f):
             return B["CX_" + f].split(":")[0].replace(f"${cx0}", f"${dr}")
         ex = f'{C("exists")}=0'
+        # money that reaches no cash flow is labelled where the item is listed
         timing_f = (
-            f'=IF({ex},"",IF({C("date")}<>"",{C("date")},'
+            f'=IF({ex},"",IF({C("date")}<>"",{C("date")}&IF({C("mStart")}<0," (before start)",""),'
             f'IF({C("endM")}<>"","M"&{C("startM")}&"–M"&{C("endM")},"M"&{C("startM")})))'
         )
         hold_f = f'=IF({ex},"",SUMPRODUCT(({M}<{H}),ExpCalc!$F${er}:${LASTC}${er}))'
@@ -1928,7 +1929,7 @@ def build_expenses(B):
             (f'=IF({ex},"",{C("cat")})', None),
             (timing_f, None),
             (f'=IF({ex},"",{C("amt")})', NF_NUM2),
-            (f'=IF({ex},"",IF({C("unit")}="","total",{C("unit")}))', None),
+            (f'=IF({ex},"",IF({C("unit")}="","total",IF(AND({C("unit")}="per_unit",{B["unitCount"]}=""),"per_unit: no unitCount",{C("unit")})))', None),
             (f'=IF({ex},"",{C("baseTotal")})', NF_USD),
             (f'=IF({ex},"",IF({C("escFlag")}=1,"yes","no"))', None),
             (hold_f, NF_USD),
