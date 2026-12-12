@@ -125,6 +125,7 @@ export interface ExpenseItem {
 export interface MarketAssumptions {
   asOfDate?: string;
   growth: { marketRent: GrowthCurve; expenses: GrowthCurve; cpi?: GrowthCurve };
+  growthCompounding?: "annual_anniversary" | "monthly";
   generalVacancyPercent?: number;
   creditLossPercent?: number;
   leasingProfiles: Record<string, LeasingProfile>;
@@ -183,6 +184,7 @@ export interface Dcf {
   reversionDiscountRatePercent?: number;
   discountTiming?: "monthly" | "annual";
   periodConvention?: "end" | "mid";
+  irrConvention?: "monthly_compounded" | "annual_cash_flows";
   terminalValue: TerminalValue;
   notes?: string;
 }

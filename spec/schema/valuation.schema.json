@@ -118,6 +118,12 @@
           "default": "monthly",
           "description": "monthly: end/mid-month cash flows discounted at the equivalent monthly rate ((1+r)^(1/12)-1). annual: end/mid-year aggregated cash flows discounted annually. Declared explicitly so every engine produces the identical NPV."
         },
+        "irrConvention": {
+          "type": "string",
+          "enum": ["monthly_compounded", "annual_cash_flows"],
+          "default": "monthly_compounded",
+          "description": "How the reported IRR is solved. monthly_compounded: solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12-1. annual_cash_flows: monthly flows are summed into year-end flows (month t falls in year ceil(t/12), the same grouping as discountTiming annual) and the IRR is solved directly on that annual series. The two differ on identical cash flows; declared so two engines cannot disagree on the headline return. Independent of discountTiming."
+        },
         "periodConvention": {
           "type": "string",
           "enum": ["end", "mid"],

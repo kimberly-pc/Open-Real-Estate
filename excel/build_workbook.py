@@ -263,6 +263,7 @@ SCALARS = [
     ("maAsOf", "marketAssumptions.asOfDate", "d"),
     ("gvPct", "marketAssumptions.generalVacancyPercent", "n"),
     ("clPct", "marketAssumptions.creditLossPercent", "n"),
+    ("growComp", "marketAssumptions.growthCompounding", "t"),
     ("maNotes", "marketAssumptions.notes", "t"),
     ("expNotes", "expenses.notes", "t"),
     ("anStart", "valuation.analysisStartDate", "d"),
@@ -281,6 +282,7 @@ SCALARS = [
     ("dr", "valuation.dcf.discountRatePercent", "n"),
     ("revDr", "valuation.dcf.reversionDiscountRatePercent", "n"),
     ("timing", "valuation.dcf.discountTiming", "t"),
+    ("irrConv", "valuation.dcf.irrConvention", "t"),
     ("convention", "valuation.dcf.periodConvention", "t"),
     ("tvMethod", "valuation.dcf.terminalValue.method", "t"),
     ("tvCap", "valuation.dcf.terminalValue.capRatePercent", "n"),
@@ -1085,7 +1087,7 @@ def build_exp_calc(B):
         for m in range(MAXM):
             c = mcol(m)
             ws[f"{c}{r}"] = (f'=IF({E("fixed")}=1,{E("annualModel")}/12*IF({E("ovr")}="",MonthlyCF!{c}$5,'
-                             f'(1+{E("ovr")}/100)^INT({c}$2/12)),0)')
+                             f'(1+{E("ovr")}/100)^IF({B["growComp"]}="monthly",{c}$2/12,INT({c}$2/12))),0)')
             ws[f"{c}{r}"].font = F_BASE
             ws[f"{c}{r}"].number_format = NF_NUM2
     agg0 = e0 + NE + 2
@@ -1150,6 +1152,8 @@ CF_ROWS = [
     ("BALBEG", "Loan balance, beginning"), ("DS", "Debt service"), ("BAL", "Loan balance, ending"),
     (None, None),
     ("CFU", "Unlevered return vector (j = 0..H)"), ("CFL", "Levered return vector (j = 0..H)"),
+    ("CFUA", "Unlevered annual vector (j = year; year-end sums, irrConvention annual_cash_flows)"),
+    ("CFLA", "Levered annual vector (j = year; year-end sums)"),
 ]
 
 
@@ -1159,7 +1163,7 @@ def build_monthly(B):
     month_header(ws, B)
     ws.column_dimensions["A"].width = 42
     ws.column_dimensions["B"].width = 10
-    put(ws, "A4", "Market rent growth factor (growthFactor)", F_BOLD)
+    put(ws, "A4", "Market rent growth factor (growthFactor; marketAssumptions.growthCompounding)", F_BOLD)
     put(ws, "A5", "Expense growth factor", F_BOLD)
     put(ws, "A6", "Analysis year", F_BOLD)
     for m in range(MAXM):
@@ -1169,8 +1173,13 @@ def build_monthly(B):
             ws[f"{c}5"] = 1
         else:
             p = mcol(m - 1)
-            ws[f"{c}4"] = f'=IF(MOD({c}$2,12)=0,{p}4*(1+INDEX({B["yrMkt"]},{c}$2/12)/100),{p}4)'
-            ws[f"{c}5"] = f'=IF(MOD({c}$2,12)=0,{p}5*(1+INDEX({B["yrExp"]},{c}$2/12)/100),{p}5)'
+            # annual_anniversary (default): step on each anniversary. monthly: every month adds
+            # (1+rate of the curve year in progress)^(1/12); the two agree on each anniversary.
+            mon = f'{B["growComp"]}="monthly"'
+            ws[f"{c}4"] = (f'=IF({mon},{p}4*(1+INDEX({B["yrMkt"]},INT(({c}$2-1)/12)+1)/100)^(1/12),'
+                           f'IF(MOD({c}$2,12)=0,{p}4*(1+INDEX({B["yrMkt"]},{c}$2/12)/100),{p}4))')
+            ws[f"{c}5"] = (f'=IF({mon},{p}5*(1+INDEX({B["yrExp"]},INT(({c}$2-1)/12)+1)/100)^(1/12),'
+                           f'IF(MOD({c}$2,12)=0,{p}5*(1+INDEX({B["yrExp"]},{c}$2/12)/100),{p}5))')
         ws[f"{c}6"] = f"=INT({c}$2/12)+1"
         for rr in (4, 5, 6):
             ws[f"{c}{rr}"].font = F_BASE
@@ -1251,6 +1260,14 @@ def build_monthly(B):
             pc = mcol(m - 1)
             W("CFU", f'IF(AND(RET_OK=1,{mm}<={H}),{pc}{rows["CF"]}+IF({mm}={H},TV_NET,0),"")')
             W("CFL", f'IF(AND(RET_OK=1,DEBT_OK=1,{mm}<={H}),{pc}{rows["CF"]}-{pc}{rows["DS"]}+IF({mm}={H},TV_NET-PAYOFF,0),"")')
+        # annual vectors for irrConvention annual_cash_flows: month t >= 1 falls in year INT((t+11)/12)
+        ysel = f'1*(INT(($F$2:${LASTC}$2+11)/12)={mm})'
+        if m == 0:
+            W("CFUA", f'{mcol(0)}{rows["CFU"]}')
+            W("CFLA", f'{mcol(0)}{rows["CFL"]}')
+        else:
+            W("CFUA", f'IF(AND(RET_OK=1,{mm}<=INT(({H}+11)/12)),SUMPRODUCT({ysel},$F{rows["CFU"]}:${LASTC}{rows["CFU"]}),"")')
+            W("CFLA", f'IF(AND(RET_OK=1,DEBT_OK=1,{mm}<=INT(({H}+11)/12)),SUMPRODUCT({ysel},$F{rows["CFL"]}:${LASTC}{rows["CFL"]}),"")')
     return ws
 
 
@@ -1419,13 +1436,16 @@ def build_valuation(B):
          f'IF({B["retOK"]}=0,"",{B["price"]}*(1+IF({B["acqPct"]}="",0,{B["acqPct"]})/100))', name="TOTAL_COST")
     line("equity0", "Initial equity", f'IF(OR({B["retOK"]}=0,{B["debtOK"]}=0),"",{B["totalCost"]}-{B["netProceeds"]})', name="EQUITY0")
     line("irrUm", "Unlevered IRR (monthly)", f'IF({B["retOK"]}=0,"",IFERROR(IRR({R("CFU")},0.01),""))', "0.0000%")
-    line("irrU", "Unlevered IRR (annualized)", f'IF({B["irrUm"]}="","",(1+{B["irrUm"]})^12-1)', NF_PCT, bold=True)
+    ann = f'{B["irrConv"]}="annual_cash_flows"'
+    line("irrU", "Unlevered IRR (annualized; valuation.dcf.irrConvention)",
+         f'IF({B["retOK"]}=0,"",IF({ann},IFERROR(IRR({R("CFUA")},0.1),""),IF({B["irrUm"]}="","",(1+{B["irrUm"]})^12-1)))', NF_PCT, bold=True)
     line("npvU", "NPV at discount rate (DCF value - total cost)", f'IF({B["retOK"]}=0,"",INT({B["dcfValue"]}+0.5)-{B["totalCost"]})')
     line("distU", "Unlevered distributions", f'IF({B["retOK"]}=0,"",SUM({R("CFU")})+{B["totalCost"]})')
     line("emU", "Unlevered equity multiple", f'IF({B["retOK"]}=0,"",IF({B["totalCost"]}>0,{B["distU"]}/{B["totalCost"]},""))', NF_X)
     line("profitU", "Unlevered profit", f'IF({B["retOK"]}=0,"",SUM({R("CFU")}))')
     line("irrLm", "Levered IRR (monthly)", f'IF(OR({B["retOK"]}=0,{B["debtOK"]}=0),"",IFERROR(IRR({R("CFL")},0.01),""))', "0.0000%")
-    line("irrL", "Levered IRR (annualized)", f'IF({B["irrLm"]}="","",(1+{B["irrLm"]})^12-1)', NF_PCT, bold=True)
+    line("irrL", "Levered IRR (annualized; valuation.dcf.irrConvention)",
+         f'IF(OR({B["retOK"]}=0,{B["debtOK"]}=0),"",IF({ann},IFERROR(IRR({R("CFLA")},0.1),""),IF({B["irrLm"]}="","",(1+{B["irrLm"]})^12-1)))', NF_PCT, bold=True)
     line("distL", "Levered distributions", f'IF({B["equity0"]}="","",SUM({R("CFL")})+{B["equity0"]})')
     line("emL", "Levered equity multiple", f'IF({B["equity0"]}="","",IF({B["equity0"]}>0,{B["distL"]}/{B["equity0"]},""))', NF_X)
     line("profitL", "Levered profit", f'IF({B["equity0"]}="","",SUM({R("CFL")}))')

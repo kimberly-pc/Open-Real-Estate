@@ -83,11 +83,13 @@ Fields checked, in result order:
 11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
 12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
 13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+14. `valuation.dcf.irrConvention`
+15. `marketAssumptions.growthCompounding`
+16. `valuation.dcf.periodConvention`
+17. `valuation.dcf.terminalValue.method`
+18. `valuation.dcf.terminalValue.noiBasis`
+19. `valuation.directCap.noiBasis`
+20. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

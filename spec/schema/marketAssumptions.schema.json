@@ -18,12 +18,18 @@
       "required": ["marketRent", "expenses"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start.",
+      "description": "Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start unless marketAssumptions.growthCompounding declares monthly.",
       "properties": {
         "marketRent": { "$ref": "#/$defs/growthCurve", "description": "Market rent growth." },
         "expenses": { "$ref": "#/$defs/growthCurve", "description": "Operating expense growth (items may carry their own override)." },
         "cpi": { "$ref": "#/$defs/growthCurve", "description": "CPI assumption used by leases with cpi escalations. Required if any lease escalates on CPI." }
       }
+    },
+    "growthCompounding": {
+      "type": "string",
+      "enum": ["annual_anniversary", "monthly"],
+      "default": "annual_anniversary",
+      "description": "How the growth curves (marketRent, expenses, and expense growth overrides) compound within a year. annual_anniversary: the factor steps once per year, on each anniversary of the analysis start. monthly: the rate of the curve year in progress accrues smoothly, so the factor at k months into a year is (factor at the last anniversary) x (1 + rate)^(k/12); the two conventions agree on every anniversary. Does not affect lease escalations (including CPI), which follow their own anniversaries."
     },
     "generalVacancyPercent": {
       "type": "number",
