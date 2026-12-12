@@ -7,6 +7,7 @@
 //   ore validate deal.ore [more.ore | dir ...]
 //   ore summarize deal.ore [more.ore ...] [--json]
 //   ore compute deal.ore
+//   ore diff base.ore target.ore [--json] [--impact]
 //
 // In-repo: node validator/cli.mjs <command> ...  (or npm run cli -- <command> ...)
 
@@ -19,6 +20,7 @@ import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
+import { diffDeals, formatDiffText } from "./diff.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -269,6 +271,50 @@ function cmdExcel(paths, out, withEngine) {
   console.log(`wrote ${target} (${rows.length} tape rows${withEngine ? ", engine outputs included for the Check sheet" : ""})`);
 }
 
+// ---------- diff ----------
+
+function loadJsonDeal(path) {
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (e) {
+    fail(`Cannot read ${path}: ${e.message}`);
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      fail(`${path} is not a JSON object.`);
+    }
+    return parsed;
+  } catch (e) {
+    fail(`${path} is not valid JSON: ${e.message}`);
+  }
+}
+
+function cmdDiff(paths, asJson, withImpact, flags) {
+  const unknown = flags.filter((f) => f !== "--json" && f !== "--impact");
+  if (unknown.length > 0) fail(`Unknown option for diff: ${unknown[0]}. Usage: ore diff <base.ore> <target.ore> [--json] [--impact]`);
+  if (paths.length !== 2) fail("Usage: ore diff <base.ore> <target.ore> [--json] [--impact]");
+  const [basePath, targetPath] = paths;
+  const baseDeal = loadJsonDeal(basePath);
+  const targetDeal = loadJsonDeal(targetPath);
+  let result;
+  try {
+    result = diffDeals(baseDeal, targetDeal, { impact: withImpact });
+  } catch (e) {
+    fail(`Could not compute diff: ${e.message}`);
+  }
+  if (asJson) {
+    console.log(JSON.stringify({
+      base: basename(basePath),
+      target: basename(targetPath),
+      ...result,
+    }, null, 2));
+  } else {
+    console.log(formatDiffText(result, basename(basePath), basename(targetPath)));
+  }
+}
+
 // ---------- entry ----------
 
 const USAGE = `ORE validator CLI v${CLI_VERSION} (engine v${ENGINE_VERSION})
@@ -294,6 +340,10 @@ Usage:
                                         sheets, the engine rebuilt in native
                                         formulas, and a Check sheet comparing
                                         it to this engine's outputs.
+  ore diff <base.ore> <target.ore> [--json] [--impact]
+                                        Semantic diff between two .ore files
+                                        matched by domain IDs; --impact runs
+                                        ceteris-paribus NOI and value attribution.
   ore --version                         Print version.
 
 A .ore file is standard JSON; the schema lives in /spec/schema and the engine
@@ -326,7 +376,7 @@ if (!command || command === "help" || command === "--help" || command === "-h") 
   console.log(USAGE);
   process.exit(command ? 0 : 2);
 }
-if (!["validate", "summarize", "compute", "tape", "excel"].includes(command)) {
+if (!["validate", "summarize", "compute", "tape", "excel", "diff"].includes(command)) {
   fail(`Unknown command: ${command}. Run \`ore help\` for usage.`);
 }
 if (paths.length === 0) fail(`${command} needs at least one .ore file. Run \`ore help\` for usage.`);
@@ -346,5 +396,8 @@ switch (command) {
     break;
   case "excel":
     cmdExcel(paths, outPath, !rest.includes("--no-engine"));
+    break;
+  case "diff":
+    cmdDiff(paths, asJson, rest.includes("--impact"), rest.filter((a) => a.startsWith("--")));
     break;
 }

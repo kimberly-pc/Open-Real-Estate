@@ -1,0 +1,287 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { diffDeals, formatDiffText, groupForPath, applyGroupPatch } from "./diff.mjs";
+
+const cli = fileURLToPath(new URL("./cli.mjs", import.meta.url));
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+function loadExample(name) {
+  return JSON.parse(readFileSync(join(root, "examples", name), "utf8"));
+}
+
+test("identical deals produce zero diff and zero impact", () => {
+  const base = loadExample("single-tenant-nnn.ore");
+  const target = structuredClone(base);
+
+  const res = diffDeals(base, target);
+  assert.equal(res.identical, true);
+  assert.equal(res.changes.length, 0);
+  assert.equal(res.summary.totalChanges, 0);
+  assert.equal(res.impact, null);
+
+  const resImpact = diffDeals(base, target, { impact: true });
+  assert.equal(resImpact.identical, true);
+  assert.equal(resImpact.impact.totalDelta.deltaYear1NOI, 0);
+  assert.equal(resImpact.impact.totalDelta.deltaDcfValue, 0);
+  assert.equal(resImpact.impact.totalDelta.deltaDirectCapValue, 0);
+  assert.equal(resImpact.impact.groups.length, 0);
+  assert.equal(resImpact.impact.interactionResidual.deltaDcfValue, 0);
+});
+
+test("reordered domain arrays with identical IDs produce zero diff", () => {
+  const base = loadExample("multi-tenant-infill.ore");
+  // Add extra parcel, freeRent, rentSteps/schedule, options, vacantSuites to test all keyed arrays
+  base.property.parcels.push({ apn: "8577-014-022", landAcres: 1.2, zoning: "M-1" });
+  base.rentRoll.vacantSuites.push({ suite: "500", sf: 3000, spaceType: "small_bay" });
+  base.rentRoll.leases[0].baseRent.schedule.push({ startDate: "2027-04-01", amount: 1.36 });
+  base.rentRoll.leases[0].freeRent = [
+    { startDate: "2026-07-01", endDate: "2026-07-31", percentAbated: 100 },
+    { startDate: "2027-07-01", endDate: "2027-07-31", percentAbated: 50 },
+  ];
+  base.rentRoll.leases[0].options = [
+    { type: "renewal", exerciseNoticeDate: "2027-09-30", renewalTermMonths: 60 },
+    { type: "termination", exerciseNoticeDate: "2027-03-31" },
+  ];
+
+  const target = structuredClone(base);
+  // Reverse every keyed array
+  target.rentRoll.leases.reverse();
+  target.rentRoll.vacantSuites.reverse();
+  target.expenses.items.reverse();
+  target.property.parcels.reverse();
+  target.rentRoll.leases.find((l) => l.leaseId === "L-100").baseRent.schedule.reverse();
+  target.rentRoll.leases.find((l) => l.leaseId === "L-100").freeRent.reverse();
+  target.rentRoll.leases.find((l) => l.leaseId === "L-100").options.reverse();
+
+  const res = diffDeals(base, target);
+  assert.equal(res.identical, true, `Expected 0 diff, got: ${JSON.stringify(res.changes)}`);
+  assert.equal(res.changes.length, 0);
+});
+
+test("added, removed, and changed leases, expenses, and fallbacks emit typed records with groups", () => {
+  const base = loadExample("multi-tenant-infill.ore");
+  const target = structuredClone(base);
+
+  // Modify L-100 rent
+  target.rentRoll.leases[0].baseRent.schedule[0].amount = 1.40;
+  // Remove L-200
+  target.rentRoll.leases = target.rentRoll.leases.filter((l) => l.leaseId !== "L-200");
+  // Add L-400
+  target.rentRoll.leases.push({
+    leaseId: "L-400",
+    tenant: { name: "Synthetic Tenant Co" },
+    suite: "400",
+    leasedSF: 14200,
+    commencementDate: "2026-06-01",
+    expirationDate: "2031-05-31",
+    baseRent: { unit: "per_sf_per_month", schedule: [{ startDate: "2026-06-01", amount: 1.5 }] },
+    reimbursement: { structure: "nnn" },
+  });
+  // Modify E-TAX
+  target.expenses.items[0].amount = 210000;
+  // Remove E-UTIL
+  target.expenses.items = target.expenses.items.filter((e) => e.expenseId !== "E-UTIL");
+  // Add new expense using itemId fallback (and another using name fallback)
+  target.expenses.items.push({
+    itemId: "E-SEC",
+    name: "Security Patrol",
+    amount: 12000,
+    amountUnit: "total_per_year",
+    recoverable: true,
+  });
+
+  const res = diffDeals(base, target);
+  assert.equal(res.identical, false);
+
+  const byPath = new Map(res.changes.map((c) => [c.path, c]));
+
+  const l100 = byPath.get("rentRoll.leases[L-100].baseRent.schedule[2026-04-01].amount");
+  assert.ok(l100);
+  assert.equal(l100.kind, "changed");
+  assert.equal(l100.before, 1.31);
+  assert.equal(l100.after, 1.40);
+  assert.equal(l100.group, "lease:L-100");
+
+  const l200 = byPath.get("rentRoll.leases[L-200]");
+  assert.ok(l200);
+  assert.equal(l200.kind, "removed");
+  assert.equal(l200.before.leaseId, "L-200");
+  assert.equal(l200.after, null);
+  assert.equal(l200.group, "lease:L-200");
+
+  const l400 = byPath.get("rentRoll.leases[L-400]");
+  assert.ok(l400);
+  assert.equal(l400.kind, "added");
+  assert.equal(l400.before, null);
+  assert.equal(l400.after.leaseId, "L-400");
+  assert.equal(l400.group, "lease:L-400");
+
+  const eTax = byPath.get("expenses.items[E-TAX].amount");
+  assert.ok(eTax);
+  assert.equal(eTax.kind, "changed");
+  assert.equal(eTax.before, 198000);
+  assert.equal(eTax.after, 210000);
+  assert.equal(eTax.group, "expense:E-TAX");
+
+  const eUtil = byPath.get("expenses.items[E-UTIL]");
+  assert.ok(eUtil);
+  assert.equal(eUtil.kind, "removed");
+  assert.equal(eUtil.group, "expense:E-UTIL");
+
+  const eSec = byPath.get("expenses.items[E-SEC]");
+  assert.ok(eSec);
+  assert.equal(eSec.kind, "added");
+  assert.equal(eSec.group, "expense:E-SEC");
+
+  assert.equal(groupForPath("valuation.dcf.discountRatePercent"), "valuation");
+  assert.equal(groupForPath("debt.interestRatePercent"), "debt");
+  assert.equal(groupForPath("property.physical.buildingSF"), "property");
+  assert.equal(groupForPath("marketAssumptions.growth.expenses"), "marketAssumptions");
+  assert.equal(groupForPath("marketAssumptions.leasingProfiles.small_bay.termMonths"), "leasingProfile:small_bay");
+});
+
+test("impact attribution bridge reconciles to the penny on single-tenant-nnn.ore", () => {
+  const base = loadExample("single-tenant-nnn.ore");
+  const target = structuredClone(base);
+
+  // Multi-group changes that interact nonlinearly (rent + expenses + cap/discount + debt + market profile)
+  target.rentRoll.leases[0].baseRent.schedule[0].amount = 1.52;        // lease:L-001
+  target.expenses.items[0].amount = 195000;                            // expense:E-TAX
+  target.valuation.dcf.discountRatePercent = 7.25;                     // valuation
+  target.valuation.directCap.capRatePercent = 5.75;                    // valuation
+  target.debt.interestRatePercent = 6.25;                              // debt
+  target.marketAssumptions.leasingProfiles.warehouse.marketRent.amount = 1.65; // leasingProfile:warehouse
+
+  const res = diffDeals(base, target, { impact: true });
+  assert.equal(res.identical, false);
+  assert.ok(res.impact);
+  assert.equal(res.impact.groups.length, 5);
+  assert.equal(res.impact.omittedGroups.length, 0);
+
+  // Check exact bridge reconciliation for every metric
+  const metrics = [
+    "deltaYear1NOI",
+    "deltaDcfValue",
+    "deltaDirectCapValue",
+    "deltaUnleveredIRR",
+    "deltaLeveredIRR",
+  ];
+  for (const m of metrics) {
+    const total = res.impact.totalDelta[m];
+    const residual = res.impact.interactionResidual[m];
+    assert.ok(total != null, `${m} totalDelta should be present`);
+    const sumGroups = res.impact.groups.reduce((s, g) => s + g[m], 0);
+    const reconciled = Math.round((sumGroups + residual) * 100) / 100;
+    assert.equal(reconciled, total, `${m}: sum(${sumGroups}) + residual(${residual}) !== total(${total})`);
+  }
+
+  // Verify descending sort by abs(deltaDcfValue ?? deltaDirectCapValue ?? deltaYear1NOI)
+  const mags = res.impact.groups.map((g) => Math.abs(g.deltaDcfValue ?? g.deltaDirectCapValue ?? g.deltaYear1NOI ?? 0));
+  for (let i = 1; i < mags.length; i++) {
+    assert.ok(mags[i - 1] >= mags[i], `Groups not sorted descending: ${mags}`);
+  }
+
+  // Verify changes array is also sorted by group impact descending
+  const groupMag = new Map(res.impact.groups.map((g) => [g.group, Math.abs(g.deltaDcfValue ?? g.deltaDirectCapValue ?? g.deltaYear1NOI ?? 0)]));
+  for (let i = 1; i < res.changes.length; i++) {
+    assert.ok(groupMag.get(res.changes[i - 1].group) >= groupMag.get(res.changes[i].group));
+  }
+
+  // Verify debt change affects levered IRR but not Year 1 NOI or DCF Value
+  const debtGroup = res.impact.groups.find((g) => g.group === "debt");
+  assert.equal(debtGroup.deltaYear1NOI, 0);
+  assert.equal(debtGroup.deltaDcfValue, 0);
+  assert.ok(debtGroup.deltaLeveredIRR < 0);
+});
+
+test("impact attribution bridge reconciles on multi-tenant-infill.ore with maxImpactGroups cap", () => {
+  const base = loadExample("multi-tenant-infill.ore");
+  const target = structuredClone(base);
+
+  target.rentRoll.leases[0].baseRent.schedule[0].amount = 1.45; // lease:L-100
+  target.rentRoll.leases[1].baseRent.schedule[0].amount = 1.30; // lease:L-200
+  target.expenses.items[2].amount = 0.85;                       // expense:E-CAM
+  target.valuation.dcf.terminalValue.capRatePercent = 6.25;     // valuation
+
+  const res = diffDeals(base, target, { impact: true, maxImpactGroups: 2 });
+  assert.equal(res.impact.groups.length, 2);
+  assert.equal(res.impact.omittedGroups.length, 2);
+
+  // Even when truncated, sum(evaluated) + interactionResidual === totalDelta
+  for (const m of ["deltaYear1NOI", "deltaDcfValue", "deltaDirectCapValue"]) {
+    const sumGroups = res.impact.groups.reduce((s, g) => s + g[m], 0);
+    assert.equal(sumGroups + res.impact.interactionResidual[m], res.impact.totalDelta[m]);
+  }
+});
+
+test("applyGroupPatch does not mutate base or target", () => {
+  const base = loadExample("single-tenant-nnn.ore");
+  const baseSnapshot = JSON.stringify(base);
+  const target = structuredClone(base);
+  target.rentRoll.leases[0].leasedSF = 46000;
+  const targetSnapshot = JSON.stringify(target);
+
+  const patched = applyGroupPatch(base, target, "lease:L-001");
+  assert.equal(patched.rentRoll.leases[0].leasedSF, 46000);
+  assert.equal(JSON.stringify(base), baseSnapshot);
+  assert.equal(JSON.stringify(target), targetSnapshot);
+});
+
+test("CLI ore diff executes cleanly for text, --json, --impact, and error cases", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "ore-diff-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" });
+
+  const basePath = join(root, "examples", "single-tenant-nnn.ore");
+  const base = loadExample("single-tenant-nnn.ore");
+  const mod = structuredClone(base);
+  mod.rentRoll.leases[0].baseRent.schedule[0].amount = 1.52;
+  mod.valuation.dcf.discountRatePercent = 7.25;
+  mod.debt.interestRatePercent = 6.25;
+  const modPath = join(cwd, "single-tenant-nnn-mod.ore");
+  writeFileSync(modPath, JSON.stringify(mod, null, 2), "utf8");
+
+  // 1. Identical files -> exit 0
+  const identical = run("diff", basePath, basePath);
+  assert.equal(identical.status, 0, identical.stderr);
+  assert.match(identical.stdout, /No semantic differences found/i);
+
+  // 2. Human-readable diff with --impact -> exit 0
+  const textImpact = run("diff", basePath, modPath, "--impact");
+  assert.equal(textImpact.status, 0, textImpact.stderr);
+  assert.match(textImpact.stdout, /Value-Weighted Impact Attribution/);
+  assert.match(textImpact.stdout, /interaction residual/);
+  assert.match(textImpact.stdout, /TOTAL DELTA/);
+  assert.match(textImpact.stdout, /lease:L-001/);
+
+  // 3. JSON output with --impact -> exit 0 and valid JSON
+  const jsonImpact = run("diff", basePath, modPath, "--json", "--impact");
+  assert.equal(jsonImpact.status, 0, jsonImpact.stderr);
+  const parsed = JSON.parse(jsonImpact.stdout);
+  assert.equal(parsed.identical, false);
+  assert.equal(parsed.summary.totalChanges, 3);
+  assert.equal(parsed.impact.groups.length, 3);
+  const sumDcf = parsed.impact.groups.reduce((s, g) => s + g.deltaDcfValue, 0);
+  assert.equal(sumDcf + parsed.impact.interactionResidual.deltaDcfValue, parsed.impact.totalDelta.deltaDcfValue);
+
+  // 4. Error cases -> non-zero exit code
+  const badJsonPath = join(cwd, "bad.ore");
+  writeFileSync(badJsonPath, "{not json", "utf8");
+
+  assert.notEqual(run("diff").status, 0);
+  assert.notEqual(run("diff", basePath).status, 0);
+  assert.notEqual(run("diff", basePath, modPath, basePath).status, 0);
+  assert.notEqual(run("diff", basePath, join(cwd, "missing.ore")).status, 0);
+  assert.notEqual(run("diff", basePath, badJsonPath).status, 0);
+  assert.notEqual(run("diff", basePath, modPath, "--unknown-flag").status, 0);
+
+  // Smoke-check formatDiffText directly
+  const formatted = formatDiffText(diffDeals(base, mod, { impact: false }), "a.ore", "b.ore");
+  assert.match(formatted, /Before -> After/);
+});

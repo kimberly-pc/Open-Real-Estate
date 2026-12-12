@@ -10,6 +10,7 @@ structural lint, with full engine outputs one command away.
 npm run cli -- validate examples            # or: node validator/cli.mjs validate examples
 npm run cli -- summarize examples/single-tenant-nnn.ore
 npm run cli -- compute examples/single-tenant-nnn.ore | jq .returns
+npm run cli -- diff base.ore target.ore --impact
 ```
 
 ## Commands
@@ -21,6 +22,7 @@ npm run cli -- compute examples/single-tenant-nnn.ore | jq .returns
 | `compute <file.ore>` | The full reference-engine output (`computeAll`) as JSON — cash flows, NOI bridge, valuations, debt, returns, sensitivity, warnings. Pipe to `jq`. | 0, or 1 if the file fails validation |
 | `tape <file.ore> [--engine] [--json]` | The file as a two-column data tape (path, value), tab-separated; `--engine` appends engine outputs under `$engine.*`. The tape format is defined in [`tape.mjs`](tape.mjs) and [`excel/README.md`](../excel/README.md). | 0, or 1 if the file fails validation |
 | `excel <file.ore> [-o out.xlsx\|out.xlsm] [--no-engine]` | A copy of the [ORE Workbook](../excel/) with the deal loaded and engine outputs alongside for its Check sheet. | 0, or 1 if the file fails validation |
+| `diff <base.ore> <target.ore> [--json] [--impact]` | Semantic diff between two `.ore` files matched by stable domain IDs (`leaseId`, `expenseId`, `suite`, `apn`, `startDate`, etc.) rather than array index. With `--impact`, runs ceteris-paribus reference-engine attribution per changed logical group, sorts by valuation impact descending, and reconciles the attribution bridge via `interactionResidual`. | 0 on valid diff (including identical), non-zero on invalid args or unreadable file |
 
 `ore --version` prints CLI and engine versions; `ore help` prints usage.
 
