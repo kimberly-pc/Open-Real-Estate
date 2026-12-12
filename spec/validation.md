@@ -52,6 +52,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `non_revenue_unit_has_rent` | warning | A lease whose `status` is `manager`, `employee`, `model`, `down` or `non_revenue` has a `baseRent.schedule[]` amount above zero. The engine ignores the rent; the unit produces none. The pointer is the lease's `status`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -71,23 +72,24 @@ the schema.
 Fields checked, in result order:
 
 1. `property.propertyType`
-2. `rentRoll.leases[].baseRent.unit`
-3. `rentRoll.leases[].escalation.type`
-4. `rentRoll.leases[].reimbursement.structure`
-5. `rentRoll.leases[].reimbursement.expenseCap.basis`
-6. `rentRoll.leases[].options[].type`
-7. `rentRoll.leases[].options[].rentBasis`
-8. `expenses.items[].category`
-9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+2. `rentRoll.leases[].status` and `rentRoll.vacantSuites[].status` (the two lists differ: `occupied` is a lease status only)
+3. `rentRoll.leases[].baseRent.unit`
+4. `rentRoll.leases[].escalation.type`
+5. `rentRoll.leases[].reimbursement.structure`
+6. `rentRoll.leases[].reimbursement.expenseCap.basis`
+7. `rentRoll.leases[].options[].type`
+8. `rentRoll.leases[].options[].rentBasis`
+9. `expenses.items[].category`
+10. `expenses.items[].amountUnit`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

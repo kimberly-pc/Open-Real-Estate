@@ -14,6 +14,8 @@ Synthetic deal files validating against the v0.1 schema. Run
 | `small-multifamily.ore` | 12-unit walk-up apartment building | A unit-based property written one unit per lease: `total_per_month` rents, gross leases with no recoveries, three unit types mapped to leasing profiles via `spaceType`, 12-month terms with one month of turn downtime, amortizing debt. Carries the engine's `property_type_coverage` warning, which names what a unit mix would add |
 | `vacant-lease-up.ore` | New 502,000 SF bulk distribution building, bought fully vacant | An empty rent roll (`leases: []`) with the whole building as a vacant suite; a `lease_up` profile (12 months to lease, first-generation TI and commissions, six months free) whose `rolloverProfile` hands every later expiry to a `bulk` profile (9 months downtime, 70% renewal); stabilized direct cap walked back through the lease-up costs; property-tax reassessment to the purchase price |
 
+| `unit-status-multifamily.ore` | 12-unit apartment building, every unit with a status | `status` on units: two vacant units written as leases at asking rent (the engine ignores that rent and leases them up), a model unit written as a lease, and a manager's unit written as a vacant suite. Non-revenue area stays out of the occupancy denominator and the stabilized view; `occupancy.units` reports unit counts |
+
 These files double as the engine's golden-file inputs. All data is synthetic; no
 file describes a real property, tenant, or transaction. `corporate-net-lease.ore`,
 `covered-land-play.ore`, and `estate-mark-to-market.ore` follow the assumption

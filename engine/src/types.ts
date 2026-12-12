@@ -48,8 +48,11 @@ export interface RentRoll {
   notes?: string;
 }
 
+export type UnitStatus = "occupied" | "vacant" | "manager" | "employee" | "model" | "down" | "non_revenue";
+
 export interface Lease {
   leaseId: string;
+  status?: UnitStatus;
   tenant: { name: string; dba?: string; parentCompany?: string; industry?: string; creditNotes?: string };
   suite?: string;
   spaceType?: string;
@@ -96,6 +99,7 @@ export interface ExpenseCap {
 }
 
 export interface VacantSuite {
+  status?: Exclude<UnitStatus, "occupied">;
   suite?: string;
   sf: number;
   spaceType?: string;

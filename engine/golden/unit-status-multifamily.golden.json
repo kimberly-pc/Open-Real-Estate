@@ -1,0 +1,119 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Birch Court Apartments",
+    "cityState": "Concord, NH",
+    "market": "Central New Hampshire",
+    "submarket": "Concord",
+    "buildingSF": 12000,
+    "yearBuilt": 1985,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 12000,
+    "occupiedSF": 8000,
+    "vacantSF": 2000,
+    "nonRevenueSF": 2000,
+    "occupancyPercent": 80,
+    "units": {
+      "total": 12,
+      "occupied": 8,
+      "vacant": 2,
+      "nonRevenue": 2,
+      "occupancyPercent": 80
+    }
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 0.46,
+    "waltYearsBySF": 0.46,
+    "rollNext12ByRentPercent": 100,
+    "rollNext12BySFPercent": 100
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 174000,
+    "inPlaceWARentPerSFPerMonth": 1.81,
+    "marketRentPerSFPerMonth": 2,
+    "inPlaceVsMarketPercent": -9.37
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 60000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": 5
+  },
+  "noi": {
+    "year1NOI": 141395,
+    "stabilizedAtMarketNOI": 156600
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 220700,
+    "freeRent": 0,
+    "absorptionVacancy": -11200,
+    "expenseRecoveries": 0,
+    "generalVacancy": -8705,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 211995,
+    "operatingExpenses": -60000,
+    "managementFee": -10600,
+    "noi": 141395,
+    "belowTheLine": 0,
+    "tiCosts": -5600,
+    "lcCosts": 0,
+    "cashFlow": 135795
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 220700,
+        "freeRent": 0,
+        "absorptionVacancy": -11200,
+        "expenseRecoveries": 0,
+        "generalVacancy": -8705,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 211995,
+        "operatingExpenses": -60000,
+        "managementFee": -10600,
+        "noi": 141395,
+        "belowTheLine": 0,
+        "tiCosts": -5600,
+        "lcCosts": 0,
+        "cashFlow": 135795,
+        "yieldOnCostPercent": 6.72,
+        "marketYieldOnCostPercent": 7.44
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "stabilized_at_market",
+    "basisNOI": 156600,
+    "capRatePercent": 6,
+    "grossValue": 2610000,
+    "adjustmentsApplied": [],
+    "indicatedValue": 2610000,
+    "perSF": 217.5
+  },
+  "dcf": null,
+  "debt": null,
+  "returns": {
+    "unlevered": null,
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 6.72,
+      "year1MarketPercent": 7.44
+    }
+  },
+  "sensitivity": null,
+  "concluded": {
+    "value": 2610000,
+    "source": "computed (direct_cap, engine)"
+  },
+  "warnings": [
+    {
+      "code": "property_type_coverage",
+      "message": "propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "non_revenue_unit_has_rent",
+      "severity": "warning",
+      "path": "/rentRoll/leases/10/status"
+    }
+  ]
+}

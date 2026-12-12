@@ -96,7 +96,7 @@ are provided it should equal their sum.
 |---|---|---|
 | `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
 | `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
-| `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `status`, `notes`. A `status` other than `vacant` makes the entry a non-revenue unit (see `leases[].status`). |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
 
 ### `rentRoll.leases[]`
@@ -104,6 +104,7 @@ are provided it should equal their sum.
 | Field | Type | Definition |
 |---|---|---|
 | `leaseId` **(R)** | string | Stable identifier, unique within the file. |
+| `status` | enum | What the row is: `occupied` (default), `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue`. `occupied` pays the rent written on the row. `vacant` is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a `vacantSuites[]` entry, so it counts as vacant. The other five are **non-revenue** units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in `buildingSF`. The row still needs its required fields; for a unit with no rent to state, write a `vacantSuites[]` entry with the same `status` instead. When any row in the rent roll has a `status`, `occupancy.units` is reported and each lease and vacant suite counts as one unit. |
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |

@@ -565,7 +565,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>The in-place rent roll: every lease encumbering the property as of <code>asOfDate</code>, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.</td>
+<td>The in-place rent roll: every lease encumbering the property as of <code>asOfDate</code>, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a <code>status</code>; a compact unit mix is proposed.</td>
 </tr>
 <tr>
 <td><code>rentRoll.asOfDate</code></td>
@@ -598,6 +598,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].status</code></td>
+<td>string</td>
+<td></td>
+<td><code>occupied</code>, <code>vacant</code>, <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code>, <code>non_revenue</code></td>
+<td><code>occupied</code></td>
+<td>What this row is. <code>occupied</code> (the default) pays the rent written here. <code>vacant</code> is a vacant unit that a source listed with an asking rent: the engine ignores the rent and dates and leases the space up exactly as a <code>vacantSuites[]</code> entry, so it counts as vacant, not occupied. <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code> and <code>non_revenue</code> are units that produce no rent: the engine ignores the rent, never leases the space up, leaves its area out of the occupancy denominator, and does not price it at market in the stabilized view. The area still counts in <code>buildingSF</code>. For a unit with nothing to say about rent, prefer a <code>vacantSuites[]</code> entry with one of these statuses.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].tenant</code></td>
@@ -1174,6 +1182,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
+</tr>
+<tr>
+<td><code>rentRoll.vacantSuites[].status</code></td>
+<td>string</td>
+<td></td>
+<td><code>vacant</code>, <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code>, <code>non_revenue</code></td>
+<td><code>vacant</code></td>
+<td>What this space is. <code>vacant</code> (the default) is space available for lease-up. <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code> and <code>non_revenue</code> are units that produce no rent and are not leased up; see the <code>status</code> row on leases.</td>
 </tr>
 <tr>
 <td><code>rentRoll.vacantSuites[].suite</code></td>
@@ -3516,7 +3532,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>vacantSuites[]</code></td>
 <td>array</td>
-<td>Vacant space available for lease-up: <code>suite</code>, <code>sf</code> <strong>(R)</strong>, <code>spaceType</code> (keys into <code>marketAssumptions.leasingProfiles</code>), <code>notes</code>.</td>
+<td>Vacant space available for lease-up: <code>suite</code>, <code>sf</code> <strong>(R)</strong>, <code>spaceType</code> (keys into <code>marketAssumptions.leasingProfiles</code>), <code>status</code>, <code>notes</code>. A <code>status</code> other than <code>vacant</code> makes the entry a non-revenue unit (see <code>leases[].status</code>).</td>
 </tr>
 <tr>
 <td><code>notes</code></td>
@@ -3537,6 +3553,11 @@ are provided it should equal their sum.</p>
 <td><code>leaseId</code> <strong>(R)</strong></td>
 <td>string</td>
 <td>Stable identifier, unique within the file.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>enum</td>
+<td>What the row is: <code>occupied</code> (default), <code>vacant</code>, <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code>, <code>non_revenue</code>. <code>occupied</code> pays the rent written on the row. <code>vacant</code> is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a <code>vacantSuites[]</code> entry, so it counts as vacant. The other five are <strong>non-revenue</strong> units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in <code>buildingSF</code>. The row still needs its required fields; for a unit with no rent to state, write a <code>vacantSuites[]</code> entry with the same <code>status</code> instead. When any row in the rent roll has a <code>status</code>, <code>occupancy.units</code> is reported and each lease and vacant suite counts as one unit.</td>
 </tr>
 <tr>
 <td><code>tenant</code> <strong>(R)</strong></td>
@@ -4582,6 +4603,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
 </tr>
 <tr>
+<td><code>non_revenue_unit_has_rent</code></td>
+<td>warning</td>
+<td>A lease whose <code>status</code> is <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code> or <code>non_revenue</code> has a <code>baseRent.schedule[]</code> amount above zero. The engine ignores the rent; the unit produces none. The pointer is the lease&#39;s <code>status</code>.</td>
+</tr>
+<tr>
 <td><code>rent_steps_unordered</code></td>
 <td>error</td>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
@@ -4612,6 +4638,7 @@ the schema.</p>
 <p>Fields checked, in result order:</p>
 <ol>
 <li><code>property.propertyType</code></li>
+<li><code>rentRoll.leases[].status</code> and <code>rentRoll.vacantSuites[].status</code> (the two lists differ: <code>occupied</code> is a lease status only)</li>
 <li><code>rentRoll.leases[].baseRent.unit</code></li>
 <li><code>rentRoll.leases[].escalation.type</code></li>
 <li><code>rentRoll.leases[].reimbursement.structure</code></li>
@@ -4670,6 +4697,7 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
+<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -4721,6 +4749,7 @@ here; its default applies.</p>
 <td>An empty rent roll (<code>leases: []</code>) with the whole building as a vacant suite; a <code>lease_up</code> profile (12 months to lease, first-generation TI and commissions, six months free) whose <code>rolloverProfile</code> hands every later expiry to a <code>bulk</code> profile (9 months downtime, 70% renewal); stabilized direct cap walked back through the lease-up costs; property-tax reassessment to the purchase price</td>
 </tr>
 </tbody></table>
+<p>| <code>unit-status-multifamily.ore</code> | 12-unit apartment building, every unit with a status | <code>status</code> on units: two vacant units written as leases at asking rent (the engine ignores that rent and leases them up), a model unit written as a lease, and a manager&#39;s unit written as a vacant suite. Non-revenue area stays out of the occupancy denominator and the stabilized view; <code>occupancy.units</code> reports unit counts |</p>
 <p>These files double as the engine&#39;s golden-file inputs. All data is synthetic; no
 file describes a real property, tenant, or transaction. <code>corporate-net-lease.ore</code>,
 <code>covered-land-play.ore</code>, and <code>estate-mark-to-market.ore</code> follow the assumption
@@ -7487,6 +7516,459 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
+<h2>unit-status-multifamily.ore</h2>
+<pre><code class="language-json">{
+  &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
+  &quot;formatVersion&quot;: &quot;0.1.0&quot;,
+  &quot;property&quot;: {
+    &quot;name&quot;: &quot;Birch Court Apartments&quot;,
+    &quot;propertyType&quot;: &quot;multifamily&quot;,
+    &quot;propertySubtype&quot;: &quot;garden&quot;,
+    &quot;tenancy&quot;: &quot;multi&quot;,
+    &quot;description&quot;: &quot;Synthetic example: a 12-unit apartment building where every unit has a status. Eight units are occupied, two are vacant (the source listed them at asking rent), one is the manager&#39;s unit and one is a model. All data in this file is fictional. It shows that a vacant unit written as a lease is leased up rather than counted as occupied, and that a non-revenue unit stays out of the occupancy denominator and the stabilized view.&quot;,
+    &quot;address&quot;: {
+      &quot;street1&quot;: &quot;210 Birch Ct&quot;,
+      &quot;city&quot;: &quot;Concord&quot;,
+      &quot;state&quot;: &quot;NH&quot;,
+      &quot;postalCode&quot;: &quot;03301&quot;,
+      &quot;county&quot;: &quot;Merrimack&quot;,
+      &quot;country&quot;: &quot;US&quot;
+    },
+    &quot;location&quot;: {
+      &quot;market&quot;: &quot;Central New Hampshire&quot;,
+      &quot;submarket&quot;: &quot;Concord&quot;
+    },
+    &quot;physical&quot;: {
+      &quot;buildingSF&quot;: 12000,
+      &quot;unitCount&quot;: 12,
+      &quot;yearBuilt&quot;: 1985,
+      &quot;stories&quot;: 2,
+      &quot;construction&quot;: &quot;wood_frame&quot;,
+      &quot;sprinkler&quot;: &quot;none&quot;,
+      &quot;autoParkingStalls&quot;: 18
+    },
+    &quot;notes&quot;: &quot;Twelve units of 1,000 SF each. Residents are identified by unit number only.&quot;
+  },
+  &quot;rentRoll&quot;: {
+    &quot;asOfDate&quot;: &quot;2026-06-01&quot;,
+    &quot;leases&quot;: [
+      {
+        &quot;leaseId&quot;: &quot;U-101&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 101 resident&quot;
+        },
+        &quot;suite&quot;: &quot;101&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1800
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-102&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 102 resident&quot;
+        },
+        &quot;suite&quot;: &quot;102&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1800
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-103&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 103 resident&quot;
+        },
+        &quot;suite&quot;: &quot;103&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1800
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-104&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 104 resident&quot;
+        },
+        &quot;suite&quot;: &quot;104&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1800
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-201&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 201 resident&quot;
+        },
+        &quot;suite&quot;: &quot;201&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1825
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-202&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 202 resident&quot;
+        },
+        &quot;suite&quot;: &quot;202&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1825
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-203&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 203 resident&quot;
+        },
+        &quot;suite&quot;: &quot;203&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1825
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-204&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 204 resident&quot;
+        },
+        &quot;suite&quot;: &quot;204&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 1825
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-105&quot;,
+        &quot;status&quot;: &quot;vacant&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 105&quot;
+        },
+        &quot;suite&quot;: &quot;105&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-06-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-05-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-06-01&quot;,
+              &quot;amount&quot;: 2000
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-205&quot;,
+        &quot;status&quot;: &quot;vacant&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 205&quot;
+        },
+        &quot;suite&quot;: &quot;205&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-06-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-05-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-06-01&quot;,
+              &quot;amount&quot;: 2000
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-206&quot;,
+        &quot;status&quot;: &quot;model&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Model unit&quot;
+        },
+        &quot;suite&quot;: &quot;206&quot;,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;leasedSF&quot;: 1000,
+        &quot;commencementDate&quot;: &quot;2026-06-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-05-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-06-01&quot;,
+              &quot;amount&quot;: 0
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      }
+    ],
+    &quot;vacantSuites&quot;: [
+      {
+        &quot;status&quot;: &quot;manager&quot;,
+        &quot;suite&quot;: &quot;106&quot;,
+        &quot;sf&quot;: 1000,
+        &quot;spaceType&quot;: &quot;unit&quot;,
+        &quot;notes&quot;: &quot;On-site manager&#39;s unit; no rent is charged.&quot;
+      }
+    ],
+    &quot;notes&quot;: &quot;Units 105 and 205 are vacant. The source rent roll listed them at their asking rent of $2,000, so they are written as leases with status vacant: the engine ignores that rent and leases them up on the unit profile. Unit 206 is the model and 106 is the manager&#39;s unit; neither pays rent, neither is leased up, and neither counts in occupancy.&quot;
+  },
+  &quot;expenses&quot;: {
+    &quot;items&quot;: [
+      {
+        &quot;expenseId&quot;: &quot;E-TAX&quot;,
+        &quot;name&quot;: &quot;Real Estate Taxes&quot;,
+        &quot;category&quot;: &quot;real_estate_taxes&quot;,
+        &quot;amount&quot;: 30000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-INS&quot;,
+        &quot;name&quot;: &quot;Insurance&quot;,
+        &quot;category&quot;: &quot;insurance&quot;,
+        &quot;amount&quot;: 9000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-UTIL&quot;,
+        &quot;name&quot;: &quot;Utilities&quot;,
+        &quot;category&quot;: &quot;utilities&quot;,
+        &quot;amount&quot;: 12000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-RM&quot;,
+        &quot;name&quot;: &quot;Repairs and Maintenance&quot;,
+        &quot;category&quot;: &quot;repairs_maintenance&quot;,
+        &quot;amount&quot;: 9000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;controllable&quot;: true
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-MGMT&quot;,
+        &quot;name&quot;: &quot;Management Fee&quot;,
+        &quot;category&quot;: &quot;management_fee&quot;,
+        &quot;amount&quot;: 5,
+        &quot;amountUnit&quot;: &quot;percent_of_egr&quot;,
+        &quot;recoverable&quot;: false
+      }
+    ]
+  },
+  &quot;marketAssumptions&quot;: {
+    &quot;asOfDate&quot;: &quot;2026-06-01&quot;,
+    &quot;growth&quot;: {
+      &quot;marketRent&quot;: 3.0,
+      &quot;expenses&quot;: 3.0
+    },
+    &quot;generalVacancyPercent&quot;: 5.0,
+    &quot;creditLossPercent&quot;: 0.0,
+    &quot;leasingProfiles&quot;: {
+      &quot;unit&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 2.0,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 55,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.0,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 100,
+        &quot;notes&quot;: &quot;Market rent $2,000 per 1,000 SF unit per month.&quot;
+      }
+    },
+    &quot;notes&quot;: &quot;Twelve-month leases, one month of downtime on a turn.&quot;
+  },
+  &quot;valuation&quot;: {
+    &quot;analysisStartDate&quot;: &quot;2026-06-01&quot;,
+    &quot;methods&quot;: [
+      &quot;direct_cap&quot;
+    ],
+    &quot;interestAppraised&quot;: &quot;leased_fee&quot;,
+    &quot;valuePremise&quot;: &quot;as_is&quot;,
+    &quot;purpose&quot;: &quot;acquisition&quot;,
+    &quot;purchasePrice&quot;: 2100000,
+    &quot;directCap&quot;: {
+      &quot;capRatePercent&quot;: 6.0,
+      &quot;noiBasis&quot;: &quot;stabilized_at_market&quot;,
+      &quot;applyGeneralVacancy&quot;: true
+    }
+  },
+  &quot;provenance&quot;: {
+    &quot;generatedAt&quot;: &quot;2026-12-09T12:00:00Z&quot;,
+    &quot;generatedBy&quot;: {
+      &quot;name&quot;: &quot;ORE Project Examples&quot;,
+      &quot;organization&quot;: &quot;ORE (Open Real Estate)&quot;,
+      &quot;role&quot;: &quot;other&quot;,
+      &quot;email&quot;: &quot;examples@oreformat.org&quot;
+    },
+    &quot;sourceDocuments&quot;: [
+      {
+        &quot;name&quot;: &quot;Synthetic Rent Roll June 2026&quot;,
+        &quot;type&quot;: &quot;rent_roll&quot;,
+        &quot;date&quot;: &quot;2026-06-01&quot;
+      }
+    ],
+    &quot;confidentiality&quot;: &quot;None — fully synthetic example data published with the ORE specification.&quot;,
+    &quot;notes&quot;: &quot;All parties, documents, and figures are fictional.&quot;
+  }
+}
+</code></pre>
 <h2>vacant-lease-up.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
@@ -8710,7 +9192,7 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/rentRoll.schema.json&quot;,
   &quot;title&quot;: &quot;ORE Rent Roll Module&quot;,
-  &quot;description&quot;: &quot;The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.&quot;,
+  &quot;description&quot;: &quot;The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed.&quot;,
   &quot;type&quot;: &quot;object&quot;,
   &quot;required&quot;: [&quot;asOfDate&quot;, &quot;leases&quot;],
   &quot;additionalProperties&quot;: false,
@@ -8735,6 +9217,12 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;additionalProperties&quot;: false,
         &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
         &quot;properties&quot;: {
+          &quot;status&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;enum&quot;: [&quot;vacant&quot;, &quot;manager&quot;, &quot;employee&quot;, &quot;model&quot;, &quot;down&quot;, &quot;non_revenue&quot;],
+            &quot;default&quot;: &quot;vacant&quot;,
+            &quot;description&quot;: &quot;What this space is. `vacant` (the default) is space available for lease-up. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent and are not leased up; see the `status` row on leases.&quot;
+          },
           &quot;suite&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Suite or unit identifier.&quot; },
           &quot;sf&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Vacant area in square feet.&quot; },
           &quot;spaceType&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property.&quot; },
@@ -8758,6 +9246,12 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;type&quot;: &quot;string&quot;,
           &quot;minLength&quot;: 1,
           &quot;description&quot;: &quot;Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules.&quot;
+        },
+        &quot;status&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;occupied&quot;, &quot;vacant&quot;, &quot;manager&quot;, &quot;employee&quot;, &quot;model&quot;, &quot;down&quot;, &quot;non_revenue&quot;],
+          &quot;default&quot;: &quot;occupied&quot;,
+          &quot;description&quot;: &quot;What this row is. `occupied` (the default) pays the rent written here. `vacant` is a vacant unit that a source listed with an asking rent: the engine ignores the rent and dates and leases the space up exactly as a `vacantSuites[]` entry, so it counts as vacant, not occupied. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent: the engine ignores the rent, never leases the space up, leaves its area out of the occupancy denominator, and does not price it at market in the stabilized view. The area still counts in `buildingSF`. For a unit with nothing to say about rent, prefer a `vacantSuites[]` entry with one of these statuses.&quot;
         },
         &quot;tenant&quot;: { &quot;$ref&quot;: &quot;#/$defs/tenant&quot; },
         &quot;suite&quot;: {
