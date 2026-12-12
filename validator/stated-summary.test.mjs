@@ -134,6 +134,15 @@ test("zero figures and missing inputs do not divide by zero or raise false flags
   assert.equal(variances(out).length, 0);
 });
 
+test("a period outside the list is not comparable and says why (file not schema-checked)", () => {
+  const out = computeAll(claiming({ noi: 1, grossPotentialRent: 2, capRatePercent: 5 }, "t12"));
+  for (const key of ["noi", "grossPotentialRent", "capRatePercent"]) {
+    assert.equal(out.statedSummaryCheck[key].status, "not_comparable", key);
+    assert.match(out.statedSummaryCheck[key].reason ?? "", /period/, key);
+  }
+  assert.equal(variances(out).length, 0);
+});
+
 test("claims never move a computed figure", () => {
   const without = load();
   delete without.statedSummary;

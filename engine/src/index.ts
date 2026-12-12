@@ -1343,14 +1343,16 @@ function statedTargets(deal: OreFile, ss: StatedSummary, x: StatedInputs): Recor
     stabilized_at_market: "the engine computes only NOI on a stabilized-at-market basis",
     unknown: "the file does not say which period the figure covers",
   };
+  // A period outside the list (a file the schema never checked) still gets a reason.
+  const periodReason = () => noPeriod[ss.period] ?? "statedSummary.period is not one of the listed periods";
   const year1Only = (value: number): StatedTarget =>
-    ss.period === "year1" ? { value } : { reason: noPeriod[ss.period] };
+    ss.period === "year1" ? { value } : { reason: periodReason() };
 
   const noi: StatedTarget =
     ss.period === "year1" ? { value: sum(model.noi, 0, 12) }
     : ss.period === "in_place" ? { value: model.noi[0]! * 12 }
     : ss.period === "stabilized_at_market" ? figure(x.stabilizedNOI, "stabilized NOI needs a leasing profile")
-    : { reason: noPeriod[ss.period] };
+    : { reason: periodReason() };
 
   const price = ss.askingPrice ?? deal.valuation?.purchasePrice ?? null;
   const capRate: StatedTarget =
