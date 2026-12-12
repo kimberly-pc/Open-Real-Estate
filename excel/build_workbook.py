@@ -263,6 +263,7 @@ SCALARS = [
     ("maAsOf", "marketAssumptions.asOfDate", "d"),
     ("gvPct", "marketAssumptions.generalVacancyPercent", "n"),
     ("clPct", "marketAssumptions.creditLossPercent", "n"),
+    ("clBasis", "marketAssumptions.creditLossBasis", "t"),
     ("maNotes", "marketAssumptions.notes", "t"),
     ("expNotes", "expenses.notes", "t"),
     ("anStart", "valuation.analysisStartDate", "d"),
@@ -1187,6 +1188,7 @@ def build_monthly(B):
     bsf = B["bsf"]
     gv = f'IF({B["gvPct"]}="",0,{B["gvPct"]})/100'
     cl = f'IF({B["clPct"]}="",0,{B["clPct"]})/100'
+    addcl = f'({B["clBasis"]}="potential_gross")'  # creditLossBasis: additive on gross vs sequential after vacancy
     H = B["H"]
     hasDcf = B["hasDcf"]
     timing_annual = f'{B["timing"]}="annual"'
@@ -1215,8 +1217,11 @@ def build_monthly(B):
         W("KVAC", f'{gv}*{g("POT")}-{_ev}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
         def _rc(K, w, fe):
-            den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
-            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
+            # N = a + b*Rc: post_vacancy a=(1-c)(R-K), b=(1-c)w; potential_gross a=(1-c)R-K, b=w-c
+            _a = f'IF({addcl},(1-{cl})*{g("SCHED")}-{K},(1-{cl})*({g("SCHED")}-{K}))'
+            _b = f'IF({addcl},{w}-{cl},(1-{cl})*{w})'
+            den = f'(1-{g("RFRAC")}*({fe}*{_b}+{_ft}))'
+            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*{_a}+({_fr}+{_ft})*{g("SCHED")}))'
             return f'{num}/IF({den}<=0,1,{den})'
         W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
         W("RCB", _rc("0", "1", _fe))
@@ -1228,7 +1233,7 @@ def build_monthly(B):
         W("RECOVERIES", f'MAX({_pick("RCA", "RCB")},{_pick("RCA0", "RCB0")})')
         W("EGRG", f'{g("SCHED")}+{g("RECOVERIES")}')
         W("GV", f'{inH}*MAX(0,{gv}*({g("POT")}+{g("RECOVERIES")})-{_ev})')
-        W("CL", f'{cl}*MAX(0,{g("EGRG")}-{g("GV")})')
+        W("CL", f'{cl}*MAX(0,IF({addcl},{g("EGRG")},{g("EGRG")}-{g("GV")}))')
         W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
         W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")})')
         W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
@@ -1321,8 +1326,11 @@ def build_valuation(B):
          f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'
     line("stabNNN", "First profile recovers NNN (1/0)", f'IF({B["nProf"]}=0,0,{p1nnn})', "0")
-    # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
-    gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
+    # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model);
+    # with creditLossBasis potential_gross the two add, g+c
+    _g_ = f'IF({B["gvPct"]}="",0,{B["gvPct"]})/100'
+    _c_ = f'IF({B["clPct"]}="",0,{B["clPct"]})/100'
+    gvcl = f'IF({B["clBasis"]}="potential_gross",{_g_}+{_c_},1-(1-{_g_})*(1-{_c_}))'
 
     def stab(mexpr):
         rent = f'({B["blend0"]}*INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1))'
@@ -1846,6 +1854,7 @@ def build_assumptions(B):
         ("CPI (model)", f'={B["cpiModel"]}/100', NF_PCT),
         ("General vacancy", pct(B["gvPct"]), NF_PCT),
         ("Credit loss", pct(B["clPct"]), NF_PCT),
+        ("Credit loss basis", f'=IF({B["clBasis"]}="","post_vacancy",{B["clBasis"]})', None),
     ]
     for lab, f, nf in items:
         kv(ws, r, lab, f, nf)

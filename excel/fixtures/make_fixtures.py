@@ -210,5 +210,11 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+# 9. Credit loss on potential gross (issue 86): same shape as fixture 6 (recoverable fees on three
+#    bases, general vacancy 6%, credit loss 1.5%) but creditLossBasis potential_gross, so the two
+#    allowances add instead of compounding.
+d = json.load(open(os.path.join(HERE, "stress-fee-basis.ore")))
+d["marketAssumptions"]["creditLossBasis"] = "potential_gross"
+save("stress-credit-basis", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

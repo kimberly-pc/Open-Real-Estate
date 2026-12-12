@@ -39,6 +39,12 @@
       "default": 0,
       "description": "Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss)."
     },
+    "creditLossBasis": {
+      "type": "string",
+      "enum": ["post_vacancy", "potential_gross"],
+      "default": "post_vacancy",
+      "description": "What creditLossPercent is a percent of. post_vacancy (default): revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss). potential_gross: revenue before either allowance, so the two add: effective gross revenue = gross x (1 - general vacancy - credit loss). In a month with explicit downtime or abated rent, potential_gross takes credit loss on the revenue actually billed (scheduled rent plus recoveries). Declare it so a reader knows which convention produced the NOI; it is never inferred."
+    },
     "leasingProfiles": {
       "type": "object",
       "minProperties": 1,

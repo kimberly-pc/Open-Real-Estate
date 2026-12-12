@@ -20,9 +20,10 @@ const RENT = 240000;
 const TAX = 24000; // recoverable fixed expense used by the net-lease cases
 const G = 0.05;
 
-function build({ basis, recoverable = false, credit = 0, net = false } = {}) {
+function build({ basis, recoverable = false, credit = 0, net = false, clBasis } = {}) {
   const d = JSON.parse(JSON.stringify(base));
   d.marketAssumptions.creditLossPercent = credit;
+  if (clBasis) d.marketAssumptions.creditLossBasis = clBasis;
   const fee = d.expenses.items[0];
   fee.recoverable = recoverable;
   if (basis) fee.percentOf = basis;
@@ -34,7 +35,7 @@ function build({ basis, recoverable = false, credit = 0, net = false } = {}) {
 }
 
 // Independent expectation: iterate fee <-> recoveries to a fixed point.
-function expected({ basis = "egr", recoverable = false, credit = 0, net = false }) {
+function expected({ basis = "egr", recoverable = false, credit = 0, net = false, clBasis }) {
   const c = credit / 100;
   const fixedRec = net ? TAX : 0;
   let fee = 0;
@@ -43,7 +44,7 @@ function expected({ basis = "egr", recoverable = false, credit = 0, net = false 
     const rec = fixedRec + (recoverable ? fee : 0);
     const gross = RENT + rec;
     const gv = G * (RENT + rec);
-    const cl = c * (gross - gv);
+    const cl = clBasis === "potential_gross" ? c * gross : c * (gross - gv);
     const egr = gross - gv - cl;
     const base = basis === "scheduled_rent" ? RENT : basis === "scheduled_total" ? gross : egr;
     fee = 0.04 * base;
@@ -62,6 +63,12 @@ const cases = [
   { name: "net lease, scheduled_rent", args: { net: true, credit: 1, basis: "scheduled_rent" }, want: { fee: 9600 } },
   { name: "net lease, scheduled_total includes recoveries", args: { net: true, credit: 1, basis: "scheduled_total" }, want: { fee: 10560 } },
   { name: "net lease, recoverable fee on egr (gross-up solved after vacancy)", args: { net: true, credit: 1, recoverable: true } },
+  // creditLossBasis potential_gross (issue 86): EGR = G*(1-g-c). On the base file 240,000*(1-0.05-0.01) = 225,600,
+  // fee 4% = 9,024. With a recoverable fee on a net lease the expectation iterates fee <-> recoveries.
+  { name: "potential_gross, gross lease: EGR 225,600, fee 9,024", args: { credit: 1, clBasis: "potential_gross" }, want: { fee: 9024 } },
+  { name: "potential_gross, explicit post_vacancy equals the default", args: { credit: 1, clBasis: "post_vacancy" }, want: { fee: 9028.8 } },
+  { name: "potential_gross, net lease, recoverable egr fee", args: { net: true, credit: 1, recoverable: true, clBasis: "potential_gross" } },
+  { name: "potential_gross, net lease, recoverable fee on scheduled_total", args: { net: true, credit: 1, recoverable: true, basis: "scheduled_total", clBasis: "potential_gross" } },
   { name: "net lease, recoverable fee on scheduled_rent", args: { net: true, credit: 1, recoverable: true, basis: "scheduled_rent" } },
   { name: "net lease, recoverable fee on scheduled_total", args: { net: true, credit: 1, recoverable: true, basis: "scheduled_total" } },
 ];
@@ -95,9 +102,11 @@ for (const t of cases) {
   const stabCases = [
     { name: "stabilized: 5% vacancy, 1% credit loss, egr fee (the 120 case)", credit: 1, egr: 225720, noi: 216691.2 },
     { name: "stabilized: 5% vacancy, no credit loss", credit: 0, egr: 228000, noi: 218880 },
+    // potential_gross: EGR = 240,000*(1-0.06) = 225,600; fee 4% = 9,024; NOI 216,576
+    { name: "stabilized potential_gross: 5% vacancy + 1% credit loss added", credit: 1, clBasis: "potential_gross", egr: 225600, noi: 216576 },
   ];
   for (const t of stabCases) {
-    const d = build({ credit: t.credit });
+    const d = build({ credit: t.credit, clBasis: t.clBasis });
     d.valuation.directCap.noiBasis = "stabilized_at_market";
     const r = computeAll(d).directCap;
     // basisNOI is whole dollars; the engine's stabilized NOI is EGR less the 4% fee on EGR.
@@ -180,6 +189,31 @@ for (const t of cases) {
     else {
       failures++;
       console.error(`FAIL  ${t.name}: ${JSON.stringify(got)} want ${JSON.stringify(t.m0)}; month 1 egr ${m.egr[1]}`);
+    }
+  }
+}
+// creditLossBasis potential_gross, month by month (5% general vacancy, 1% credit loss, 4% egr fee).
+// Credit loss is 1% of the revenue billed before allowances (scheduled rent + recoveries).
+//   no free rent:   POT 20,000, EGR 20,000*(1-0.06) = 18,800, fee 752, NOI 18,048 (post_vacancy: 18,810)
+//   5 units free:   POT 20,000, sched 10,000, explicit vacancy 10,000 >= 1,000, GV 0, CL 1% of 10,000 = 100,
+//                   EGR 9,900, fee 396, NOI 9,504 (post_vacancy: CL 100 as well, since GV is 0)
+//   all units free: nothing billed, CL 0, EGR 0, NOI 0
+{
+  const additiveCases = [
+    { name: "potential_gross month, no free rent", freeUnits: 0, m0: { egr: 18800, gv: 1000, cl: 200, mgmt: 752, noi: 18048 } },
+    { name: "potential_gross month, half the units free", freeUnits: 5, m0: { egr: 9900, gv: 0, cl: 100, mgmt: 396, noi: 9504 } },
+    { name: "potential_gross month, every unit free", freeUnits: 10, m0: { egr: 0, gv: 0, cl: 0, mgmt: 0, noi: 0 } },
+  ];
+  for (const t of additiveCases) {
+    const d = build({ credit: 1, clBasis: "potential_gross" });
+    d.rentRoll.leases.slice(0, t.freeUnits).forEach((l) => { l.freeRent = [{ startDate: "2030-01-01", endDate: "2030-01-31" }]; });
+    const m = buildModel(d, 2, []);
+    const got = { egr: m.egr[0], gv: m.generalVacancyLoss[0], cl: m.creditLoss[0], mgmt: m.mgmtFee[0], noi: m.noi[0] };
+    const bad = Object.keys(t.m0).filter((k) => Math.abs(got[k] - t.m0[k]) > 0.01);
+    if (bad.length === 0) console.log(`PASS  ${t.name} (EGR ${got.egr}, NOI ${got.noi})`);
+    else {
+      failures++;
+      console.error(`FAIL  ${t.name}: ${JSON.stringify(got)} want ${JSON.stringify(t.m0)}`);
     }
   }
 }

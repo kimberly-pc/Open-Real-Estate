@@ -127,6 +127,7 @@ export interface MarketAssumptions {
   growth: { marketRent: GrowthCurve; expenses: GrowthCurve; cpi?: GrowthCurve };
   generalVacancyPercent?: number;
   creditLossPercent?: number;
+  creditLossBasis?: "post_vacancy" | "potential_gross";
   leasingProfiles: Record<string, LeasingProfile>;
   notes?: string;
 }

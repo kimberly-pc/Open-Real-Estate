@@ -734,6 +734,9 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   // --- monthly economics
   const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
   const clPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
+  // creditLossBasis: post_vacancy (default) takes credit loss on revenue after general vacancy,
+  // G*(1-g)*(1-c); potential_gross takes it on revenue before allowances, G*(1-g-c).
+  const additiveCL = deal.marketAssumptions?.creditLossBasis === "potential_gross";
 
   const model: MonthlyModel = {
     sched: total.sched, free: total.free, pot: total.pot, occSF: total.occSF,
@@ -752,10 +755,12 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
     //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
     //   g, c = general-vacancy and credit-loss rates, ev = explicit vacancy (downtime + abated rent),
-    //   gvLoss = g*(POT + Rc) - ev  (active branch; else 0),   cl = c*(G - gvLoss)
+    //   gvLoss = g*(POT + Rc) - ev  (active branch; else 0),   cl = c*(G - gvLoss)   [post_vacancy]
     //   N (EGR after both allowances) = (1-c)*(G - gvLoss) = a + b*Rc, with
     //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
     //     gvLoss = 0:    a = (1-c)*R,                       b = (1-c)
+    //   creditLossBasis potential_gross: cl = c*G, so N = (1-c)*G - gvLoss, with
+    //     active branch: a = (1-c)*R - K, b = 1 - g - c;  gvLoss = 0: a = (1-c)*R, b = 1 - c
     //   Fee = pE*N + pR*R + pT*(R + Rc)        (pE: egr, pR: scheduled_rent, pT: scheduled_total)
     //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the recovery
     //   fraction rf, on top of fixed recoveries Rfix:
@@ -772,8 +777,9 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // explicit vacancy = downtime plus abated (free) rent: both are potential rent already not collected
     const explicitVacancy = total.pot[m]! - total.sched[m]!;
     const solveRc = (K: number, w: number, pEr: number): number => {
-      const a = (1 - clPct) * (rentCollected - K);
-      const b = (1 - clPct) * w;
+      // w = 1 - g on the active branch, 1 when the allowance is 0
+      const a = additiveCL ? (1 - clPct) * rentCollected - K : (1 - clPct) * (rentCollected - K);
+      const b = additiveCL ? w - clPct : (1 - clPct) * w;
       const den = 1 - recovFrac * (pEr * b + e.pctRec.total);
       const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
       return num / (den <= 0 ? 1 : den);
@@ -786,7 +792,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const egr = rentCollected + recoveries;
     // general vacancy de-duplicated: allowance = max(0, gv% * potential gross − explicit vacancy already modeled)
     const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries) - explicitVacancy);
-    const clLoss = clPct * Math.max(0, egr - gvLoss);
+    const clLoss = clPct * Math.max(0, additiveCL ? egr : egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
     const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
     const noi = egrNet - e.aboveFixed - mgmt;
@@ -830,7 +836,10 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   // G = rent + fixed + F_rec, with, writing k = (1-g)*(1-c),
   //   F_rec = (pEr*k + pTr)*G + pRr*rent
   //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
-  const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
+  const gPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
+  const cPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
+  // combined allowance rate: sequential 1-(1-g)(1-c) by default, additive g+c for creditLossBasis potential_gross
+  const gv = deal.marketAssumptions?.creditLossBasis === "potential_gross" ? gPct + cPct : 1 - (1 - gPct) * (1 - cPct);
   const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
   const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
   const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
@@ -1806,6 +1815,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
+  { path: ["marketAssumptions", "creditLossBasis"], values: ["post_vacancy", "potential_gross"], schema: "marketAssumptions.schema.json#/properties/creditLossBasis" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
