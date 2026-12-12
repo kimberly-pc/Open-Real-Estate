@@ -144,7 +144,7 @@ export declare function computeAll(deal: OreFile): {
             nonRevenue: number;
             occupancyPercent: number | null;
         } | undefined;
-        occupancyPercent: number;
+        occupancyPercent: number | null;
         nonRevenueSF?: number | undefined;
         buildingSF: number;
         occupiedSF: number;
@@ -216,7 +216,7 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
         name: string;
         cityState: string;
         buildingSF: number;
-        occupancyPercent: number;
+        occupancyPercent: number | null;
         inPlaceWARentPerSFPerMonth: number | null;
         inPlaceVsMarketPercent: number | null;
         year1NOI: number;

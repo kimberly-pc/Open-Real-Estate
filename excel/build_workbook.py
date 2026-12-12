@@ -1324,7 +1324,7 @@ def build_valuation(B):
          f"SUMPRODUCT({spr('mkt0')},{spr('hasProf')})")
     line("mktSF", "SF priced at market", f"SUMPRODUCT({spr('sf')},{spr('hasProf')})", NF_NUM)
     line("blend0", "Blended market rent, building ($/mo, month 0)",
-         f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*({bsf}-NR_SF)))')
+         f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*MAX(0,{bsf}-NR_SF)))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'
     line("stabNNN", "First profile recovers NNN (1/0)", f'IF({B["nProf"]}=0,0,{p1nnn}*IF(N({bsf})=0,1,MAX(0,{bsf}-NR_SF)/{bsf}))', "0.0000")
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
@@ -1954,7 +1954,7 @@ def build_metrics(B, ws):
         ("RENT_IP_M", "In-place monthly base rent (month 0)", f"=SUMPRODUCT({cr},{ex})", NF_USD),
         ("RENT_IP_ANNUAL", "In-place annual base rent", "=RENT_IP_M*12", NF_USD),
         ("RENT_WA_IP", "In-place WA rent ($/SF/mo)", '=IF(OCC_SF>0,RENT_IP_M/OCC_SF,"")', NF_USD2),
-        ("RENT_WA_MKT", "Market WA rent ($/SF/mo)", f'=IF({B["blend0"]}="","",{B["blend0"]}/({B["bsf"]}-NR_SF))', NF_USD2),
+        ("RENT_WA_MKT", "Market WA rent ($/SF/mo)", f'=IF(OR({B["blend0"]}="",N({B["bsf"]})-NR_SF<=0),"",{B["blend0"]}/({B["bsf"]}-NR_SF))', NF_USD2),
         ("RENT_GAP", "In-place vs market", '=IF(OR(RENT_WA_IP="",RENT_WA_MKT="",N(RENT_WA_MKT)=0),"",(RENT_WA_IP-RENT_WA_MKT)/RENT_WA_MKT)', NF_PCT),
         ("LM_WALT_RENT", "WALT by rent (years)", f'=IF(RENT_IP_M>0,SUMPRODUCT({rem},{cr}*12,{ex})/(RENT_IP_M*12),"")', "0.00"),
         ("LM_WALT_SF", "WALT by SF (years)", f'=IF(OCC_SF>0,SUMPRODUCT({rem},{sf},{ex})/OCC_SF,"")', "0.00"),
@@ -2011,7 +2011,7 @@ def build_check(B):
     br = B["BR_row"]
     add("Occupancy: occupied SF", "OCC_SF", "occupancy.occupiedSF")
     add("Occupancy: vacant SF", "VAC_SF", "occupancy.vacantSF")
-    add("Occupancy %", "OCC_PCT*100", "occupancy.occupancyPercent", 2)
+    add("Occupancy %", 'IF(OCC_PCT="","",OCC_PCT*100)', "occupancy.occupancyPercent", 2)
     add("Occupancy: non-revenue SF", 'IF(NR_SF>0,NR_SF,"")', "occupancy.nonRevenueSF")
     add("Occupancy: units total", 'IF(HAS_STATUS=1,UN_OCC+UN_VAC+UN_NR,"")', "occupancy.units.total")
     add("Occupancy: units occupied", 'IF(HAS_STATUS=1,UN_OCC,"")', "occupancy.units.occupied")

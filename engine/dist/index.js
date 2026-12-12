@@ -192,13 +192,9 @@ function rolloverProfileOf(ctx, profile) {
 // space leases up like a vacantSuites entry. The non-revenue statuses produce
 // no rent, are never leased up, and leave the occupancy and stabilized views.
 const NON_REVENUE_STATUS = new Set(["manager", "employee", "model", "down", "non_revenue"]);
-const rollViews = new WeakMap();
 /** The rent roll sorted by status. With no `status` anywhere it is exactly the leases and vacantSuites as written. */
 export function rentRollView(deal) {
     const rr = deal.rentRoll;
-    const hit = rollViews.get(rr);
-    if (hit)
-        return hit;
     const leases = [], vacant = [], nonRevenue = [];
     let hasStatus = false;
     for (const l of rr.leases) {
@@ -221,15 +217,17 @@ export function rentRollView(deal) {
         else
             vacant.push(v);
     }
-    const view = { leases, vacant, nonRevenue, hasStatus };
-    rollViews.set(rr, view);
-    return view;
+    return { leases, vacant, nonRevenue, hasStatus };
 }
 function nonRevenueSF(deal) {
     let sf = 0;
     for (const u of rentRollView(deal).nonRevenue)
         sf += u.sf;
     return sf;
+}
+/** Building SF that can earn rent: zero when every unit is non-revenue, never negative. */
+function revenueSF(deal) {
+    return Math.max(0, deal.property.physical.buildingSF - nonRevenueSF(deal));
 }
 function marketRate(profile, sf, m, ctx) {
     const base = monthlyTotal(profile.marketRent.amount, profile.marketRent.unit, sf);
@@ -258,9 +256,10 @@ function blendedMarketMonthlyRent(ctx, m) {
         num += marketRate(p, s.sf, m, ctx);
         den += s.sf;
     }
+    // No occupied or vacant row to weight by: the first profile on the area that can earn rent (zero if none can).
     if (den <= 0)
-        return marketRate(profiles[keys[0]], ctx.buildingSF, m, ctx);
-    return (num / den) * (ctx.buildingSF - nonRevenueSF(ctx.deal)); // non-revenue units are not rented at market
+        return marketRate(profiles[keys[0]], revenueSF(ctx.deal), m, ctx);
+    return (num / den) * revenueSF(ctx.deal); // non-revenue units are not rented at market
 }
 /**
  * Expected-value stream from a rollover event at month t, memoized.
@@ -801,7 +800,7 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
     const rentM = blendedMarketMonthlyRent(ctx, atMonth) ?? marketRate(profile, ctx.buildingSF, atMonth, ctx);
     const e = expensesAt(ctx, atMonth);
     const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
-    const recovFrac = nnn ? (ctx.buildingSF - nonRevenueSF(deal)) / ctx.buildingSF : 0; // non-revenue units pay no recoveries
+    const recovFrac = nnn ? revenueSF(deal) / ctx.buildingSF : 0; // non-revenue units pay no recoveries
     // Same fee bases as the monthly model. G = rent + recoveries before allowances; the allowance
     // here is the monthly model's: credit loss is taken on revenue after general vacancy, so
     // N = G*(1-g)*(1-c). There is no explicit vacancy to de-duplicate (the stabilized suite is fully
@@ -1257,7 +1256,8 @@ export function computeAll(deal) {
         inPlaceMonthly += contractRate(lease, 0, ctx0);
     const waInPlace = occupiedSF > 0 ? inPlaceMonthly / occupiedSF : null;
     const blended = blendedMarketMonthlyRent({ ...ctx0, horizon: 1 }, 0);
-    const waMarket = blended != null ? blended / (sf - nrSF) : null; // per rentable SF: non-revenue area is not priced
+    const rentableSF = revenueSF(deal);
+    const waMarket = blended != null && rentableSF > 0 ? blended / rentableSF : null; // per rentable SF: non-revenue area is not priced
     const gapPct = waInPlace != null && waMarket ? round2(((waInPlace - waMarket) / waMarket) * 100) : null;
     const e0 = expensesAt({ ...ctx0, horizon: 1 }, 0);
     const directCap = computeDirectCap(deal, model, warnings);
@@ -1292,7 +1292,8 @@ export function computeAll(deal) {
             buildingSF: sf, occupiedSF, vacantSF,
             ...(nrSF > 0 ? { nonRevenueSF: nrSF } : {}),
             // Non-revenue area is left out of the denominator. With none, this is occupiedSF / buildingSF.
-            occupancyPercent: round2((occupiedSF / (sf - nrSF)) * 100),
+            // Null when no area can earn rent: there is no occupancy to state.
+            occupancyPercent: rentableSF > 0 ? round2((occupiedSF / rentableSF) * 100) : null,
             ...(view.hasStatus ? { units: unitCounts(view) } : {}),
         },
         leaseMetrics: computeLeaseMetrics(deal, start, ctx0),
@@ -1374,7 +1375,7 @@ export function computePortfolio(entries) {
             concludedCount++;
         }
         if (p.out.rent.marketRentPerSFPerMonth != null) {
-            const revSF = p.out.occupancy.buildingSF - (p.out.occupancy.nonRevenueSF ?? 0);
+            const revSF = Math.max(0, p.out.occupancy.buildingSF - (p.out.occupancy.nonRevenueSF ?? 0));
             mktWeighted += p.out.rent.marketRentPerSFPerMonth * revSF;
             mktSF += revSF;
         }
@@ -1667,7 +1668,7 @@ export function lint(deal) {
         });
         leases.forEach((l, i) => {
             if (l != null && typeof l === "object" && typeof l.status === "string" && NON_REVENUE_STATUS.has(l.status) && baseRentIsPositive(l)) {
-                problems.push(lintIssue("warning", "non_revenue_unit_has_rent", `leases[${i}] has status "${l.status}" and a rent above zero. The engine ignores the rent: a ${l.status} unit produces none.`, jsonPointer(["rentRoll", "leases", i, "status"])));
+                problems.push(lintIssue("warning", "non_revenue_unit_has_rent", `leases[${i}] has status "${l.status}" and a rent above zero. The engine ignores the rent: a unit with this status produces none.`, jsonPointer(["rentRoll", "leases", i, "status"])));
             }
         });
         const vacant = d.rentRoll.vacantSuites;
