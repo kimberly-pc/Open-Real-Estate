@@ -13,6 +13,12 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/expenseItem" }
     },
+    "grossUpOccupancyPercent": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "Building-level gross-up provision, in percent (e.g. 95). When a recovering (NNN/NN) lease is billed its share of expenses, the items flagged variable are billed as if the building were at least this occupied: the recoverable amount is scaled by this percent over actual occupancy when occupancy is lower. Recoveries only; the landlord's actual expense is unchanged. A lease's reimbursement.grossUpOccupancyPercent overrides it. Absent: no gross-up. The engine applies it to in-place leases; space leased after a lease expires recovers actual expenses."
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on the expense schedule as a whole (source statements, normalization adjustments)."
@@ -72,6 +78,11 @@
         "controllable": {
           "type": "boolean",
           "description": "Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap."
+        },
+        "variable": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the expense varies with building occupancy (janitorial, utilities, repairs, management-related items) and so is eligible for the gross-up provision (expenses.grossUpOccupancyPercent or a lease's reimbursement.grossUpOccupancyPercent). Taxes and insurance are normally not variable. Default false. Only matters when a gross-up percent is stated and the item is recoverable."
         },
         "belowTheLine": {
           "type": "boolean",
