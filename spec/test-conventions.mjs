@@ -112,14 +112,14 @@ test("every rule section names engine functions that exist", () => {
   }
 });
 
-test("percentage fee base, column ties and added stabilized allowances", () => {
+test("percentage fee base, column ties and compounded stabilized allowances", () => {
   const deal = example();
   deal.expenses.items.push({ expenseId: "FEE", name: "Management", category: "management_fee", amount: 10, amountUnit: "percent_of_egr", recoverable: false });
   deal.marketAssumptions.generalVacancyPercent = 10;
   deal.marketAssumptions.creditLossPercent = 10;
   deal.valuation.directCap = { capRatePercent: 6, noiBasis: "stabilized_at_market" };
   const m = model(deal);
-  assert.equal(Math.round(m.mgmtFee[0]), 1500); // 10% of 15,000 before allowances
+  assert.equal(Math.round(m.mgmtFee[0]), 1215); // 10% of 12,150, after allowances
   assert.equal(Math.round(m.egr[0]), 12150); // 15,000 x 0.9 x 0.9
   const out = computeAll(deal);
   for (const r of out.cashFlows.annual) {
@@ -128,8 +128,8 @@ test("percentage fee base, column ties and added stabilized allowances", () => {
     near(r.noi, r.effectiveGrossRevenue + r.operatingExpenses + r.managementFee);
     near(r.cashFlow, r.noi + r.belowTheLine + r.tiCosts + r.lcCosts);
   }
-  // 20,000 x (1 - 0.20) - 5,000 - 2,000 fee, annualized
-  assert.equal(out.directCap.basisNOI, 108000);
+  // 20,000 x 0.9 x 0.9 = 16,200, less 5,000 and a 10% fee of 1,620, annualized
+  assert.equal(out.directCap.basisNOI, 114960);
 });
 
 /** The example as a full-building NNN lease with one recoverable controllable expense. */
