@@ -4620,6 +4620,7 @@ the schema.</p>
 <li><code>rentRoll.leases[].options[].rentBasis</code></li>
 <li><code>expenses.items[].category</code></li>
 <li><code>expenses.items[].amountUnit</code></li>
+<li><code>expenses.items[].percentOf</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.marketRent.unit</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.escalation.type</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.reimbursementStructure</code></li>
@@ -4631,8 +4632,11 @@ the schema.</p>
 <li><code>valuation.directCap.adjustments[].type</code></li>
 </ol>
 <p>The allowed values are the schema&#39;s. The reference engine keeps them in
-<code>COMPUTED_ENUMS</code>, and the conformance harness fails if any list differs from
-the schema enum it mirrors. A field that is absent or <code>null</code> is not checked
+<code>COMPUTED_ENUMS</code>, which, like the list above, is generated from the schemas
+and a manifest (<code>spec/computed-enums.json</code>, built by <code>spec/build-enums.mjs</code>);
+<code>npm test</code> fails if it is
+stale or edited by hand, or if a schema enum is in neither the computed list nor
+the descriptive list. A field that is absent or <code>null</code> is not checked
 here; its default applies.</p>
 <h2>Structural checks</h2>
 <p>These predate the cross-field rules. They stay in <code>lint()</code> so a file can be checked without a schema validator.</p>
