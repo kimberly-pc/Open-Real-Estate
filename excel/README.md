@@ -12,6 +12,10 @@ Both are the same workbook; the `.xlsm` adds a small VBA module
 ([`vba/ORE.bas`](vba/ORE.bas)) that reads a file and writes the Tape. Neither
 needs an add-in, a reference library, or a network connection.
 
+Looking for typed data tables to feed your own model rather than this workbook? See
+[`ore export-xlsx`](../docs/excel-layout.md) and the Power Query snippets in
+[`power-query/`](power-query/).
+
 ## Loading a deal
 
 **From the viewer.** Open a deal in the [viewer](../demo/) and click **Excel** in

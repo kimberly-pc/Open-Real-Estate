@@ -19,6 +19,8 @@ import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
+import { buildTables } from "./export-tables.mjs";
+import { tablesToXlsx } from "./xlsx-tables.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -269,6 +271,18 @@ function cmdExcel(paths, out, withEngine) {
   console.log(`wrote ${target} (${rows.length} tape rows${withEngine ? ", engine outputs included for the Check sheet" : ""})`);
 }
 
+// ---------- export-xlsx ----------
+
+function cmdExportXlsx(paths, out, withEngine) {
+  if (paths.length !== 1) fail("export-xlsx takes exactly one .ore file.");
+  const target = out ?? basename(paths[0]).replace(/\.ore(\.json)?$/i, "") + ".xlsx";
+  if (!/\.xlsx$/i.test(target)) fail("output file must end in .xlsx.");
+  const deal = loadValid(paths[0]);
+  const tables = buildTables(deal, withEngine ? computeAll(deal) : null, { sourceFile: basename(paths[0]) });
+  writeFileSync(target, tablesToXlsx(tables));
+  console.log(`wrote ${target} (${tables.length} tables${withEngine ? ", including engine outputs" : ""})`);
+}
+
 // ---------- entry ----------
 
 const USAGE = `ORE validator CLI v${CLI_VERSION} (engine v${ENGINE_VERSION})
@@ -294,6 +308,13 @@ Usage:
                                         sheets, the engine rebuilt in native
                                         formulas, and a Check sheet comparing
                                         it to this engine's outputs.
+  ore export-xlsx <file.ore> [-o out.xlsx] [--no-engine]
+                                        The deal as typed, named Excel tables
+                                        (ore_RentRoll, ore_Expenses, ...) under
+                                        the ORE Excel Layout, for plugging into
+                                        your own model. Engine results go in
+                                        ore_Outputs and ore_AnnualCashFlows.
+                                        Layout: docs/excel-layout.md
   ore --version                         Print version.
 
 A .ore file is standard JSON; the schema lives in /spec/schema and the engine
@@ -326,7 +347,7 @@ if (!command || command === "help" || command === "--help" || command === "-h") 
   console.log(USAGE);
   process.exit(command ? 0 : 2);
 }
-if (!["validate", "summarize", "compute", "tape", "excel"].includes(command)) {
+if (!["validate", "summarize", "compute", "tape", "excel", "export-xlsx"].includes(command)) {
   fail(`Unknown command: ${command}. Run \`ore help\` for usage.`);
 }
 if (paths.length === 0) fail(`${command} needs at least one .ore file. Run \`ore help\` for usage.`);
@@ -346,5 +367,8 @@ switch (command) {
     break;
   case "excel":
     cmdExcel(paths, outPath, !rest.includes("--no-engine"));
+    break;
+  case "export-xlsx":
+    cmdExportXlsx(paths, outPath, !rest.includes("--no-engine"));
     break;
 }

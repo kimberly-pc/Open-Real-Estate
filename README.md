@@ -79,6 +79,10 @@ printable deal summary, rent roll, cash flow and valuation, computed by native
 Excel formulas that reproduce the reference engine, with a Check sheet showing
 the two side by side. See [`excel/README.md`](excel/README.md).
 
+To feed your own model instead, `npm run cli -- export-xlsx deal.ore` writes the deal
+as named Excel tables (`ore_RentRoll`, `ore_Expenses`, ...) with a documented layout:
+[`docs/excel-layout.md`](docs/excel-layout.md).
+
 ## What a `.ore` file carries
 
 One JSON document, seven modules — `property` and `rentRoll` required, the rest
@@ -112,7 +116,7 @@ JSON; tools that refuse unknown extensions can use `.ore.json`.
 | Viewer / demo | [`demo/`](demo/) | Working: drag `.ore` files → deal view or multi-file portfolio roll-up; watches files for live refresh; click any value to change it, see outputs move, and save the file back (`npm run demo`) |
 | Example deal files | [`examples/`](examples/) | Eight examples, all validating (`npm run validate`), one structured on a real underwrite and [benchmarked against an institutional model](docs/design/institutional-model-benchmark.md) |
 | Format reference | [`reference.html`](https://graham1776.github.io/Open-Real-Estate/reference.html), [`llms.txt`](llms.txt) | Published; generated from the spec (`npm run llms`) |
-| Validator CLI | [`validator/`](validator/) | Working: `init` / `validate` / `summarize` / `compute` / `tape` / `excel` (`npm run cli -- validate examples`) |
+| Validator CLI | [`validator/`](validator/) | Working: `init` / `validate` / `summarize` / `compute` / `tape` / `excel` / `export-xlsx` (`npm run cli -- validate examples`) |
 | Excel workbook | [`excel/`](excel/) | Working: reader sheets + engine in native formulas; matches the engine on every example and stress fixture (`npm run excel:test`); Import button in the `.xlsm` |
 | Documentation site | [`docs/`](docs/) | Decision and design notes; site not started |
 

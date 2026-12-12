@@ -117,6 +117,7 @@ pull request. The engine remains the reference; the workbook conforms to it.
 2. **Engine ships:** MCP server (`@ore-format/mcp`) and Excel export are the first
    two consumers after the browser demo. Excel export shipped as the ORE Workbook
    (`ore excel`, `ore tape`, and an Import button) in November 2026; a Power Query
-   snippet remains open.
+   snippet remains open. `ore export-xlsx` and the layout shipped as
+   `docs/excel-layout.md`, with Power Query snippets in `excel/power-query/`.
 3. **Later:** Excel add-in with embedded engine; optional producer-stated summary
    block once the engine can verify it.

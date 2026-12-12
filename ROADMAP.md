@@ -109,7 +109,10 @@ Strategy for the AI and Excel tracks: `docs/design/llm-and-excel.md`.
 - [ ] First open in Microsoft Excel on Windows and Mac (recalc, Import button,
       no repair prompt); so far verified by recalculation in LibreOffice
 - [ ] CI job for `npm run excel:test` (needs LibreOffice in the runner)
-- Power Query snippet that builds the tape from a `.ore` file with no macros
+- [x] `ore export-xlsx` and the ORE Excel Layout (`docs/excel-layout.md`): one typed,
+      named Excel table per module, plus Power Query snippets in
+      `excel/power-query/` (a folder of exported workbooks, and a `.ore` file read
+      directly as JSON). Not yet opened in Microsoft Excel itself; checked in LibreOffice
 - Excel add-in (`@ore-format/excel`) embedding the TypeScript engine via Office.js:
   open/validate/edit/save `.ore` in place, engine outputs as custom functions
 
