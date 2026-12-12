@@ -1,0 +1,16 @@
+{
+  "name": "@ore-format/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for ORE (.ore) files: validate, value, and compare deals using the reference engine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "bin": { "ore-mcp": "./server.mjs" },
+  "scripts": { "test": "node test.mjs" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}
