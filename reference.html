@@ -4279,7 +4279,7 @@ downtime at every later expiry too, and <code>general</code> would never be used
 <tr>
 <td><code>newTenant</code> / <code>renewal</code></td>
 <td>object</td>
-<td>Leasing costs per outcome: <code>tiPerSF</code>, <code>lcPercentOfRent</code> or <code>lcPerSF</code> (at most one), <code>freeRentMonths</code> — all default 0.</td>
+<td>Leasing costs per outcome: <code>tiPerSF</code>, <code>lcPercentOfRent</code> or <code>lcPerSF</code> (at most one), <code>freeRentMonths</code> — all default 0. <code>lcPerSF</code>, like <code>tiPerSF</code>, is used as written at every future lease: it is not grown over time. <code>lcPercentOfRent</code> does grow, because it is applied to the rent of the lease it prices.</td>
 </tr>
 <tr>
 <td><code>renewalRentPercentOfMarket</code></td>
@@ -4809,7 +4809,9 @@ implementation — including a Python port — produces the same results.</p>
 duplicate <code>leaseId</code>, <code>spaceType</code>, <code>excludedExpenses</code>, options, rent steps), then vacant
 suites, then duplicate <code>expenseId</code>s, then each leasing profile&#39;s
 <code>rolloverProfile</code> (in profile order), then <code>excludeExpenseIds</code>, then
-<code>taxReassessment.expenseId</code>, then unrecognised enum values (in the order of
+<code>taxReassessment.expenseId</code>, then transfer-tax tier order (acquisition, then
+exit), then cost items (acquisition, then selling; per item the unit count
+before the double count), then unrecognised enum values (in the order of
 the <a href="#enum-values">enum table</a>, and within a row in file order), then unused
 leasing profiles (in profile order), then warning-level advice. Option fields on a
 non-renewal are reported in the order <code>renewalTermMonths</code>, <code>renewalCount</code>,
@@ -4891,6 +4893,21 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>error</td>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
 </tr>
+<tr>
+<td><code>transfer_tax_tiers_unordered</code></td>
+<td>error</td>
+<td>A <code>transferTax.tiers[]</code> threshold (<code>valuation.transferTax</code> or <code>valuation.dcf.terminalValue.transferTax</code>) is not greater than the latest earlier tier&#39;s threshold (strictly ascending order). The pointer is each offending <code>threshold</code>.</td>
+</tr>
+<tr>
+<td><code>unit_count_missing</code></td>
+<td>warning</td>
+<td>A cost item in <code>valuation.acquisitionCosts</code> or <code>valuation.dcf.terminalValue.sellingCosts</code> has <code>amountUnit</code> <code>per_unit</code> and <code>property.physical.unitCount</code> is absent. The engine counts the item as $0 and reports a warning with the same id. The pointer is <code>amountUnit</code>.</td>
+</tr>
+<tr>
+<td><code>transfer_tax_double_count</code></td>
+<td>warning</td>
+<td>A cost item with <code>category</code> <code>transfer_tax</code> sits on the same side (acquisition or sale) as a <code>transferTax</code> schedule. Both are charged, and the engine reports a warning with the same id. The pointer is the item&#39;s <code>category</code>.</td>
+</tr>
 </tbody></table>
 <h2>Enum values</h2>
 <table>
@@ -4934,6 +4951,14 @@ the schema.</p>
 <li><code>valuation.dcf.terminalValue.noiBasis</code></li>
 <li><code>valuation.directCap.noiBasis</code></li>
 <li><code>valuation.directCap.adjustments[].type</code></li>
+<li><code>valuation.acquisitionCosts[].category</code></li>
+<li><code>valuation.acquisitionCosts[].amountUnit</code></li>
+<li><code>valuation.transferTax.mode</code></li>
+<li><code>valuation.transferTax.tiers[].mode</code></li>
+<li><code>valuation.dcf.terminalValue.sellingCosts[].category</code></li>
+<li><code>valuation.dcf.terminalValue.sellingCosts[].amountUnit</code></li>
+<li><code>valuation.dcf.terminalValue.transferTax.mode</code></li>
+<li><code>valuation.dcf.terminalValue.transferTax.tiers[].mode</code></li>
 </ol>
 <p>The allowed values are the schema&#39;s. The reference engine keeps them in
 <code>COMPUTED_ENUMS</code>, and the conformance harness fails if any list differs from
@@ -4975,7 +5000,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
