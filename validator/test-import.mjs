@@ -71,17 +71,20 @@ t("a currency string and an M/D/YYYY date parse", () => {
   const l = ore.rentRoll.leases.find((x) => x.suite === "103");
   eq(l.baseRent.schedule[0].amount, 1390); eq(l.commencementDate, "2026-03-01");
 });
-t("missing lease_end rolls the start forward by whole terms", () => {
-  const l = ore.rentRoll.leases.find((x) => x.suite === "102");
-  eq(l.expirationDate, "2026-10-31"); // start 2025-11-01, 12-month terms: the term ending 2026-10-31 is the first end after the as-of date
-});
-t("an expired or undated lease is carried month to month", () => {
-  const exp = ore.rentRoll.leases.find((x) => x.suite === "203");
-  const none = ore.rentRoll.leases.find((x) => x.suite === "202");
-  eq(exp.expirationDate, "2026-07-01"); eq(none.expirationDate, "2026-07-01");
-  eq(report.monthToMonthAssumed, 2);
-  eq(report.leaseEndRolledFromStart, 1);
-  eq(report.leaseStartBackfilled, 1); // Unit 202 had blank lease_start backfilled to asOfDate; 203 kept its stated start
+t("a blank or expired lease_end is carried month to month, with or without a start", () => {
+  const by = Object.fromEntries(ore.rentRoll.leases.map((l) => [l.suite, l]));
+  for (const s of ["102", "202", "203"]) {
+    eq(by[s].expirationDate, "2026-07-01", s);
+    if (!by[s].notes.startsWith("Assumed month to month: ")) throw new Error(`${s}: ${by[s].notes}`);
+  }
+  eq(by["102"].commencementDate, "2025-11-01"); // stated start on or before the as-of date is kept
+  eq(by["202"].commencementDate, "2026-06-01");
+  eq(by["203"].commencementDate, "2024-06-01");
+  eq(report.monthToMonthAssumed, 3);
+  eq(report.monthToMonthUnits.join(), "102,202,203");
+  eq(report.leaseStartBackfilled, 1);
+  eq(report.commencementAssumedUnits.join(), "202");
+  if (!/3 lease\(s\) assumed month to month/.test(ore.provenance.notes)) throw new Error(ore.provenance.notes);
 });
 t("market rent per SF is the area-weighted average of the type", () => {
   const p = ore.marketAssumptions.leasingProfiles["1_bed_1_bath"];
@@ -192,7 +195,7 @@ const synthRr = (...rows) => [
   ...rows,
 ].join("\n") + "\n";
 
-t("synthetic two-case NOI proof: stated expiry ($9,600) vs blank expiry ($12,600) and strict refusal", () => {
+t("synthetic two-case NOI proof: stated expiry ($9,600) vs blank expiry ($14,600) and strict refusal", () => {
   const rrStated = synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,2034-12-31,occupied");
   const rrBlank = synthRr("101,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied");
 
@@ -203,7 +206,7 @@ t("synthetic two-case NOI proof: stated expiry ($9,600) vs blank expiry ($12,600
     if (!schema(o)) throw new Error("stated case failed schema");
     const lintErrs = lint(o).filter((p) => (p.severity ? p.severity === "error" : p.code !== "advice"));
     eq(lintErrs.length, 0, "stated case lint errors");
-    eq(r.leaseStartBackfilled, 0); eq(r.leaseEndRolledFromStart, 0); eq(r.monthToMonthAssumed, 0);
+    eq(r.leaseStartBackfilled, 0); eq(r.monthToMonthAssumed, 0);
     eq(o.rentRoll.leases[0].commencementDate, "2029-07-01");
     eq(o.rentRoll.leases[0].expirationDate, "2034-12-31");
     eq(o.rentRoll.leases[0].notes, undefined);
@@ -212,17 +215,18 @@ t("synthetic two-case NOI proof: stated expiry ($9,600) vs blank expiry ($12,600
     eq(out.noi.stabilizedAtMarketNOI, 15600);
   }
 
-  // Blank expiry in compatibility mode: supplies 2030-06-30 -> rolls mid-year -> Year 1 NOI $12,600
+  // Blank expiry by default: month to month to 2030-02-01 -> rolls after two months -> Year 1 NOI $14,600
   const { ore: ob, report: rb } = importCsv({ rentRollCsv: rrBlank, expensesCsv: synthEx, deal: synthDeal });
   if (!schema(ob)) throw new Error("blank case failed schema");
   const blankLintErrs = lint(ob).filter((p) => (p.severity ? p.severity === "error" : p.code !== "advice"));
   eq(blankLintErrs.length, 0, "blank case lint errors");
-  eq(ob.rentRoll.leases[0].expirationDate, "2030-06-30");
-  eq(rb.leaseStartBackfilled, 0); eq(rb.leaseEndRolledFromStart, 1); eq(rb.monthToMonthAssumed, 0);
-  if (!/Assumed expirationDate \(2030-06-30\)/.test(ob.rentRoll.leases[0].notes)) throw new Error(`missing assumption label: ${ob.rentRoll.leases[0].notes}`);
-  if (!/1 lease expiration date\(s\) assumed/.test(ob.provenance.notes)) throw new Error(`missing provenance note: ${ob.provenance.notes}`);
+  eq(ob.rentRoll.leases[0].commencementDate, "2029-07-01");
+  eq(ob.rentRoll.leases[0].expirationDate, "2030-02-01");
+  eq(rb.leaseStartBackfilled, 0); eq(rb.monthToMonthAssumed, 1);
+  if (!/^Assumed month to month: lease_end is blank.*Assumed expirationDate \(2030-02-01\)/.test(ob.rentRoll.leases[0].notes)) throw new Error(`missing assumption label: ${ob.rentRoll.leases[0].notes}`);
+  if (!/1 lease\(s\) assumed month to month/.test(ob.provenance.notes)) throw new Error(`missing provenance note: ${ob.provenance.notes}`);
   const outB = computeAll(ob);
-  eq(outB.noi.year1NOI, 12600);
+  eq(outB.noi.year1NOI, 14600);
   eq(outB.noi.stabilizedAtMarketNOI, 15600);
 
   // Blank expiry in strict mode: refused naming row and lease_end
@@ -295,7 +299,7 @@ t("as-of-day boundary vs ORE month-inclusive engine convention", () => {
     const { ore: oAfter, report: rAfter } = importCsv({ rentRollCsv: rrAfter, expensesCsv: synthEx, deal: strictDeal });
     if (!schema(oAfter)) throw new Error(`boundary ${endDate} invalid`);
     eq(oAfter.rentRoll.leases[0].expirationDate, endDate);
-    eq(rAfter.leaseStartBackfilled, 0); eq(rAfter.leaseEndRolledFromStart, 0); eq(rAfter.monthToMonthAssumed, 0);
+    eq(rAfter.leaseStartBackfilled, 0); eq(rAfter.monthToMonthAssumed, 0);
     eq(computeAll(oAfter).noi.year1NOI, 15100);
   }
 });
@@ -311,35 +315,68 @@ t("strict leaseDatePolicy leaves vacant and non-revenue rows on their existing p
   });
   if (!schema(o)) throw new Error("mixed strict case failed schema");
   eq(r.units, 3); eq(r.leases, 1); eq(r.vacantSuites, 1); eq(r.nonRevenueUnits, 1);
-  eq(r.leaseStartBackfilled, 0); eq(r.leaseEndRolledFromStart, 0); eq(r.monthToMonthAssumed, 0);
+  eq(r.leaseStartBackfilled, 0); eq(r.monthToMonthAssumed, 0);
   // Unit 101 ($12,000) + Unit 102 vacant leased up at market with 0 downtime ($18,000) - $2,400 = $27,600
   eq(computeAll(o).noi.year1NOI, 27600);
 });
 
-t("compatibility mode distinguishes all three date-assumption categories and labels month_to_month status as an assumption", () => {
+t("every assumed date is labelled on the lease, counted and listed by unit", () => {
   const rrAudit = synthRr(
-    "101,1 Bed,1,1,1000,1000,1500,,2034-12-31,occupied",          // backfilled commencement only
-    "102,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied",          // expiration rolled from start
-    "103,1 Bed,1,1,1000,1000,1500,2028-01-01,2028-12-31,occupied",// stale end -> MTM assumed (start kept)
-    "104,1 Bed,1,1,1000,1000,1500,,,month_to_month",              // blank both + MTM status -> MTM + start backfilled
-    "105,1 Bed,1,1,1000,1000,1500,2029-07-01,,mtm",               // stated start + blank end + mtm status -> rolled & labeled
+    "101,1 Bed,1,1,1000,1000,1500,,2030-06-30,occupied",           // commencement only, one term before the end
+    "102,1 Bed,1,1,1000,1000,1500,2029-07-01,,occupied",           // start, no end -> month to month
+    "103,1 Bed,1,1,1000,1000,1500,2028-01-01,2028-12-31,occupied", // stale end -> month to month, start kept
+    "104,1 Bed,1,1,1000,1000,1500,,,month_to_month",               // no dates -> month to month from asOfDate
+    "105,1 Bed,1,1,1000,1000,1500,2030-03-01,,mtm",                // start after asOfDate -> asOfDate
+    "106,1 Bed,1,1,1000,1000,1500,2030-01-01,,occupied",           // start on asOfDate is kept
+    "107,1 Bed,1,1,1000,1000,1500,,2034-12-31,occupied",           // far end, blank start -> asOfDate
   );
   const { ore: o, report: r } = importCsv({ rentRollCsv: rrAudit, expensesCsv: synthEx, deal: synthDeal });
   if (!schema(o)) throw new Error("audit case failed schema");
-  eq(r.leaseStartBackfilled, 2);      // 101 and 104
-  eq(r.leaseEndRolledFromStart, 2);   // 102 and 105
-  eq(r.monthToMonthAssumed, 2);       // 103 and 104
+  eq(r.monthToMonthUnits.join(), "102,103,104,105,106");
+  eq(r.commencementAssumedUnits.join(), "101,104,105,107");
+  eq(r.monthToMonthAssumed, 5); eq(r.leaseStartBackfilled, 4);
   const byUnit = Object.fromEntries(o.rentRoll.leases.map((l) => [l.suite, l]));
-  eq(byUnit["101"].commencementDate, "2033-12-31");
-  if (!/Assumed commencementDate.*importer assumption/.test(byUnit["101"].notes)) throw new Error(byUnit["101"].notes);
-  if (!/Assumed expirationDate.*inferred by rolling/.test(byUnit["102"].notes)) throw new Error(byUnit["102"].notes);
-  if (!/Assumed expirationDate.*on or before asOfDate/.test(byUnit["103"].notes)) throw new Error(byUnit["103"].notes);
-  if (!/source status "month_to_month".*importer assumption/.test(byUnit["104"].notes)) throw new Error(byUnit["104"].notes);
-  if (!/Assumed commencementDate \(2030-01-01\)/.test(byUnit["104"].notes)) throw new Error(byUnit["104"].notes);
-  if (!/source status "mtm".*importer assumption/.test(byUnit["105"].notes)) throw new Error(byUnit["105"].notes);
-  if (!/2 lease commencement date\(s\) assumed/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
-  if (!/2 lease expiration date\(s\) assumed \(inferred/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
-  if (!/2 lease expiration date\(s\) assumed as month-to-month/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+  eq(byUnit["101"].commencementDate, "2029-06-30");
+  eq(byUnit["102"].commencementDate, "2029-07-01");
+  eq(byUnit["103"].commencementDate, "2028-01-01");
+  eq(byUnit["104"].commencementDate, "2030-01-01");
+  eq(byUnit["105"].commencementDate, "2030-01-01");
+  eq(byUnit["106"].commencementDate, "2030-01-01");
+  eq(byUnit["107"].commencementDate, "2030-01-01");
+  for (const s of r.monthToMonthUnits) {
+    eq(byUnit[s].expirationDate, "2030-02-01", s);
+    if (!byUnit[s].notes.startsWith("Assumed month to month: ")) throw new Error(`${s}: ${byUnit[s].notes}`);
+    eq(byUnit[s].baseRent.schedule[0].startDate, byUnit[s].commencementDate, s);
+  }
+  for (const s of r.commencementAssumedUnits) {
+    if (!byUnit[s].notes.includes(`Assumed commencementDate (${byUnit[s].commencementDate})`)) throw new Error(`${s}: ${byUnit[s].notes}`);
+  }
+  if (!/source status "month_to_month"/.test(byUnit["104"].notes)) throw new Error(byUnit["104"].notes);
+  if (!/stated lease_start \(2030-03-01\) is after asOfDate/.test(byUnit["105"].notes)) throw new Error(byUnit["105"].notes);
+  if (!/5 lease\(s\) assumed month to month/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+  if (!/4 lease commencement date\(s\) assumed/.test(o.provenance.notes)) throw new Error(o.provenance.notes);
+});
+
+t("an occupied unit with a blank start and a distant end still pays its rent in year 1", () => {
+  const { ore: o } = importCsv({ rentRollCsv: synthRr("101,1 Bed,1,1,1000,1000,1500,,2034-12-31,occupied"), expensesCsv: synthEx, deal: synthDeal });
+  eq(computeAll(o).noi.year1NOI, 9600);
+});
+
+t("a month-to-month note comes before the source status and row notes", () => {
+  const csv = "unit,unit_type,sf,current_rent,market_rent,status,notes\nM1,1 Bed,1000,1000,1500,manager,area estimated\n";
+  const { ore: o } = importCsv({ rentRollCsv: csv, expensesCsv: synthEx, deal: synthDeal });
+  const n = o.rentRoll.leases[0].notes;
+  if (!n.startsWith("Assumed month to month: ") || !n.endsWith("Source status: manager. area estimated")) throw new Error(n);
+});
+
+t("CLI: prints the count and unit ids of assumed dates, on stderr when the file goes to stdout", () => {
+  const cli = join(here, "cli.mjs"), f = (n) => join(here, "fixtures", "import", n);
+  const a = spawnSync(process.execPath, [cli, "import-csv", "--rent-roll", f("rent-roll.csv"), "--expenses", f("expenses.csv"), "--deal", f("deal.json")], { encoding: "utf8" });
+  eq(a.status, 0, a.stderr);
+  JSON.parse(a.stdout); // stdout stays a clean .ore file
+  for (const line of ["assumed dates: 4 ", "assumed month to month: 3 unit(s): 102, 202, 203", "assumed commencementDate: 1 unit(s): 202"]) {
+    if (!a.stderr.includes(line)) throw new Error(`missing "${line}" in: ${a.stderr}`);
+  }
 });
 
 t("rejects invalid leaseDatePolicy values", () => {
@@ -381,9 +418,10 @@ t("CLI: strict leaseDatePolicy creates no file on failure, preserves existing ou
     const okOut = join(dir, "ok.ore");
     const r3 = spawnSync(process.execPath, [cli, "import-csv", "--rent-roll", rrGoodPath, "--expenses", exPath, "--deal", dealPath, "-o", okOut, "--report"], { encoding: "utf8" });
     eq(r3.status, 0, r3.stderr + r3.stdout);
-    if (!/"leaseStartBackfilled": 0/.test(r3.stdout) || !/"leaseEndRolledFromStart": 0/.test(r3.stdout) || !/"monthToMonthAssumed": 0/.test(r3.stdout)) {
+    if (!/"leaseStartBackfilled": 0/.test(r3.stdout) || !/"monthToMonthAssumed": 0/.test(r3.stdout)) {
       throw new Error(`expected zero date-assumption counters in CLI --report output: ${r3.stdout}`);
     }
+    if (!/assumed dates: 0 /.test(r3.stdout)) throw new Error(`expected a zero assumed-date count: ${r3.stdout}`);
     const v = spawnSync(process.execPath, [cli, "validate", okOut], { encoding: "utf8" });
     eq(v.status, 0, v.stderr + v.stdout);
     const c = spawnSync(process.execPath, [cli, "compute", okOut], { encoding: "utf8", maxBuffer: 1 << 26 });

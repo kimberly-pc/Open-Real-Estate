@@ -19,7 +19,7 @@ import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
-import { importCsv, ImportError, IMPORT_USAGE } from "./import-csv.mjs";
+import { importCsv, ImportError, IMPORT_USAGE, assumedDatesSummary } from "./import-csv.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -315,6 +315,7 @@ function cmdImportCsv(args) {
   if (opt.out) writeFileSync(opt.out, text);
   else process.stdout.write(text);
   if (opt.out) log(`wrote ${opt.out}: ${result.report.leases} lease(s), ${result.report.vacantSuites} vacant suite(s), ${result.report.expenseItems} expense item(s)`);
+  log(assumedDatesSummary(result.report));
   if (withReport) log(JSON.stringify(result.report, null, 2));
   log("PASS  the generated file validates.");
 }
