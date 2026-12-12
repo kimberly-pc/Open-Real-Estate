@@ -1259,9 +1259,9 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>expenses.items[].category</code></td>
 <td>string</td>
 <td></td>
-<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>management_fee</code>, <code>administrative</code>, <code>reserves</code>, <code>other</code></td>
+<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>management_fee</code>, <code>administrative</code>, <code>payroll</code>, <code>contract_services</code>, <code>regulatory_fees</code>, <code>professional_fees</code>, <code>special_assessments</code>, <code>reserves</code>, <code>other</code></td>
 <td></td>
-<td>Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label.</td>
+<td>Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. payroll: on-site and property-level wages and benefits. contract_services: recurring outside services such as pest control, janitorial, pool, fire-safety and elevator contracts. regulatory_fees: licences, permits, registrations and inspection fees. professional_fees: legal, accounting and other outside professional fees. special_assessments: flat-dollar assessments levied on the property (direct assessments on the tax bill, improvement districts, association special assessments), written as their own line so a valuation.taxReassessment leaves them alone.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].amount</code></td>
@@ -1301,7 +1301,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Whether the expense is a controllable expense, subject to a lease&#39;s controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap.</td>
+<td>Whether the expense is a controllable expense, subject to a lease&#39;s controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, special_assessments, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].belowTheLine</code></td>
@@ -1318,6 +1318,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue.</td>
+</tr>
+<tr>
+<td><code>expenses.items[].basis</code></td>
+<td>string</td>
+<td></td>
+<td><code>actual</code>, <code>budget</code>, <code>estimate</code></td>
+<td></td>
+<td>Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner&#39;s or manager&#39;s budget for the period. estimate: the producer&#39;s own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].notes</code></td>
@@ -2709,7 +2717,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Opt-in property-tax reassessment on transfer (e.g. California Proposition 13). Presence of this object enables it. Requires valuation.purchasePrice. Going-in: the reassessed property tax is set to the purchase price times the effective rate, in force from the analysis start. Reversion: the terminal cap is loaded by the tax rate so the hypothetical buyer&#39;s taxes reset to the sale price.</td>
+<td>Opt-in property-tax reassessment on transfer (e.g. California Proposition 13). Presence of this object enables it. Only the one property-tax line is reset: flat-dollar assessments (direct assessments, improvement-district levies) belong on their own expenses line, for example with category special_assessments, which this object leaves unchanged and which stays in the reversion NOI. Requires valuation.purchasePrice. Going-in: the reassessed property tax is set to the purchase price times the effective rate, in force from the analysis start. Reversion: the terminal cap is loaded by the tax rate so the hypothetical buyer&#39;s taxes reset to the sale price.</td>
 </tr>
 <tr>
 <td><code>valuation.taxReassessment.effectiveTaxRatePercent</code></td>
@@ -2717,7 +2725,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Effective property-tax rate as a percent of assessed value per year (base rate plus direct assessments). If omitted, derived from the current property-tax expense divided by purchasePrice — which assumes the current taxes already reflect the purchase price (a weak default for a long-held asset).</td>
+<td>Effective property-tax rate as a percent of assessed value per year (the base rate; add any voter-approved rate on the tax bill, but not flat-dollar direct assessments). If omitted, derived from the current property-tax expense divided by purchasePrice — which assumes the current taxes already reflect the purchase price (a weak default for a long-held asset).</td>
 </tr>
 <tr>
 <td><code>valuation.taxReassessment.reassessOnAcquisition</code></td>
@@ -3863,7 +3871,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>category</code></td>
 <td>enum</td>
-<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>management_fee</code>, <code>administrative</code>, <code>reserves</code>, <code>other</code>. For cross-file comparability and standards mapping.</td>
+<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>management_fee</code>, <code>administrative</code>, <code>payroll</code>, <code>contract_services</code>, <code>regulatory_fees</code>, <code>professional_fees</code>, <code>special_assessments</code>, <code>reserves</code>, <code>other</code>. For cross-file comparability and standards mapping. <code>payroll</code>: property-level wages and benefits. <code>contract_services</code>: recurring outside services (pest control, janitorial, pool, fire-safety, elevator contracts). <code>regulatory_fees</code>: licences, permits, registrations, inspection fees. <code>professional_fees</code>: legal, accounting and other outside professional fees. <code>special_assessments</code>: flat-dollar assessments levied on the property, written as their own line (see <code>valuation.taxReassessment</code>).</td>
 </tr>
 <tr>
 <td><code>amount</code> <strong>(R)</strong></td>
@@ -3888,7 +3896,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>controllable</code></td>
 <td>boolean</td>
-<td>Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease <code>expenseCap</code>.</td>
+<td>Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes, special assessments, insurance and utilities non-controllable, all else controllable. Only matters with a lease <code>expenseCap</code>.</td>
 </tr>
 <tr>
 <td><code>belowTheLine</code></td>
@@ -3899,6 +3907,11 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td><code>growthOverridePercent</code></td>
 <td>number</td>
 <td>Item-specific annual growth, percent. No effect on <code>percent_of_egr</code> items, which float with revenue.</td>
+</tr>
+<tr>
+<td><code>basis</code></td>
+<td>enum</td>
+<td><code>actual</code> (a measured figure from statements or invoices), <code>budget</code> (the period&#39;s budget), <code>estimate</code> (the producer&#39;s own estimate). Disclosure only: no engine effect. Omitted means not stated.</td>
 </tr>
 </tbody></table>
 <h2><code>marketAssumptions</code></h2>
@@ -4068,7 +4081,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tr>
 <td><code>taxReassessment</code></td>
 <td>object</td>
-<td>Opt-in property-tax reassessment on transfer (Prop 13). <code>effectiveTaxRatePercent</code> (else derived from current tax ÷ price), <code>reassessOnAcquisition</code> (default true — tax resets to price × rate from analysis start), <code>reassessAtReversion</code> (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), <code>expenseId</code> (default: the real_estate_taxes item). Needs <code>purchasePrice</code>.</td>
+<td>Opt-in property-tax reassessment on transfer (Prop 13). <code>effectiveTaxRatePercent</code> (else derived from current tax ÷ price), <code>reassessOnAcquisition</code> (default true — tax resets to price × rate from analysis start), <code>reassessAtReversion</code> (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), <code>expenseId</code> (default: the real_estate_taxes item). Needs <code>purchasePrice</code>. Only that one tax line is reset. A flat-dollar assessment (a direct assessment on the tax bill, an improvement-district levy) belongs on its own expense line, e.g. category <code>special_assessments</code>; the reset leaves it unchanged, and keep it out of <code>effectiveTaxRatePercent</code>.</td>
 </tr>
 <tr>
 <td><code>reconciliation</code></td>
@@ -4670,6 +4683,7 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
+<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -4719,6 +4733,11 @@ here; its default applies.</p>
 <td><code>vacant-lease-up.ore</code></td>
 <td>New 502,000 SF bulk distribution building, bought fully vacant</td>
 <td>An empty rent roll (<code>leases: []</code>) with the whole building as a vacant suite; a <code>lease_up</code> profile (12 months to lease, first-generation TI and commissions, six months free) whose <code>rolloverProfile</code> hands every later expiry to a <code>bulk</code> profile (9 months downtime, 70% renewal); stabilized direct cap walked back through the lease-up costs; property-tax reassessment to the purchase price</td>
+</tr>
+<tr>
+<td><code>mixed-use-apartments.ore</code></td>
+<td>12-unit walk-up with one ground-floor retail space</td>
+<td>A full operating statement for a small multifamily property: every new expense category (<code>payroll</code>, <code>contract_services</code>, <code>regulatory_fees</code>, <code>professional_fees</code>, <code>special_assessments</code>), a <code>basis</code> of <code>actual</code>, <code>budget</code> or <code>estimate</code> on every line, and a flat direct assessment on its own line so <code>valuation.taxReassessment</code> resets the property-tax line and leaves the assessment alone. The NNN retail lease carries a controllable-expense cap, which excludes the assessment by category default</td>
 </tr>
 </tbody></table>
 <p>These files double as the engine&#39;s golden-file inputs. All data is synthetic; no
@@ -6214,6 +6233,679 @@ self-contained JSON document — every module travels in the one file.</p>
     ],
     &quot;confidentiality&quot;: &quot;None. Synthetic example data published with the ORE specification.&quot;,
     &quot;notes&quot;: &quot;The structure of this file (lease-by-lease extraction, market tiers, rollover friction, a carried lease-up) was first built by an LLM extracting from a buyer&#39;s underwriting model, the \&quot;LLM as author\&quot; mode in the ORE design docs. Every identifying element and every figure was then replaced, so the file describes no real property, tenant, or transaction.&quot;
+  }
+}
+</code></pre>
+<h2>mixed-use-apartments.ore</h2>
+<pre><code class="language-json">{
+  &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
+  &quot;formatVersion&quot;: &quot;0.1.0&quot;,
+  &quot;property&quot;: {
+    &quot;name&quot;: &quot;Birch Lane Flats&quot;,
+    &quot;propertyType&quot;: &quot;multifamily&quot;,
+    &quot;propertySubtype&quot;: &quot;walk_up&quot;,
+    &quot;tenancy&quot;: &quot;multi&quot;,
+    &quot;description&quot;: &quot;Synthetic example: a 12-unit walk-up apartment building with one ground-floor retail space, carried to show a full operating statement: every expense category a small multifamily property commonly breaks out, a flat special assessment kept apart from the property-tax line, and a stated basis (actual, budget or estimate) on each line. All data in this file is fictional.&quot;,
+    &quot;address&quot;: {
+      &quot;street1&quot;: &quot;310 Birch Ln&quot;,
+      &quot;city&quot;: &quot;Concord&quot;,
+      &quot;state&quot;: &quot;NH&quot;,
+      &quot;postalCode&quot;: &quot;03301&quot;,
+      &quot;county&quot;: &quot;Merrimack&quot;,
+      &quot;country&quot;: &quot;US&quot;
+    },
+    &quot;location&quot;: {
+      &quot;market&quot;: &quot;Southern New Hampshire&quot;,
+      &quot;submarket&quot;: &quot;Concord&quot;
+    },
+    &quot;siteAreaAcres&quot;: 0.42,
+    &quot;physical&quot;: {
+      &quot;buildingSF&quot;: 11800,
+      &quot;unitCount&quot;: 12,
+      &quot;yearBuilt&quot;: 1968,
+      &quot;yearRenovated&quot;: 2015,
+      &quot;stories&quot;: 3,
+      &quot;construction&quot;: &quot;wood_frame&quot;,
+      &quot;sprinkler&quot;: &quot;none&quot;,
+      &quot;autoParkingStalls&quot;: 16
+    },
+    &quot;notes&quot;: &quot;buildingSF is net rentable area: the apartment units total 10,300 SF (four one-bedroom units at 650 SF, six two-bedroom units at 900 SF, two three-bedroom units at 1,150 SF) plus a 1,500 SF ground-floor retail space. Residents are identified by unit number only; a unit-level file never carries a resident&#39;s name.&quot;
+  },
+  &quot;rentRoll&quot;: {
+    &quot;asOfDate&quot;: &quot;2026-06-01&quot;,
+    &quot;leases&quot;: [
+      {
+        &quot;leaseId&quot;: &quot;U-1A&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 1A resident&quot;
+        },
+        &quot;suite&quot;: &quot;1A&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 650,
+        &quot;commencementDate&quot;: &quot;2025-09-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-08-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-09-01&quot;,
+              &quot;amount&quot;: 1475
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-1B&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 1B resident&quot;
+        },
+        &quot;suite&quot;: &quot;1B&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 650,
+        &quot;commencementDate&quot;: &quot;2025-07-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-06-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-07-01&quot;,
+              &quot;amount&quot;: 1450
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-1C&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 1C resident&quot;
+        },
+        &quot;suite&quot;: &quot;1C&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 900,
+        &quot;commencementDate&quot;: &quot;2026-02-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-01-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-02-01&quot;,
+              &quot;amount&quot;: 1850
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-1D&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 1D resident&quot;
+        },
+        &quot;suite&quot;: &quot;1D&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 900,
+        &quot;commencementDate&quot;: &quot;2025-10-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-09-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-10-01&quot;,
+              &quot;amount&quot;: 1800
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-2A&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 2A resident&quot;
+        },
+        &quot;suite&quot;: &quot;2A&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 650,
+        &quot;commencementDate&quot;: &quot;2026-04-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-03-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-04-01&quot;,
+              &quot;amount&quot;: 1525
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-2B&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 2B resident&quot;
+        },
+        &quot;suite&quot;: &quot;2B&quot;,
+        &quot;spaceType&quot;: &quot;one_bed&quot;,
+        &quot;leasedSF&quot;: 650,
+        &quot;commencementDate&quot;: &quot;2025-12-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-11-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-12-01&quot;,
+              &quot;amount&quot;: 1500
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-2C&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 2C resident&quot;
+        },
+        &quot;suite&quot;: &quot;2C&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 900,
+        &quot;commencementDate&quot;: &quot;2026-05-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-04-30&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-05-01&quot;,
+              &quot;amount&quot;: 1925
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-2D&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 2D resident&quot;
+        },
+        &quot;suite&quot;: &quot;2D&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 900,
+        &quot;commencementDate&quot;: &quot;2025-11-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-10-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-11-01&quot;,
+              &quot;amount&quot;: 1875
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-3A&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 3A resident&quot;
+        },
+        &quot;suite&quot;: &quot;3A&quot;,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;leasedSF&quot;: 900,
+        &quot;commencementDate&quot;: &quot;2026-03-01&quot;,
+        &quot;expirationDate&quot;: &quot;2027-02-28&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-03-01&quot;,
+              &quot;amount&quot;: 1900
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-3C&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 3C resident&quot;
+        },
+        &quot;suite&quot;: &quot;3C&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1150,
+        &quot;commencementDate&quot;: &quot;2026-01-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-12-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2026-01-01&quot;,
+              &quot;amount&quot;: 2300
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;U-3D&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Unit 3D resident&quot;
+        },
+        &quot;suite&quot;: &quot;3D&quot;,
+        &quot;spaceType&quot;: &quot;three_bed&quot;,
+        &quot;leasedSF&quot;: 1150,
+        &quot;commencementDate&quot;: &quot;2025-08-01&quot;,
+        &quot;expirationDate&quot;: &quot;2026-07-31&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;total_per_month&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2025-08-01&quot;,
+              &quot;amount&quot;: 2250
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;gross&quot;
+        }
+      },
+      {
+        &quot;leaseId&quot;: &quot;R-1&quot;,
+        &quot;tenant&quot;: {
+          &quot;name&quot;: &quot;Ground-floor retail tenant&quot;
+        },
+        &quot;suite&quot;: &quot;R1&quot;,
+        &quot;spaceType&quot;: &quot;ground_floor_retail&quot;,
+        &quot;leasedSF&quot;: 1500,
+        &quot;commencementDate&quot;: &quot;2024-03-01&quot;,
+        &quot;expirationDate&quot;: &quot;2029-02-28&quot;,
+        &quot;baseRent&quot;: {
+          &quot;unit&quot;: &quot;per_sf_per_year&quot;,
+          &quot;schedule&quot;: [
+            {
+              &quot;startDate&quot;: &quot;2024-03-01&quot;,
+              &quot;amount&quot;: 22.0
+            }
+          ]
+        },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;fixed_percent&quot;,
+          &quot;rate&quot;: 3.0,
+          &quot;frequencyMonths&quot;: 12
+        },
+        &quot;reimbursement&quot;: {
+          &quot;structure&quot;: &quot;nnn&quot;,
+          &quot;expenseCap&quot;: {
+            &quot;capPercent&quot;: 1.5,
+            &quot;basis&quot;: &quot;non_cumulative&quot;
+          },
+          &quot;notes&quot;: &quot;Pro-rata share of recoverable operating expenses. Controllable expenses are capped at 1.5% growth a year, non-cumulative; the special assessment and property taxes are outside the cap by category default.&quot;
+        }
+      }
+    ],
+    &quot;vacantSuites&quot;: [
+      {
+        &quot;suite&quot;: &quot;3B&quot;,
+        &quot;sf&quot;: 900,
+        &quot;spaceType&quot;: &quot;two_bed&quot;,
+        &quot;notes&quot;: &quot;Vacated May 2026; turn in progress.&quot;
+      }
+    ],
+    &quot;notes&quot;: &quot;Apartment rents are total dollars per unit per month (baseRent.unit: total_per_month) on gross leases with no recoveries. The retail lease is NNN with a controllable-expense cap, so the expense categories matter to what it pays.&quot;
+  },
+  &quot;expenses&quot;: {
+    &quot;items&quot;: [
+      {
+        &quot;expenseId&quot;: &quot;E-TAX&quot;,
+        &quot;name&quot;: &quot;Real Estate Taxes&quot;,
+        &quot;category&quot;: &quot;real_estate_taxes&quot;,
+        &quot;amount&quot;: 28000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: true,
+        &quot;basis&quot;: &quot;actual&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-ASMT&quot;,
+        &quot;name&quot;: &quot;Direct Assessments (street and drainage district)&quot;,
+        &quot;category&quot;: &quot;special_assessments&quot;,
+        &quot;amount&quot;: 3200,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: true,
+        &quot;basis&quot;: &quot;actual&quot;,
+        &quot;growthOverridePercent&quot;: 0,
+        &quot;notes&quot;: &quot;Flat-dollar assessment levied by a municipal district. Its own line, so the property-tax reassessment does not reset it, and it does not grow.&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-INS&quot;,
+        &quot;name&quot;: &quot;Insurance&quot;,
+        &quot;category&quot;: &quot;insurance&quot;,
+        &quot;amount&quot;: 9600,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: true,
+        &quot;basis&quot;: &quot;estimate&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-UTIL&quot;,
+        &quot;name&quot;: &quot;Utilities (water, sewer, common electric)&quot;,
+        &quot;category&quot;: &quot;utilities&quot;,
+        &quot;amount&quot;: 14400,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;actual&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-RM&quot;,
+        &quot;name&quot;: &quot;Repairs and Maintenance&quot;,
+        &quot;category&quot;: &quot;repairs_maintenance&quot;,
+        &quot;amount&quot;: 12000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;actual&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-CS&quot;,
+        &quot;name&quot;: &quot;Contract Services (pest, janitorial, fire-safety monitoring)&quot;,
+        &quot;category&quot;: &quot;contract_services&quot;,
+        &quot;amount&quot;: 7800,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: true,
+        &quot;basis&quot;: &quot;actual&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-GND&quot;,
+        &quot;name&quot;: &quot;Landscaping and Snow Removal&quot;,
+        &quot;category&quot;: &quot;cam&quot;,
+        &quot;amount&quot;: 6500,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: true,
+        &quot;basis&quot;: &quot;actual&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-PAY&quot;,
+        &quot;name&quot;: &quot;Property Payroll&quot;,
+        &quot;category&quot;: &quot;payroll&quot;,
+        &quot;amount&quot;: 18000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;budget&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-REG&quot;,
+        &quot;name&quot;: &quot;Licences, Permits and Registration&quot;,
+        &quot;category&quot;: &quot;regulatory_fees&quot;,
+        &quot;amount&quot;: 1400,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;actual&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-PRO&quot;,
+        &quot;name&quot;: &quot;Legal and Accounting&quot;,
+        &quot;category&quot;: &quot;professional_fees&quot;,
+        &quot;amount&quot;: 2600,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;estimate&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-ADM&quot;,
+        &quot;name&quot;: &quot;Administrative&quot;,
+        &quot;category&quot;: &quot;administrative&quot;,
+        &quot;amount&quot;: 3000,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;budget&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-MGMT&quot;,
+        &quot;name&quot;: &quot;Management Fee&quot;,
+        &quot;category&quot;: &quot;management_fee&quot;,
+        &quot;amount&quot;: 5,
+        &quot;amountUnit&quot;: &quot;percent_of_egr&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;budget&quot;
+      },
+      {
+        &quot;expenseId&quot;: &quot;E-RES&quot;,
+        &quot;name&quot;: &quot;Replacement Reserves&quot;,
+        &quot;category&quot;: &quot;reserves&quot;,
+        &quot;amount&quot;: 3600,
+        &quot;amountUnit&quot;: &quot;total_per_year&quot;,
+        &quot;recoverable&quot;: false,
+        &quot;basis&quot;: &quot;budget&quot;,
+        &quot;belowTheLine&quot;: true,
+        &quot;notes&quot;: &quot;$300 per apartment unit per year.&quot;
+      }
+    ],
+    &quot;notes&quot;: &quot;Each line states its basis. Amounts are synthetic.&quot;
+  },
+  &quot;marketAssumptions&quot;: {
+    &quot;asOfDate&quot;: &quot;2026-06-01&quot;,
+    &quot;growth&quot;: {
+      &quot;marketRent&quot;: 3.0,
+      &quot;expenses&quot;: 3.0
+    },
+    &quot;generalVacancyPercent&quot;: 4.0,
+    &quot;creditLossPercent&quot;: 1.0,
+    &quot;leasingProfiles&quot;: {
+      &quot;one_bed&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 2.4231,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 55,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.5,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 97,
+        &quot;notes&quot;: &quot;Market rent $1,575 per unit per month. The format states market rent per square foot today, so the per-unit figure is divided by unit size.&quot;
+      },
+      &quot;two_bed&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 2.1944,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 55,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.5,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 97,
+        &quot;notes&quot;: &quot;Market rent $1,975 per unit per month.&quot;
+      },
+      &quot;three_bed&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 2.087,
+          &quot;unit&quot;: &quot;per_sf_per_month&quot;
+        },
+        &quot;termMonths&quot;: 12,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;none&quot;
+        },
+        &quot;reimbursementStructure&quot;: &quot;gross&quot;,
+        &quot;downtimeMonths&quot;: 1,
+        &quot;renewalProbabilityPercent&quot;: 55,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 1.5,
+          &quot;lcPercentOfRent&quot;: 0,
+          &quot;freeRentMonths&quot;: 0
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 0,
+          &quot;lcPercentOfRent&quot;: 0
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 97,
+        &quot;notes&quot;: &quot;Market rent $2,400 per unit per month.&quot;
+      },
+      &quot;ground_floor_retail&quot;: {
+        &quot;marketRent&quot;: {
+          &quot;amount&quot;: 24.0,
+          &quot;unit&quot;: &quot;per_sf_per_year&quot;
+        },
+        &quot;termMonths&quot;: 60,
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;fixed_percent&quot;,
+          &quot;rate&quot;: 3.0,
+          &quot;frequencyMonths&quot;: 12
+        },
+        &quot;reimbursementStructure&quot;: &quot;nnn&quot;,
+        &quot;downtimeMonths&quot;: 6,
+        &quot;renewalProbabilityPercent&quot;: 65,
+        &quot;newTenant&quot;: {
+          &quot;tiPerSF&quot;: 12,
+          &quot;lcPercentOfRent&quot;: 6,
+          &quot;freeRentMonths&quot;: 2
+        },
+        &quot;renewal&quot;: {
+          &quot;tiPerSF&quot;: 2,
+          &quot;lcPercentOfRent&quot;: 3
+        },
+        &quot;renewalRentPercentOfMarket&quot;: 97,
+        &quot;notes&quot;: &quot;Market rent $24 per SF per year, NNN.&quot;
+      }
+    },
+    &quot;notes&quot;: &quot;Twelve-month leases, one month of downtime on a turn, turn cost of $1.50 per SF carried as tenant improvements. Renewals at 97% of market.&quot;
+  },
+  &quot;valuation&quot;: {
+    &quot;analysisStartDate&quot;: &quot;2026-06-01&quot;,
+    &quot;methods&quot;: [
+      &quot;dcf&quot;,
+      &quot;direct_cap&quot;
+    ],
+    &quot;interestAppraised&quot;: &quot;leased_fee&quot;,
+    &quot;valuePremise&quot;: &quot;as_is&quot;,
+    &quot;purpose&quot;: &quot;acquisition&quot;,
+    &quot;purchasePrice&quot;: 2900000,
+    &quot;acquisitionCostsPercent&quot;: 1.0,
+    &quot;dcf&quot;: {
+      &quot;holdPeriodYears&quot;: 5,
+      &quot;discountRatePercent&quot;: 8.0,
+      &quot;discountTiming&quot;: &quot;monthly&quot;,
+      &quot;periodConvention&quot;: &quot;end&quot;,
+      &quot;terminalValue&quot;: {
+        &quot;method&quot;: &quot;direct_cap&quot;,
+        &quot;capRatePercent&quot;: 6.5,
+        &quot;noiBasis&quot;: &quot;forward_year&quot;,
+        &quot;sellingCostsPercent&quot;: 3.0
+      }
+    },
+    &quot;directCap&quot;: {
+      &quot;capRatePercent&quot;: 6.25,
+      &quot;noiBasis&quot;: &quot;year1&quot;,
+      &quot;applyGeneralVacancy&quot;: true
+    },
+    &quot;taxReassessment&quot;: {
+      &quot;effectiveTaxRatePercent&quot;: 1.0,
+      &quot;reassessOnAcquisition&quot;: true,
+      &quot;reassessAtReversion&quot;: true,
+      &quot;expenseId&quot;: &quot;E-TAX&quot;
+    }
+  },
+  &quot;debt&quot;: {
+    &quot;ltvPercent&quot;: 70,
+    &quot;interestRatePercent&quot;: 6.25,
+    &quot;rateType&quot;: &quot;fixed&quot;,
+    &quot;termMonths&quot;: 60,
+    &quot;amortizationMonths&quot;: 360,
+    &quot;originationFeePercent&quot;: 1.0,
+    &quot;fundingDate&quot;: &quot;2026-06-01&quot;
+  },
+  &quot;provenance&quot;: {
+    &quot;generatedAt&quot;: &quot;2026-11-09T17:00:00Z&quot;,
+    &quot;generatedBy&quot;: {
+      &quot;name&quot;: &quot;ORE Project Examples&quot;,
+      &quot;organization&quot;: &quot;ORE (Open Real Estate)&quot;,
+      &quot;role&quot;: &quot;other&quot;,
+      &quot;email&quot;: &quot;examples@oreformat.org&quot;
+    },
+    &quot;sourceDocuments&quot;: [
+      {
+        &quot;name&quot;: &quot;Synthetic Rent Roll June 2026&quot;,
+        &quot;type&quot;: &quot;rent_roll&quot;,
+        &quot;date&quot;: &quot;2026-06-01&quot;
+      },
+      {
+        &quot;name&quot;: &quot;Synthetic Trailing-12 Operating Statement and Budget&quot;,
+        &quot;type&quot;: &quot;operating_statement&quot;,
+        &quot;date&quot;: &quot;2026-05-31&quot;
+      }
+    ],
+    &quot;confidentiality&quot;: &quot;None — fully synthetic example data published with the ORE specification.&quot;,
+    &quot;notes&quot;: &quot;All parties, documents, and figures are fictional.&quot;
   }
 }
 </code></pre>
@@ -8215,10 +8907,15 @@ self-contained JSON document — every module travels in the one file.</p>
             &quot;utilities&quot;,
             &quot;management_fee&quot;,
             &quot;administrative&quot;,
+            &quot;payroll&quot;,
+            &quot;contract_services&quot;,
+            &quot;regulatory_fees&quot;,
+            &quot;professional_fees&quot;,
+            &quot;special_assessments&quot;,
             &quot;reserves&quot;,
             &quot;other&quot;
           ],
-          &quot;description&quot;: &quot;Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label.&quot;
+          &quot;description&quot;: &quot;Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. payroll: on-site and property-level wages and benefits. contract_services: recurring outside services such as pest control, janitorial, pool, fire-safety and elevator contracts. regulatory_fees: licences, permits, registrations and inspection fees. professional_fees: legal, accounting and other outside professional fees. special_assessments: flat-dollar assessments levied on the property (direct assessments on the tax bill, improvement districts, association special assessments), written as their own line so a valuation.taxReassessment leaves them alone.&quot;
         },
         &quot;amount&quot;: {
           &quot;type&quot;: &quot;number&quot;,
@@ -8241,7 +8938,7 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;controllable&quot;: {
           &quot;type&quot;: &quot;boolean&quot;,
-          &quot;description&quot;: &quot;Whether the expense is a controllable expense, subject to a lease&#39;s controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap.&quot;
+          &quot;description&quot;: &quot;Whether the expense is a controllable expense, subject to a lease&#39;s controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, special_assessments, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap.&quot;
         },
         &quot;belowTheLine&quot;: {
           &quot;type&quot;: &quot;boolean&quot;,
@@ -8251,6 +8948,11 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;growthOverridePercent&quot;: {
           &quot;type&quot;: &quot;number&quot;,
           &quot;description&quot;: &quot;Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue.&quot;
+        },
+        &quot;basis&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;actual&quot;, &quot;budget&quot;, &quot;estimate&quot;],
+          &quot;description&quot;: &quot;Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner&#39;s or manager&#39;s budget for the period. estimate: the producer&#39;s own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated.&quot;
         },
         &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
       },
@@ -9611,12 +10313,12 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;type&quot;: &quot;object&quot;,
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
-      &quot;description&quot;: &quot;Opt-in property-tax reassessment on transfer (e.g. California Proposition 13). Presence of this object enables it. Requires valuation.purchasePrice. Going-in: the reassessed property tax is set to the purchase price times the effective rate, in force from the analysis start. Reversion: the terminal cap is loaded by the tax rate so the hypothetical buyer&#39;s taxes reset to the sale price.&quot;,
+      &quot;description&quot;: &quot;Opt-in property-tax reassessment on transfer (e.g. California Proposition 13). Presence of this object enables it. Only the one property-tax line is reset: flat-dollar assessments (direct assessments, improvement-district levies) belong on their own expenses line, for example with category special_assessments, which this object leaves unchanged and which stays in the reversion NOI. Requires valuation.purchasePrice. Going-in: the reassessed property tax is set to the purchase price times the effective rate, in force from the analysis start. Reversion: the terminal cap is loaded by the tax rate so the hypothetical buyer&#39;s taxes reset to the sale price.&quot;,
       &quot;properties&quot;: {
         &quot;effectiveTaxRatePercent&quot;: {
           &quot;type&quot;: &quot;number&quot;,
           &quot;exclusiveMinimum&quot;: 0,
-          &quot;description&quot;: &quot;Effective property-tax rate as a percent of assessed value per year (base rate plus direct assessments). If omitted, derived from the current property-tax expense divided by purchasePrice — which assumes the current taxes already reflect the purchase price (a weak default for a long-held asset).&quot;
+          &quot;description&quot;: &quot;Effective property-tax rate as a percent of assessed value per year (the base rate; add any voter-approved rate on the tax bill, but not flat-dollar direct assessments). If omitted, derived from the current property-tax expense divided by purchasePrice — which assumes the current taxes already reflect the purchase price (a weak default for a long-held asset).&quot;
         },
         &quot;reassessOnAcquisition&quot;: {
           &quot;type&quot;: &quot;boolean&quot;,
