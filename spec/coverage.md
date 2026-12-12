@@ -53,7 +53,7 @@ underwritten by unit type, which needs a unit mix the format does not have yet.
 | Self-storage, manufactured housing | unit | ◐ | ◐ | same as multifamily | #45 |
 | Mixed use | both | ◐ | ◐ | whatever its components are missing | |
 | Hospitality | operating | ✗ | ✗ | room revenue model; not planned until someone needs it | |
-| Land | none | ✅ | — | no income to model; sales comparison inputs travel as disclosure | #38 |
+| Land | none | ✅ | ✅ | no income to model; sales comparison computed by engine | #38 |
 
 Until the unit mix lands, a unit-based property is written **one unit per lease**:
 `baseRent.unit: "total_per_month"`, `reimbursement.structure: "gross"`, one leasing
@@ -167,7 +167,8 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 |---|---|---|---|---|
 | DCF (4 terminal methods, mid/end period, monthly/annual timing) | ✅ | ✅ | | |
 | Direct cap (5 NOI bases, near-term deductions, mark-to-market, adjustments) | ✅ | ✅ | | |
-| Sales comparison; cost approach | ✅ | — | v0.x | carried as structured disclosure; engine output later |
+| Sales comparison (adjustments, $/SF & $/unit stats, GRM, weights, indicated value) | ✅ | ✅ | done (#38) | engine computes per-comp adjusted grid, summary stats, weighted mean, and value range; warns on <3 comps or unnormalized weights |
+| Cost approach | ✅ | — | v0.x | carried as structured disclosure; engine output later |
 | Hold, discount rate, terminal, selling costs | ✅ | ✅ | | |
 | Tax reassessment at reversion | ✅ | ✅ | done (G4) | loaded exit cap = cap + effective tax rate |
 | Partial interest / JV promote / waterfall | ✗ | — | scope | |

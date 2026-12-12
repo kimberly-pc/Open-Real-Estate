@@ -305,7 +305,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `marketAssumptions.leasingProfiles.<key>.rolloverProfile` | string |  |  |  | Key of the leasing profile that applies at every rollover after the first lease this profile generates. This profile's own terms price that first lease: the lease-up of a vacant suite, or the first rollover of an in-place lease. From that lease's expiry on, every renewal and new-tenant outcome uses the named profile. Typical use: a lease-up profile with long downtime and first-generation TI and LC, rolling into a general profile. The named profile must exist and must not itself set rolloverProfile. Omitted: this profile applies at every rollover. |
 | `marketAssumptions.leasingProfiles.<key>.notes` | string |  |  |  |  |
 | `marketAssumptions.notes` | string |  |  |  |  |
-| `valuation` | object |  |  |  | Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. The schema carries inputs for all four approaches; reference engine v0.1 computes DCF and direct cap, and carries the others as structured disclosure. |
+| `valuation` | object |  |  |  | Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost approach inputs travel as structured disclosure. |
 | `valuation.analysisStartDate` | date | yes |  |  | First day of analysis month 1. Conventionally equals rentRoll.asOfDate; all growth, downtime, and discounting measure from this date. |
 | `valuation.valueDate` | date |  |  |  | Effective date of value, if different from analysisStartDate (e.g. a retrospective or prospective appraisal). |
 | `valuation.interestAppraised` | string |  | `fee_simple`, `leased_fee`, `leasehold` | `leased_fee` | Property interest being valued. leased_fee: subject to in-place leases (the default for income-producing property). fee_simple: unencumbered, all space at market — engines value as if every lease rolled to market terms at the analysis start. leasehold: the tenant's interest. |
@@ -362,7 +362,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.directCap.adjustments[].notes` | string |  |  |  |  |
 | `valuation.directCap.notes` | string |  |  |  |  |
 | `valuation.salesComparison` | object |  |  |  |  |
-| `valuation.salesComparison.unitBasis` | string | yes | `building_sf`, `land_sf`, `land_acre` |  | Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage). |
+| `valuation.salesComparison.unitBasis` | string | yes | `building_sf`, `land_sf`, `land_acre`, `unit` |  | Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage); unit for unit-based product (e.g. multifamily). |
 | `valuation.salesComparison.comparables` | array | yes |  |  |  |
 | `valuation.salesComparison.comparables[]` | object |  |  |  |  |
 | `valuation.salesComparison.comparables[].name` | string |  |  |  | Identifier or address line for the comp. |
@@ -374,8 +374,12 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `valuation.salesComparison.comparables[].saleDate` | date | yes |  |  |  |
 | `valuation.salesComparison.comparables[].buildingSF` | number |  |  |  |  |
 | `valuation.salesComparison.comparables[].landAcres` | number |  |  |  |  |
+| `valuation.salesComparison.comparables[].unitCount` | integer |  |  |  | Number of rentable units in the comparable (e.g. multifamily units, storage units). |
 | `valuation.salesComparison.comparables[].pricePerUnit` | number |  |  |  | Unadjusted price per the parent unitBasis. Stated for self-checking; derivable from salePrice and size. |
 | `valuation.salesComparison.comparables[].capRatePercent` | number |  |  |  | Going-in cap rate at sale, if known — supports cap rate extraction for the income approach. |
+| `valuation.salesComparison.comparables[].grossScheduledIncome` | number |  |  |  | Annual gross scheduled income at sale, USD. Used to derive gross rent multiplier when grm is omitted. |
+| `valuation.salesComparison.comparables[].grm` | number |  |  |  | Gross rent multiplier at sale (salePrice / grossScheduledIncome). Stated or derivable from grossScheduledIncome. |
+| `valuation.salesComparison.comparables[].weightPercent` | number |  |  |  | Reconciliation weight assigned to this comparable, in percent (0-100). Weights across comparables should sum to 100. |
 | `valuation.salesComparison.comparables[].occupancyPercentAtSale` | number |  |  |  |  |
 | `valuation.salesComparison.comparables[].yearBuilt` | integer |  |  |  |  |
 | `valuation.salesComparison.comparables[].clearHeightFt` | number |  |  |  |  |
@@ -870,8 +874,8 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 
 Carries inputs for all four approaches: income (DCF and direct capitalization),
 sales comparison, and cost. Each method listed in `methods` requires its parameter
-object. Reference engine v0.1 computes DCF and direct cap; sales comparison and cost
-inputs travel as structured, auditable disclosure until engine support lands.
+object. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost
+approach inputs travel as structured, auditable disclosure until engine support lands.
 
 | Field | Type | Definition |
 |---|---|---|
@@ -925,9 +929,16 @@ inputs travel as structured, auditable disclosure until engine support lands.
 
 ### `valuation.salesComparison`
 
+The reference engine applies each comparable's `adjustments[]` in listed order, derives
+per-SF, per-unit, cap-rate, and GRM metrics, aggregates `min`/`median`/`mean`/`max`
+(and `weightedMean` when `weightPercent` is provided), and computes `indicatedValue`,
+`indicatedValueBySF`, `indicatedValueByUnit`, and `indicatedValueRange`. Warnings are
+emitted when fewer than 3 comparables are provided (`sales_comps_thin`) or when weights
+do not sum to 100% (`sales_comps_weights_unnormalized`, normalized proportionally).
+
 | Field | Type | Definition |
 |---|---|---|
-| `unitBasis` **(R)** | enum | `building_sf` (improved property), `land_sf` / `land_acre` (land-driven product, e.g. IOS). |
+| `unitBasis` **(R)** | enum | `building_sf` (improved property), `land_sf` / `land_acre` (land-driven product, e.g. IOS), `unit` (unit-based product, e.g. multifamily). |
 | `comparables[]` **(R)** | array | Min 1 — see below. |
 | `concludedValuePerUnit` **(R)** | number | Concluded value per unit after reconciling the adjusted comps. |
 | `indicatedValue` | number | Concluded × subject units; stated so files are self-checking. |
@@ -938,9 +949,11 @@ inputs travel as structured, auditable disclosure until engine support lands.
 |---|---|---|
 | `salePrice` **(R)** / `saleDate` **(R)** | number / date | Transaction facts. |
 | `name`, `address` | — | Comp identification (`street1`, `city`, `state`). |
-| `buildingSF`, `landAcres` | number | Size in the relevant basis. |
+| `buildingSF`, `landAcres`, `unitCount` | number / integer | Size in the relevant basis (`unitCount` for per-unit metrics). |
 | `pricePerUnit`, `adjustedPricePerUnit` | number | Unadjusted and post-adjustment unit prices, stated for self-checking. |
 | `capRatePercent` | number | Going-in cap at sale — supports cap rate extraction. |
+| `grossScheduledIncome`, `grm` | number | Annual gross scheduled income (USD) and gross rent multiplier (`salePrice / grossScheduledIncome`); when `grm` is omitted, engines derive it from `grossScheduledIncome`. |
+| `weightPercent` | number | Reconciliation weight (0–100%). Weights across comparables should sum to 100; engines normalize proportionally with a warning if they do not. |
 | `occupancyPercentAtSale`, `yearBuilt`, `clearHeightFt`, `condition` | — | Comparability facts. |
 | `propertyRights` | enum | Interest conveyed: `fee_simple`, `leased_fee`, `leasehold`. |
 | `financingNotes` | string | Non-market financing / conditions-of-sale color. |
@@ -2160,7 +2173,7 @@ These are authoritative; prose above is explanatory.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/valuation.schema.json",
   "title": "ORE Valuation Module",
-  "description": "Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. The schema carries inputs for all four approaches; reference engine v0.1 computes DCF and direct cap, and carries the others as structured disclosure.",
+  "description": "Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost approach inputs travel as structured disclosure.",
   "type": "object",
   "required": ["analysisStartDate", "methods"],
   "additionalProperties": false,
@@ -2487,8 +2500,8 @@ These are authoritative; prose above is explanatory.
       "properties": {
         "unitBasis": {
           "type": "string",
-          "enum": ["building_sf", "land_sf", "land_acre"],
-          "description": "Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage)."
+          "enum": ["building_sf", "land_sf", "land_acre", "unit"],
+          "description": "Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage); unit for unit-based product (e.g. multifamily)."
         },
         "comparables": {
           "type": "array",
@@ -2529,8 +2542,12 @@ These are authoritative; prose above is explanatory.
         "saleDate": { "type": "string", "format": "date" },
         "buildingSF": { "type": "number", "exclusiveMinimum": 0 },
         "landAcres": { "type": "number", "exclusiveMinimum": 0 },
+        "unitCount": { "type": "integer", "minimum": 1, "description": "Number of rentable units in the comparable (e.g. multifamily units, storage units)." },
         "pricePerUnit": { "type": "number", "exclusiveMinimum": 0, "description": "Unadjusted price per the parent unitBasis. Stated for self-checking; derivable from salePrice and size." },
         "capRatePercent": { "type": "number", "exclusiveMinimum": 0, "description": "Going-in cap rate at sale, if known — supports cap rate extraction for the income approach." },
+        "grossScheduledIncome": { "type": "number", "exclusiveMinimum": 0, "description": "Annual gross scheduled income at sale, USD. Used to derive gross rent multiplier when grm is omitted." },
+        "grm": { "type": "number", "exclusiveMinimum": 0, "description": "Gross rent multiplier at sale (salePrice / grossScheduledIncome). Stated or derivable from grossScheduledIncome." },
+        "weightPercent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Reconciliation weight assigned to this comparable, in percent (0-100). Weights across comparables should sum to 100." },
         "occupancyPercentAtSale": { "type": "number", "minimum": 0, "maximum": 100 },
         "yearBuilt": { "type": "integer", "minimum": 1800, "maximum": 2100 },
         "clearHeightFt": { "type": "number", "exclusiveMinimum": 0 },

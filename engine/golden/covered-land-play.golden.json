@@ -271,6 +271,95 @@
     "perSF": 331.22,
     "unfundedObligationsDeducted": null
   },
+  "salesComparison": {
+    "unitBasis": "land_sf",
+    "comparableCount": 3,
+    "comparables": [
+      {
+        "name": "Airport-adjacent covered land sale",
+        "saleDate": "2025-03-15",
+        "salePrice": 38500000,
+        "buildingSF": null,
+        "landAcres": 6.9,
+        "unitCount": null,
+        "unadjustedPricePerBasisUnit": 128.09,
+        "adjustedPricePerBasisUnit": 115.28,
+        "netAdjustmentPercent": -10,
+        "pricePerSF": null,
+        "adjustedPricePerSF": null,
+        "pricePerUnit": null,
+        "adjustedPricePerUnit": null,
+        "capRatePercent": null,
+        "grm": null,
+        "weightPercent": null
+      },
+      {
+        "name": "Infill redevelopment land sale",
+        "saleDate": "2025-01-20",
+        "salePrice": 38000000,
+        "buildingSF": null,
+        "landAcres": 7.1,
+        "unitCount": null,
+        "unadjustedPricePerBasisUnit": 122.87,
+        "adjustedPricePerBasisUnit": 116.72,
+        "netAdjustmentPercent": -5,
+        "pricePerSF": null,
+        "adjustedPricePerSF": null,
+        "pricePerUnit": null,
+        "adjustedPricePerUnit": null,
+        "capRatePercent": null,
+        "grm": null,
+        "weightPercent": null
+      },
+      {
+        "name": "Large-site industrial land sale",
+        "saleDate": "2024-06-10",
+        "salePrice": 89500000,
+        "buildingSF": null,
+        "landAcres": 21.7,
+        "unitCount": null,
+        "unadjustedPricePerBasisUnit": 94.68,
+        "adjustedPricePerBasisUnit": 107.37,
+        "netAdjustmentPercent": 13.4,
+        "pricePerSF": null,
+        "adjustedPricePerSF": null,
+        "pricePerUnit": null,
+        "adjustedPricePerUnit": null,
+        "capRatePercent": null,
+        "grm": null,
+        "weightPercent": null
+      }
+    ],
+    "unadjustedPricePerBasisUnit": {
+      "min": 94.68,
+      "median": 122.87,
+      "mean": 115.21,
+      "max": 128.09
+    },
+    "adjustedPricePerBasisUnit": {
+      "min": 107.37,
+      "median": 115.28,
+      "mean": 113.13,
+      "max": 116.72,
+      "weightedMean": null
+    },
+    "unadjustedPricePerSF": null,
+    "adjustedPricePerSF": null,
+    "pricePerUnit": null,
+    "adjustedPricePerUnit": null,
+    "capRatePercent": null,
+    "grm": null,
+    "concludedValuePerUnit": 106,
+    "indicatedValueBySF": null,
+    "indicatedValueByUnit": null,
+    "indicatedValueRange": {
+      "low": 128152452,
+      "mid": 137595652,
+      "high": 139315493
+    },
+    "indicatedValue": 126515664,
+    "perSF": 319.08
+  },
   "debt": null,
   "returns": {
     "unlevered": {

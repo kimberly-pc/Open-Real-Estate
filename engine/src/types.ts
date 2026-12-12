@@ -29,6 +29,7 @@ export interface Property {
   siteAreaAcres?: number;
   physical: {
     buildingSF: number;
+    unitCount?: number;
     officeSF?: number;
     clearHeightFt?: number;
     dockHighDoors?: number;
@@ -162,7 +163,7 @@ export interface Valuation {
   acquisitionCostsPercent?: number;
   dcf?: Dcf;
   directCap?: DirectCap;
-  salesComparison?: unknown;
+  salesComparison?: SalesComparison;
   costApproach?: unknown;
   reconciliation?: { concludedValue: number; concludedValuePerSF?: number; primaryMethod?: string; notes?: string };
   taxReassessment?: TaxReassessment;
@@ -218,6 +219,48 @@ export interface DirectCap {
   };
   markToMarket?: { discountRatePercent: number; notes?: string };
   adjustments?: { name: string; type: "deduction" | "addition"; amount: number; category?: string; notes?: string }[];
+  notes?: string;
+}
+
+export type SalesUnitBasis = "building_sf" | "land_sf" | "land_acre" | "unit";
+
+export interface SaleComparableAdjustment {
+  factor: string;
+  percentAdjustment?: number;
+  amountPerUnitAdjustment?: number;
+  rationale?: string;
+}
+
+export interface SaleComparable {
+  name?: string;
+  address?: { street1?: string; city?: string; state?: string };
+  salePrice: number;
+  saleDate: string;
+  buildingSF?: number;
+  landAcres?: number;
+  unitCount?: number;
+  pricePerUnit?: number;
+  capRatePercent?: number;
+  grossScheduledIncome?: number;
+  grm?: number;
+  weightPercent?: number;
+  occupancyPercentAtSale?: number;
+  yearBuilt?: number;
+  clearHeightFt?: number;
+  condition?: string;
+  propertyRights?: "fee_simple" | "leased_fee" | "leasehold";
+  financingNotes?: string;
+  adjustments?: SaleComparableAdjustment[];
+  adjustedPricePerUnit?: number;
+  source?: string;
+  notes?: string;
+}
+
+export interface SalesComparison {
+  unitBasis: SalesUnitBasis;
+  comparables: SaleComparable[];
+  concludedValuePerUnit: number;
+  indicatedValue?: number;
   notes?: string;
 }
 

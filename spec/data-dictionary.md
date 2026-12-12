@@ -282,8 +282,8 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 
 Carries inputs for all four approaches: income (DCF and direct capitalization),
 sales comparison, and cost. Each method listed in `methods` requires its parameter
-object. Reference engine v0.1 computes DCF and direct cap; sales comparison and cost
-inputs travel as structured, auditable disclosure until engine support lands.
+object. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost
+approach inputs travel as structured, auditable disclosure until engine support lands.
 
 | Field | Type | Definition |
 |---|---|---|
@@ -337,9 +337,16 @@ inputs travel as structured, auditable disclosure until engine support lands.
 
 ### `valuation.salesComparison`
 
+The reference engine applies each comparable's `adjustments[]` in listed order, derives
+per-SF, per-unit, cap-rate, and GRM metrics, aggregates `min`/`median`/`mean`/`max`
+(and `weightedMean` when `weightPercent` is provided), and computes `indicatedValue`,
+`indicatedValueBySF`, `indicatedValueByUnit`, and `indicatedValueRange`. Warnings are
+emitted when fewer than 3 comparables are provided (`sales_comps_thin`) or when weights
+do not sum to 100% (`sales_comps_weights_unnormalized`, normalized proportionally).
+
 | Field | Type | Definition |
 |---|---|---|
-| `unitBasis` **(R)** | enum | `building_sf` (improved property), `land_sf` / `land_acre` (land-driven product, e.g. IOS). |
+| `unitBasis` **(R)** | enum | `building_sf` (improved property), `land_sf` / `land_acre` (land-driven product, e.g. IOS), `unit` (unit-based product, e.g. multifamily). |
 | `comparables[]` **(R)** | array | Min 1 — see below. |
 | `concludedValuePerUnit` **(R)** | number | Concluded value per unit after reconciling the adjusted comps. |
 | `indicatedValue` | number | Concluded × subject units; stated so files are self-checking. |
@@ -350,9 +357,11 @@ inputs travel as structured, auditable disclosure until engine support lands.
 |---|---|---|
 | `salePrice` **(R)** / `saleDate` **(R)** | number / date | Transaction facts. |
 | `name`, `address` | — | Comp identification (`street1`, `city`, `state`). |
-| `buildingSF`, `landAcres` | number | Size in the relevant basis. |
+| `buildingSF`, `landAcres`, `unitCount` | number / integer | Size in the relevant basis (`unitCount` for per-unit metrics). |
 | `pricePerUnit`, `adjustedPricePerUnit` | number | Unadjusted and post-adjustment unit prices, stated for self-checking. |
 | `capRatePercent` | number | Going-in cap at sale — supports cap rate extraction. |
+| `grossScheduledIncome`, `grm` | number | Annual gross scheduled income (USD) and gross rent multiplier (`salePrice / grossScheduledIncome`); when `grm` is omitted, engines derive it from `grossScheduledIncome`. |
+| `weightPercent` | number | Reconciliation weight (0–100%). Weights across comparables should sum to 100; engines normalize proportionally with a warning if they do not. |
 | `occupancyPercentAtSale`, `yearBuilt`, `clearHeightFt`, `condition` | — | Comparability facts. |
 | `propertyRights` | enum | Interest conveyed: `fee_simple`, `leased_fee`, `leasehold`. |
 | `financingNotes` | string | Non-market financing / conditions-of-sale color. |

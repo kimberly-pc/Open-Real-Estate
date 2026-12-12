@@ -240,6 +240,111 @@
     "perSF": 296.3,
     "unfundedObligationsDeducted": 37946
   },
+  "salesComparison": {
+    "unitBasis": "building_sf",
+    "comparableCount": 3,
+    "comparables": [
+      {
+        "name": "Comp 1 — 9600 Rush St",
+        "saleDate": "2026-02-12",
+        "salePrice": 19850000,
+        "buildingSF": 71500,
+        "landAcres": null,
+        "unitCount": null,
+        "unadjustedPricePerBasisUnit": 277.62,
+        "adjustedPricePerBasisUnit": 266.55,
+        "netAdjustmentPercent": -3.99,
+        "pricePerSF": 277.62,
+        "adjustedPricePerSF": 266.55,
+        "pricePerUnit": null,
+        "adjustedPricePerUnit": null,
+        "capRatePercent": 5.4,
+        "grm": null,
+        "weightPercent": null
+      },
+      {
+        "name": "Comp 2 — 4421 Temple City Blvd",
+        "saleDate": "2025-10-30",
+        "salePrice": 16400000,
+        "buildingSF": 64200,
+        "landAcres": null,
+        "unitCount": null,
+        "unadjustedPricePerBasisUnit": 255.45,
+        "adjustedPricePerBasisUnit": 267.07,
+        "netAdjustmentPercent": 4.55,
+        "pricePerSF": 255.45,
+        "adjustedPricePerSF": 267.07,
+        "pricePerUnit": null,
+        "adjustedPricePerUnit": null,
+        "capRatePercent": null,
+        "grm": null,
+        "weightPercent": null
+      },
+      {
+        "name": "Comp 3 — 2800 Durfee Ave",
+        "saleDate": "2026-04-22",
+        "salePrice": 23900000,
+        "buildingSF": 88000,
+        "landAcres": null,
+        "unitCount": null,
+        "unadjustedPricePerBasisUnit": 271.59,
+        "adjustedPricePerBasisUnit": 270.19,
+        "netAdjustmentPercent": -0.51,
+        "pricePerSF": 271.59,
+        "adjustedPricePerSF": 270.19,
+        "pricePerUnit": null,
+        "adjustedPricePerUnit": null,
+        "capRatePercent": 5.5,
+        "grm": null,
+        "weightPercent": null
+      }
+    ],
+    "unadjustedPricePerBasisUnit": {
+      "min": 255.45,
+      "median": 271.59,
+      "mean": 268.22,
+      "max": 277.62
+    },
+    "adjustedPricePerBasisUnit": {
+      "min": 266.55,
+      "median": 267.07,
+      "mean": 267.94,
+      "max": 270.19,
+      "weightedMean": null
+    },
+    "unadjustedPricePerSF": {
+      "min": 255.45,
+      "median": 271.59,
+      "mean": 268.22,
+      "max": 277.62
+    },
+    "adjustedPricePerSF": {
+      "min": 266.55,
+      "median": 267.07,
+      "mean": 267.94,
+      "max": 270.19,
+      "weightedMean": null
+    },
+    "pricePerUnit": null,
+    "adjustedPricePerUnit": null,
+    "capRatePercent": {
+      "min": 5.4,
+      "median": 5.45,
+      "mean": 5.45,
+      "max": 5.5
+    },
+    "grm": null,
+    "concludedValuePerUnit": 268,
+    "indicatedValueBySF": 20938662,
+    "indicatedValueByUnit": null,
+    "indicatedValueRange": {
+      "low": 20897278,
+      "mid": 20938662,
+      "high": 21183070
+    },
+    "indicatedValue": 21011200,
+    "perSF": 268
+  },
   "debt": null,
   "returns": {
     "unlevered": {

@@ -942,6 +942,200 @@ export function computeDCF(deal, model, warnings) {
         unfundedObligationsDeducted: unfunded != null ? round0(unfunded) : null,
     };
 }
+function rawStats(vals) {
+    if (vals.length === 0)
+        return null;
+    const s = [...vals].sort((a, b) => a - b);
+    const n = s.length;
+    const median = n % 2 === 1 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    const mean = s.reduce((a, b) => a + b, 0) / n;
+    return { min: s[0], median, mean, max: s[n - 1] };
+}
+function roundStats(r) {
+    if (!r)
+        return null;
+    return { min: round2(r.min), median: round2(r.median), mean: round2(r.mean), max: round2(r.max) };
+}
+function rawWeightedStats(pairs, hasWeights) {
+    const base = rawStats(pairs.map((p) => p.val));
+    if (!base)
+        return null;
+    let weightedMean = null;
+    if (hasWeights) {
+        let num = 0, den = 0;
+        for (const p of pairs) {
+            const w = p.w ?? 0;
+            num += p.val * w;
+            den += w;
+        }
+        weightedMean = den > 0 ? num / den : base.mean;
+    }
+    return { ...base, weightedMean };
+}
+function roundWeightedStats(r) {
+    if (!r)
+        return null;
+    return {
+        min: round2(r.min),
+        median: round2(r.median),
+        mean: round2(r.mean),
+        max: round2(r.max),
+        weightedMean: r.weightedMean != null ? round2(r.weightedMean) : null,
+    };
+}
+export function computeSalesComparison(deal, warnings) {
+    const sc = deal.valuation?.salesComparison;
+    if (!sc || !Array.isArray(sc.comparables) || sc.comparables.length === 0)
+        return null;
+    const n = sc.comparables.length;
+    if (n < 3) {
+        warnings.add("sales_comps_thin", `Sales comparison has only ${n} comparable${n === 1 ? "" : "s"}; at least 3 comparables are recommended.`);
+    }
+    const hasWeights = sc.comparables.some((c) => c.weightPercent != null);
+    let normWeights = sc.comparables.map(() => null);
+    if (hasWeights) {
+        const rawWeights = sc.comparables.map((c) => c.weightPercent ?? 0);
+        const weightSum = rawWeights.reduce((a, b) => a + b, 0);
+        if (Math.abs(weightSum - 100) > 0.01) {
+            warnings.add("sales_comps_weights_unnormalized", `Sales comparison weights sum to ${round2(weightSum)}% instead of 100%; weights normalized proportionally.`);
+        }
+        normWeights = rawWeights.map((w) => (weightSum > 0 ? w / weightSum : 1 / n));
+    }
+    const unadjBasisVals = [];
+    const adjBasisPairs = [];
+    const unadjPSFVals = [];
+    const adjPSFPairs = [];
+    const unadjUnitVals = [];
+    const adjUnitPairs = [];
+    const capVals = [];
+    const grmVals = [];
+    const comparables = sc.comparables.map((comp, idx) => {
+        const w = normWeights[idx];
+        let basisUnits = null;
+        if (sc.unitBasis === "building_sf")
+            basisUnits = comp.buildingSF ?? null;
+        else if (sc.unitBasis === "land_sf")
+            basisUnits = comp.landAcres != null ? comp.landAcres * 43560 : null;
+        else if (sc.unitBasis === "land_acre")
+            basisUnits = comp.landAcres ?? null;
+        else if (sc.unitBasis === "unit")
+            basisUnits = comp.unitCount ?? null;
+        const unadjBasisRaw = basisUnits != null && basisUnits > 0
+            ? comp.salePrice / basisUnits
+            : (comp.pricePerUnit ?? null);
+        let adjBasisRaw = unadjBasisRaw;
+        if (adjBasisRaw != null) {
+            for (const adj of comp.adjustments ?? []) {
+                if (adj.percentAdjustment != null)
+                    adjBasisRaw *= 1 + adj.percentAdjustment / 100;
+                else if (adj.amountPerUnitAdjustment != null)
+                    adjBasisRaw += adj.amountPerUnitAdjustment;
+            }
+        }
+        const netFactor = unadjBasisRaw != null && unadjBasisRaw > 0 && adjBasisRaw != null
+            ? adjBasisRaw / unadjBasisRaw
+            : 1;
+        const pricePerSFRaw = comp.buildingSF != null && comp.buildingSF > 0 ? comp.salePrice / comp.buildingSF : null;
+        const adjPricePerSFRaw = pricePerSFRaw != null ? pricePerSFRaw * netFactor : null;
+        const pricePerUnitRaw = comp.unitCount != null && comp.unitCount > 0 ? comp.salePrice / comp.unitCount : null;
+        const adjPricePerUnitRaw = pricePerUnitRaw != null ? pricePerUnitRaw * netFactor : null;
+        const capRateRaw = comp.capRatePercent ?? null;
+        const grmRaw = comp.grm != null
+            ? comp.grm
+            : (comp.grossScheduledIncome != null && comp.grossScheduledIncome > 0 ? comp.salePrice / comp.grossScheduledIncome : null);
+        if (unadjBasisRaw != null)
+            unadjBasisVals.push(unadjBasisRaw);
+        if (adjBasisRaw != null)
+            adjBasisPairs.push({ val: adjBasisRaw, w });
+        if (pricePerSFRaw != null)
+            unadjPSFVals.push(pricePerSFRaw);
+        if (adjPricePerSFRaw != null)
+            adjPSFPairs.push({ val: adjPricePerSFRaw, w });
+        if (pricePerUnitRaw != null)
+            unadjUnitVals.push(pricePerUnitRaw);
+        if (adjPricePerUnitRaw != null)
+            adjUnitPairs.push({ val: adjPricePerUnitRaw, w });
+        if (capRateRaw != null)
+            capVals.push(capRateRaw);
+        if (grmRaw != null)
+            grmVals.push(grmRaw);
+        return {
+            name: comp.name ?? null,
+            saleDate: comp.saleDate,
+            salePrice: round0(comp.salePrice),
+            buildingSF: comp.buildingSF ?? null,
+            landAcres: comp.landAcres ?? null,
+            unitCount: comp.unitCount ?? null,
+            unadjustedPricePerBasisUnit: unadjBasisRaw != null ? round2(unadjBasisRaw) : null,
+            adjustedPricePerBasisUnit: adjBasisRaw != null ? round2(adjBasisRaw) : null,
+            netAdjustmentPercent: round2((netFactor - 1) * 100),
+            pricePerSF: pricePerSFRaw != null ? round2(pricePerSFRaw) : null,
+            adjustedPricePerSF: adjPricePerSFRaw != null ? round2(adjPricePerSFRaw) : null,
+            pricePerUnit: pricePerUnitRaw != null ? round2(pricePerUnitRaw) : null,
+            adjustedPricePerUnit: adjPricePerUnitRaw != null ? round2(adjPricePerUnitRaw) : null,
+            capRatePercent: capRateRaw != null ? round2(capRateRaw) : null,
+            grm: grmRaw != null ? round2(grmRaw) : null,
+            weightPercent: w != null ? round2(w * 100) : null,
+        };
+    });
+    const unadjBasisStats = rawStats(unadjBasisVals);
+    const adjBasisStats = rawWeightedStats(adjBasisPairs, hasWeights);
+    const unadjPSFStats = rawStats(unadjPSFVals);
+    const adjPSFStats = rawWeightedStats(adjPSFPairs, hasWeights);
+    const unadjUnitStats = rawStats(unadjUnitVals);
+    const adjUnitStats = rawWeightedStats(adjUnitPairs, hasWeights);
+    const capStats = rawStats(capVals);
+    const grmStats = rawStats(grmVals);
+    const subjectSF = deal.property.physical.buildingSF;
+    const subjectUnitCount = deal.property.physical.unitCount ?? null;
+    let subjectBasisUnits = null;
+    if (sc.unitBasis === "building_sf")
+        subjectBasisUnits = subjectSF;
+    else if (sc.unitBasis === "land_sf")
+        subjectBasisUnits = deal.property.siteAreaAcres != null ? deal.property.siteAreaAcres * 43560 : null;
+    else if (sc.unitBasis === "land_acre")
+        subjectBasisUnits = deal.property.siteAreaAcres ?? null;
+    else if (sc.unitBasis === "unit")
+        subjectBasisUnits = subjectUnitCount;
+    const indicatedValueBySF = adjPSFStats != null
+        ? round0((adjPSFStats.weightedMean ?? adjPSFStats.median) * subjectSF)
+        : null;
+    const indicatedValueByUnit = adjUnitStats != null && subjectUnitCount != null
+        ? round0((adjUnitStats.weightedMean ?? adjUnitStats.median) * subjectUnitCount)
+        : null;
+    const indicatedValueRange = adjBasisStats != null && subjectBasisUnits != null
+        ? {
+            low: round0(adjBasisStats.min * subjectBasisUnits),
+            mid: round0((adjBasisStats.weightedMean ?? adjBasisStats.median) * subjectBasisUnits),
+            high: round0(adjBasisStats.max * subjectBasisUnits),
+        }
+        : null;
+    const concludedPerUnit = sc.concludedValuePerUnit ?? null;
+    const indicatedValue = subjectBasisUnits != null
+        ? (concludedPerUnit != null
+            ? round0(concludedPerUnit * subjectBasisUnits)
+            : (adjBasisStats != null ? round0((adjBasisStats.weightedMean ?? adjBasisStats.median) * subjectBasisUnits) : null))
+        : null;
+    return {
+        unitBasis: sc.unitBasis,
+        comparableCount: n,
+        comparables,
+        unadjustedPricePerBasisUnit: roundStats(unadjBasisStats),
+        adjustedPricePerBasisUnit: roundWeightedStats(adjBasisStats),
+        unadjustedPricePerSF: roundStats(unadjPSFStats),
+        adjustedPricePerSF: roundWeightedStats(adjPSFStats),
+        pricePerUnit: roundStats(unadjUnitStats),
+        adjustedPricePerUnit: roundWeightedStats(adjUnitStats),
+        capRatePercent: roundStats(capStats),
+        grm: roundStats(grmStats),
+        concludedValuePerUnit: concludedPerUnit,
+        indicatedValueBySF,
+        indicatedValueByUnit,
+        indicatedValueRange,
+        indicatedValue,
+        perSF: indicatedValue != null ? round2(indicatedValue / subjectSF) : null,
+    };
+}
 export function buildDebt(deal, model, H, warnings) {
     const d = deal.debt;
     if (!d)
@@ -1198,6 +1392,7 @@ export function computeAll(deal) {
     const e0 = expensesAt({ ...ctx0, horizon: 1 }, 0);
     const directCap = computeDirectCap(deal, model, warnings);
     const dcf = computeDCF(deal, model, warnings);
+    const salesComparison = computeSalesComparison(deal, warnings);
     const debt = buildDebt(deal, model, H, warnings);
     const returns = computeReturns(deal, model, dcf, debt);
     const sensitivity = computeSensitivity(deal, model, warnings);
@@ -1205,10 +1400,14 @@ export function computeAll(deal) {
     let concludedSource = concludedValue != null ? "reconciliation (producer-stated)" : null;
     if (concludedValue == null) {
         const pm = deal.valuation?.reconciliation?.primaryMethod;
-        const pick = pm === "direct_cap" ? directCap : pm === "dcf" ? dcf : (dcf ?? directCap);
-        if (pick) {
+        const scPick = salesComparison?.indicatedValue != null ? salesComparison : null;
+        const pick = pm === "direct_cap" ? directCap
+            : pm === "dcf" ? dcf
+                : pm === "sales_comparison" ? scPick
+                    : (dcf ?? directCap ?? scPick);
+        if (pick && pick.indicatedValue != null) {
             concludedValue = pick.indicatedValue;
-            concludedSource = `computed (${pick === dcf ? "dcf" : "direct_cap"}, engine)`;
+            concludedSource = `computed (${pick === dcf ? "dcf" : pick === directCap ? "direct_cap" : "sales_comparison"}, engine)`;
         }
     }
     const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
@@ -1246,7 +1445,7 @@ export function computeAll(deal) {
         },
         noiBridgeYear1: annualTable(model, 12)[0],
         cashFlows: { annual },
-        directCap, dcf, debt: debt ? {
+        directCap, dcf, salesComparison, debt: debt ? {
             loanAmount: debt.loanAmount, netProceeds: debt.netProceeds,
             year1DebtService: debt.year1DebtService, dscrYear1: debt.dscrYear1,
         } : null,
@@ -1669,6 +1868,7 @@ export const COMPUTED_ENUMS = [
     { path: ["valuation", "dcf", "terminalValue", "noiBasis"], values: ["forward_year", "trailing_year", "stabilized_at_market"], schema: "valuation.schema.json#/$defs/terminalValue/properties/noiBasis" },
     { path: ["valuation", "directCap", "noiBasis"], values: ["year1", "in_place", "stabilized_at_market", "trailing12", "custom"], schema: "valuation.schema.json#/$defs/directCap/properties/noiBasis" },
     { path: ["valuation", "directCap", "adjustments", "*", "type"], values: ["deduction", "addition"], schema: "valuation.schema.json#/$defs/directCap/properties/adjustments/items/properties/type" },
+    { path: ["valuation", "salesComparison", "unitBasis"], values: ["building_sf", "land_sf", "land_acre", "unit"], schema: "valuation.schema.json#/$defs/salesComparison/properties/unitBasis" },
 ];
 // camelCase or upper case to snake_case: perSFPerYear -> per_sf_per_year,
 // NNN -> nnn, inPlace -> in_place. Used only to suggest a fix.

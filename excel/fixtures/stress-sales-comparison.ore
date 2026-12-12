@@ -1,0 +1,290 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Cedar Creek Flex Park",
+    "propertyType": "industrial",
+    "propertySubtype": "flex",
+    "tenancy": "multi",
+    "description": "Synthetic stress fixture for the sales comparison approach: 4-unit, 40,000 SF small-bay industrial flex park with four weighted comparables carrying adjustments, unit counts, cap rates, and GRMs.",
+    "address": {
+      "street1": "1200 Cedar Creek Pkwy",
+      "city": "Mesa",
+      "state": "AZ",
+      "postalCode": "85201",
+      "county": "Maricopa",
+      "country": "US"
+    },
+    "location": {
+      "market": "Phoenix",
+      "submarket": "East Valley"
+    },
+    "siteAreaAcres": 2.5,
+    "physical": {
+      "buildingSF": 40000,
+      "unitCount": 4,
+      "officeSF": 6000,
+      "clearHeightFt": 22,
+      "dockHighDoors": 4,
+      "gradeLevelDoors": 4,
+      "yearBuilt": 2006,
+      "stories": 1,
+      "construction": "tilt_up",
+      "sprinkler": "wet",
+      "autoParkingStalls": 64
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-101",
+        "tenant": { "name": "Synthetic Fabrication Co." },
+        "suite": "101",
+        "leasedSF": 10000,
+        "commencementDate": "2024-06-01",
+        "expirationDate": "2029-05-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [{ "startDate": "2024-06-01", "amount": 16.5 }]
+        },
+        "escalation": { "type": "fixed_percent", "rate": 3.0, "frequencyMonths": 12 },
+        "reimbursement": { "structure": "nnn" }
+      },
+      {
+        "leaseId": "L-102",
+        "tenant": { "name": "Synthetic Electrical Supply" },
+        "suite": "102",
+        "leasedSF": 10000,
+        "commencementDate": "2025-01-01",
+        "expirationDate": "2029-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [{ "startDate": "2025-01-01", "amount": 17.0 }]
+        },
+        "escalation": { "type": "fixed_percent", "rate": 3.0, "frequencyMonths": 12 },
+        "reimbursement": { "structure": "nnn" }
+      },
+      {
+        "leaseId": "L-103",
+        "tenant": { "name": "Synthetic Robotics Lab" },
+        "suite": "103",
+        "leasedSF": 10000,
+        "commencementDate": "2025-06-01",
+        "expirationDate": "2030-05-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [{ "startDate": "2025-06-01", "amount": 17.5 }]
+        },
+        "escalation": { "type": "fixed_percent", "rate": 3.0, "frequencyMonths": 12 },
+        "reimbursement": { "structure": "nnn" }
+      },
+      {
+        "leaseId": "L-104",
+        "tenant": { "name": "Synthetic Packaging Group" },
+        "suite": "104",
+        "leasedSF": 10000,
+        "commencementDate": "2023-06-01",
+        "expirationDate": "2028-05-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [{ "startDate": "2023-06-01", "amount": 16.0 }]
+        },
+        "escalation": { "type": "fixed_percent", "rate": 3.0, "frequencyMonths": 12 },
+        "reimbursement": { "structure": "nnn" }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "tax",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 92000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "ins",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 24000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "cam",
+        "name": "Common Area Maintenance",
+        "category": "cam",
+        "amount": 1.65,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "mgmt",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 3.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": { "marketRent": 3.0, "expenses": 2.5 },
+    "generalVacancyPercent": 5.0,
+    "leasingProfiles": {
+      "flex": {
+        "marketRent": { "amount": 17.5, "unit": "per_sf_per_year" },
+        "termMonths": 60,
+        "escalation": { "type": "fixed_percent", "rate": 3.0, "frequencyMonths": 12 },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 6,
+        "renewalProbabilityPercent": 70,
+        "newTenant": { "tiPerSF": 12.0, "lcPercentOfRent": 6.0, "freeRentMonths": 2 },
+        "renewal": { "tiPerSF": 4.0, "lcPercentOfRent": 3.0, "freeRentMonths": 0 }
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "appraisal",
+    "methods": ["sales_comparison"],
+    "salesComparison": {
+      "unitBasis": "building_sf",
+      "comparables": [
+        {
+          "name": "Comp 1 — 850 Alma School Rd",
+          "address": { "city": "Mesa", "state": "AZ" },
+          "salePrice": 10640000,
+          "saleDate": "2026-01-15",
+          "buildingSF": 38000,
+          "landAcres": 2.4,
+          "unitCount": 4,
+          "pricePerUnit": 280.0,
+          "capRatePercent": 5.75,
+          "grm": 11.4,
+          "weightPercent": 35,
+          "occupancyPercentAtSale": 100,
+          "yearBuilt": 2008,
+          "clearHeightFt": 24,
+          "propertyRights": "leased_fee",
+          "adjustments": [
+            {
+              "factor": "market_conditions",
+              "percentAdjustment": 2.0,
+              "rationale": "5 months of market appreciation."
+            },
+            {
+              "factor": "location",
+              "percentAdjustment": -3.0,
+              "rationale": "Superior freeway visibility versus subject."
+            }
+          ],
+          "source": "synthetic"
+        },
+        {
+          "name": "Comp 2 — 1940 Country Club Dr",
+          "address": { "city": "Mesa", "state": "AZ" },
+          "salePrice": 11550000,
+          "saleDate": "2025-11-20",
+          "buildingSF": 42000,
+          "landAcres": 2.7,
+          "unitCount": 4,
+          "pricePerUnit": 275.0,
+          "capRatePercent": 5.95,
+          "grossScheduledIncome": 1050000,
+          "weightPercent": 30,
+          "occupancyPercentAtSale": 95,
+          "yearBuilt": 2004,
+          "clearHeightFt": 22,
+          "propertyRights": "leased_fee",
+          "adjustments": [
+            {
+              "factor": "market_conditions",
+              "percentAdjustment": 1.5,
+              "rationale": "6 months of market appreciation."
+            },
+            {
+              "factor": "age_condition",
+              "amountPerUnitAdjustment": -5.0,
+              "rationale": "Recently replaced roof and HVAC units."
+            }
+          ],
+          "source": "synthetic"
+        },
+        {
+          "name": "Comp 3 — 3100 Baseline Rd",
+          "address": { "city": "Gilbert", "state": "AZ" },
+          "salePrice": 11700000,
+          "saleDate": "2025-09-10",
+          "buildingSF": 45000,
+          "landAcres": 2.9,
+          "unitCount": 5,
+          "pricePerUnit": 260.0,
+          "capRatePercent": 6.1,
+          "grm": 10.8,
+          "weightPercent": 20,
+          "occupancyPercentAtSale": 100,
+          "yearBuilt": 2005,
+          "clearHeightFt": 20,
+          "propertyRights": "fee_simple",
+          "adjustments": [
+            {
+              "factor": "size",
+              "percentAdjustment": 2.0,
+              "rationale": "Larger building trades at a modest per-SF discount."
+            },
+            {
+              "factor": "clear_height",
+              "percentAdjustment": 1.5,
+              "rationale": "20 ft clear vs subject 22 ft."
+            }
+          ],
+          "source": "synthetic"
+        },
+        {
+          "name": "Comp 4 — 520 McKellips Rd",
+          "address": { "city": "Mesa", "state": "AZ" },
+          "salePrice": 9720000,
+          "saleDate": "2026-03-05",
+          "buildingSF": 36000,
+          "landAcres": 2.2,
+          "unitCount": 4,
+          "pricePerUnit": 270.0,
+          "capRatePercent": 5.6,
+          "grossScheduledIncome": 900000,
+          "weightPercent": 15,
+          "occupancyPercentAtSale": 100,
+          "yearBuilt": 2007,
+          "clearHeightFt": 22,
+          "propertyRights": "leased_fee",
+          "adjustments": [
+            {
+              "factor": "loading",
+              "percentAdjustment": 3.0,
+              "rationale": "Grade-level only versus subject dock-high plus grade-level loading."
+            }
+          ],
+          "source": "synthetic"
+        }
+      ],
+      "concludedValuePerUnit": 274.5,
+      "indicatedValue": 10980000,
+      "notes": "Weighted reconciliation across four East Valley flex comparables; all four bracket the subject after adjustment."
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-06-01T12:00:00Z",
+    "generatedBy": {
+      "name": "ORE Stress Fixture",
+      "organization": "ORE (Open Real Estate)",
+      "role": "other"
+    },
+    "confidentiality": "None — synthetic test fixture."
+  }
+}

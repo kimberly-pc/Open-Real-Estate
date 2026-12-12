@@ -56,6 +56,8 @@ NE = 25      # expense line items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
 NDX = 10     # direct-cap excluded expense ids
+NSC = 12     # sales comparison comparables
+NSCA = 8     # adjustments per sales comparable
 NC = 10      # growth-curve steps
 NY = 25      # growth-curve years tabulated
 MAXM = 240   # monthly columns (horizon = max(hold + 36, 48) must fit)
@@ -250,6 +252,7 @@ SCALARS = [
     ("zoning", "property.parcels[0].zoning", "t"),
     ("siteAcres", "property.siteAreaAcres", "n"),
     ("bsf", "property.physical.buildingSF", "n"),
+    ("unitCount", "property.physical.unitCount", "n"),
     ("officeSF", "property.physical.officeSF", "n"),
     ("clearHt", "property.physical.clearHeightFt", "n"),
     ("dockDoors", "property.physical.dockHighDoors", "n"),
@@ -304,6 +307,10 @@ SCALARS = [
     ("ntLC", "valuation.directCap.nearTermAdjustments.includeLC", "b"),
     ("ntDr", "valuation.directCap.nearTermAdjustments.discountRatePercent", "n"),
     ("mtmDr", "valuation.directCap.markToMarket.discountRatePercent", "n"),
+    ("scBasis", "valuation.salesComparison.unitBasis", "t"),
+    ("scConcl", "valuation.salesComparison.concludedValuePerUnit", "n"),
+    ("scInd", "valuation.salesComparison.indicatedValue", "n"),
+    ("scNotes", "valuation.salesComparison.notes", "t"),
     ("recValue", "valuation.reconciliation.concludedValue", "n"),
     ("recPrimary", "valuation.reconciliation.primaryMethod", "t"),
     ("trRate", "valuation.taxReassessment.effectiveTaxRatePercent", "n"),
@@ -627,6 +634,110 @@ def build_data(B):
     B.n["adjName"] = f"{D}!$B${afirst}:$B${r-1}"
     B.n["adjSigned"] = f"{D}!$E${afirst}:$E${r-1}"
     r += 1
+
+    # sales comparison comparables
+    put(ws, f"A{r}", "Sales comparison: comparables", F_SUB)
+    r += 1
+    sc_adj_hdrs = [f"pct{j}" for j in range(NSCA)] + [f"amt{j}" for j in range(NSCA)]
+    sc_v_hdrs = [f"v{j}" for j in range(NSCA)]
+    sc_hdrs = (["#", "salePrice", "buildingSF", "landAcres", "unitCount", "statedPPU", "capRate",
+                "statedGrm", "gsi", "weightPct"]
+               + sc_adj_hdrs
+               + ["exists", "basisUnits", "unadjBasis"]
+               + sc_v_hdrs
+               + ["adjBasis", "netFactor", "netAdjPct", "pricePerSF", "adjPricePerSF",
+                  "pricePerUnit", "adjPricePerUnit", "grm", "hasW", "rawW",
+                  "normW", "normWPct", "wb_basis", "wm_basis", "wb_psf", "wm_psf", "wb_unit", "wm_unit"])
+    header_row(ws, r, 1, sc_hdrs)
+    sccol = {h: CL(1 + j) for j, h in enumerate(sc_hdrs)}
+    r += 1
+    scfirst = r
+    sclast = scfirst + NSC - 1
+    sc_sum_row = sclast + 1
+    # Reserve summary helper cells below table so per-comp normW formulas can reference them
+    B.name("scCount", D, "C", sc_sum_row)
+    B.name("scHasW", D, "C", sc_sum_row + 1)
+    B.name("scWSum", D, "C", sc_sum_row + 2)
+    for k in range(NSC):
+        rr = scfirst + k
+        p = f"valuation.salesComparison.comparables[{k}]."
+        ws[f"A{rr}"] = k
+        ws[f"{sccol['salePrice']}{rr}"] = f'={LK(S(p + "salePrice"))}'
+        ws[f"{sccol['buildingSF']}{rr}"] = f'={LK(S(p + "buildingSF"))}'
+        ws[f"{sccol['landAcres']}{rr}"] = f'={LK(S(p + "landAcres"))}'
+        ws[f"{sccol['unitCount']}{rr}"] = f'={LK(S(p + "unitCount"))}'
+        ws[f"{sccol['statedPPU']}{rr}"] = f'={LK(S(p + "pricePerUnit"))}'
+        ws[f"{sccol['capRate']}{rr}"] = f'={LK(S(p + "capRatePercent"))}'
+        ws[f"{sccol['statedGrm']}{rr}"] = f'={LK(S(p + "grm"))}'
+        ws[f"{sccol['gsi']}{rr}"] = f'={LK(S(p + "grossScheduledIncome"))}'
+        ws[f"{sccol['weightPct']}{rr}"] = f'={LK(S(p + "weightPercent"))}'
+        for j in range(NSCA):
+            ws[f"{sccol[f'pct{j}']}{rr}"] = f'={LK(S(f"{p}adjustments[{j}].percentAdjustment"))}'
+            ws[f"{sccol[f'amt{j}']}{rr}"] = f'={LK(S(f"{p}adjustments[{j}].amountPerUnitAdjustment"))}'
+        sp_c = f"{sccol['salePrice']}{rr}"
+        sf_c = f"{sccol['buildingSF']}{rr}"
+        la_c = f"{sccol['landAcres']}{rr}"
+        uc_c = f"{sccol['unitCount']}{rr}"
+        ppu_c = f"{sccol['statedPPU']}{rr}"
+        grm_c = f"{sccol['statedGrm']}{rr}"
+        gsi_c = f"{sccol['gsi']}{rr}"
+        wp_c = f"{sccol['weightPct']}{rr}"
+        ex_c = f"{sccol['exists']}{rr}"
+        bu_c = f"{sccol['basisUnits']}{rr}"
+        ub_c = f"{sccol['unadjBasis']}{rr}"
+        ws[ex_c] = f"=IF(ISNUMBER({sp_c}),1,0)"
+        ws[bu_c] = (f'=IF({ex_c}=0,"",IF({B["scBasis"]}="building_sf",IF(ISNUMBER({sf_c}),{sf_c},""),'
+                    f'IF({B["scBasis"]}="land_sf",IF(ISNUMBER({la_c}),{la_c}*43560,""),'
+                    f'IF({B["scBasis"]}="land_acre",IF(ISNUMBER({la_c}),{la_c},""),'
+                    f'IF({B["scBasis"]}="unit",IF(ISNUMBER({uc_c}),{uc_c},""),"")))))')
+        ws[ub_c] = f'=IF({ex_c}=0,"",IF(AND(ISNUMBER({bu_c}),{bu_c}>0),{sp_c}/{bu_c},IF(ISNUMBER({ppu_c}),{ppu_c},"")))'
+        prev = ub_c
+        for j in range(NSCA):
+            vc = f"{sccol[f'v{j}']}{rr}"
+            pc = f"{sccol[f'pct{j}']}{rr}"
+            ac = f"{sccol[f'amt{j}']}{rr}"
+            ws[vc] = f'=IF({prev}="","",IF(ISNUMBER({pc}),{prev}*(1+{pc}/100),IF(ISNUMBER({ac}),{prev}+{ac},{prev})))'
+            prev = vc
+        ab_c = f"{sccol['adjBasis']}{rr}"
+        nf_c = f"{sccol['netFactor']}{rr}"
+        nap_c = f"{sccol['netAdjPct']}{rr}"
+        psf_c = f"{sccol['pricePerSF']}{rr}"
+        apsf_c = f"{sccol['adjPricePerSF']}{rr}"
+        pu_c = f"{sccol['pricePerUnit']}{rr}"
+        apu_c = f"{sccol['adjPricePerUnit']}{rr}"
+        gc_c = f"{sccol['grm']}{rr}"
+        hw_c = f"{sccol['hasW']}{rr}"
+        rw_c = f"{sccol['rawW']}{rr}"
+        nw_c = f"{sccol['normW']}{rr}"
+        nwp_c = f"{sccol['normWPct']}{rr}"
+        ws[ab_c] = f"={prev}"
+        ws[nf_c] = f"=IF(AND(ISNUMBER({ub_c}),{ub_c}>0,ISNUMBER({ab_c})),{ab_c}/{ub_c},1)"
+        ws[nap_c] = f'=IF({ex_c}=0,"",({nf_c}-1)*100)'
+        ws[psf_c] = f'=IF(AND({ex_c}=1,ISNUMBER({sf_c}),{sf_c}>0),{sp_c}/{sf_c},"")'
+        ws[apsf_c] = f'=IF({psf_c}="","",{psf_c}*{nf_c})'
+        ws[pu_c] = f'=IF(AND({ex_c}=1,ISNUMBER({uc_c}),{uc_c}>0),{sp_c}/{uc_c},"")'
+        ws[apu_c] = f'=IF({pu_c}="","",{pu_c}*{nf_c})'
+        ws[gc_c] = f'=IF({ex_c}=0,"",IF(ISNUMBER({grm_c}),{grm_c},IF(AND(ISNUMBER({gsi_c}),{gsi_c}>0),{sp_c}/{gsi_c},"")))'
+        ws[hw_c] = f"=IF(AND({ex_c}=1,ISNUMBER({wp_c})),1,0)"
+        ws[rw_c] = f"=IF(AND({ex_c}=1,ISNUMBER({wp_c})),{wp_c},0)"
+        ws[nw_c] = f'=IF(OR({ex_c}=0,{B["scHasW"]}=0),"",IF({B["scWSum"]}>0,{rw_c}/{B["scWSum"]},1/{B["scCount"]}))'
+        ws[nwp_c] = f'=IF({nw_c}="","",{nw_c}*100)'
+        ws[f"{sccol['wb_basis']}{rr}"] = f"=IF(AND(ISNUMBER({ab_c}),ISNUMBER({nw_c})),{nw_c},0)"
+        ws[f"{sccol['wm_basis']}{rr}"] = f"=IF(AND(ISNUMBER({ab_c}),ISNUMBER({nw_c})),{ab_c}*{nw_c},0)"
+        ws[f"{sccol['wb_psf']}{rr}"] = f"=IF(AND(ISNUMBER({apsf_c}),ISNUMBER({nw_c})),{nw_c},0)"
+        ws[f"{sccol['wm_psf']}{rr}"] = f"=IF(AND(ISNUMBER({apsf_c}),ISNUMBER({nw_c})),{apsf_c}*{nw_c},0)"
+        ws[f"{sccol['wb_unit']}{rr}"] = f"=IF(AND(ISNUMBER({apu_c}),ISNUMBER({nw_c})),{nw_c},0)"
+        ws[f"{sccol['wm_unit']}{rr}"] = f"=IF(AND(ISNUMBER({apu_c}),ISNUMBER({nw_c})),{apu_c}*{nw_c},0)"
+    ws[f"A{sc_sum_row}"] = "scCount"
+    ws[f"C{sc_sum_row}"] = f"=SUM({D}!${sccol['exists']}${scfirst}:${sccol['exists']}${sclast})"
+    ws[f"A{sc_sum_row+1}"] = "scHasW"
+    ws[f"C{sc_sum_row+1}"] = f"=IF(SUM({D}!${sccol['hasW']}${scfirst}:${sccol['hasW']}${sclast})>0,1,0)"
+    ws[f"A{sc_sum_row+2}"] = "scWSum"
+    ws[f"C{sc_sum_row+2}"] = f"=SUM({D}!${sccol['rawW']}${scfirst}:${sccol['rawW']}${sclast})"
+    B.n["SCOMP_row0"] = scfirst
+    B.n["SCOMP_row1"] = sclast
+    B.n["SCOMP_col"] = sccol
+    r = sc_sum_row + 4
 
     # vacant suites
     put(ws, f"A{r}", "Vacant suites (rentRoll.vacantSuites)", F_SUB)
@@ -1430,14 +1541,63 @@ def build_valuation(B):
     line("emL", "Levered equity multiple", f'IF({B["equity0"]}="","",IF({B["equity0"]}>0,{B["distL"]}/{B["equity0"]},""))', NF_X)
     line("profitL", "Levered profit", f'IF({B["equity0"]}="","",SUM({R("CFL")}))')
 
+    # ---------- sales comparison (computeSalesComparison)
+    sec("Sales comparison")
+    scc = B["SCOMP_col"]
+    sc0, sc1 = B["SCOMP_row0"], B["SCOMP_row1"]
+    scr = lambda k: f"Data!${scc[k]}${sc0}:${scc[k]}${sc1}"
+    line("scOK", "Sales comparison present (1/0)", f'IF({B["scCount"]}>0,1,0)', "0")
+    line("scN", "Comparable count", f'IF({B["scOK"]}=0,"",{B["scCount"]})', NF_NUM)
+    line("scSubjU", "Subject units (in unitBasis)",
+         f'IF({B["scOK"]}=0,"",IF({B["scBasis"]}="building_sf",{bsf},'
+         f'IF({B["scBasis"]}="land_sf",IF(ISNUMBER({B["siteAcres"]}),{B["siteAcres"]}*43560,""),'
+         f'IF({B["scBasis"]}="land_acre",IF(ISNUMBER({B["siteAcres"]}),{B["siteAcres"]},""),'
+         f'IF({B["scBasis"]}="unit",IF(ISNUMBER({B["unitCount"]}),{B["unitCount"]},""),"")))))', NF_NUM)
+
+    def sc_stats(prefix, label, col_key, nf, wb_key=None, wm_key=None):
+        rng = scr(col_key)
+        line(prefix + "Min", f"{label} — min", f'IF(COUNT({rng})=0,"",MIN({rng}))', nf)
+        line(prefix + "Med", f"{label} — median", f'IF(COUNT({rng})=0,"",MEDIAN({rng}))', nf)
+        line(prefix + "Mean", f"{label} — mean", f'IF(COUNT({rng})=0,"",AVERAGE({rng}))', nf)
+        line(prefix + "Max", f"{label} — max", f'IF(COUNT({rng})=0,"",MAX({rng}))', nf)
+        if wb_key and wm_key:
+            line(prefix + "WMean", f"{label} — weighted mean",
+                 f'IF(OR(COUNT({rng})=0,{B["scHasW"]}=0),"",IF(SUM({scr(wb_key)})>0,SUM({scr(wm_key)})/SUM({scr(wb_key)}),AVERAGE({rng})))', nf)
+
+    sc_stats("scUB", "Unadjusted $/basis unit", "unadjBasis", NF_USD2)
+    sc_stats("scAB", "Adjusted $/basis unit", "adjBasis", NF_USD2, "wb_basis", "wm_basis")
+    sc_stats("scUPSF", "Unadjusted $/SF", "pricePerSF", NF_USD2)
+    sc_stats("scAPSF", "Adjusted $/SF", "adjPricePerSF", NF_USD2, "wb_psf", "wm_psf")
+    sc_stats("scUPU", "Unadjusted $/unit", "pricePerUnit", NF_USD)
+    sc_stats("scAPU", "Adjusted $/unit", "adjPricePerUnit", NF_USD, "wb_unit", "wm_unit")
+    sc_stats("scCap", "Comp cap rate (%)", "capRate", NF_NUM2)
+    sc_stats("scGrm", "Comp GRM", "grm", NF_NUM2)
+    line("scIndSF", "Indicated value by SF",
+         f'IF({B["scAPSFMed"]}="","",IF({B["scAPSFWMean"]}<>"",{B["scAPSFWMean"]},{B["scAPSFMed"]})*{bsf})')
+    line("scIndUnit", "Indicated value by unit",
+         f'IF(OR({B["scAPUMed"]}="",NOT(ISNUMBER({B["unitCount"]}))),"",IF({B["scAPUWMean"]}<>"",{B["scAPUWMean"]},{B["scAPUMed"]})*{B["unitCount"]})')
+    line("scRngLo", "Indicated value range — low",
+         f'IF(OR({B["scABMin"]}="",NOT(ISNUMBER({B["scSubjU"]}))),"",{B["scABMin"]}*{B["scSubjU"]})')
+    line("scRngMid", "Indicated value range — mid",
+         f'IF(OR({B["scABMed"]}="",NOT(ISNUMBER({B["scSubjU"]}))),"",IF({B["scABWMean"]}<>"",{B["scABWMean"]},{B["scABMed"]})*{B["scSubjU"]})')
+    line("scRngHi", "Indicated value range — high",
+         f'IF(OR({B["scABMax"]}="",NOT(ISNUMBER({B["scSubjU"]}))),"",{B["scABMax"]}*{B["scSubjU"]})')
+    line("scValue", "Indicated value — sales comparison",
+         f'IF(OR({B["scOK"]}=0,NOT(ISNUMBER({B["scSubjU"]}))),"",IF(ISNUMBER({B["scConcl"]}),{B["scConcl"]}*{B["scSubjU"]},{B["scRngMid"]}))',
+         bold=True)
+    line("scPSF", "  per SF", f'IF({B["scValue"]}="","",{B["scValue"]}/{bsf})', NF_USD2)
+
     # ---------- concluded (computeAll)
     sec("Concluded value")
     pick = (f'IF({B["recValue"]}<>"",{B["recValue"]},IF({B["recPrimary"]}="direct_cap",{B["dcValue"]},'
-            f'IF({B["recPrimary"]}="dcf",{B["dcfValue"]},IF({B["dcfValue"]}<>"",{B["dcfValue"]},{B["dcValue"]}))))')
+            f'IF({B["recPrimary"]}="dcf",{B["dcfValue"]},IF({B["recPrimary"]}="sales_comparison",{B["scValue"]},'
+            f'IF({B["dcfValue"]}<>"",{B["dcfValue"]},IF({B["dcValue"]}<>"",{B["dcValue"]},{B["scValue"]}))))))')
     line("concluded", "Concluded value", pick, bold=True)
     src = (f'IF({B["recValue"]}<>"","reconciliation (producer-stated)",IF({B["concluded"]}="","",'
            f'IF(AND({B["recPrimary"]}="direct_cap",{B["dcValue"]}<>""),"computed (direct_cap, workbook)",'
-           f'IF(AND({B["recPrimary"]}<>"direct_cap",{B["dcfValue"]}<>""),"computed (dcf, workbook)","computed (direct_cap, workbook)"))))')
+           f'IF(AND({B["recPrimary"]}="dcf",{B["dcfValue"]}<>""),"computed (dcf, workbook)",'
+           f'IF(AND({B["recPrimary"]}="sales_comparison",{B["scValue"]}<>""),"computed (sales_comparison, workbook)",'
+           f'IF({B["dcfValue"]}<>"","computed (dcf, workbook)",IF({B["dcValue"]}<>"","computed (direct_cap, workbook)","computed (sales_comparison, workbook)")))))))')
     line("concludedSrc", "Source", src, None)
 
     # ---------- sensitivity (computeSensitivity)
@@ -2038,6 +2198,45 @@ def build_check(B):
     add("DCF: indicated value", B["dcfValue"], "dcf.indicatedValue")
     add("DCF: per SF", B["dcfPSF"], "dcf.perSF", 2)
     add("DCF: unfunded obligations deducted", B["unfunded"], "dcf.unfundedObligationsDeducted")
+    add("Sales comp: comparable count", B["scN"], "salesComparison.comparableCount")
+    for pfx, lbl, ep, w in (
+        ("scUB", "Unadj $/basis", "unadjustedPricePerBasisUnit", False),
+        ("scAB", "Adj $/basis", "adjustedPricePerBasisUnit", True),
+        ("scUPSF", "Unadj $/SF", "unadjustedPricePerSF", False),
+        ("scAPSF", "Adj $/SF", "adjustedPricePerSF", True),
+        ("scUPU", "Unadj $/unit", "pricePerUnit", False),
+        ("scAPU", "Adj $/unit", "adjustedPricePerUnit", True),
+        ("scCap", "Cap rate %", "capRatePercent", False),
+        ("scGrm", "GRM", "grm", False),
+    ):
+        add(f"Sales comp: {lbl} min", B[pfx + "Min"], f"salesComparison.{ep}.min", 2)
+        add(f"Sales comp: {lbl} median", B[pfx + "Med"], f"salesComparison.{ep}.median", 2)
+        add(f"Sales comp: {lbl} mean", B[pfx + "Mean"], f"salesComparison.{ep}.mean", 2)
+        add(f"Sales comp: {lbl} max", B[pfx + "Max"], f"salesComparison.{ep}.max", 2)
+        if w:
+            add(f"Sales comp: {lbl} weightedMean", B[pfx + "WMean"], f"salesComparison.{ep}.weightedMean", 2)
+    add("Sales comp: indicated value by SF", B["scIndSF"], "salesComparison.indicatedValueBySF")
+    add("Sales comp: indicated value by unit", B["scIndUnit"], "salesComparison.indicatedValueByUnit")
+    add("Sales comp: range low", B["scRngLo"], "salesComparison.indicatedValueRange.low")
+    add("Sales comp: range mid", B["scRngMid"], "salesComparison.indicatedValueRange.mid")
+    add("Sales comp: range high", B["scRngHi"], "salesComparison.indicatedValueRange.high")
+    add("Sales comp: indicated value", B["scValue"], "salesComparison.indicatedValue")
+    add("Sales comp: per SF", B["scPSF"], "salesComparison.perSF", 2)
+    scc = B["SCOMP_col"]
+    for k in range(6):
+        rr = B["SCOMP_row0"] + k
+        for colk, ep, dig in (
+            ("unadjBasis", "unadjustedPricePerBasisUnit", 2),
+            ("adjBasis", "adjustedPricePerBasisUnit", 2),
+            ("netAdjPct", "netAdjustmentPercent", 2),
+            ("pricePerSF", "pricePerSF", 2),
+            ("adjPricePerSF", "adjustedPricePerSF", 2),
+            ("pricePerUnit", "pricePerUnit", 2),
+            ("adjPricePerUnit", "adjustedPricePerUnit", 2),
+            ("grm", "grm", 2),
+            ("normWPct", "weightPercent", 2),
+        ):
+            add(f"Sales comp [{k}]: {ep}", f"Data!${scc[colk]}${rr}", f"salesComparison.comparables[{k}].{ep}", dig)
     add("Debt: loan amount", B["loan"], "debt.loanAmount")
     add("Debt: net proceeds", B["netProceeds"], "debt.netProceeds")
     add("Debt: year-1 debt service", B["ds1"], "debt.year1DebtService")
@@ -2106,7 +2305,7 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("valuation.salesComparison.comparables[{NSC}].salePrice",TapeP,0)),{B["nProf"]}>{NP}),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD

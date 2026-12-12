@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/valuation.schema.json",
   "title": "ORE Valuation Module",
-  "description": "Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. The schema carries inputs for all four approaches; reference engine v0.1 computes DCF and direct cap, and carries the others as structured disclosure.",
+  "description": "Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost approach inputs travel as structured disclosure.",
   "type": "object",
   "required": ["analysisStartDate", "methods"],
   "additionalProperties": false,
@@ -329,8 +329,8 @@
       "properties": {
         "unitBasis": {
           "type": "string",
-          "enum": ["building_sf", "land_sf", "land_acre"],
-          "description": "Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage)."
+          "enum": ["building_sf", "land_sf", "land_acre", "unit"],
+          "description": "Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage); unit for unit-based product (e.g. multifamily)."
         },
         "comparables": {
           "type": "array",
@@ -371,8 +371,12 @@
         "saleDate": { "type": "string", "format": "date" },
         "buildingSF": { "type": "number", "exclusiveMinimum": 0 },
         "landAcres": { "type": "number", "exclusiveMinimum": 0 },
+        "unitCount": { "type": "integer", "minimum": 1, "description": "Number of rentable units in the comparable (e.g. multifamily units, storage units)." },
         "pricePerUnit": { "type": "number", "exclusiveMinimum": 0, "description": "Unadjusted price per the parent unitBasis. Stated for self-checking; derivable from salePrice and size." },
         "capRatePercent": { "type": "number", "exclusiveMinimum": 0, "description": "Going-in cap rate at sale, if known — supports cap rate extraction for the income approach." },
+        "grossScheduledIncome": { "type": "number", "exclusiveMinimum": 0, "description": "Annual gross scheduled income at sale, USD. Used to derive gross rent multiplier when grm is omitted." },
+        "grm": { "type": "number", "exclusiveMinimum": 0, "description": "Gross rent multiplier at sale (salePrice / grossScheduledIncome). Stated or derivable from grossScheduledIncome." },
+        "weightPercent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Reconciliation weight assigned to this comparable, in percent (0-100). Weights across comparables should sum to 100." },
         "occupancyPercentAtSale": { "type": "number", "minimum": 0, "maximum": 100 },
         "yearBuilt": { "type": "integer", "minimum": 1800, "maximum": 2100 },
         "clearHeightFt": { "type": "number", "exclusiveMinimum": 0 },

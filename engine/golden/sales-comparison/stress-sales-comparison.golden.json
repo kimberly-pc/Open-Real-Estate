@@ -1,0 +1,237 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Cedar Creek Flex Park",
+    "cityState": "Mesa, AZ",
+    "market": "Phoenix",
+    "submarket": "East Valley",
+    "buildingSF": 40000,
+    "yearBuilt": 2006,
+    "clearHeightFt": 22
+  },
+  "occupancy": {
+    "buildingSF": 40000,
+    "occupiedSF": 40000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 3.15,
+    "waltYearsBySF": 3.15,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 705235,
+    "inPlaceWARentPerSFPerMonth": 1.47,
+    "marketRentPerSFPerMonth": 1.46,
+    "inPlaceVsMarketPercent": 0.75
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 182000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 661577,
+    "stabilizedAtMarketNOI": 654536
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 707424,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 209508,
+    "generalVacancy": -45847,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 871085,
+    "operatingExpenses": -182000,
+    "managementFee": -27508,
+    "noi": 661577,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 661577
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 707424,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 209508,
+        "generalVacancy": -45847,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 871085,
+        "operatingExpenses": -182000,
+        "managementFee": -27508,
+        "noi": 661577,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 661577,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      }
+    ]
+  },
+  "directCap": null,
+  "dcf": null,
+  "salesComparison": {
+    "unitBasis": "building_sf",
+    "comparableCount": 4,
+    "comparables": [
+      {
+        "name": "Comp 1 — 850 Alma School Rd",
+        "saleDate": "2026-01-15",
+        "salePrice": 10640000,
+        "buildingSF": 38000,
+        "landAcres": 2.4,
+        "unitCount": 4,
+        "unadjustedPricePerBasisUnit": 280,
+        "adjustedPricePerBasisUnit": 277.03,
+        "netAdjustmentPercent": -1.06,
+        "pricePerSF": 280,
+        "adjustedPricePerSF": 277.03,
+        "pricePerUnit": 2660000,
+        "adjustedPricePerUnit": 2631804,
+        "capRatePercent": 5.75,
+        "grm": 11.4,
+        "weightPercent": 35
+      },
+      {
+        "name": "Comp 2 — 1940 Country Club Dr",
+        "saleDate": "2025-11-20",
+        "salePrice": 11550000,
+        "buildingSF": 42000,
+        "landAcres": 2.7,
+        "unitCount": 4,
+        "unadjustedPricePerBasisUnit": 275,
+        "adjustedPricePerBasisUnit": 274.13,
+        "netAdjustmentPercent": -0.32,
+        "pricePerSF": 275,
+        "adjustedPricePerSF": 274.13,
+        "pricePerUnit": 2887500,
+        "adjustedPricePerUnit": 2878312.5,
+        "capRatePercent": 5.95,
+        "grm": 11,
+        "weightPercent": 30
+      },
+      {
+        "name": "Comp 3 — 3100 Baseline Rd",
+        "saleDate": "2025-09-10",
+        "salePrice": 11700000,
+        "buildingSF": 45000,
+        "landAcres": 2.9,
+        "unitCount": 5,
+        "unadjustedPricePerBasisUnit": 260,
+        "adjustedPricePerBasisUnit": 269.18,
+        "netAdjustmentPercent": 3.53,
+        "pricePerSF": 260,
+        "adjustedPricePerSF": 269.18,
+        "pricePerUnit": 2340000,
+        "adjustedPricePerUnit": 2422602,
+        "capRatePercent": 6.1,
+        "grm": 10.8,
+        "weightPercent": 20
+      },
+      {
+        "name": "Comp 4 — 520 McKellips Rd",
+        "saleDate": "2026-03-05",
+        "salePrice": 9720000,
+        "buildingSF": 36000,
+        "landAcres": 2.2,
+        "unitCount": 4,
+        "unadjustedPricePerBasisUnit": 270,
+        "adjustedPricePerBasisUnit": 278.1,
+        "netAdjustmentPercent": 3,
+        "pricePerSF": 270,
+        "adjustedPricePerSF": 278.1,
+        "pricePerUnit": 2430000,
+        "adjustedPricePerUnit": 2502900,
+        "capRatePercent": 5.6,
+        "grm": 10.8,
+        "weightPercent": 15
+      }
+    ],
+    "unadjustedPricePerBasisUnit": {
+      "min": 260,
+      "median": 272.5,
+      "mean": 271.25,
+      "max": 280
+    },
+    "adjustedPricePerBasisUnit": {
+      "min": 269.18,
+      "median": 275.58,
+      "mean": 274.61,
+      "max": 278.1,
+      "weightedMean": 274.75
+    },
+    "unadjustedPricePerSF": {
+      "min": 260,
+      "median": 272.5,
+      "mean": 271.25,
+      "max": 280
+    },
+    "adjustedPricePerSF": {
+      "min": 269.18,
+      "median": 275.58,
+      "mean": 274.61,
+      "max": 278.1,
+      "weightedMean": 274.75
+    },
+    "pricePerUnit": {
+      "min": 2340000,
+      "median": 2545000,
+      "mean": 2579375,
+      "max": 2887500
+    },
+    "adjustedPricePerUnit": {
+      "min": 2422602,
+      "median": 2567352,
+      "mean": 2608904.63,
+      "max": 2878312.5,
+      "weightedMean": 2644580.55
+    },
+    "capRatePercent": {
+      "min": 5.6,
+      "median": 5.85,
+      "mean": 5.85,
+      "max": 6.1
+    },
+    "grm": {
+      "min": 10.8,
+      "median": 10.9,
+      "mean": 11,
+      "max": 11.4
+    },
+    "concludedValuePerUnit": 274.5,
+    "indicatedValueBySF": 10989972,
+    "indicatedValueByUnit": 10578322,
+    "indicatedValueRange": {
+      "low": 10767120,
+      "mid": 10989972,
+      "high": 11124000
+    },
+    "indicatedValue": 10980000,
+    "perSF": 274.5
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": null,
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": null,
+      "year1MarketPercent": null
+    }
+  },
+  "sensitivity": null,
+  "concluded": {
+    "value": 10980000,
+    "source": "computed (sales_comparison, engine)"
+  },
+  "warnings": []
+}

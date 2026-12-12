@@ -179,6 +179,7 @@
     "perSF": 253.96,
     "unfundedObligationsDeducted": null
   },
+  "salesComparison": null,
   "debt": {
     "loanAmount": 1715000,
     "netProceeds": 1697850,

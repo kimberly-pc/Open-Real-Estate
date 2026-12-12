@@ -1,4 +1,4 @@
-import type { OreFile, Warning, LintProblem } from "./types.js";
+import type { OreFile, Warning, LintProblem, SalesUnitBasis } from "./types.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
@@ -50,6 +50,57 @@ export interface DcfResult {
     unfundedObligationsDeducted: number | null;
 }
 export declare function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warnings): DcfResult | null;
+export interface SummaryStats {
+    min: number;
+    median: number;
+    mean: number;
+    max: number;
+}
+export interface WeightedSummaryStats extends SummaryStats {
+    weightedMean: number | null;
+}
+export interface SaleComparableResult {
+    name: string | null;
+    saleDate: string;
+    salePrice: number;
+    buildingSF: number | null;
+    landAcres: number | null;
+    unitCount: number | null;
+    unadjustedPricePerBasisUnit: number | null;
+    adjustedPricePerBasisUnit: number | null;
+    netAdjustmentPercent: number;
+    pricePerSF: number | null;
+    adjustedPricePerSF: number | null;
+    pricePerUnit: number | null;
+    adjustedPricePerUnit: number | null;
+    capRatePercent: number | null;
+    grm: number | null;
+    weightPercent: number | null;
+}
+export interface SalesComparisonResult {
+    unitBasis: SalesUnitBasis;
+    comparableCount: number;
+    comparables: SaleComparableResult[];
+    unadjustedPricePerBasisUnit: SummaryStats | null;
+    adjustedPricePerBasisUnit: WeightedSummaryStats | null;
+    unadjustedPricePerSF: SummaryStats | null;
+    adjustedPricePerSF: WeightedSummaryStats | null;
+    pricePerUnit: SummaryStats | null;
+    adjustedPricePerUnit: WeightedSummaryStats | null;
+    capRatePercent: SummaryStats | null;
+    grm: SummaryStats | null;
+    concludedValuePerUnit: number | null;
+    indicatedValueBySF: number | null;
+    indicatedValueByUnit: number | null;
+    indicatedValueRange: {
+        low: number;
+        mid: number;
+        high: number;
+    } | null;
+    indicatedValue: number | null;
+    perSF: number | null;
+}
+export declare function computeSalesComparison(deal: OreFile, warnings: Warnings): SalesComparisonResult | null;
 export interface DebtSchedule {
     loanAmount: number;
     netProceeds: number;
@@ -150,6 +201,7 @@ export declare function computeAll(deal: OreFile): {
     };
     directCap: DirectCapResult | null;
     dcf: DcfResult | null;
+    salesComparison: SalesComparisonResult | null;
     debt: {
         loanAmount: number;
         netProceeds: number;

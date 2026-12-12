@@ -1701,7 +1701,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in <code>methods</code> must have its parameter object present. The schema carries inputs for all four approaches; reference engine v0.1 computes DCF and direct cap, and carries the others as structured disclosure.</td>
+<td>Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in <code>methods</code> must have its parameter object present. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost approach inputs travel as structured disclosure.</td>
 </tr>
 <tr>
 <td><code>valuation.analysisStartDate</code></td>
@@ -2155,9 +2155,9 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>valuation.salesComparison.unitBasis</code></td>
 <td>string</td>
 <td>yes</td>
-<td><code>building_sf</code>, <code>land_sf</code>, <code>land_acre</code></td>
+<td><code>building_sf</code>, <code>land_sf</code>, <code>land_acre</code>, <code>unit</code></td>
 <td></td>
-<td>Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage).</td>
+<td>Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage); unit for unit-based product (e.g. multifamily).</td>
 </tr>
 <tr>
 <td><code>valuation.salesComparison.comparables</code></td>
@@ -2248,6 +2248,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 </tr>
 <tr>
+<td><code>valuation.salesComparison.comparables[].unitCount</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Number of rentable units in the comparable (e.g. multifamily units, storage units).</td>
+</tr>
+<tr>
 <td><code>valuation.salesComparison.comparables[].pricePerUnit</code></td>
 <td>number</td>
 <td></td>
@@ -2262,6 +2270,30 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Going-in cap rate at sale, if known — supports cap rate extraction for the income approach.</td>
+</tr>
+<tr>
+<td><code>valuation.salesComparison.comparables[].grossScheduledIncome</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Annual gross scheduled income at sale, USD. Used to derive gross rent multiplier when grm is omitted.</td>
+</tr>
+<tr>
+<td><code>valuation.salesComparison.comparables[].grm</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Gross rent multiplier at sale (salePrice / grossScheduledIncome). Stated or derivable from grossScheduledIncome.</td>
+</tr>
+<tr>
+<td><code>valuation.salesComparison.comparables[].weightPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Reconciliation weight assigned to this comparable, in percent (0-100). Weights across comparables should sum to 100.</td>
 </tr>
 <tr>
 <td><code>valuation.salesComparison.comparables[].occupancyPercentAtSale</code></td>
@@ -4015,8 +4047,8 @@ downtime at every later expiry too, and <code>general</code> would never be used
 <h2><code>valuation</code></h2>
 <p>Carries inputs for all four approaches: income (DCF and direct capitalization),
 sales comparison, and cost. Each method listed in <code>methods</code> requires its parameter
-object. Reference engine v0.1 computes DCF and direct cap; sales comparison and cost
-inputs travel as structured, auditable disclosure until engine support lands.</p>
+object. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost
+approach inputs travel as structured, auditable disclosure until engine support lands.</p>
 <table>
 <thead>
 <tr>
@@ -4217,6 +4249,12 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 </tr>
 </tbody></table>
 <h3><code>valuation.salesComparison</code></h3>
+<p>The reference engine applies each comparable&#39;s <code>adjustments[]</code> in listed order, derives
+per-SF, per-unit, cap-rate, and GRM metrics, aggregates <code>min</code>/<code>median</code>/<code>mean</code>/<code>max</code>
+(and <code>weightedMean</code> when <code>weightPercent</code> is provided), and computes <code>indicatedValue</code>,
+<code>indicatedValueBySF</code>, <code>indicatedValueByUnit</code>, and <code>indicatedValueRange</code>. Warnings are
+emitted when fewer than 3 comparables are provided (<code>sales_comps_thin</code>) or when weights
+do not sum to 100% (<code>sales_comps_weights_unnormalized</code>, normalized proportionally).</p>
 <table>
 <thead>
 <tr>
@@ -4228,7 +4266,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tbody><tr>
 <td><code>unitBasis</code> <strong>(R)</strong></td>
 <td>enum</td>
-<td><code>building_sf</code> (improved property), <code>land_sf</code> / <code>land_acre</code> (land-driven product, e.g. IOS).</td>
+<td><code>building_sf</code> (improved property), <code>land_sf</code> / <code>land_acre</code> (land-driven product, e.g. IOS), <code>unit</code> (unit-based product, e.g. multifamily).</td>
 </tr>
 <tr>
 <td><code>comparables[]</code> <strong>(R)</strong></td>
@@ -4266,9 +4304,9 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Comp identification (<code>street1</code>, <code>city</code>, <code>state</code>).</td>
 </tr>
 <tr>
-<td><code>buildingSF</code>, <code>landAcres</code></td>
-<td>number</td>
-<td>Size in the relevant basis.</td>
+<td><code>buildingSF</code>, <code>landAcres</code>, <code>unitCount</code></td>
+<td>number / integer</td>
+<td>Size in the relevant basis (<code>unitCount</code> for per-unit metrics).</td>
 </tr>
 <tr>
 <td><code>pricePerUnit</code>, <code>adjustedPricePerUnit</code></td>
@@ -4279,6 +4317,16 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td><code>capRatePercent</code></td>
 <td>number</td>
 <td>Going-in cap at sale — supports cap rate extraction.</td>
+</tr>
+<tr>
+<td><code>grossScheduledIncome</code>, <code>grm</code></td>
+<td>number</td>
+<td>Annual gross scheduled income (USD) and gross rent multiplier (<code>salePrice / grossScheduledIncome</code>); when <code>grm</code> is omitted, engines derive it from <code>grossScheduledIncome</code>.</td>
+</tr>
+<tr>
+<td><code>weightPercent</code></td>
+<td>number</td>
+<td>Reconciliation weight (0–100%). Weights across comparables should sum to 100; engines normalize proportionally with a warning if they do not.</td>
 </tr>
 <tr>
 <td><code>occupancyPercentAtSale</code>, <code>yearBuilt</code>, <code>clearHeightFt</code>, <code>condition</code></td>
@@ -4670,6 +4718,7 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
+<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>
@@ -9090,7 +9139,7 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/valuation.schema.json&quot;,
   &quot;title&quot;: &quot;ORE Valuation Module&quot;,
-  &quot;description&quot;: &quot;Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. The schema carries inputs for all four approaches; reference engine v0.1 computes DCF and direct cap, and carries the others as structured disclosure.&quot;,
+  &quot;description&quot;: &quot;Valuation method parameters across the income (DCF and direct capitalization), sales comparison, and cost approaches. Each method listed in `methods` must have its parameter object present. Reference engine v0.1 computes DCF, direct cap, and sales comparison; cost approach inputs travel as structured disclosure.&quot;,
   &quot;type&quot;: &quot;object&quot;,
   &quot;required&quot;: [&quot;analysisStartDate&quot;, &quot;methods&quot;],
   &quot;additionalProperties&quot;: false,
@@ -9417,8 +9466,8 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;properties&quot;: {
         &quot;unitBasis&quot;: {
           &quot;type&quot;: &quot;string&quot;,
-          &quot;enum&quot;: [&quot;building_sf&quot;, &quot;land_sf&quot;, &quot;land_acre&quot;],
-          &quot;description&quot;: &quot;Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage).&quot;
+          &quot;enum&quot;: [&quot;building_sf&quot;, &quot;land_sf&quot;, &quot;land_acre&quot;, &quot;unit&quot;],
+          &quot;description&quot;: &quot;Unit of comparison. building_sf for improved property; land_sf or land_acre for land-driven product (e.g. industrial outdoor storage); unit for unit-based product (e.g. multifamily).&quot;
         },
         &quot;comparables&quot;: {
           &quot;type&quot;: &quot;array&quot;,
@@ -9459,8 +9508,12 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;saleDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot; },
         &quot;buildingSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0 },
         &quot;landAcres&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0 },
+        &quot;unitCount&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;description&quot;: &quot;Number of rentable units in the comparable (e.g. multifamily units, storage units).&quot; },
         &quot;pricePerUnit&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Unadjusted price per the parent unitBasis. Stated for self-checking; derivable from salePrice and size.&quot; },
         &quot;capRatePercent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Going-in cap rate at sale, if known — supports cap rate extraction for the income approach.&quot; },
+        &quot;grossScheduledIncome&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Annual gross scheduled income at sale, USD. Used to derive gross rent multiplier when grm is omitted.&quot; },
+        &quot;grm&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Gross rent multiplier at sale (salePrice / grossScheduledIncome). Stated or derivable from grossScheduledIncome.&quot; },
+        &quot;weightPercent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;description&quot;: &quot;Reconciliation weight assigned to this comparable, in percent (0-100). Weights across comparables should sum to 100.&quot; },
         &quot;occupancyPercentAtSale&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100 },
         &quot;yearBuilt&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1800, &quot;maximum&quot;: 2100 },
         &quot;clearHeightFt&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0 },
