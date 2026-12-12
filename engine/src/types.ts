@@ -5,10 +5,18 @@ export type RentUnit = "per_sf_per_month" | "per_sf_per_year" | "total_per_month
 export type ReimbursementStructure = "nnn" | "nn" | "mg" | "gross";
 export type GrowthCurve = number | { fromYear: number; annualPercent: number }[];
 export type ExpenseBasis = "actual" | "estimated" | "pro_forma" | "budget" | "unknown";
-export type StatedSummaryBasis = "t12" | "annualized" | "in_place" | "pro_forma" | "stabilized" | "broker_estimate" | "other";
+/** Which period the producer-stated income figures describe. */
+export type StatedSummaryPeriod = "year1" | "trailing12" | "in_place" | "stabilized_at_market" | "unknown";
+/** Money claims: a tolerance is a percent of the engine figure. */
+export type StatedMoneyMetric =
+  | "grossPotentialRent" | "effectiveGrossRevenue" | "totalOperatingExpenses" | "noi"
+  | "stabilizedAtMarketNOI" | "concludedValue" | "directCapValue" | "dcfValue";
+/** Rate claims: a tolerance is in percentage points. */
+export type StatedRateMetric = "capRatePercent" | "unleveredIrrPercent" | "leveredIrrPercent";
 
 export interface StatedSummary {
-  basis: StatedSummaryBasis;
+  basis: ExpenseBasis;
+  period: StatedSummaryPeriod;
   periodLabel?: string;
   asOfDate?: string;
   grossPotentialRent?: number;
@@ -16,8 +24,16 @@ export interface StatedSummary {
   effectiveGrossRevenue?: number;
   totalOperatingExpenses?: number;
   noi?: number;
+  stabilizedAtMarketNOI?: number;
   askingPrice?: number;
   capRatePercent?: number;
+  concludedValue?: number;
+  directCapValue?: number;
+  dcfValue?: number;
+  unleveredIrrPercent?: number;
+  leveredIrrPercent?: number;
+  tolerancePercent?: Partial<Record<StatedMoneyMetric, number>>;
+  tolerancePoints?: Partial<Record<StatedRateMetric, number>>;
   notes?: string;
 }
 

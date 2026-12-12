@@ -1,0 +1,240 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "7400 Cypress Logistics Center",
+    "propertyType": "industrial",
+    "propertySubtype": "warehouse_distribution",
+    "tenancy": "multi",
+    "description": "Synthetic fixture for stated claims on an in-place basis: claims that cannot be compared and a producer-stated concluded value. All data is fictional.",
+    "address": {
+      "street1": "7400 Cypress Way",
+      "city": "Ontario",
+      "state": "CA",
+      "postalCode": "91761",
+      "county": "San Bernardino",
+      "country": "US"
+    },
+    "location": {
+      "market": "Inland Empire",
+      "submarket": "Airport Area"
+    },
+    "siteAreaAcres": 3.4,
+    "physical": {
+      "buildingSF": 68000,
+      "officeSF": 5200,
+      "clearHeightFt": 28,
+      "dockHighDoors": 10,
+      "gradeLevelDoors": 2,
+      "yearBuilt": 2004,
+      "stories": 1,
+      "construction": "tilt_up",
+      "sprinkler": "esfr"
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-101",
+        "tenant": {
+          "name": "Sierra Freight Distribution Inc.",
+          "industry": "logistics"
+        },
+        "suite": "100",
+        "leasedSF": 40000,
+        "commencementDate": "2023-06-01",
+        "expirationDate": "2028-05-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-06-01",
+              "amount": 1.25
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      },
+      {
+        "leaseId": "L-102",
+        "tenant": {
+          "name": "Valley Hardware Supply Co.",
+          "industry": "wholesale"
+        },
+        "suite": "200",
+        "leasedSF": 28000,
+        "commencementDate": "2024-06-01",
+        "expirationDate": "2029-05-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-06-01",
+              "amount": 1.18
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      }
+    ],
+    "vacantSuites": []
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 192000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "growthOverridePercent": 2.0,
+        "basis": "actual",
+        "notes": "Per prior-year county tax bill."
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Property Insurance",
+        "category": "insurance",
+        "amount": 0.35,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "basis": "actual",
+        "notes": "Per current policy renewal."
+      },
+      {
+        "expenseId": "E-CAM",
+        "name": "CAM & Repairs",
+        "category": "cam",
+        "amount": 0.55,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "basis": "estimated",
+        "notes": "Broker estimate; no historical CAM ledger provided."
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 3.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true,
+        "basis": "pro_forma",
+        "notes": "Pro forma third-party management fee."
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Capital Reserves",
+        "category": "reserves",
+        "amount": 0.15,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": false,
+        "belowTheLine": true,
+        "basis": "budget"
+      }
+    ],
+    "notes": "Synthetic schedule intentionally mixing actual and estimated/pro_forma expense lines."
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": 3.5,
+      "expenses": 3.0
+    },
+    "generalVacancyPercent": 5.0,
+    "creditLossPercent": 0.5,
+    "leasingProfiles": {
+      "industrial": {
+        "marketRent": {
+          "amount": 1.35,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 4,
+        "renewalProbabilityPercent": 70,
+        "newTenant": {
+          "tiPerSF": 2.5,
+          "lcPercentOfRent": 5.0,
+          "freeRentMonths": 1
+        },
+        "renewal": {
+          "tiPerSF": 0.5,
+          "lcPercentOfRent": 2.5
+        },
+        "renewalRentPercentOfMarket": 95
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 16500000,
+    "acquisitionCostsPercent": 1.0,
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 7.25,
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6.0,
+        "sellingCostsPercent": 1.5
+      }
+    },
+    "directCap": {
+      "capRatePercent": 5.75,
+      "noiBasis": "year1"
+    },
+    "reconciliation": {
+      "primaryMethod": "direct_cap",
+      "concludedValue": 17000000
+    }
+  },
+  "statedSummary": {
+    "basis": "unknown",
+    "period": "in_place",
+    "grossPotentialRent": 1000000,
+    "noi": 900000,
+    "askingPrice": 17000000,
+    "capRatePercent": 5.3,
+    "concludedValue": 17000000,
+    "unleveredIrrPercent": 8.0,
+    "leveredIrrPercent": 10.0,
+    "tolerancePercent": {
+      "noi": 0
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-12-11T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE test suite",
+      "role": "other"
+    },
+    "notes": "Synthetic fixture for statedSummary verification and mixed_expense_basis warning."
+  }
+}

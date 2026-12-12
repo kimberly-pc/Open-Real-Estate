@@ -1,4 +1,4 @@
-import type { OreFile, Warning, LintProblem, StatedSummaryBasis } from "./types.js";
+import type { OreFile, Warning, LintProblem, ExpenseBasis, StatedSummaryPeriod, StatedMoneyMetric, StatedRateMetric } from "./types.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
@@ -111,22 +111,38 @@ export interface LeaseMetrics {
     rollNext12ByRentPercent: number;
     rollNext12BySFPercent: number;
 }
+export type StatedMetricKey = StatedMoneyMetric | StatedRateMetric | "otherIncome";
+export type StatedCheckStatus = "within_tolerance" | "outside_tolerance" | "not_comparable";
 export interface StatedMetricCheck {
     stated: number;
     computed: number | null;
     variance: number | null;
     variancePercent: number | null;
+    toleranceAllowed: number | null;
+    toleranceSource: "default" | "file" | null;
+    status: StatedCheckStatus;
+    reason?: string;
 }
-export interface StatedSummaryCheck {
-    basis: StatedSummaryBasis;
+export type StatedSummaryCheck = {
+    basis: ExpenseBasis;
+    period: StatedSummaryPeriod;
     periodLabel?: string;
     asOfDate?: string;
-    grossPotentialRent?: StatedMetricCheck;
-    effectiveGrossRevenue?: StatedMetricCheck;
-    totalOperatingExpenses?: StatedMetricCheck;
-    noi?: StatedMetricCheck;
-    capRatePercent?: StatedMetricCheck;
-}
+} & {
+    [K in StatedMetricKey]?: StatedMetricCheck;
+};
+/** Default tolerances. Money: the larger of 2% of the engine figure or $1,000. Rates: percentage points. */
+export declare const STATED_TOLERANCE_DEFAULTS: {
+    readonly moneyPercent: 2;
+    readonly moneyFloor: 1000;
+    readonly points: {
+        readonly capRatePercent: 0.1;
+        readonly unleveredIrrPercent: 0.25;
+        readonly leveredIrrPercent: 0.25;
+    };
+};
+/** Metric labels, in the order checks are reported. */
+export declare const STATED_METRIC_LABELS: Record<StatedMetricKey, string>;
 export declare function computeAll(deal: OreFile): {
     warnings: Warning[];
     statedSummaryCheck?: StatedSummaryCheck | undefined;

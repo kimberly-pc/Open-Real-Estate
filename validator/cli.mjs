@@ -15,7 +15,7 @@ import addFormats from "ajv-formats";
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
+import { computeAll, lint, ENGINE_VERSION, STATED_METRIC_LABELS } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
@@ -125,6 +125,45 @@ function cmdInit(args) {
   console.log("wrote " + target + " (starter deal with placeholder figures)");
 }
 
+// ---------- stated claims ----------
+
+const RATE_CLAIMS = new Set(["capRatePercent", "unleveredIrrPercent", "leveredIrrPercent"]);
+
+// One line per claim in statedSummaryCheck: [status, text].
+function claimLines(check) {
+  const lines = [];
+  for (const [key, label] of Object.entries(STATED_METRIC_LABELS)) {
+    const c = check?.[key];
+    if (!c) continue;
+    const rate = RATE_CLAIMS.has(key);
+    const show = (v) => (rate ? `${v}%` : money(v));
+    const head = `${label}: file says ${show(c.stated)}`;
+    if (c.status === "not_comparable") {
+      lines.push([c.status, `${head}, not comparable (${c.reason})`]);
+      continue;
+    }
+    const sign = c.variance > 0 ? "+" : c.variance < 0 ? "-" : "";
+    const diff = rate ? `${Math.abs(c.variance)} points` : money(Math.abs(c.variance));
+    const allowed = rate ? `${c.toleranceAllowed} points` : money(c.toleranceAllowed);
+    const verdict = c.status === "outside_tolerance" ? "outside" : "within";
+    const source = c.toleranceSource === "file" ? ", set by the file" : "";
+    lines.push([c.status, `${head}, engine ${show(c.computed)} (${sign}${diff}; ${verdict} tolerance ${allowed}${source})`]);
+  }
+  return lines;
+}
+
+// A claim that does not reproduce is a warning: it never changes the exit code.
+function validateClaims(deal) {
+  let check;
+  try {
+    check = computeAll(deal).statedSummaryCheck;
+  } catch (error) {
+    return [`stated_summary_unchecked: the engine could not compute this file (${error.message})`];
+  }
+  const code = { outside_tolerance: "stated_summary_variance", within_tolerance: "stated_summary_ok", not_comparable: "stated_summary_not_comparable" };
+  return claimLines(check).map(([status, text]) => `${code[status]}: ${text}`);
+}
+
 // ---------- validate ----------
 
 function cmdValidate(paths) {
@@ -144,6 +183,9 @@ function cmdValidate(paths) {
     }
     for (const p of (r.problems ?? []).filter((p) => !isLintError(p))) {
       console.log(`      ${formatProblem(p)}`);
+    }
+    if (!isBlocked(r) && r.deal.statedSummary) {
+      for (const line of validateClaims(r.deal)) console.log(`      ${line}`);
     }
   }
   process.exit(failures === 0 ? 0 : 1);
@@ -186,6 +228,13 @@ function summarizeOne(path, out) {
   if (out.returns.unlevered?.irrPercent != null) rets.push(`${pct(out.returns.unlevered.irrPercent)} unlevered IRR`);
   if (out.returns.levered?.irrPercent != null) rets.push(`${pct(out.returns.levered.irrPercent)} levered IRR`);
   if (rets.length) lines.push(`  Returns        ${rets.join(" · ")}`);
+  const claims = claimLines(out.statedSummaryCheck);
+  if (claims.length) {
+    const check = out.statedSummaryCheck;
+    lines.push(`  Stated claims  basis ${check.basis}, period ${check.period}`);
+    const flag = { outside_tolerance: "DIFFERS", within_tolerance: "ok     ", not_comparable: "n/a    " };
+    for (const [status, text] of claims) lines.push(`    ${flag[status]}      ${text}`);
+  }
   lines.push(`  Warnings       ${out.warnings.length}${out.warnings.length ? " (see `compute` output for detail)" : ""}`);
   return lines.join("\n");
 }
@@ -213,6 +262,7 @@ function cmdSummarize(paths, asJson) {
       dcf: out.dcf,
       returns: out.returns,
       concluded: out.concluded,
+      ...(out.statedSummaryCheck ? { statedSummaryCheck: out.statedSummaryCheck } : {}),
       warningCount: out.warnings.length,
     });
     const payload = results.map(strip);

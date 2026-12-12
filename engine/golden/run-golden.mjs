@@ -82,35 +82,30 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
   }
 }
 
-// stated-summary fixture golden (keeps examples/*.golden.json and portfolio.golden.json untouched)
-{
-  const fixturePath = join(root, "excel", "fixtures", "stress-stated-summary.ore");
+// stated-claims fixture goldens (kept apart so the example goldens stay untouched)
+for (const name of ["stress-stated-summary", "stress-stated-in-place"]) {
   const goldenDir = join(here, "stated-summary");
-  const goldenPath = join(goldenDir, "stress-stated-summary.golden.json");
-  const deal = JSON.parse(readFileSync(fixturePath, "utf8"));
-  const actual = computeAll(deal);
+  const goldenPath = join(goldenDir, `${name}.golden.json`);
+  const label = `stated-summary/${name}.ore`;
+  const deal = JSON.parse(readFileSync(join(root, "excel", "fixtures", `${name}.ore`), "utf8"));
+  const a = JSON.stringify(computeAll(deal), null, 2);
   if (update) {
     mkdirSync(goldenDir, { recursive: true });
-    writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
-    console.log("WROTE stated-summary/stress-stated-summary.golden.json");
+    writeFileSync(goldenPath, a + "\n");
+    console.log(`WROTE stated-summary/${name}.golden.json`);
   } else if (!existsSync(goldenPath)) {
     failures++;
-    console.error("MISSING golden for stated-summary/stress-stated-summary.ore (run with --update)");
+    console.error(`MISSING golden for ${label} (run with --update)`);
   } else {
-    const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
-    const a = JSON.stringify(actual, null, 2);
-    const e = JSON.stringify(expected, null, 2);
-    if (a === e) {
-      console.log("PASS  stated-summary/stress-stated-summary.ore");
-      if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
-        console.log("PASS  stated-summary/stress-stated-summary.ore with x- extension keys on every object");
-      } else {
-        failures++;
-        console.error("FAIL  stated-summary/stress-stated-summary.ore with x- extension keys — outputs moved; engines must ignore x- keys");
-      }
-    } else {
+    const e = JSON.stringify(JSON.parse(readFileSync(goldenPath, "utf8")), null, 2);
+    if (a !== e) {
       failures++;
-      console.error("FAIL  stated-summary/stress-stated-summary.ore — output differs from stated-summary/stress-stated-summary.golden.json");
+      console.error(`FAIL  ${label} — output differs from its golden`);
+    } else if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) !== e) {
+      failures++;
+      console.error(`FAIL  ${label} with x- extension keys — outputs moved; engines must ignore x- keys`);
+    } else {
+      console.log(`PASS  ${label} (also with x- extension keys)`);
     }
   }
 }

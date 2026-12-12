@@ -23,7 +23,7 @@ object other than a keyed map may carry and every reader ignores. See
 | `valuation` | object | Valuation module — see below. |
 | `debt` | object | Optional debt module — see below. |
 | `provenance` | object | Provenance module — see below. |
-| `statedSummary` | object | Optional producer-stated summary metrics (explicitly non-authoritative) — see below. |
+| `statedSummary` | object | Optional figures the producer claims for the deal (explicitly non-authoritative) — see below. |
 
 ## `property`
 
@@ -409,26 +409,62 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 
 ## `statedSummary` (optional, non-authoritative)
 
-Producer-stated headline figures carried for mechanical self-checking. Engines
-never compute cash flows or valuations from `statedSummary`; instead, when
-present, the reference engine compares each stated metric against its Year 1
-computed value in `statedSummaryCheck` (`{ stated, computed, variance, variancePercent }`)
-and emits a `stated_summary_variance` warning if stated `noi` diverges from
-computed Year 1 NOI by more than 2% (or $1,000, whichever is larger).
+What the producer **claims** the deal computes to. Engines never compute cash
+flows or values from this block. They compare each claim with the engine figure
+that means the same thing, so a producer can self-check before sending and a
+recipient can check on receipt.
+
+The block is an optional addition within format 0.1. Readers built before it was
+added reject unknown keys, so a file that carries it does not open in them.
 
 | Field | Type | Definition |
 |---|---|---|
-| `basis` **(R)** | enum | Basis of the stated figures: `t12`, `annualized`, `in_place`, `pro_forma`, `stabilized`, `broker_estimate`, `other`. |
+| `basis` **(R)** | enum | What the figures rest on: `actual`, `estimated`, `pro_forma`, `budget`, `unknown`. Same words as `expenses.items[].basis`. Write `unknown` when the source does not say. |
+| `period` **(R)** | enum | Period of the income figures: `year1`, `trailing12`, `in_place`, `stabilized_at_market`, `unknown`. |
 | `periodLabel` | string | Human-readable period label, e.g. `"T-12 ending 2026-09-30"`. |
-| `asOfDate` | date | As-of date for the stated summary figures. |
-| `grossPotentialRent` | number | Producer-stated annual gross potential rent (USD). |
-| `otherIncome` | number | Producer-stated annual other income (USD). |
-| `effectiveGrossRevenue` | number | Producer-stated annual effective gross revenue (USD). |
-| `totalOperatingExpenses` | number | Producer-stated annual total operating expenses, positive USD. |
-| `noi` | number | Producer-stated annual net operating income (USD). |
-| `askingPrice` | number | Producer-stated asking price (USD). Used as the cap-rate denominator when comparing `capRatePercent` (falls back to `valuation.purchasePrice`). |
-| `capRatePercent` | number | Producer-stated capitalization rate, in percent (e.g. `6.25`). |
-| `notes` | string | Free-text notes on the producer-stated summary. |
+| `asOfDate` | date | As-of date for the claimed figures. |
+| `grossPotentialRent` | number | Claimed annual gross potential rent (USD). |
+| `otherIncome` | number | Claimed annual other income (USD). Never compared: the engine has no matching line. |
+| `effectiveGrossRevenue` | number | Claimed annual effective gross revenue (USD). |
+| `totalOperatingExpenses` | number | Claimed annual total operating expenses, positive USD. |
+| `noi` | number | Claimed annual net operating income (USD) for `period`. |
+| `stabilizedAtMarketNOI` | number | Claimed annual NOI fully leased at today's market rent (USD). |
+| `askingPrice` | number | Asking price (USD), the denominator for `capRatePercent` (else `valuation.purchasePrice`). |
+| `capRatePercent` | number | Claimed capitalization rate for `period`, in percent. |
+| `concludedValue` | number | Claimed concluded value (USD). |
+| `directCapValue` | number | Claimed direct capitalization value (USD). |
+| `dcfValue` | number | Claimed DCF value (USD). |
+| `unleveredIrrPercent` | number | Claimed unlevered IRR, percent. |
+| `leveredIrrPercent` | number | Claimed levered IRR, percent. |
+| `tolerancePercent` | object | Per-metric tolerance for money claims, percent of the engine figure. |
+| `tolerancePoints` | object | Per-metric tolerance for rate claims, percentage points. |
+| `notes` | string | Free-text notes. |
+
+### What each claim is compared with
+
+| Claim | Engine figure | Not compared when |
+|---|---|---|
+| `grossPotentialRent`, `effectiveGrossRevenue`, `totalOperatingExpenses` | Year 1 totals | `period` is not `year1` |
+| `noi` | `year1`: Year 1 NOI. `in_place`: first month NOI x 12. `stabilized_at_market`: stabilized NOI | `period` is `trailing12` or `unknown` |
+| `capRatePercent` | The same NOI divided by the price | as `noi`, or there is no price |
+| `stabilizedAtMarketNOI` | Stabilized NOI at market (whatever `period` says) | no leasing profile |
+| `concludedValue` | The computed value of `valuation.reconciliation.primaryMethod` (default DCF, else direct cap). A producer-stated `reconciliation.concludedValue` is not used | no computable value |
+| `directCapValue`, `dcfValue` | The direct cap and DCF indicated values | that method is not computable |
+| `unleveredIrrPercent`, `leveredIrrPercent` | The returns at `valuation.purchasePrice` | returns are not computable, or `askingPrice` differs from `purchasePrice` |
+
+### Tolerance
+
+Money claims default to the larger of 2% of the engine figure or $1,000.
+`capRatePercent` defaults to 0.10 percentage points and each IRR to 0.25. A file
+may set its own through `tolerancePercent` and `tolerancePoints`; the result
+says `toleranceSource: "file"` wherever it did.
+
+The result is `statedSummaryCheck` in the engine output. Each claim has
+`stated`, `computed`, `variance`, `variancePercent`, `toleranceAllowed`,
+`toleranceSource`, `status` (`within_tolerance`, `outside_tolerance`,
+`not_comparable`) and, when not comparable, a `reason`. Each claim outside
+tolerance adds a `stated_summary_variance` warning. `ore validate` and
+`ore summarize` print the same results; a mismatch does not fail validation.
 
 ## Standards mappings
 

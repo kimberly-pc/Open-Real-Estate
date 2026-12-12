@@ -332,15 +332,33 @@ SCALARS = [
     ("confid", "provenance.confidentiality", "t"),
     ("provNotes", "provenance.notes", "t"),
     ("ssBasis", "statedSummary.basis", "t"),
-    ("ssPeriod", "statedSummary.periodLabel", "t"),
+    ("ssPeriod", "statedSummary.period", "t"),
+    ("ssPeriodLabel", "statedSummary.periodLabel", "t"),
     ("ssAsOf", "statedSummary.asOfDate", "d"),
     ("ssGPR", "statedSummary.grossPotentialRent", "n"),
     ("ssOtherInc", "statedSummary.otherIncome", "n"),
     ("ssEGR", "statedSummary.effectiveGrossRevenue", "n"),
     ("ssOpex", "statedSummary.totalOperatingExpenses", "n"),
     ("ssNOI", "statedSummary.noi", "n"),
+    ("ssStabNOI", "statedSummary.stabilizedAtMarketNOI", "n"),
     ("ssAskPrice", "statedSummary.askingPrice", "n"),
     ("ssCapRate", "statedSummary.capRatePercent", "n"),
+    ("ssConcluded", "statedSummary.concludedValue", "n"),
+    ("ssDcValue", "statedSummary.directCapValue", "n"),
+    ("ssDcfValue", "statedSummary.dcfValue", "n"),
+    ("ssIrrU", "statedSummary.unleveredIrrPercent", "n"),
+    ("ssIrrL", "statedSummary.leveredIrrPercent", "n"),
+    ("ssTolGPR", "statedSummary.tolerancePercent.grossPotentialRent", "n"),
+    ("ssTolEGR", "statedSummary.tolerancePercent.effectiveGrossRevenue", "n"),
+    ("ssTolOpex", "statedSummary.tolerancePercent.totalOperatingExpenses", "n"),
+    ("ssTolNOI", "statedSummary.tolerancePercent.noi", "n"),
+    ("ssTolStabNOI", "statedSummary.tolerancePercent.stabilizedAtMarketNOI", "n"),
+    ("ssTolConcluded", "statedSummary.tolerancePercent.concludedValue", "n"),
+    ("ssTolDcValue", "statedSummary.tolerancePercent.directCapValue", "n"),
+    ("ssTolDcfValue", "statedSummary.tolerancePercent.dcfValue", "n"),
+    ("ssTolCapRate", "statedSummary.tolerancePoints.capRatePercent", "n"),
+    ("ssTolIrrU", "statedSummary.tolerancePoints.unleveredIrrPercent", "n"),
+    ("ssTolIrrL", "statedSummary.tolerancePoints.leveredIrrPercent", "n"),
     ("ssNotes", "statedSummary.notes", "t"),
     ("engVersion", "$engine.engineVersion", "t"),
 ]
@@ -375,6 +393,22 @@ for k in range(MO):
     LEASE_FIELDS += [(f"ot{k}", f"options[{k}].type"), (f"ob{k}", f"options[{k}].rentBasis"),
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
                      (f"om{k}", f"options[{k}].renewalTermMonths"), (f"oc{k}", f"options[{k}].renewalCount")]
+
+# statedSummary claims: (name prefix, key, label, stated scalar, tolerance scalar, digits, default points)
+SS_METRICS = [
+    ("GPR", "grossPotentialRent", "gross potential rent", "ssGPR", "ssTolGPR", 0, None),
+    ("OTHER", "otherIncome", "other income", "ssOtherInc", None, 0, None),
+    ("EGR", "effectiveGrossRevenue", "effective gross revenue", "ssEGR", "ssTolEGR", 0, None),
+    ("OPEX", "totalOperatingExpenses", "total operating expenses", "ssOpex", "ssTolOpex", 0, None),
+    ("NOI", "noi", "NOI", "ssNOI", "ssTolNOI", 0, None),
+    ("STAB", "stabilizedAtMarketNOI", "stabilized-at-market NOI", "ssStabNOI", "ssTolStabNOI", 0, None),
+    ("CAP", "capRatePercent", "cap rate %", "ssCapRate", "ssTolCapRate", 2, 0.1),
+    ("CONC", "concludedValue", "concluded value", "ssConcluded", "ssTolConcluded", 0, None),
+    ("DCV", "directCapValue", "direct cap value", "ssDcValue", "ssTolDcValue", 0, None),
+    ("DCF", "dcfValue", "DCF value", "ssDcfValue", "ssTolDcfValue", 0, None),
+    ("IRRU", "unleveredIrrPercent", "unlevered IRR %", "ssIrrU", "ssTolIrrU", 2, 0.25),
+    ("IRRL", "leveredIrrPercent", "levered IRR %", "ssIrrL", "ssTolIrrL", 2, 0.25),
+]
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
@@ -1971,45 +2005,70 @@ def build_metrics(B, ws):
 
     # ---------- producer-stated summary verification (computeStatedSummaryCheck)
     r += 1
-    section(ws, r, 2, "Producer-stated summary verification (statedSummaryCheck)", 6)
+    section(ws, r, 2, "Stated claims vs this workbook (statedSummaryCheck)", 6)
     r += 1
     mrow = f"MonthlyCF!$F$2:${LASTC}$2"
     sum12 = lambda k: f"SUMPRODUCT(({mrow}<12),{rowrange(k, B)})"
-    y1_gpr = sum12("POT")
-    y1_egr = sum12("EGR")
-    y1_opex = f'({sum12("ABOVE")}+{sum12("MGMT")})'
-    y1_noi = sum12("NOI")
-    put(ws, f"B{r}", "Stated summary basis")
-    put(ws, f"C{r}", f'={B["ssBasis"]}', F_BASE)
-    r += 1
-    put(ws, f"B{r}", "Stated summary period label")
-    put(ws, f"C{r}", f'={B["ssPeriod"]}', F_BASE)
-    r += 1
-    put(ws, f"B{r}", "Price denominator (asking price, else purchase price)")
-    put(ws, f"C{r}", f'=IF({B["ssAskPrice"]}<>"",{B["ssAskPrice"]},{B["price"]})', F_BASE, NF_USD)
-    B.n["SS_PRICE"] = f"Valuation!$C${r}"
-    B.wb.defined_names["SS_PRICE"] = DefinedName("SS_PRICE", attr_text=B["SS_PRICE"])
-    r += 1
-    y1_cap = f'IF(OR(SS_PRICE="",N(SS_PRICE)<=0),"",({y1_noi})/SS_PRICE*100)'
-    ss_metrics = [
-        ("SS_GPR", "Gross potential rent", B["ssGPR"], y1_gpr, NF_USD),
-        ("SS_EGR", "Effective gross revenue", B["ssEGR"], y1_egr, NF_USD),
-        ("SS_OPEX", "Total operating expenses", B["ssOpex"], y1_opex, NF_USD),
-        ("SS_NOI", "Net operating income (Year 1)", B["ssNOI"], y1_noi, NF_USD),
-        ("SS_CAP", "Cap rate (%)", B["ssCapRate"], y1_cap, NF_NUM2),
-    ]
-    for pfx, lab, sref, comp_expr, nf in ss_metrics:
-        for suffix, sublab, formula, cell_nf in (
-            ("COMP", f"{lab} — computed", f'=IF(OR({B["hasSS"]}=0,{sref}=""),"",{comp_expr})', nf),
-            ("VAR", f"{lab} — variance (stated - computed)", f'=IF(OR({B["hasSS"]}=0,{sref}="",{pfx}_COMP=""),"",{sref}-{pfx}_COMP)', nf),
-            ("VARPCT", f"{lab} — variance %", f'=IF(OR({B["hasSS"]}=0,{sref}="",{pfx}_COMP="",N({pfx}_COMP)=0),"",({sref}-{pfx}_COMP)/ABS({pfx}_COMP)*100)', NF_NUM2),
-        ):
-            nm = f"{pfx}_{suffix}"
-            put(ws, f"B{r}", sublab)
-            put(ws, f"C{r}", formula, F_BASE, cell_nf)
-            B.n[nm] = f"Valuation!$C${r}"
-            B.wb.defined_names[nm] = DefinedName(nm, attr_text=B[nm])
-            r += 1
+    period = B["ssPeriod"]
+
+    def named(nm, label, formula, nf=None):
+        nonlocal r
+        put(ws, f"B{r}", label)
+        put(ws, f"C{r}", formula, F_BASE, nf)
+        B.n[nm] = f"Valuation!$C${r}"
+        B.wb.defined_names[nm] = DefinedName(nm, attr_text=B[nm])
+        r += 1
+
+    named("SS_BASIS", "Stated basis", f'={B["ssBasis"]}')
+    named("SS_PERIOD", "Stated period", f'={period}')
+    named("SS_PERIOD_LABEL", "Stated period label", f'={B["ssPeriodLabel"]}')
+    named("SS_PRICE", "Price for cap rate (asking price, else purchase price)",
+          f'=IF({B["ssAskPrice"]}<>"",{B["ssAskPrice"]},{B["price"]})', NF_USD)
+    # engine NOI with the same meaning as the stated period ('' = not comparable)
+    named("SS_PERIOD_NOI", "NOI for the stated period",
+          f'=IF({period}="year1",{sum12("NOI")},IF({period}="in_place",SUMPRODUCT(({mrow}<1),{rowrange("NOI", B)})*12,'
+          f'IF({period}="stabilized_at_market",{B["stab0"]},"")))', NF_USD)
+
+    year1 = lambda expr: f'IF({period}="year1",{expr},"")'
+    # returns are at the purchase price: not comparable when the asking price differs
+    irr = lambda cell: (f'IF(AND({B["ssAskPrice"]}<>"",{B["price"]}<>"",{B["ssAskPrice"]}<>{B["price"]}),"",'
+                        f'IF({cell}="","",{cell}*100))')
+    # the computed value, never the producer-stated reconciliation.concludedValue
+    computed_value = (f'IF({B["recPrimary"]}="direct_cap",{B["dcValue"]},IF({B["recPrimary"]}="dcf",{B["dcfValue"]},'
+                      f'IF({B["dcfValue"]}<>"",{B["dcfValue"]},{B["dcValue"]})))')
+    targets = {
+        "GPR": year1(sum12("POT")),
+        "OTHER": '""',
+        "EGR": year1(sum12("EGR")),
+        "OPEX": year1(f'{sum12("ABOVE")}+{sum12("MGMT")}'),
+        "NOI": "SS_PERIOD_NOI",
+        "STAB": B["stab0"],
+        "CAP": 'IF(OR(SS_PERIOD_NOI="",SS_PRICE="",N(SS_PRICE)<=0),"",N(SS_PERIOD_NOI)/SS_PRICE*100)',
+        "CONC": computed_value,
+        "DCV": B["dcValue"],
+        "DCF": B["dcfValue"],
+        "IRRU": irr(B["irrU"]),
+        "IRRL": irr(B["irrL"]),
+    }
+    for pfx, key, label, stated, tol, digits, points in SS_METRICS:
+        s = B[stated]
+        nf = NF_NUM2 if digits else NF_USD
+        comp = f"SS_{pfx}_COMP"
+        rc = f"INT({comp}*10^{digits}+0.5)/10^{digits}"
+        named(comp, f"{label}: workbook figure", f'=IF({s}="","",{targets[pfx]})', nf)
+        named(f"SS_{pfx}_VAR", f"{label}: stated minus workbook", f'=IF(OR({s}="",{comp}=""),"",{s}-{rc})', nf)
+        named(f"SS_{pfx}_VARPCT", f"{label}: difference %",
+              f'=IF(OR({s}="",{comp}=""),"",IF({rc}=0,"",({s}-{rc})/ABS({rc})*100))', NF_NUM2)
+        if tol is None:
+            allowed = '""'
+        elif points is not None:
+            allowed = f'IF({B[tol]}<>"",{B[tol]},{points})'
+        else:
+            allowed = f'IF({B[tol]}<>"",ABS({rc})*{B[tol]}/100,MAX(1000,ABS({rc})*2/100))'
+        named(f"SS_{pfx}_TOL", f"{label}: tolerance", f'=IF(OR({s}="",{comp}=""),"",{allowed})', NF_NUM2)
+        named(f"SS_{pfx}_STATUS", f"{label}: result",
+              f'=IF({s}="","",IF({comp}="","not_comparable",'
+              f'IF(ROUND(ABS({s}-{rc}),6)>ROUND(SS_{pfx}_TOL,6),"outside_tolerance","within_tolerance")))')
 
 
 # =====================================================================
@@ -2113,16 +2172,13 @@ def build_check(B):
             cellref = f"Valuation!${CL(3 + j)}${B['sensRow0'] + i}"
             add(f"Sensitivity [{i}][{j}]", cellref, f"sensitivity.values[{i}][{j}]")
     add("Concluded value", B["concluded"], "concluded.value")
-    for pfx, lab, path_key, digits in (
-        ("SS_GPR", "GPR", "grossPotentialRent", 0),
-        ("SS_EGR", "EGR", "effectiveGrossRevenue", 0),
-        ("SS_OPEX", "Operating expenses", "totalOperatingExpenses", 0),
-        ("SS_NOI", "NOI", "noi", 0),
-        ("SS_CAP", "Cap rate %", "capRatePercent", 2),
-    ):
-        add(f"Stated summary {lab}: computed", f"{pfx}_COMP", f"statedSummaryCheck.{path_key}.computed", digits)
-        add(f"Stated summary {lab}: variance", f"{pfx}_VAR", f"statedSummaryCheck.{path_key}.variance", digits)
-        add(f"Stated summary {lab}: variance %", f"{pfx}_VARPCT", f"statedSummaryCheck.{path_key}.variancePercent", 2)
+    for pfx, key, label, _, _, digits, _ in SS_METRICS:
+        path = f"statedSummaryCheck.{key}"
+        add(f"Stated {label}: computed", f"SS_{pfx}_COMP", f"{path}.computed", digits)
+        add(f"Stated {label}: variance", f"SS_{pfx}_VAR", f"{path}.variance", digits)
+        add(f"Stated {label}: variance %", f"SS_{pfx}_VARPCT", f"{path}.variancePercent", 2)
+        add(f"Stated {label}: tolerance", f"SS_{pfx}_TOL", f"{path}.toleranceAllowed", 2)
+        add(f"Stated {label}: result", f"SS_{pfx}_STATUS", f"TXT:{path}.status")
 
     # engine adjustment list -> small lookup table at the right (names + amounts)
     put(ws, "I8", "Engine direct-cap adjustments (from Tape)", F_BOLD)
@@ -2142,6 +2198,14 @@ def build_check(B):
     for label, wb_f, path, digits in rows:
         put(ws, f"B{r}", label)
         wb_expr = wb_f if not wb_f.startswith("=") else wb_f[1:]
+        if path.startswith("TXT:"):  # a word, not a number: compared exactly
+            put(ws, f"C{r}", f"={wb_expr}", F_BASE)
+            put(ws, f"D{r}", f'={LKN(S("$engine." + path[4:]))}', F_BASE)
+            put(ws, f"F{r}", f'=IF(AND(C{r}="",D{r}=""),"n/a",IF(HAS_ENGINE=0,"",IF(C{r}=D{r},"PASS","FAIL")))', F_BOLD,
+                align=Alignment(horizontal="center"))
+            put(ws, f"G{r}", path[4:], F_NOTE)
+            r += 1
+            continue
         # Engine rounds with JavaScript Math.round (halves toward +infinity); Excel ROUND rounds halves away from zero.
         put(ws, f"C{r}", f'=IFERROR(IF(({wb_expr})="","",INT(({wb_expr})*10^{digits}+0.5)/10^{digits}),"")', F_BASE, NF_NUM2 if digits else NF_NUM)
         if path.startswith("ADJ:"):

@@ -16,8 +16,8 @@ npm run cli -- compute examples/single-tenant-nnn.ore | jq .returns
 
 | Command | Does | Exit code |
 |---|---|---|
-| `validate <file.ore \| dir> [...]` | JSON parse → schema validation → structural and cross-field lint, per file. Warning-severity notes (including `advice`) print but don't fail. Rule ids are in [`spec/validation.md`](../spec/validation.md). | 0 all pass, 1 any fail |
-| `summarize <file.ore> [...] [--json]` | Key metrics per deal: building, occupancy, WALT and near-term roll, in-place vs market rent, Year 1 / stabilized NOI, direct cap and DCF values, concluded value, returns. | 0, or 1 if a file fails validation |
+| `validate <file.ore \| dir> [...]` | JSON parse → schema validation → structural and cross-field lint, per file. Warning-severity notes (including `advice`) print but don't fail. Rule ids are in [`spec/validation.md`](../spec/validation.md). When a file carries a `statedSummary` block, each claim is printed beside the engine figure (`stated_summary_ok`, `stated_summary_variance`, `stated_summary_not_comparable`); a claim that does not reproduce is a warning and never fails the file. | 0 all pass, 1 any fail |
+| `summarize <file.ore> [...] [--json]` | Key metrics per deal: building, occupancy, WALT and near-term roll, in-place vs market rent, Year 1 / stabilized NOI, direct cap and DCF values, concluded value, returns, and any stated claims against the engine. | 0, or 1 if a file fails validation |
 | `compute <file.ore>` | The full reference-engine output (`computeAll`) as JSON — cash flows, NOI bridge, valuations, debt, returns, sensitivity, warnings. Pipe to `jq`. | 0, or 1 if the file fails validation |
 | `tape <file.ore> [--engine] [--json]` | The file as a two-column data tape (path, value), tab-separated; `--engine` appends engine outputs under `$engine.*`. The tape format is defined in [`tape.mjs`](tape.mjs) and [`excel/README.md`](../excel/README.md). | 0, or 1 if the file fails validation |
 | `excel <file.ore> [-o out.xlsx\|out.xlsm] [--no-engine]` | A copy of the [ORE Workbook](../excel/) with the deal loaded and engine outputs alongside for its Check sheet. | 0, or 1 if the file fails validation |

@@ -190,7 +190,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
 | Producer identity & role, source documents, contacts, confidentiality | ✅ | — | | |
-| Producer-stated summary block (non-authoritative, engine-verified) | ✅ | ✅ | | `statedSummary`; engine emits `statedSummaryCheck` and warns (`stated_summary_variance`) if stated NOI diverges by > 2% or $1,000 |
+| Producer-stated summary block (non-authoritative, engine-verified) | ✅ | ✅ | | `statedSummary`: NOI, revenue, expenses, value, cap rate, IRR; engine emits `statedSummaryCheck` and warns (`stated_summary_variance`) on a claim outside its tolerance |
 | Data-as-of dates (`asOfDate`, `analysisStartDate`) | ✅ | ✅ | | |
 | Currency declaration | ✗ | — | v0.x | USD implicit; fine for US-only v0.1 |
 

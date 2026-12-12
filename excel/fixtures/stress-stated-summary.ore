@@ -212,17 +212,30 @@
     }
   },
   "statedSummary": {
-    "basis": "broker_estimate",
-    "periodLabel": "Broker Pro Forma Year 1",
+    "basis": "pro_forma",
+    "period": "year1",
+    "periodLabel": "Pro Forma Year 1",
     "asOfDate": "2026-06-01",
     "grossPotentialRent": 1020000,
     "otherIncome": 0,
     "effectiveGrossRevenue": 1295000,
     "totalOperatingExpenses": 285000,
     "noi": 1010000,
+    "stabilizedAtMarketNOI": 1050000,
     "askingPrice": 16500000,
     "capRatePercent": 6.12,
-    "notes": "Producer headline pro forma omits general vacancy and credit loss, overstating Year 1 NOI by >5%."
+    "concludedValue": 18500000,
+    "directCapValue": 17600000,
+    "dcfValue": 18500000,
+    "unleveredIrrPercent": 8.5,
+    "leveredIrrPercent": 10.5,
+    "tolerancePercent": {
+      "effectiveGrossRevenue": 10
+    },
+    "tolerancePoints": {
+      "capRatePercent": 0.25
+    },
+    "notes": "Synthetic headline figures that leave out general vacancy and credit loss."
   },
   "provenance": {
     "generatedAt": "2026-12-11T00:00:00Z",
@@ -231,5 +244,13 @@
       "role": "other"
     },
     "notes": "Synthetic fixture for statedSummary verification and mixed_expense_basis warning."
+  },
+  "debt": {
+    "loanAmount": 9900000,
+    "interestRatePercent": 6.0,
+    "amortizationMonths": 360,
+    "termMonths": 120,
+    "interestOnlyMonths": 12,
+    "originationFeePercent": 1.0
   }
 }

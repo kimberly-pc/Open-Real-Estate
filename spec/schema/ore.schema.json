@@ -27,56 +27,166 @@
     "provenance": { "$ref": "provenance.schema.json" },
     "statedSummary": {
       "type": "object",
-      "description": "Optional producer-stated summary metrics (claimed NOI, revenue, expenses, asking price, cap rate). Explicitly non-authoritative: engines never compute from these fields, and instead compare them against engine-computed Year 1 results so recipients can verify whether a file reproduces its producer's headline claims.",
-      "required": ["basis"],
+      "description": "Optional figures the producer claims for this deal (NOI, revenue, value, cap rate, IRR). Explicitly non-authoritative: engines never compute from these fields. They compare each claim with the engine figure that means the same thing and say where the two disagree.",
+      "required": [
+        "basis",
+        "period"
+      ],
       "additionalProperties": false,
-      "patternProperties": { "^x-": true },
+      "patternProperties": {
+        "^x-": true
+      },
       "properties": {
         "basis": {
           "type": "string",
-          "enum": ["t12", "annualized", "in_place", "pro_forma", "stabilized", "broker_estimate", "other"],
-          "description": "Basis of the producer-stated figures (e.g. t12, annualized, in_place, pro_forma, stabilized, broker_estimate, other)."
+          "enum": [
+            "actual",
+            "estimated",
+            "pro_forma",
+            "budget",
+            "unknown"
+          ],
+          "description": "What the claimed figures rest on: actual (historical operations), estimated, pro_forma (projected), budget (owner budget), or unknown when the source does not say."
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "year1",
+            "trailing12",
+            "in_place",
+            "stabilized_at_market",
+            "unknown"
+          ],
+          "description": "Which period grossPotentialRent, effectiveGrossRevenue, totalOperatingExpenses, noi and capRatePercent describe: year1 (the 12 months from the analysis start), trailing12, in_place (first month annualized), stabilized_at_market, or unknown. A figure is compared only when the engine computes the same period."
         },
         "periodLabel": {
           "type": "string",
-          "description": "Human-readable label for the stated period, e.g. \"T-12 ending 2026-09-30\" or \"Broker Pro Forma Year 1\"."
+          "description": "Human-readable label for the stated period, e.g. \"T-12 ending 2026-09-30\" or \"Pro Forma Year 1\"."
         },
         "asOfDate": {
           "type": "string",
           "format": "date",
-          "description": "As-of date for the stated summary figures (ISO 8601 date)."
+          "description": "As-of date for the stated figures (ISO 8601 date)."
         },
         "grossPotentialRent": {
           "type": "number",
-          "description": "Producer-stated annual gross potential rent (USD)."
+          "description": "Claimed annual gross potential rent (USD)."
         },
         "otherIncome": {
           "type": "number",
-          "description": "Producer-stated annual other income (USD)."
+          "description": "Claimed annual other income (USD). Carried for the record; the engine has no matching line."
         },
         "effectiveGrossRevenue": {
           "type": "number",
-          "description": "Producer-stated annual effective gross revenue (USD)."
+          "description": "Claimed annual effective gross revenue (USD)."
         },
         "totalOperatingExpenses": {
           "type": "number",
-          "description": "Producer-stated annual total operating expenses, positive USD."
+          "description": "Claimed annual total operating expenses, positive USD."
         },
         "noi": {
           "type": "number",
-          "description": "Producer-stated annual net operating income (USD)."
+          "description": "Claimed annual net operating income (USD) for the stated period."
+        },
+        "stabilizedAtMarketNOI": {
+          "type": "number",
+          "description": "Claimed annual NOI with the building fully leased at today's market rent (USD). Not a post-business-plan projection."
         },
         "askingPrice": {
           "type": "number",
-          "description": "Producer-stated asking price (USD)."
+          "description": "Asking price (USD). The denominator for capRatePercent; valuation.purchasePrice when omitted."
         },
         "capRatePercent": {
           "type": "number",
-          "description": "Producer-stated capitalization rate, in percent (e.g. 6.25)."
+          "description": "Claimed capitalization rate for the stated period, in percent (e.g. 6.25)."
+        },
+        "concludedValue": {
+          "type": "number",
+          "description": "Claimed concluded value (USD). Compared with the engine's computed value, not with valuation.reconciliation.concludedValue."
+        },
+        "directCapValue": {
+          "type": "number",
+          "description": "Claimed direct capitalization value (USD)."
+        },
+        "dcfValue": {
+          "type": "number",
+          "description": "Claimed discounted cash flow value (USD)."
+        },
+        "unleveredIrrPercent": {
+          "type": "number",
+          "description": "Claimed unlevered IRR, in percent."
+        },
+        "leveredIrrPercent": {
+          "type": "number",
+          "description": "Claimed levered IRR, in percent."
+        },
+        "tolerancePercent": {
+          "type": "object",
+          "description": "Per-metric tolerance for money claims, in percent of the engine figure. Omitted metrics use the default: the larger of 2% or $1,000. Readers are told when a file-set tolerance was used.",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": true
+          },
+          "properties": {
+            "grossPotentialRent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "effectiveGrossRevenue": {
+              "type": "number",
+              "minimum": 0
+            },
+            "totalOperatingExpenses": {
+              "type": "number",
+              "minimum": 0
+            },
+            "noi": {
+              "type": "number",
+              "minimum": 0
+            },
+            "stabilizedAtMarketNOI": {
+              "type": "number",
+              "minimum": 0
+            },
+            "concludedValue": {
+              "type": "number",
+              "minimum": 0
+            },
+            "directCapValue": {
+              "type": "number",
+              "minimum": 0
+            },
+            "dcfValue": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "tolerancePoints": {
+          "type": "object",
+          "description": "Per-metric tolerance for rate claims, in percentage points. Omitted metrics use the defaults: cap rate 0.10, IRR 0.25.",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": true
+          },
+          "properties": {
+            "capRatePercent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unleveredIrrPercent": {
+              "type": "number",
+              "minimum": 0
+            },
+            "leveredIrrPercent": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
         },
         "notes": {
           "type": "string",
-          "description": "Free-text notes on the producer-stated summary."
+          "description": "Free-text notes on the claimed figures."
         }
       }
     }

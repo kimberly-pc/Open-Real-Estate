@@ -1,0 +1,332 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "7400 Cypress Logistics Center",
+    "cityState": "Ontario, CA",
+    "market": "Inland Empire",
+    "submarket": "Airport Area",
+    "buildingSF": 68000,
+    "yearBuilt": 2004,
+    "clearHeightFt": 28
+  },
+  "occupancy": {
+    "buildingSF": 68000,
+    "occupiedSF": 68000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 2.4,
+    "waltYearsBySF": 2.41,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 996480,
+    "inPlaceWARentPerSFPerMonth": 1.22,
+    "marketRentPerSFPerMonth": 1.35,
+    "inPlaceVsMarketPercent": -9.54
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 253200,
+    "belowTheLineAnnual": 10200,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 926063,
+    "stabilizedAtMarketNOI": 1025260
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 996480,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 289672,
+    "generalVacancy": -64308,
+    "creditLoss": -6109,
+    "effectiveGrossRevenue": 1215735,
+    "operatingExpenses": -253200,
+    "managementFee": -36472,
+    "noi": 926063,
+    "belowTheLine": -10200,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 915863
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 996480,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 289672,
+        "generalVacancy": -64308,
+        "creditLoss": -6109,
+        "effectiveGrossRevenue": 1215735,
+        "operatingExpenses": -253200,
+        "managementFee": -36472,
+        "noi": 926063,
+        "belowTheLine": -10200,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 915863,
+        "yieldOnCostPercent": 5.56,
+        "marketYieldOnCostPercent": 6.15
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 1029374,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 296474,
+        "generalVacancy": -66292,
+        "creditLoss": -6298,
+        "effectiveGrossRevenue": 1253258,
+        "operatingExpenses": -258876,
+        "managementFee": -37598,
+        "noi": 956784,
+        "belowTheLine": -10506,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 946278,
+        "yieldOnCostPercent": 5.74,
+        "marketYieldOnCostPercent": 6.37
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 1003715,
+        "freeRent": -17354,
+        "absorptionVacancy": -69415,
+        "expenseRecoveries": 284191,
+        "generalVacancy": -46464,
+        "creditLoss": -6207,
+        "effectiveGrossRevenue": 1235234,
+        "operatingExpenses": -264684,
+        "managementFee": -37057,
+        "noi": 933493,
+        "belowTheLine": -10821,
+        "tiCosts": -44000,
+        "lcCosts": -117720,
+        "cashFlow": 760952,
+        "yieldOnCostPercent": 5.55,
+        "marketYieldOnCostPercent": 6.53
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 1113322,
+        "freeRent": -12573,
+        "absorptionVacancy": -50291,
+        "expenseRecoveries": 298557,
+        "generalVacancy": -49699,
+        "creditLoss": -6811,
+        "effectiveGrossRevenue": 1355370,
+        "operatingExpenses": -270627,
+        "managementFee": -40661,
+        "noi": 1044082,
+        "belowTheLine": -11146,
+        "tiCosts": -30800,
+        "lcCosts": -85288,
+        "cashFlow": 916848,
+        "yieldOnCostPercent": 6.16,
+        "marketYieldOnCostPercent": 6.71
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 1215593,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 320261,
+        "generalVacancy": -76793,
+        "creditLoss": -7295,
+        "effectiveGrossRevenue": 1451766,
+        "operatingExpenses": -276708,
+        "managementFee": -43553,
+        "noi": 1131505,
+        "belowTheLine": -11480,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 1120024,
+        "yieldOnCostPercent": 6.68,
+        "marketYieldOnCostPercent": 6.95
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 926063,
+    "capRatePercent": 5.75,
+    "grossValue": 16105447,
+    "adjustmentsApplied": [],
+    "indicatedValue": 16105447,
+    "perSF": 236.84
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 7.25,
+    "reversionDiscountRatePercent": 7.25,
+    "pvOperating": 3892860,
+    "terminalGross": 19521707,
+    "terminalNet": 19228881,
+    "pvTerminal": 13550880,
+    "indicatedValue": 17443740,
+    "perSF": 256.53,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 8.36,
+      "npvAtDiscountRate": 778740,
+      "equityMultiple": 1.43,
+      "totalProfit": 7223847
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 5.56,
+      "year1MarketPercent": 6.15
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      6.25,
+      6.75,
+      7.25,
+      7.75,
+      8.25
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        19476825,
+        18803275,
+        18185853,
+        17617826,
+        17093493
+      ],
+      [
+        19070776,
+        18412853,
+        17809756,
+        17254907,
+        16742739
+      ],
+      [
+        18675638,
+        18032909,
+        17443740,
+        16901705,
+        16401365
+      ],
+      [
+        18291066,
+        17663111,
+        17087486,
+        16557911,
+        16069072
+      ],
+      [
+        17916726,
+        17303141,
+        16740687,
+        16223230,
+        15745577
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 17000000,
+    "source": "reconciliation (producer-stated)"
+  },
+  "statedSummaryCheck": {
+    "basis": "unknown",
+    "period": "in_place",
+    "grossPotentialRent": {
+      "stated": 1000000,
+      "computed": null,
+      "variance": null,
+      "variancePercent": null,
+      "toleranceAllowed": null,
+      "toleranceSource": null,
+      "status": "not_comparable",
+      "reason": "the engine computes only NOI on an in-place basis"
+    },
+    "noi": {
+      "stated": 900000,
+      "computed": 926063,
+      "variance": -26063,
+      "variancePercent": -2.81,
+      "toleranceAllowed": 0,
+      "toleranceSource": "file",
+      "status": "outside_tolerance"
+    },
+    "capRatePercent": {
+      "stated": 5.3,
+      "computed": 5.45,
+      "variance": -0.15,
+      "variancePercent": -2.75,
+      "toleranceAllowed": 0.1,
+      "toleranceSource": "default",
+      "status": "outside_tolerance"
+    },
+    "concludedValue": {
+      "stated": 17000000,
+      "computed": 16105447,
+      "variance": 894553,
+      "variancePercent": 5.55,
+      "toleranceAllowed": 322108.94,
+      "toleranceSource": "default",
+      "status": "outside_tolerance"
+    },
+    "unleveredIrrPercent": {
+      "stated": 8,
+      "computed": null,
+      "variance": null,
+      "variancePercent": null,
+      "toleranceAllowed": null,
+      "toleranceSource": null,
+      "status": "not_comparable",
+      "reason": "returns are computed at valuation.purchasePrice, which differs from statedSummary.askingPrice"
+    },
+    "leveredIrrPercent": {
+      "stated": 10,
+      "computed": null,
+      "variance": null,
+      "variancePercent": null,
+      "toleranceAllowed": null,
+      "toleranceSource": null,
+      "status": "not_comparable",
+      "reason": "returns are computed at valuation.purchasePrice, which differs from statedSummary.askingPrice"
+    }
+  },
+  "warnings": [
+    {
+      "code": "mixed_expense_basis",
+      "message": "Expense schedule mixes 2 actual line(s) with 2 estimated/pro_forma line(s); verify consistency before comparing NOI."
+    },
+    {
+      "code": "stated_summary_variance",
+      "message": "Stated NOI ($900000) differs from the engine's $926063 by -$26063; tolerance $0 (file)."
+    },
+    {
+      "code": "stated_summary_variance",
+      "message": "Stated cap rate (5.3%) differs from the engine's 5.45% by -0.15 points; tolerance 0.1 points (default)."
+    },
+    {
+      "code": "stated_summary_variance",
+      "message": "Stated concluded value ($17000000) differs from the engine's $16105447 by +$894553; tolerance $322108.94 (default)."
+    }
+  ]
+}

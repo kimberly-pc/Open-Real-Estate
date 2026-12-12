@@ -90,6 +90,7 @@ Fields checked, in result order:
 18. `valuation.directCap.noiBasis`
 19. `valuation.directCap.adjustments[].type`
 20. `statedSummary.basis`
+21. `statedSummary.period`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
