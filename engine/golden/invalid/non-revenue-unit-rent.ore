@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Birch Court Apartments (lint fixture)",
+    "name": "Example Court Apartments (lint fixture)",
     "propertyType": "multifamily",
     "propertySubtype": "garden",
     "tenancy": "multi",
     "description": "Synthetic example: a 12-unit apartment building where every unit has a status. Eight units are occupied, two are vacant (the source listed them at asking rent), one is the manager's unit and one is a model. All data in this file is fictional. It shows that a vacant unit written as a lease is leased up rather than counted as occupied, and that a non-revenue unit stays out of the occupancy denominator and the stabilized view.",
     "address": {
-      "street1": "210 Birch Ct",
+      "street1": "800 Example Street",
       "city": "Concord",
       "state": "NH",
       "postalCode": "03301",
