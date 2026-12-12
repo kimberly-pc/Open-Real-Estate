@@ -119,6 +119,7 @@ export interface ExpenseItem {
   controllable?: boolean;
   belowTheLine?: boolean;
   growthOverridePercent?: number;
+  basis?: "actual" | "budget" | "estimate";
   notes?: string;
 }
 

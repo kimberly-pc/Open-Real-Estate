@@ -115,7 +115,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Reimbursement — MG expense stop | ✅ | ✅ | | |
 | Reimbursement — Gross | ✅ | ✅ | done (G7) | recovers $0 (correct for Gross) — now handled explicitly, not by fall-through |
 | Controllable-expense cap (cap % + basis: non-cumulative / cumulative / cumulative-compounded) | ✅ | ✅ | done (G2) | `reimbursement.expenseCap`; caps recoverable controllable-expense growth off a base year, all three bases |
-| Controllable vs non-controllable classification | ✅ | ✅ | done (G2) | `expenses.items[].controllable`; category default (taxes/insurance/utilities non-controllable) |
+| Controllable vs non-controllable classification | ✅ | ✅ | done (G2) | `expenses.items[].controllable`; category default (taxes/special assessments/insurance/utilities non-controllable) |
 | **Gross-up of variable expenses to occupancy (~95%)** | ✗ | — | **v0.2** | under-collects on partially-occupied multi-tenant |
 | Admin / management fee load on CAM (`adminFeePercent`) | ✅ | ✅ | done (G7) | markup applied to recoverable expenses as additional recovery income |
 | Pro-rata share — building vs occupied-share basis | ◐ | ⚠️ | v0.2 | `proRataSharePercent` honored; no occupied-share / gross-up toggle |
@@ -143,7 +143,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
-| Taxes, insurance, CAM, R&M, utilities, mgmt fee (%EGR), admin, reserves | ✅ | ✅ | | category enum maps toward NCREIF expense taxonomy |
+| Taxes, insurance, CAM, R&M, utilities, mgmt fee (%EGR), admin, payroll, contract services, regulatory and professional fees, special assessments, reserves | ✅ | ✅ | | category enum maps toward NCREIF expense taxonomy; `special_assessments` is non-controllable by default and is not reset by `taxReassessment`; `basis` (actual/budget/estimate) discloses each line's source |
 | Recoverable flag, per-item growth override, below-the-line | ✅ | ✅ | | |
 | Property-tax reassessment on sale (CA Prop 13) | ✅ | ✅ | done (G4) | `valuation.taxReassessment`; going-in resets tax to price × rate, reversion loads the exit cap by the rate |
 | **One-time / dated capital expenditures (roof in yr 2)** | ✗ | — | **v0.2** | only a recurring `reserves` line today |

@@ -218,14 +218,15 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 |---|---|---|
 | `expenseId` **(R)** | string | Stable identifier, unique within the file. Referenced by `lease.reimbursement.excludedExpenses`. |
 | `name` **(R)** | string | Display name, e.g. "Real Estate Taxes". |
-| `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
+| `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `payroll`, `contract_services`, `regulatory_fees`, `professional_fees`, `special_assessments`, `reserves`, `other`. For cross-file comparability and standards mapping. `payroll`: property-level wages and benefits. `contract_services`: recurring outside services (pest control, janitorial, pool, fire-safety, elevator contracts). `regulatory_fees`: licences, permits, registrations, inspection fees. `professional_fees`: legal, accounting and other outside professional fees. `special_assessments`: flat-dollar assessments levied on the property, written as their own line (see `valuation.taxReassessment`). |
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
 | `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
-| `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
+| `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes, special assessments, insurance and utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+| `basis` | enum | `actual` (a measured figure from statements or invoices), `budget` (the period's budget), `estimate` (the producer's own estimate). Disclosure only: no engine effect. Omitted means not stated. |
 
 ## `marketAssumptions`
 
@@ -295,7 +296,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `methods` **(R)** | array | Any of `dcf`, `direct_cap`, `sales_comparison`, `cost` (min 1, unique). |
 | `purchasePrice` | number | USD. When present, engines report IRR/NPV against it; when absent, concluded value only. |
 | `acquisitionCostsPercent` | number | Closing costs, percent of price, added to initial outflow. Default 0. |
-| `taxReassessment` | object | Opt-in property-tax reassessment on transfer (Prop 13). `effectiveTaxRatePercent` (else derived from current tax ÷ price), `reassessOnAcquisition` (default true — tax resets to price × rate from analysis start), `reassessAtReversion` (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), `expenseId` (default: the real_estate_taxes item). Needs `purchasePrice`. |
+| `taxReassessment` | object | Opt-in property-tax reassessment on transfer (Prop 13). `effectiveTaxRatePercent` (else derived from current tax ÷ price), `reassessOnAcquisition` (default true — tax resets to price × rate from analysis start), `reassessAtReversion` (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), `expenseId` (default: the real_estate_taxes item). Needs `purchasePrice`. Only that one tax line is reset. A flat-dollar assessment (a direct assessment on the tax bill, an improvement-district levy) belongs on its own expense line, e.g. category `special_assessments`; the reset leaves it unchanged, and keep it out of `effectiveTaxRatePercent`. |
 | `reconciliation` | object | Final conclusion across approaches — see below. |
 
 ### `valuation.dcf`

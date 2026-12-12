@@ -523,12 +523,12 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Opt-in property-tax reassessment on transfer (e.g. California Proposition 13). Presence of this object enables it. Requires valuation.purchasePrice. Going-in: the reassessed property tax is set to the purchase price times the effective rate, in force from the analysis start. Reversion: the terminal cap is loaded by the tax rate so the hypothetical buyer's taxes reset to the sale price.",
+      "description": "Opt-in property-tax reassessment on transfer (e.g. California Proposition 13). Presence of this object enables it. Only the one property-tax line is reset: flat-dollar assessments (direct assessments, improvement-district levies) belong on their own expenses line, for example with category special_assessments, which this object leaves unchanged and which stays in the reversion NOI. Requires valuation.purchasePrice. Going-in: the reassessed property tax is set to the purchase price times the effective rate, in force from the analysis start. Reversion: the terminal cap is loaded by the tax rate so the hypothetical buyer's taxes reset to the sale price.",
       "properties": {
         "effectiveTaxRatePercent": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Effective property-tax rate as a percent of assessed value per year (base rate plus direct assessments). If omitted, derived from the current property-tax expense divided by purchasePrice — which assumes the current taxes already reflect the purchase price (a weak default for a long-held asset)."
+          "description": "Effective property-tax rate as a percent of assessed value per year (the base rate; add any voter-approved rate on the tax bill, but not flat-dollar direct assessments). If omitted, derived from the current property-tax expense divided by purchasePrice — which assumes the current taxes already reflect the purchase price (a weak default for a long-held asset)."
         },
         "reassessOnAcquisition": {
           "type": "boolean",

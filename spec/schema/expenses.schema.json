@@ -45,10 +45,15 @@
             "utilities",
             "management_fee",
             "administrative",
+            "payroll",
+            "contract_services",
+            "regulatory_fees",
+            "professional_fees",
+            "special_assessments",
             "reserves",
             "other"
           ],
-          "description": "Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label."
+          "description": "Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. payroll: on-site and property-level wages and benefits. contract_services: recurring outside services such as pest control, janitorial, pool, fire-safety and elevator contracts. regulatory_fees: licences, permits, registrations and inspection fees. professional_fees: legal, accounting and other outside professional fees. special_assessments: flat-dollar assessments levied on the property (direct assessments on the tax bill, improvement districts, association special assessments), written as their own line so a valuation.taxReassessment leaves them alone."
         },
         "amount": {
           "type": "number",
@@ -71,7 +76,7 @@
         },
         "controllable": {
           "type": "boolean",
-          "description": "Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap."
+          "description": "Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, special_assessments, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap."
         },
         "belowTheLine": {
           "type": "boolean",
@@ -81,6 +86,11 @@
         "growthOverridePercent": {
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["actual", "budget", "estimate"],
+          "description": "Where the amount comes from. actual: a measured figure from operating statements or invoices. budget: the owner's or manager's budget for the period. estimate: the producer's own estimate, not taken from a statement. Disclosure only: the engine does not read it. When omitted the basis is not stated."
         },
         "notes": { "type": "string" }
       },

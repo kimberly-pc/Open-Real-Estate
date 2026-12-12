@@ -551,7 +551,7 @@ def build_data(B):
         ws[f"{ecol['above']}{r}"] = f'=IF(AND({e("fixed")}=1,{e("btl")}<>TRUE),1,0)'
         ws[f"{ecol['recAbove']}{r}"] = f'=IF(AND({e("above")}=1,{e("rec")}=TRUE),1,0)'
         ws[f"{ecol['ctlFlag']}{r}"] = (f'=IF({e("ctl")}<>"",IF({e("ctl")}=TRUE,1,0),'
-                                       f'IF(OR({e("cat")}="real_estate_taxes",{e("cat")}="insurance",{e("cat")}="utilities"),0,1))')
+                                       f'IF(OR({e("cat")}="real_estate_taxes",{e("cat")}="insurance",{e("cat")}="utilities",{e("cat")}="special_assessments"),0,1))')
         ws[f"{ecol['ctlAbove']}{r}"] = f'={e("recAbove")}*{e("ctlFlag")}'
         ws[f"{ecol['dcExcl']}{r}"] = "=0"  # filled below
         r += 1
