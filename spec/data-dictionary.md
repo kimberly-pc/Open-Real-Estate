@@ -116,6 +116,7 @@ are provided it should equal their sum.
 | `freeRent[]` | array | Remaining abatement periods: `startDate` **(R)**, `endDate` **(R)** (inclusive), `percentAbated` (default 100), `abatesReimbursements` (default false). |
 | `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`). |
 | `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`. |
+| `rollover` | object | Optional per-lease override of the leasing profile at this lease's first rollover — see `lease.rollover` below. |
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
@@ -173,6 +174,25 @@ authoritative over generated ones.
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
 | `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
 | `excludedExpenses[]` | string[] | `expenseId`s this lease excludes from recovery, overriding expense-level flags. |
+
+### `lease.rollover`
+
+Optional per-lease override of the leasing profile (the profile named by the lease's
+`spaceType`), for the lease's **first rollover only**, its expiry. A credit tenant at
+90% renewal probability, a known vacate, a below-market renewal on one suite: set it
+here instead of building a single-lease profile. Each field present replaces the
+profile's value for that one event; absent fields inherit from the profile. Every
+later rollover, on both the renewal and the new-tenant branch, reverts to the profile
+(or to its `rolloverProfile` when it names one). Without the block the lease behaves
+exactly as before. A fee-simple valuation has no expiry, so the block is not used there.
+
+| Field | Type | Definition |
+|---|---|---|
+| `vacate` | boolean | `true`: the tenant is known to leave. The renewal branch is suppressed entirely (probability 0), including any renewal option on the lease; the space re-lets after the downtime. |
+| `renewalProbabilityPercent` | number | 0–100. Replaces the profile's renewal probability for the first rollover. Ignored when `vacate` is true (lint warns). |
+| `downtimeMonths` | number | Vacant months before the new-tenant lease starts, replacing the profile's downtime for the first rollover. |
+| `renewalRentPercentOfMarket` | number | Renewal rent as percent of market at expiry (above 0), replacing the profile's for the first rollover. When the lease holds a renewal option with a stated rent, the option's rent governs and this is not used (the engine warns `rollover_renewal_rent_option_governs`). |
+| `notes` | string | Free text. |
 
 ### `lease.options[]`
 

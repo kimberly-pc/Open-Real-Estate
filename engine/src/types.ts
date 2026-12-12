@@ -48,6 +48,15 @@ export interface RentRoll {
   notes?: string;
 }
 
+/** Per-lease override of the leasing profile, for this lease's first rollover only. */
+export interface LeaseRollover {
+  vacate?: boolean;
+  renewalProbabilityPercent?: number;
+  downtimeMonths?: number;
+  renewalRentPercentOfMarket?: number;
+  notes?: string;
+}
+
 export interface Lease {
   leaseId: string;
   tenant: { name: string; dba?: string; parentCompany?: string; industry?: string; creditNotes?: string };
@@ -62,6 +71,7 @@ export interface Lease {
   freeRent?: { startDate: string; endDate: string; percentAbated?: number; abatesReimbursements?: boolean }[];
   tenantImprovements?: { amountPerSF?: number; totalAmount?: number; fundingDate?: string };
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string };
+  rollover?: LeaseRollover;
   options?: { type: string; [k: string]: unknown }[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;

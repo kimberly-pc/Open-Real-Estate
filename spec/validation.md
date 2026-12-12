@@ -53,6 +53,8 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
+| `rollover_value_range` | error | A `lease.rollover` number is out of range: `renewalProbabilityPercent` outside 0 to 100, `downtimeMonths` below 0, or `renewalRentPercentOfMarket` at or below 0. The pointer is the offending field. JSON Schema rejects the same values; the rule repeats them so a file read without a schema validator is still caught. |
+| `rollover_vacate_conflict` | warning | A `lease.rollover` sets `vacate: true` together with `renewalProbabilityPercent` above 0 or any `renewalRentPercentOfMarket`. A vacating tenant has no renewal branch, so both are ignored. The pointer is the ignored field. |
 
 ## Enum values
 
