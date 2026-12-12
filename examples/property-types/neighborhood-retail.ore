@@ -259,7 +259,7 @@
           "amount": 13500,
           "form": "cash"
         },
-        "notes": "Month 13 free rent (November 2026) remains unburned as of asOfDate."
+        "notes": "Month 13 free rent (November 2026) is still ahead of the as-of date."
       }
     ],
     "vacantSuites": [
