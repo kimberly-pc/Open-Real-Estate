@@ -1,0 +1,10 @@
+category,name,annual_amount,unit,notes
+Property Taxes,Real estate taxes,29500,,
+Insurance,Insurance,8800,,
+Utilities,Water sewer and common electric,13200,,
+Repairs & Maintenance,Repairs and maintenance,11000,,
+Contract Services,Landscaping and trash,6200,,
+Payroll,On-site payroll,14500,,
+Marketing,Advertising,1200,,
+Management,Management fee,5,percent_of_egr,
+Reserves,Replacement reserves,3300,,Per unit per year.

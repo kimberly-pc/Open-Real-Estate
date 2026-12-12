@@ -21,6 +21,7 @@ npm run cli -- compute examples/single-tenant-nnn.ore | jq .returns
 | `compute <file.ore>` | The full reference-engine output (`computeAll`) as JSON — cash flows, NOI bridge, valuations, debt, returns, sensitivity, warnings. Pipe to `jq`. | 0, or 1 if the file fails validation |
 | `tape <file.ore> [--engine] [--json]` | The file as a two-column data tape (path, value), tab-separated; `--engine` appends engine outputs under `$engine.*`. The tape format is defined in [`tape.mjs`](tape.mjs) and [`excel/README.md`](../excel/README.md). | 0, or 1 if the file fails validation |
 | `excel <file.ore> [-o out.xlsx\|out.xlsm] [--no-engine]` | A copy of the [ORE Workbook](../excel/) with the deal loaded and engine outputs alongside for its Check sheet. | 0, or 1 if the file fails validation |
+| `import-csv --rent-roll rr.csv --expenses ex.csv --deal deal.json [-o out.ore] [--report]` | Build a multifamily `.ore` file (one lease per unit) from a unit rent roll, an expense list and a deal-level JSON, then validate it. Columns and mappings: [`IMPORT-CSV.md`](IMPORT-CSV.md). | 0 written and valid, 1 generated file invalid, 2 input refused |
 
 `ore --version` prints CLI and engine versions; `ore help` prints usage.
 

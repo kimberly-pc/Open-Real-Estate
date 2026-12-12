@@ -19,6 +19,7 @@ import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
+import { importCsv, ImportError, IMPORT_USAGE } from "./import-csv.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -269,6 +270,53 @@ function cmdExcel(paths, out, withEngine) {
   console.log(`wrote ${target} (${rows.length} tape rows${withEngine ? ", engine outputs included for the Check sheet" : ""})`);
 }
 
+// ---------- import-csv ----------
+
+function cmdImportCsv(args) {
+  const opt = {};
+  let withReport = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--report") withReport = true;
+    else if (a === "--rent-roll") opt.rentRoll = args[++i];
+    else if (a === "--expenses") opt.expenses = args[++i];
+    else if (a === "--deal") opt.deal = args[++i];
+    else if (a === "-o" || a === "--out") opt.out = args[++i];
+    else fail(`import-csv: unknown argument ${a}.\n${IMPORT_USAGE}`);
+  }
+  if (!opt.rentRoll || !opt.expenses || !opt.deal) fail(`import-csv needs --rent-roll, --expenses and --deal.\n${IMPORT_USAGE}`);
+  const read = (p) => {
+    try { return readFileSync(p, "utf8"); } catch { return fail(`cannot read ${p}`); }
+  };
+  let result;
+  try {
+    let deal;
+    try { deal = JSON.parse(read(opt.deal)); } catch (e) { throw new ImportError(`deal file is not JSON: ${e.message}`); }
+    result = importCsv({ rentRollCsv: read(opt.rentRoll), expensesCsv: read(opt.expenses), deal });
+  } catch (e) {
+    if (e instanceof ImportError) fail(e.message);
+    throw e;
+  }
+  const text = JSON.stringify(result.ore, null, 2) + "\n";
+  if (opt.out) writeFileSync(opt.out, text);
+  else process.stdout.write(text);
+  // Same gate as `ore validate`: schema, then structural lint.
+  const validateSchema = buildSchemaValidator();
+  const bad = [];
+  if (!validateSchema(result.ore)) bad.push(...validateSchema.errors.map((e) => `schema: ${e.instancePath || "/"} ${e.message}`));
+  const problems = lint(result.ore);
+  for (const p of problems.filter(isLintError)) bad.push(formatProblem(p));
+  const log = opt.out ? console.log : console.error;
+  if (opt.out) log(`wrote ${opt.out}: ${result.report.leases} lease(s), ${result.report.vacantSuites} vacant suite(s), ${result.report.expenseItems} expense item(s)`);
+  if (withReport) log(JSON.stringify(result.report, null, 2));
+  if (bad.length) {
+    console.error("FAIL  the generated file does not validate:");
+    for (const b of bad) console.error(`      ${b}`);
+    process.exit(1);
+  }
+  log("PASS  the generated file validates.");
+}
+
 // ---------- entry ----------
 
 const USAGE = `ORE validator CLI v${CLI_VERSION} (engine v${ENGINE_VERSION})
@@ -294,6 +342,11 @@ Usage:
                                         sheets, the engine rebuilt in native
                                         formulas, and a Check sheet comparing
                                         it to this engine's outputs.
+  ore import-csv --rent-roll rr.csv --expenses ex.csv --deal deal.json [-o out.ore] [--report]
+                                        Build a multifamily .ore file (one lease
+                                        per unit) from a unit rent roll, an
+                                        expense list and a deal-level JSON.
+                                        See validator/IMPORT-CSV.md.
   ore --version                         Print version.
 
 A .ore file is standard JSON; the schema lives in /spec/schema and the engine
@@ -312,6 +365,10 @@ if (command === "init") {
     cmdInit(rest0);
   }
   process.exit(0);
+}
+if (command === "import-csv") {
+  cmdImportCsv(rest0);
+  process.exit(process.exitCode ?? 0);
 }
 let outPath = null;
 const rest = [];

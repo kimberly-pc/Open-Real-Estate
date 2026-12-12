@@ -1,0 +1,20 @@
+{
+  "name": "Fixture Court Apartments",
+  "street1": "1 Example Way",
+  "city": "Testville",
+  "state": "ZZ",
+  "postalCode": "00000",
+  "yearBuilt": 1985,
+  "asOfDate": "2026-06-01",
+  "purchasePrice": 2200000,
+  "generalVacancyPercent": 4,
+  "creditLossPercent": 1,
+  "marketRentGrowthPercent": 3,
+  "expenseGrowthPercent": 3,
+  "capRatePercent": 6,
+  "discountRatePercent": 8,
+  "holdPeriodYears": 5,
+  "sellingCostsPercent": 3,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "loan": { "ltvPercent": 65, "interestRatePercent": 6.5, "termMonths": 60, "amortizationMonths": 360 }
+}

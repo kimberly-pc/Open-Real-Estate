@@ -1,0 +1,12 @@
+unit,unit_type,beds,baths,sf,current_rent,market_rent,lease_start,lease_end,status
+101,1 Bed / 1 Bath,1,1,640,1425,1500,2025-09-01,2026-08-31,occupied
+102,1 Bed / 1 Bath,1,1,640,1450,1500,2025-11-01,,occupied
+103,1 Bed / 1 Bath,1,1,655,"$1,390",1510,3/1/2026,2027-02-28,occupied
+104,1 Bed / 1 Bath,1,1,640,,1500,,,vacant
+201,2 Bed / 1 Bath,2,1,880,1790,1900,2026-01-01,2026-12-31,occupied
+202,2 Bed / 1 Bath,2,1,880,1750,1900,,,occupied
+203,2 Bed / 1 Bath,2,1,900,1810,1925,2024-06-01,2025-05-31,occupied
+204,2 Bed / 2 Bath,2,2,980,1950,2050,2026-03-15,2027-03-14,occupied
+301,3 Bed / 2 Bath,3,2,1120,2350,2450,2026-02-01,2027-01-31,occupied
+302,3 Bed / 2 Bath,3,2,1120,,2450,,,vacant
+M1,2 Bed / 1 Bath,2,1,880,0,,,,manager
