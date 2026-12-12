@@ -33,8 +33,8 @@
     "managementFeePercentOfEGR": 5
   },
   "noi": {
-    "year1NOI": 76024,
-    "stabilizedAtMarketNOI": 92459
+    "year1NOI": 76234,
+    "stabilizedAtMarketNOI": 92872
   },
   "noiBridgeYear1": {
     "year": 1,
@@ -47,12 +47,12 @@
     "creditLoss": -1200,
     "effectiveGrossRevenue": 118773,
     "operatingExpenses": -36600,
-    "managementFee": -6149,
-    "noi": 76024,
+    "managementFee": -5939,
+    "noi": 76234,
     "belowTheLine": -1800,
     "tiCosts": -3360,
     "lcCosts": 0,
-    "cashFlow": 70864
+    "cashFlow": 71074
   },
   "cashFlows": {
     "annual": [
@@ -67,14 +67,14 @@
         "creditLoss": -1200,
         "effectiveGrossRevenue": 118773,
         "operatingExpenses": -36600,
-        "managementFee": -6149,
-        "noi": 76024,
+        "managementFee": -5939,
+        "noi": 76234,
         "belowTheLine": -1800,
         "tiCosts": -3360,
         "lcCosts": 0,
-        "cashFlow": 70864,
-        "yieldOnCostPercent": 5.18,
-        "marketYieldOnCostPercent": 6.3
+        "cashFlow": 71074,
+        "yieldOnCostPercent": 5.19,
+        "marketYieldOnCostPercent": 6.33
       },
       {
         "year": 2,
@@ -87,14 +87,14 @@
         "creditLoss": -1269,
         "effectiveGrossRevenue": 125611,
         "operatingExpenses": -37698,
-        "managementFee": -6489,
-        "noi": 81424,
+        "managementFee": -6281,
+        "noi": 81632,
         "belowTheLine": -1854,
         "tiCosts": -2460,
         "lcCosts": 0,
-        "cashFlow": 77110,
-        "yieldOnCostPercent": 5.54,
-        "marketYieldOnCostPercent": 6.45
+        "cashFlow": 77318,
+        "yieldOnCostPercent": 5.55,
+        "marketYieldOnCostPercent": 6.47
       },
       {
         "year": 3,
@@ -107,14 +107,14 @@
         "creditLoss": -1389,
         "effectiveGrossRevenue": 137500,
         "operatingExpenses": -38829,
-        "managementFee": -7054,
-        "noi": 91618,
+        "managementFee": -6875,
+        "noi": 91797,
         "belowTheLine": -1910,
         "tiCosts": -3060,
         "lcCosts": 0,
-        "cashFlow": 86648,
-        "yieldOnCostPercent": 6.22,
-        "marketYieldOnCostPercent": 7.42
+        "cashFlow": 86827,
+        "yieldOnCostPercent": 6.23,
+        "marketYieldOnCostPercent": 7.45
       },
       {
         "year": 4,
@@ -127,14 +127,14 @@
         "creditLoss": -1491,
         "effectiveGrossRevenue": 147589,
         "operatingExpenses": -39994,
-        "managementFee": -7555,
-        "noi": 100040,
+        "managementFee": -7379,
+        "noi": 100216,
         "belowTheLine": -1967,
         "tiCosts": -3060,
         "lcCosts": 0,
-        "cashFlow": 95013,
-        "yieldOnCostPercent": 6.78,
-        "marketYieldOnCostPercent": 7.64
+        "cashFlow": 95189,
+        "yieldOnCostPercent": 6.79,
+        "marketYieldOnCostPercent": 7.68
       },
       {
         "year": 5,
@@ -147,36 +147,36 @@
         "creditLoss": -1541,
         "effectiveGrossRevenue": 152578,
         "operatingExpenses": -41194,
-        "managementFee": -7805,
-        "noi": 103579,
+        "managementFee": -7629,
+        "noi": 103755,
         "belowTheLine": -2026,
         "tiCosts": -3060,
         "lcCosts": 0,
-        "cashFlow": 98493,
-        "yieldOnCostPercent": 7,
-        "marketYieldOnCostPercent": 7.87
+        "cashFlow": 98669,
+        "yieldOnCostPercent": 7.01,
+        "marketYieldOnCostPercent": 7.9
       }
     ]
   },
   "directCap": {
     "basis": "stabilized_at_market",
-    "basisNOI": 92459,
+    "basisNOI": 92872,
     "capRatePercent": 6,
-    "grossValue": 1540989,
+    "grossValue": 1547872,
     "adjustmentsApplied": [],
-    "indicatedValue": 1540989,
-    "perSF": 302.15
+    "indicatedValue": 1547872,
+    "perSF": 303.5
   },
   "dcf": {
     "holdMonths": 60,
     "discountRatePercent": 8.25,
     "reversionDiscountRatePercent": 8.25,
-    "pvOperating": 347101,
-    "terminalGross": 1714079,
-    "terminalNet": 1662657,
-    "pvTerminal": 1118570,
-    "indicatedValue": 1465671,
-    "perSF": 287.39,
+    "pvOperating": 347882,
+    "terminalGross": 1716833,
+    "terminalNet": 1665328,
+    "pvTerminal": 1120367,
+    "indicatedValue": 1468249,
+    "perSF": 287.89,
     "unfundedObligationsDeducted": null
   },
   "debt": {
@@ -187,20 +187,20 @@
   },
   "returns": {
     "unlevered": {
-      "irrPercent": 8.27,
-      "npvAtDiscountRate": 1171,
+      "irrPercent": 8.31,
+      "npvAtDiscountRate": 3749,
       "equityMultiple": 1.43,
-      "totalProfit": 626284
+      "totalProfit": 629905
     },
     "levered": {
-      "irrPercent": 10.51,
-      "equityMultiple": 1.62,
+      "irrPercent": 10.61,
+      "equityMultiple": 1.63,
       "initialEquity": 531425,
-      "totalProfit": 331468
+      "totalProfit": 335089
     },
     "yieldOnCost": {
-      "year1Percent": 5.18,
-      "year1MarketPercent": 6.3
+      "year1Percent": 5.19,
+      "year1MarketPercent": 6.33
     }
   },
   "sensitivity": {
@@ -220,44 +220,44 @@
     ],
     "values": [
       [
-        1629083,
-        1576017,
-        1527196,
-        1482131,
-        1440404
+        1631928,
+        1578777,
+        1529878,
+        1484740,
+        1442946
       ],
       [
-        1595566,
-        1543720,
-        1496021,
-        1451992,
-        1411224
+        1598355,
+        1546426,
+        1498651,
+        1454550,
+        1413717
       ],
       [
-        1562938,
-        1512278,
-        1465671,
-        1422649,
-        1382814
+        1565672,
+        1514931,
+        1468249,
+        1425158,
+        1385259
       ],
       [
-        1531170,
-        1481665,
-        1436119,
-        1394077,
-        1355149
+        1533852,
+        1484267,
+        1438648,
+        1396539,
+        1357548
       ],
       [
-        1500237,
-        1451854,
-        1407341,
-        1366253,
-        1328208
+        1502868,
+        1454407,
+        1409822,
+        1368668,
+        1330561
       ]
     ]
   },
   "concluded": {
-    "value": 1465671,
+    "value": 1468249,
     "source": "computed (dcf, engine)"
   },
   "warnings": [
