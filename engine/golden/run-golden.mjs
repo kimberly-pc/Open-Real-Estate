@@ -19,8 +19,11 @@ const examplesDir = join(root, "examples");
 const update = process.argv.includes("--update");
 
 let failures = 0;
-for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()) {
-  const deal = JSON.parse(readFileSync(join(examplesDir, f), "utf8"));
+// examples/hierarchy is locked too; it stays out of the portfolio golden below.
+const deals = [examplesDir, join(examplesDir, "hierarchy")].flatMap((dir) =>
+  readdirSync(dir).filter((f) => f.endsWith(".ore")).sort().map((f) => [dir, f]));
+for (const [dir, f] of deals) {
+  const deal = JSON.parse(readFileSync(join(dir, f), "utf8"));
   const actual = computeAll(deal);
   const goldenPath = join(here, basename(f, ".ore") + ".golden.json");
   if (update) {

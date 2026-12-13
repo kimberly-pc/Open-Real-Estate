@@ -1658,6 +1658,19 @@ export function lint(deal: unknown): LintProblem[] {
         buildingIds.add(b.buildingId);
       }
     });
+    const parcels = d.property?.parcels;
+    if (Array.isArray(parcels) && parcels.length > 0) {
+      const apns = new Set(parcels.map((p) => p?.apn));
+      buildings.forEach((b, i) => {
+        if (b == null || typeof b !== "object" || typeof b.parcelApn !== "string" || apns.has(b.parcelApn)) return;
+        problems.push(lintIssue(
+          "warning",
+          "building_parcel_unknown",
+          `parcelApn "${b.parcelApn}" does not match a property.parcels[].apn.`,
+          jsonPointer(["property", "buildings", i, "parcelApn"]),
+        ));
+      });
+    }
     const physSF = d.property?.physical?.buildingSF;
     if (
       buildings.length > 0 &&
@@ -1714,8 +1727,25 @@ export function lint(deal: unknown): LintProblem[] {
         ));
       }
       if (Array.isArray(l.premises)) {
+        const seenPremises = new Set<string>();
         l.premises.forEach((p, j) => {
+          // without lease.leasedSF the area is the sum of the premises, so each needs one
+          if (l.leasedSF == null && typeof p?.leasedSF !== "number") {
+            problems.push(lintIssue("error", "missing", `leases[${i}].premises[${j}] missing leasedSF.`, jsonPointer(["rentRoll", "leases", i, "premises", j, "leasedSF"])));
+          }
           if (p == null || typeof p !== "object") return;
+          if (typeof p.suite === "string") {
+            const key = JSON.stringify([p.buildingId ?? l.buildingId ?? null, p.suite]);
+            if (seenPremises.has(key)) {
+              problems.push(lintIssue(
+                "warning",
+                "premises_duplicate",
+                `Suite "${p.suite}" is listed more than once in this lease's premises[]; its area may be counted twice.`,
+                jsonPointer(["rentRoll", "leases", i, "premises", j, "suite"]),
+              ));
+            }
+            seenPremises.add(key);
+          }
           if (typeof p.buildingId === "string" && !buildingIds.has(p.buildingId)) {
             problems.push(lintIssue(
               "error",
@@ -1997,22 +2027,9 @@ function unusedProfileIssues(d: OreFile, profiles: Record<string, unknown> | nul
   for (const sp of spaces) {
     if (sp == null || typeof sp !== "object") continue;
     const st = (sp as { spaceType?: unknown }).spaceType;
-    const prems = (sp as { premises?: unknown }).premises;
-    let matchedPremises = false;
-    if (Array.isArray(prems)) {
-      for (const p of prems) {
-        if (p != null && typeof p === "object" && typeof (p as { spaceType?: unknown }).spaceType === "string") {
-          const pst = (p as { spaceType: string }).spaceType;
-          if (Object.hasOwn(profiles, pst)) used.add(pst);
-          matchedPremises = true;
-        }
-      }
-    }
-    if (typeof st === "string") {
-      if (Object.hasOwn(profiles, st)) used.add(st);
-    } else if (!matchedPremises) {
-      used.add(keys[0]!); // no spaceType: the first profile
-    }
+    // premises[].spaceType prices nothing in v0.1.x, so it does not count as use
+    if (typeof st !== "string") used.add(keys[0]!); // no spaceType: the first profile
+    else if (Object.hasOwn(profiles, st)) used.add(st);
   }
   for (const k of [...used]) {
     const target = (profiles[k] as LeasingProfile | null)?.rolloverProfile;

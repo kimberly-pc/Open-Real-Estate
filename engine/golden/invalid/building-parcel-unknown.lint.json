@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "building_parcel_unknown",
+      "severity": "warning",
+      "path": "/property/buildings/0/parcelApn"
+    }
+  ]
+}

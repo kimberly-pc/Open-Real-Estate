@@ -210,5 +210,11 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+# 9. More premises than the workbook reads (4) on a lease that states leasedSF:
+#    the premises are not summed, so the file is still within capacity.
+d = load("hierarchy/multi-building-campus")
+lease = d["rentRoll"]["leases"][1]
+lease["premises"] = [{"buildingId": "BLDG-B", "suite": str(200 + i), "leasedSF": lease["leasedSF"] / 5} for i in range(5)]
+save("stress-premises", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

@@ -1,0 +1,405 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Sycamore Commerce Park",
+    "propertyType": "industrial",
+    "propertySubtype": "flex",
+    "tenancy": "multi",
+    "description": "Synthetic three-building industrial and flex business park illustrating property.buildings[], multi-suite leases, and multi-building leases via lease.premises[].",
+    "address": {
+      "street1": "1400 Sycamore Pkwy",
+      "city": "Ontario",
+      "state": "CA",
+      "postalCode": "91761",
+      "county": "San Bernardino",
+      "country": "US"
+    },
+    "location": {
+      "latitude": 34.0412,
+      "longitude": -117.5718,
+      "market": "Inland Empire",
+      "submarket": "Inland Empire West"
+    },
+    "parcels": [
+      {
+        "apn": "0211-181-04",
+        "landAcres": 6.2,
+        "zoning": "IG"
+      },
+      {
+        "apn": "0211-181-05",
+        "landAcres": 3.1,
+        "zoning": "IG"
+      }
+    ],
+    "siteAreaAcres": 9.3,
+    "physical": {
+      "buildingSF": 180000,
+      "officeSF": 24000,
+      "clearHeightFt": 28,
+      "dockHighDoors": 22,
+      "gradeLevelDoors": 8,
+      "yearBuilt": 2018,
+      "yearRenovated": 2024,
+      "stories": 1,
+      "construction": "tilt_up",
+      "sprinkler": "esfr",
+      "autoParkingStalls": 240,
+      "coverageRatio": 0.44
+    },
+    "buildings": [
+      {
+        "buildingId": "BLDG-A",
+        "name": "Building A \u2014 North Logistics",
+        "buildingSF": 80000,
+        "yearBuilt": 2018,
+        "parcelApn": "0211-181-04",
+        "address": {
+          "street1": "1400 Sycamore Pkwy"
+        },
+        "notes": "Single-tenant distribution bay with 30 ft clear height and 12 dock-high doors."
+      },
+      {
+        "buildingId": "BLDG-B",
+        "name": "Building B \u2014 Central Flex",
+        "buildingSF": 60000,
+        "yearBuilt": 2019,
+        "parcelApn": "0211-181-04",
+        "address": {
+          "street1": "1420 Sycamore Pkwy"
+        },
+        "notes": "Multi-tenant flex building demised into four suites (200-230)."
+      },
+      {
+        "buildingId": "BLDG-C",
+        "name": "Building C \u2014 South Distribution",
+        "buildingSF": 40000,
+        "yearBuilt": 2021,
+        "yearRenovated": 2024,
+        "parcelApn": "0211-181-05",
+        "address": {
+          "street1": "1450 Sycamore Pkwy"
+        },
+        "notes": "Rear-load distribution building with 2024 LED and ESFR upgrades."
+      }
+    ],
+    "notes": "All data is synthetic for testing the property -> building -> suite hierarchy."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "leases": [
+      {
+        "leaseId": "L-001",
+        "tenant": {
+          "name": "Pacific Coast Packaging LLC",
+          "industry": "packaging_distribution"
+        },
+        "buildingId": "BLDG-A",
+        "suite": "100",
+        "spaceType": "distribution",
+        "leasedSF": 80000,
+        "commencementDate": "2023-01-01",
+        "expirationDate": "2029-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1.32
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "securityDeposit": {
+          "amount": 110000,
+          "form": "cash"
+        }
+      },
+      {
+        "leaseId": "L-002",
+        "tenant": {
+          "name": "Foothill Medical Devices Inc.",
+          "industry": "light_assembly"
+        },
+        "buildingId": "BLDG-B",
+        "spaceType": "flex",
+        "leasedSF": 42000,
+        "premises": [
+          {
+            "buildingId": "BLDG-B",
+            "suite": "200",
+            "leasedSF": 8400.0
+          },
+          {
+            "buildingId": "BLDG-B",
+            "suite": "201",
+            "leasedSF": 8400.0
+          },
+          {
+            "buildingId": "BLDG-B",
+            "suite": "202",
+            "leasedSF": 8400.0
+          },
+          {
+            "buildingId": "BLDG-B",
+            "suite": "203",
+            "leasedSF": 8400.0
+          },
+          {
+            "buildingId": "BLDG-B",
+            "suite": "204",
+            "leasedSF": 8400.0
+          }
+        ],
+        "commencementDate": "2024-07-01",
+        "expirationDate": "2030-06-30",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2025-07-01",
+              "amount": 1.48
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "securityDeposit": {
+          "amount": 65000,
+          "form": "letter_of_credit"
+        }
+      },
+      {
+        "leaseId": "L-003",
+        "tenant": {
+          "name": "Inland Cold Chain Supply Co.",
+          "industry": "third_party_logistics"
+        },
+        "spaceType": "distribution",
+        "premises": [
+          {
+            "buildingId": "BLDG-B",
+            "suite": "220",
+            "leasedSF": 8000,
+            "spaceType": "flex",
+            "notes": "Dispatch and operations office."
+          },
+          {
+            "buildingId": "BLDG-C",
+            "suite": "300",
+            "leasedSF": 30000,
+            "spaceType": "distribution",
+            "notes": "Primary cross-dock distribution bay."
+          }
+        ],
+        "commencementDate": "2025-01-01",
+        "expirationDate": "2031-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1.38
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "notes": "Single master lease spanning Building B office suite and Building C warehouse bay; leasedSF derived from premises[]."
+      }
+    ],
+    "vacantSuites": [
+      {
+        "buildingId": "BLDG-B",
+        "suite": "230",
+        "sf": 10000,
+        "spaceType": "flex",
+        "notes": "Spec office build-out complete."
+      },
+      {
+        "buildingId": "BLDG-C",
+        "suite": "310",
+        "sf": 10000,
+        "spaceType": "distribution",
+        "notes": "Two dock-high doors, ready for immediate occupancy."
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 540000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "controllable": false
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Property Insurance",
+        "category": "insurance",
+        "amount": 0.45,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": false
+      },
+      {
+        "expenseId": "E-CAM",
+        "name": "Common Area Maintenance",
+        "category": "cam",
+        "amount": 1.15,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 3.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Capital Reserves",
+        "category": "reserves",
+        "amount": 0.15,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-01-01",
+    "growth": {
+      "marketRent": 3.5,
+      "expenses": 3.0
+    },
+    "generalVacancyPercent": 5.0,
+    "creditLossPercent": 0.5,
+    "leasingProfiles": {
+      "distribution": {
+        "marketRent": {
+          "amount": 1.4,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 6,
+        "renewalProbabilityPercent": 70,
+        "newTenant": {
+          "tiPerSF": 4.0,
+          "lcPercentOfRent": 6.0,
+          "freeRentMonths": 2
+        },
+        "renewal": {
+          "tiPerSF": 1.0,
+          "lcPercentOfRent": 3.0,
+          "freeRentMonths": 0
+        }
+      },
+      "flex": {
+        "marketRent": {
+          "amount": 1.55,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 6,
+        "renewalProbabilityPercent": 70,
+        "newTenant": {
+          "tiPerSF": 8.0,
+          "lcPercentOfRent": 6.0,
+          "freeRentMonths": 2
+        },
+        "renewal": {
+          "tiPerSF": 2.0,
+          "lcPercentOfRent": 3.0,
+          "freeRentMonths": 0
+        }
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "interestAppraised": "leased_fee",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "purchasePrice": 46500000,
+    "acquisitionCostsPercent": 1.0,
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 7.5,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 5.75,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 1.5
+      }
+    },
+    "directCap": {
+      "capRatePercent": 5.5,
+      "noiBasis": "year1"
+    }
+  },
+  "debt": {
+    "ltvPercent": 55,
+    "interestRatePercent": 6.0,
+    "rateType": "fixed",
+    "termMonths": 60,
+    "amortizationMonths": 360,
+    "interestOnlyMonths": 24,
+    "originationFeePercent": 0.75
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

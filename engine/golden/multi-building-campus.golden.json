@@ -1,0 +1,264 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Sycamore Commerce Park",
+    "cityState": "Ontario, CA",
+    "market": "Inland Empire",
+    "submarket": "Inland Empire West",
+    "buildingSF": 180000,
+    "yearBuilt": 2018,
+    "clearHeightFt": 28
+  },
+  "occupancy": {
+    "buildingSF": 180000,
+    "occupiedSF": 160000,
+    "vacantSF": 20000,
+    "occupancyPercent": 88.89
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 4.62,
+    "waltYearsBySF": 4.61,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 2642400,
+    "inPlaceWARentPerSFPerMonth": 1.38,
+    "marketRentPerSFPerMonth": 1.44,
+    "inPlaceVsMarketPercent": -4.65
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 828000,
+    "belowTheLineAnnual": 27000,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 2603173,
+    "stabilizedAtMarketNOI": 2895274
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 2771589,
+    "freeRent": -59000,
+    "absorptionVacancy": -177000,
+    "expenseRecoveries": 882364,
+    "generalVacancy": -98886,
+    "creditLoss": -17775,
+    "effectiveGrossRevenue": 3537291,
+    "operatingExpenses": -828000,
+    "managementFee": -106119,
+    "noi": 2603173,
+    "belowTheLine": -27000,
+    "tiCosts": -120000,
+    "lcCosts": -113899,
+    "cashFlow": 2342274
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 2771589,
+        "freeRent": -59000,
+        "absorptionVacancy": -177000,
+        "expenseRecoveries": 882364,
+        "generalVacancy": -98886,
+        "creditLoss": -17775,
+        "effectiveGrossRevenue": 3537291,
+        "operatingExpenses": -828000,
+        "managementFee": -106119,
+        "noi": 2603173,
+        "belowTheLine": -27000,
+        "tiCosts": -120000,
+        "lcCosts": -113899,
+        "cashFlow": 2342274,
+        "yieldOnCostPercent": 5.52,
+        "marketYieldOnCostPercent": 6.13
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 3102874,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 968288,
+        "generalVacancy": -203558,
+        "creditLoss": -19338,
+        "effectiveGrossRevenue": 3848266,
+        "operatingExpenses": -852840,
+        "managementFee": -115448,
+        "noi": 2879978,
+        "belowTheLine": -27810,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2852168,
+        "yieldOnCostPercent": 6.1,
+        "marketYieldOnCostPercent": 6.35
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 3207575,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 997676,
+        "generalVacancy": -210263,
+        "creditLoss": -19975,
+        "effectiveGrossRevenue": 3975013,
+        "operatingExpenses": -878425,
+        "managementFee": -119250,
+        "noi": 2977338,
+        "belowTheLine": -28644,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2948694,
+        "yieldOnCostPercent": 6.31,
+        "marketYieldOnCostPercent": 6.57
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 3315824,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 1027957,
+        "generalVacancy": -217189,
+        "creditLoss": -20633,
+        "effectiveGrossRevenue": 4105959,
+        "operatingExpenses": -904778,
+        "managementFee": -123179,
+        "noi": 3078002,
+        "belowTheLine": -29504,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 3048499,
+        "yieldOnCostPercent": 6.52,
+        "marketYieldOnCostPercent": 6.8
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 3088810,
+        "freeRent": -77114,
+        "absorptionVacancy": -365807,
+        "expenseRecoveries": 945441,
+        "generalVacancy": 0,
+        "creditLoss": -20171,
+        "effectiveGrossRevenue": 4014080,
+        "operatingExpenses": -931921,
+        "managementFee": -120422,
+        "noi": 2961736,
+        "belowTheLine": -30389,
+        "tiCosts": -210800,
+        "lcCosts": -423495,
+        "cashFlow": 2297053,
+        "yieldOnCostPercent": 6.19,
+        "marketYieldOnCostPercent": 6.95
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 2603173,
+    "capRatePercent": 5.5,
+    "grossValue": 47330413,
+    "adjustmentsApplied": [],
+    "indicatedValue": 47330413,
+    "perSF": 262.95
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 7.5,
+    "reversionDiscountRatePercent": 7.5,
+    "pvOperating": 11264636,
+    "terminalGross": 58117801,
+    "terminalNet": 57246034,
+    "pvTerminal": 39875219,
+    "indicatedValue": 51139855,
+    "perSF": 284.11,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 25575000,
+    "netProceeds": 25383188,
+    "year1DebtService": 1534500,
+    "dscrYear1": 1.7
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 9.59,
+      "npvAtDiscountRate": 4174855,
+      "equityMultiple": 1.51,
+      "totalProfit": 23769721
+    },
+    "levered": {
+      "irrPercent": 12.82,
+      "equityMultiple": 1.74,
+      "initialEquity": 21581812,
+      "totalProfit": 15990346
+    },
+    "yieldOnCost": {
+      "year1Percent": 5.52,
+      "year1MarketPercent": 6.13
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      6.5,
+      7,
+      7.5,
+      8,
+      8.5
+    ],
+    "exitCapRatesPercent": [
+      5.25,
+      5.5,
+      5.75,
+      6,
+      6.25
+    ],
+    "values": [
+      [
+        57285577,
+        55205482,
+        53306265,
+        51565315,
+        49963642
+      ],
+      [
+        56095616,
+        54063669,
+        52208413,
+        50507762,
+        48943163
+      ],
+      [
+        54937495,
+        52952365,
+        51139855,
+        49478387,
+        47949837
+      ],
+      [
+        53810207,
+        51870605,
+        50099665,
+        48476303,
+        46982810
+      ],
+      [
+        52712783,
+        50817463,
+        49086953,
+        47500653,
+        46041256
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 51139855,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": []
+}

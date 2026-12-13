@@ -2112,7 +2112,9 @@ def build_check(B):
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
             f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP},'
-            f'SUMPRODUCT(--ISNUMBER(SEARCH("].premises[{MP}].",TapeP)))>0),'
+            # premises past MP matter only to a lease whose area is summed from them
+            f'SUMPRODUCT(ISNUMBER(MATCH("rentRoll.leases["&(ROW($A$1:$A${NL})-1)&"].premises[{MP}].leasedSF",TapeP,0))'
+            f'*ISERROR(MATCH("rentRoll.leases["&(ROW($A$1:$A${NL})-1)&"].leasedSF",TapeP,0)))>0),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2209,7 +2211,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Premises per lease", MP), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Premises per lease (when leasedSF is omitted)", MP), ("Expense items", NE), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)

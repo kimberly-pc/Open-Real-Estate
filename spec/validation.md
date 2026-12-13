@@ -14,9 +14,9 @@ A result has:
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
 Results follow the file: structural checks, then `property.buildings[]`
-(duplicate `buildingId`, `building_sf_mismatch`), then each lease (required
-fields, duplicate `leaseId`, `buildingId`, `premises[]` (`buildingId`,
-`spaceType`, `premises_sf_mismatch`), `spaceType`, `excludedExpenses`, options,
+(duplicate `buildingId`, `building_parcel_unknown`, `building_sf_mismatch`), then each lease (required
+fields, duplicate `leaseId`, `buildingId`, `premises[]` (missing `leasedSF`,
+`premises_duplicate`, `buildingId`, `spaceType`, `premises_sf_mismatch`), `spaceType`, `excludedExpenses`, options,
 rent steps), then vacant suites (`buildingId`, `spaceType`), then duplicate
 `expenseId`s, then each leasing profile's `rolloverProfile` (in profile order),
 then `excludeExpenseIds`, then `taxReassessment.expenseId`, then unrecognised
@@ -47,7 +47,9 @@ error either: it defaults to the `real_estate_taxes` item.
 |---|---|---|
 | `building_id_duplicate` | error | `property.buildings[].buildingId` repeats an earlier building. The pointer is the later occurrence. |
 | `building_id_unknown` | error | `lease.buildingId`, `lease.premises[].buildingId`, or `vacantSuites[].buildingId` references a `buildingId` not in `property.buildings[]`. |
+| `building_parcel_unknown` | warning | `property.buildings[].parcelApn` matches no `property.parcels[].apn`. Checked only when `parcels[]` is present. |
 | `building_sf_mismatch` | warning | When `buildingSF` is set on every item of `property.buildings[]`, their sum differs from `property.physical.buildingSF` by more than 1%. The pointer is `/property/buildings`. |
+| `premises_duplicate` | warning | One lease lists the same building and suite twice in `premises[]`. The pointer is the later `suite`. |
 | `premises_sf_mismatch` | warning | When `lease.premises[]` is present alongside `lease.leasedSF`, the sum of `premises[].leasedSF` differs from `lease.leasedSF` by more than 0.5%. The pointer is the lease's `premises` array. |
 | `space_type_unknown` | error | A lease, lease-premises, or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
 | `space_type_without_profiles` | warning | A lease, lease-premises, or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |

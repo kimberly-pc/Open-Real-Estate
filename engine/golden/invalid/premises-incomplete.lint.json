@@ -1,0 +1,10 @@
+{
+  "schemaValid": false,
+  "issues": [
+    {
+      "code": "missing",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/premises/1/leasedSF"
+    }
+  ]
+}

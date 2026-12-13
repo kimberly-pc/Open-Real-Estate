@@ -244,8 +244,8 @@ shape is kept as the default. Options:
 **Status (reserved in v0.1.x — G8):** Option B field names are now reserved in
 the schemas (`property.buildings[]`, `lease.buildingId`, `lease.premises[]`,
 and `vacantSuites[].buildingId`) with cross-field lint rules
-(`building_id_duplicate`, `building_id_unknown`, `building_sf_mismatch`,
-`premises_sf_mismatch`). When absent, the flat fields remain the default and
+(`building_id_duplicate`, `building_id_unknown`, `building_parcel_unknown`,
+`building_sf_mismatch`, `premises_duplicate`, `premises_sf_mismatch`). When absent, the flat fields remain the default and
 existing files stay 100% valid. The engine sums `premises[].leasedSF` when
 flat `leasedSF` is omitted; full per-building attribution remains v0.2.
 

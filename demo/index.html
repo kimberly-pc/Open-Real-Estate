@@ -626,7 +626,11 @@ function runOp(entry, op, a) {
       rr.leases.splice(a.i, 1);
     } else if (op === "vacateLease") {
       const [l] = rr.leases.splice(a.i, 1);
-      (rr.vacantSuites ??= []).push({ ...(l.suite ? { suite: l.suite } : {}), sf: l.leasedSF, ...(l.spaceType ? { spaceType: l.spaceType } : {}) });
+      // one vacant suite per premises, so each keeps its building and area
+      for (const p of l.premises ?? [l]) {
+        const buildingId = p.buildingId ?? l.buildingId, spaceType = p.spaceType ?? l.spaceType;
+        (rr.vacantSuites ??= []).push({ ...(buildingId ? { buildingId } : {}), ...(p.suite ? { suite: p.suite } : {}), sf: p.leasedSF, ...(spaceType ? { spaceType } : {}) });
+      }
     } else if (op === "addStep") {
       const s = rr.leases[a.i].baseRent.schedule, last = s[s.length - 1];
       s.push({ startDate: last ? addYears(last.startDate, 1).replace(/-\d\d$/, last.startDate.slice(7)) : asOf, amount: last?.amount ?? 1 });
@@ -660,11 +664,11 @@ function runOp(entry, op, a) {
       // keep key order (the first profile is the fallback) and repoint every space
       const ma = d.marketAssumptions;
       ma.leasingProfiles = Object.fromEntries(Object.entries(ma.leasingProfiles).map(([k, v]) => [k === a.k ? a.name : k, v]));
-      for (const sp of [...rr.leases, ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) sp.spaceType = a.name;
+      for (const sp of [...rr.leases, ...rr.leases.flatMap((l) => l.premises ?? []), ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) sp.spaceType = a.name;
       for (const p of Object.values(ma.leasingProfiles)) if (p.rolloverProfile === a.k) p.rolloverProfile = a.name;
     } else if (op === "rmProfile") {
       delete d.marketAssumptions.leasingProfiles[a.k];
-      for (const sp of [...rr.leases, ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) delete sp.spaceType;
+      for (const sp of [...rr.leases, ...rr.leases.flatMap((l) => l.premises ?? []), ...(rr.vacantSuites ?? [])]) if (sp.spaceType === a.k) delete sp.spaceType;
       for (const p of Object.values(d.marketAssumptions.leasingProfiles)) if (p.rolloverProfile === a.k) delete p.rolloverProfile;
     } else if (op === "growthFlat") {
       // a stepped curve becomes a single rate (its first step)
@@ -778,7 +782,7 @@ function renderRentRoll(deal, entry) {
       <td>${opBtn("toggleLease", open ? "▾" : "▸", { id: l.leaseId }, "More fields for this lease")}</td>
       <td>${edText([...L, i, "suite"], l.suite, { w: 7 })}</td>
       <td>${edText([...L, i, "tenant", "name"], l.tenant.name, { req: true, w: Math.min(34, Math.max(12, l.tenant.name.length + 2)) })}<div class="muted">${esc(l.tenant.industry ?? "")}</div></td>
-      <td class="num">${edNum([...L, i, "leasedSF"], l.leasedSF, { req: true, d: 0 })}</td>
+      <td class="num">${l.leasedSF == null && l.premises ? `${fmtNum(l.premises.reduce((s, p) => s + p.leasedSF, 0), 0)}<div class="muted">${l.premises.length} premises</div>` : edNum([...L, i, "leasedSF"], l.leasedSF, { req: true, d: 0 })}</td>
       <td>${edDate([...L, i, "commencementDate"], l.commencementDate, { req: true })} → ${edDate([...L, i, "expirationDate"], l.expirationDate, { req: true })}</td>
       <td class="num">${edNum([...L, i, "baseRent", "schedule", j, "amount"], step.amount, { req: true })}<div class="muted">${esc(label(l.baseRent.unit))}${l.baseRent.schedule.length > 1 ? ` · step ${j + 1} of ${l.baseRent.schedule.length}` : ""}</div></td>
       <td>${edSel([...L, i, "escalation", "type"], esc2?.type ?? "none", ENUMS.escalation, { req: true })}${esc2?.type === "fixed_percent" ? ` ${edNum([...L, i, "escalation", "rate"], esc2.rate, { w: 5, post: "%" })}` : esc2?.type === "fixed_amount" ? ` ${edNum([...L, i, "escalation", "amount"], esc2.amount, { w: 6 })}` : ""}</td>
