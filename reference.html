@@ -4814,9 +4814,9 @@ implementation — including a Python port — produces the same results.</p>
 </tr>
 </tbody></table>
 <p>Results follow the file: structural checks, then <code>property.buildings[]</code>
-(duplicate <code>buildingId</code>, <code>building_sf_mismatch</code>), then each lease (required
-fields, duplicate <code>leaseId</code>, <code>buildingId</code>, <code>premises[]</code> (<code>buildingId</code>,
-<code>spaceType</code>, <code>premises_sf_mismatch</code>), <code>spaceType</code>, <code>excludedExpenses</code>, options,
+(duplicate <code>buildingId</code>, <code>building_parcel_unknown</code>, <code>building_sf_mismatch</code>), then each lease (required
+fields, duplicate <code>leaseId</code>, <code>buildingId</code>, <code>premises[]</code> (missing <code>leasedSF</code>,
+<code>premises_duplicate</code>, <code>buildingId</code>, <code>spaceType</code>, <code>premises_sf_mismatch</code>), <code>spaceType</code>, <code>excludedExpenses</code>, options,
 rent steps), then vacant suites (<code>buildingId</code>, <code>spaceType</code>), then duplicate
 <code>expenseId</code>s, then each leasing profile&#39;s <code>rolloverProfile</code> (in profile order),
 then <code>excludeExpenseIds</code>, then <code>taxReassessment.expenseId</code>, then unrecognised
@@ -4858,9 +4858,19 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>lease.buildingId</code>, <code>lease.premises[].buildingId</code>, or <code>vacantSuites[].buildingId</code> references a <code>buildingId</code> not in <code>property.buildings[]</code>.</td>
 </tr>
 <tr>
+<td><code>building_parcel_unknown</code></td>
+<td>warning</td>
+<td><code>property.buildings[].parcelApn</code> matches no <code>property.parcels[].apn</code>. Checked only when <code>parcels[]</code> is present.</td>
+</tr>
+<tr>
 <td><code>building_sf_mismatch</code></td>
 <td>warning</td>
 <td>When <code>buildingSF</code> is set on every item of <code>property.buildings[]</code>, their sum differs from <code>property.physical.buildingSF</code> by more than 1%. The pointer is <code>/property/buildings</code>.</td>
+</tr>
+<tr>
+<td><code>premises_duplicate</code></td>
+<td>warning</td>
+<td>One lease lists the same building and suite twice in <code>premises[]</code>. The pointer is the later <code>suite</code>.</td>
 </tr>
 <tr>
 <td><code>premises_sf_mismatch</code></td>
