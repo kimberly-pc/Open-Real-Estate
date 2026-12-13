@@ -1337,9 +1337,10 @@ def build_valuation(B):
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI
-        den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
+        share = f'MAX(0,1-{gvcl})'  # a fee is never negative: g+c can exceed 1
+        den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*{share}+{B["feeTotR"]}))')
         egr = (f'(({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
-        fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
+        fee = f'({B["feeEgr"]}*{egr}*{share}+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
         return f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)

@@ -217,4 +217,11 @@ d = json.load(open(os.path.join(HERE, "stress-fee-basis.ore")))
 d["marketAssumptions"]["creditLossBasis"] = "potential_gross"
 save("stress-credit-basis", d)
 
+# 10. The same with general vacancy 60% and credit loss 50% added (over 100%): revenue after the
+#    allowances is negative, and the egr fee must be 0 in the stabilized-at-market view too.
+d = json.load(open(os.path.join(HERE, "stress-credit-basis.ore")))
+d["marketAssumptions"]["generalVacancyPercent"] = 60
+d["marketAssumptions"]["creditLossPercent"] = 50
+save("stress-credit-over-100", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

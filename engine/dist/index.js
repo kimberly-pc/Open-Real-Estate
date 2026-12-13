@@ -773,9 +773,11 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
     const cPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
     // combined allowance rate: sequential 1-(1-g)(1-c) by default, additive g+c for creditLossBasis potential_gross
     const gv = deal.marketAssumptions?.creditLossBasis === "potential_gross" ? gPct + cPct : 1 - (1 - gPct) * (1 - cPct);
-    const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
+    // a fee is never negative: additive g+c can exceed 1, so the egr fee is charged on max(0, 1-gv) of G
+    const feeShare = Math.max(0, 1 - gv);
+    const den = 1 - recovFrac * (e.pctRec.egr * feeShare + e.pctRec.total);
     const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-    const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+    const fee = e.pct.egr * egr * feeShare + e.pct.rent * rentM + e.pct.total * egr;
     return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
 }
 function pvOf(cf, from, to, annualRatePct, timing, convention) {

@@ -217,4 +217,27 @@ for (const t of cases) {
     }
   }
 }
+// potential_gross with general vacancy + credit loss above 100%: EGR goes negative, the egr fee is
+// charged on max(0, EGR) in the stabilized view as in the monthly model. Base file, g = 60%, c = 50%:
+//   gross lease: EGR 240,000*(1-1.1) = -24,000, fee 0, NOI -24,000
+//   net lease:   G = 240,000 + 24,000 tax, EGR -26,400, fee 0, NOI -26,400 - 24,000 = -50,400
+{
+  const overCases = [
+    { name: "stabilized over 100%, gross lease: fee 0", noi: -24000 },
+    { name: "stabilized over 100%, gross lease, recoverable fee: fee 0", recoverable: true, noi: -24000 },
+    { name: "stabilized over 100%, net lease, recoverable fee: fee 0", recoverable: true, net: true, noi: -50400 },
+  ];
+  for (const t of overCases) {
+    const d = build({ credit: 50, clBasis: "potential_gross", recoverable: t.recoverable, net: t.net });
+    d.marketAssumptions.generalVacancyPercent = 60;
+    // the stabilized view takes the reimbursement structure from the first leasing profile
+    if (t.net) Object.values(d.marketAssumptions.leasingProfiles)[0].reimbursementStructure = "nnn";
+    d.valuation.directCap.noiBasis = "stabilized_at_market";
+    const got = computeAll(d).directCap.basisNOI;
+    if (Math.abs(got - t.noi) > 1) {
+      failures++;
+      console.error(`FAIL  ${t.name}\n      basisNOI: engine ${got}, expected ${t.noi}`);
+    } else console.log(`PASS  ${t.name} (basis NOI ${got})`);
+  }
+}
 process.exit(failures ? 1 : 0);
