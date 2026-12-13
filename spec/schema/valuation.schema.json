@@ -469,7 +469,7 @@
           ],
           "properties": {
             "replacementCostNew": { "type": "number", "exclusiveMinimum": 0, "description": "Direct cost of improvements, USD. Provide this or replacementCostNewPerSF, not both." },
-            "replacementCostNewPerSF": { "type": "number", "exclusiveMinimum": 0, "description": "USD per building SF, applied to property.physical.buildingSF." },
+            "replacementCostNewPerSF": { "type": "number", "exclusiveMinimum": 0, "description": "USD per building SF, applied to property.physical.buildingSF, even when netRentableAreaSF is stated." },
             "costBasis": {
               "type": "string",
               "enum": ["replacement", "reproduction"],
@@ -512,7 +512,7 @@
       "description": "Final value conclusion across the approaches carried in this file.",
       "properties": {
         "concludedValue": { "type": "number", "exclusiveMinimum": 0, "description": "USD." },
-        "concludedValuePerSF": { "type": "number", "exclusiveMinimum": 0, "description": "Stated for self-checking against property.physical.buildingSF." },
+        "concludedValuePerSF": { "type": "number", "exclusiveMinimum": 0, "description": "Stated for self-checking against the area basis (property.physical.netRentableAreaSF when stated, else buildingSF)." },
         "primaryMethod": { "type": "string", "enum": ["dcf", "direct_cap", "sales_comparison", "cost"], "description": "The approach given most weight." },
         "exposureTimeMonths": { "type": "number", "minimum": 0, "description": "Estimated exposure time supporting the conclusion (appraisal context)." },
         "marketingTimeMonths": { "type": "number", "minimum": 0 },

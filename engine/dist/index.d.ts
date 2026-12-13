@@ -132,10 +132,17 @@ export declare function computeAll(deal: OreFile): {
         clearHeightFt: number | null;
     };
     occupancy: {
-        buildingSF: number;
         occupiedSF: number;
         vacantSF: number;
         occupancyPercent: number;
+        areaBasisSF: number;
+        buildingSF: number;
+    } | {
+        occupiedSF: number;
+        vacantSF: number;
+        occupancyPercent: number;
+        areaBasisSF?: undefined;
+        buildingSF: number;
     };
     leaseMetrics: LeaseMetrics;
     rent: {
@@ -199,10 +206,6 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
     engineVersion: string;
     dealCount: number;
     deals: {
-        label: string;
-        name: string;
-        cityState: string;
-        buildingSF: number;
         occupancyPercent: number;
         inPlaceWARentPerSFPerMonth: number | null;
         inPlaceVsMarketPercent: number | null;
@@ -210,9 +213,13 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
         concludedValue: number | null;
         valuePerSF: number | null;
         unleveredIRRPercent: number | null;
+        areaBasisSF?: number | undefined;
+        label: string;
+        name: string;
+        cityState: string;
+        buildingSF: number;
     }[];
     totals: {
-        buildingSF: number;
         occupiedSF: number;
         vacantSF: number;
         occupancyPercent: number | null;
@@ -225,6 +232,8 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
         purchasePrice: number | null;
         concludedValue: number | null;
         concludedValuePerSF: number | null;
+        areaBasisSF?: number | undefined;
+        buildingSF: number;
     };
     leaseMetrics: LeaseMetrics;
     cashFlows: {

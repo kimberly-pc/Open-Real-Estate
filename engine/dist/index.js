@@ -1174,6 +1174,9 @@ export function computeAll(deal) {
     const warnings = new Warnings();
     const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
     const sf = areaBasisSF(deal.property.physical);
+    // outputs named buildingSF echo the stated input; a different basis is reported beside it
+    const statedSF = deal.property.physical.buildingSF;
+    const basis = deal.property.physical.netRentableAreaSF ? { areaBasisSF: sf } : {};
     const dcfIn = deal.valuation?.dcf;
     const H = dcfIn ? (dcfIn.holdPeriodMonths ?? dcfIn.holdPeriodYears * 12) : 12;
     if (dcfIn?.discountTiming === "annual") {
@@ -1229,12 +1232,12 @@ export function computeAll(deal) {
             cityState: `${deal.property.address.city}, ${deal.property.address.state}`,
             market: deal.property.location?.market ?? null,
             submarket: deal.property.location?.submarket ?? null,
-            buildingSF: sf,
+            buildingSF: statedSF,
             yearBuilt: deal.property.physical.yearBuilt ?? null,
             clearHeightFt: deal.property.physical.clearHeightFt ?? null,
         },
         occupancy: {
-            buildingSF: sf, occupiedSF, vacantSF,
+            buildingSF: statedSF, ...basis, occupiedSF, vacantSF,
             occupancyPercent: round2((occupiedSF / sf) * 100),
         },
         leaseMetrics: computeLeaseMetrics(deal, start, ctx0),
@@ -1281,12 +1284,13 @@ export function computePortfolio(entries) {
         warnings.add("start_dates_differ", "Deals have different analysis start dates; combined cash flows are aligned by analysis year index, not calendar year.");
     }
     // ---- totals
-    let buildingSF = 0, occupiedSF = 0, vacantSF = 0, inPlaceAnnual = 0, y1NOI = 0;
+    let buildingSF = 0, basisSF = 0, occupiedSF = 0, vacantSF = 0, inPlaceAnnual = 0, y1NOI = 0;
     let stabSum = 0, stabCount = 0, priceSum = 0, priceCount = 0, concludedSum = 0, concludedCount = 0;
     let mktWeighted = 0, mktSF = 0;
     let waltRentNum = 0, waltRentDen = 0, waltSFNum = 0, waltSFDen = 0, rollRentNum = 0, rollSFNum = 0;
     for (const p of per) {
         buildingSF += p.out.occupancy.buildingSF;
+        basisSF += p.out.occupancy.areaBasisSF ?? p.out.occupancy.buildingSF;
         occupiedSF += p.out.occupancy.occupiedSF;
         vacantSF += p.out.occupancy.vacantSF;
         inPlaceAnnual += p.out.rent.inPlaceAnnualBaseRent;
@@ -1315,8 +1319,9 @@ export function computePortfolio(entries) {
             concludedCount++;
         }
         if (p.out.rent.marketRentPerSFPerMonth != null) {
-            mktWeighted += p.out.rent.marketRentPerSFPerMonth * p.out.occupancy.buildingSF;
-            mktSF += p.out.occupancy.buildingSF;
+            const dealBasisSF = p.out.occupancy.areaBasisSF ?? p.out.occupancy.buildingSF;
+            mktWeighted += p.out.rent.marketRentPerSFPerMonth * dealBasisSF;
+            mktSF += dealBasisSF;
         }
     }
     const waInPlace = occupiedSF > 0 ? inPlaceAnnual / 12 / occupiedSF : null;
@@ -1421,7 +1426,7 @@ export function computePortfolio(entries) {
     const leaseExpirations = [...expir.entries()].sort((a, b) => a[0] - b[0]).map(([year, e]) => ({
         year,
         sf: round0(e.sf),
-        percentOfPortfolioSF: round2((e.sf / buildingSF) * 100),
+        percentOfPortfolioSF: round2((e.sf / basisSF) * 100),
         expiringAnnualRent: round0(e.rent),
     }));
     const topTenants = [...tenants.entries()]
@@ -1443,19 +1448,21 @@ export function computePortfolio(entries) {
             name: p.out.property.name,
             cityState: p.out.property.cityState,
             buildingSF: p.out.occupancy.buildingSF,
+            ...(p.out.occupancy.areaBasisSF ? { areaBasisSF: p.out.occupancy.areaBasisSF } : {}),
             occupancyPercent: p.out.occupancy.occupancyPercent,
             inPlaceWARentPerSFPerMonth: p.out.rent.inPlaceWARentPerSFPerMonth,
             inPlaceVsMarketPercent: p.out.rent.inPlaceVsMarketPercent,
             year1NOI: p.out.noi.year1NOI,
             concludedValue: p.out.concluded.value,
-            valuePerSF: p.out.concluded.value != null ? round2(p.out.concluded.value / p.out.occupancy.buildingSF) : null,
+            valuePerSF: p.out.concluded.value != null ? round2(p.out.concluded.value / (p.out.occupancy.areaBasisSF ?? p.out.occupancy.buildingSF)) : null,
             unleveredIRRPercent: p.out.returns.unlevered?.irrPercent ?? null,
         })),
         totals: {
             buildingSF: round0(buildingSF),
+            ...(per.some((p) => p.out.occupancy.areaBasisSF) ? { areaBasisSF: round0(basisSF) } : {}),
             occupiedSF: round0(occupiedSF),
             vacantSF: round0(vacantSF),
-            occupancyPercent: buildingSF > 0 ? round2((occupiedSF / buildingSF) * 100) : null,
+            occupancyPercent: basisSF > 0 ? round2((occupiedSF / basisSF) * 100) : null,
             inPlaceAnnualBaseRent: round0(inPlaceAnnual),
             inPlaceWARentPerSFPerMonth: waInPlace != null ? round2(waInPlace) : null,
             marketWARentPerSFPerMonth: waMarket != null ? round2(waMarket) : null,
@@ -1464,7 +1471,7 @@ export function computePortfolio(entries) {
             stabilizedAtMarketNOI: stabCount === per.length ? round0(stabSum) : null,
             purchasePrice: priceCount === per.length ? round0(priceSum) : null,
             concludedValue: concludedCount === per.length ? round0(concludedSum) : null,
-            concludedValuePerSF: concludedCount === per.length && buildingSF > 0 ? round2(concludedSum / buildingSF) : null,
+            concludedValuePerSF: concludedCount === per.length && basisSF > 0 ? round2(concludedSum / basisSF) : null,
         },
         leaseMetrics: portfolioLeaseMetrics,
         cashFlows: { annual: annualTable(combined, maxH) },

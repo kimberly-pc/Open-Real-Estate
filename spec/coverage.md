@@ -268,7 +268,7 @@ one PR.
 | ~~**G7**~~ | ~~Fix silent `gross` recoveries + apply `adminFeePercent`~~ | **done** — `adminFeePercent` now adds a markup on recoverable expenses (kept on the aggregate path so the lease still recovers its management fee); `gross` handled explicitly as $0 |
 | **G8** | Reserve the hierarchy field names (§10) | the one item with a clock |
 | **G9** | Ground-lease payment stream; parking / IOS other-income line | missing income & outflow streams |
-| **G10** | Gross area vs net rentable area + load factor (REDI naming) | pro-rata share & $/SF depend on it |
+| ~~**G10**~~ | ~~Gross area vs net rentable area + load factor (REDI naming)~~ | **done** — `grossAreaSF` (descriptive), `netRentableAreaSF` (per-SF and pro-rata basis; carries any load factor) and `measurementStandard` |
 | ~~**G11**~~ | ~~Emit WALT + 12-month lease-roll % (engine output)~~ | **done** — `leaseMetrics` (WALT and 12-mo roll, rent- and SF-weighted) on deal and portfolio outputs; REDI Operations alignment |
 | **G12** | Add `life_science` subtype; write the ORE→REDI field crosswalk | REDI-surfaced; small, additive |
 

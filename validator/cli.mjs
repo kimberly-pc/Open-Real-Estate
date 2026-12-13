@@ -163,6 +163,7 @@ function summarizeOne(path, out) {
   const lines = [];
   lines.push(`${basename(path)} — ${p.name}, ${p.cityState}`);
   const phys = [`${num(p.buildingSF)} SF`];
+  if (o.areaBasisSF != null) phys.push(`${num(o.areaBasisSF)} SF net rentable (per-SF basis)`);
   if (p.yearBuilt != null) phys.push(`built ${p.yearBuilt}`);
   if (p.clearHeightFt != null) phys.push(`${p.clearHeightFt} ft clear`);
   lines.push(`  Building       ${phys.join(" · ")}`);

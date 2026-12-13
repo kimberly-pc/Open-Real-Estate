@@ -144,7 +144,7 @@
 </footer>
 
 <script type="module">
-import { computeAll, computePortfolio, lint } from "../engine/dist/index.js";
+import { areaBasisSF, computeAll, computePortfolio, lint } from "../engine/dist/index.js";
 import { createStarterDeal } from "../validator/starter-deal.js";
 
 const $ = (id) => document.getElementById(id);
@@ -721,7 +721,7 @@ function renderSummary(deal, out) {
   $("tab-summary").innerHTML = `
     <h2>${edText(["property", "name"], p.name, { req: true, w: Math.max(18, p.name.length + 2) })} <span class="muted">— ${esc(p.address.city)}, ${esc(p.address.state)}</span></h2>
     <div class="cards">
-      ${card("Building SF", edNum(["property", "physical", "buildingSF"], ph.buildingSF, { req: true, d: 0 }))}
+      ${card("Building SF", edNum(["property", "physical", "buildingSF"], ph.buildingSF, { req: true, d: 0 }), ph.netRentableAreaSF ? `${num(ph.netRentableAreaSF)} SF net rentable (per-SF basis)` : "")}
       ${units ? card("Units", edNum(["property", "physical", "unitCount"], units, { d: 0 }), value ? `${usd(value / units)} per unit` : "") : ""}
       ${card("Occupancy", o ? pct(o.occupancyPercent) : "—", o ? `${num(o.vacantSF)} SF vacant` : "")}
       ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / Math.max(1, deal.rentRoll.leases.length))}/unit/mo` : ""}` : "")}
@@ -813,7 +813,7 @@ function renderRentRoll(deal, entry) {
 function renderExpenses(deal) {
   const items = deal.expenses?.items;
   if (!items) { $("tab-expenses").innerHTML = `<p class="muted">No expenses module in this file.</p><p>${opBtn("addExpense", "+ Add expense item")}</p>`; return; }
-  const sf = deal.property.physical.buildingSF, X = ["expenses", "items"];
+  const sf = areaBasisSF(deal.property.physical), X = ["expenses", "items"];
   const rows = items.map((it, i) => {
     const annual = it.amountUnit === "per_sf_per_year" ? it.amount * sf : it.amountUnit === "total_per_year" ? it.amount : null;
     return `<tr><td>${edText([...X, i, "name"], it.name, { req: true, w: Math.min(34, Math.max(14, it.name.length + 2)) })}<div class="muted code">${esc(it.expenseId)}</div></td>
@@ -1190,7 +1190,7 @@ function renderPortfolio() {
   $("portfolio").innerHTML = `
     <h2>Portfolio — ${p.dealCount} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
     <div class="cards">
-      ${card("Building SF", num(t.buildingSF), `${num(t.vacantSF)} SF vacant`)}
+      ${card("Building SF", num(t.buildingSF), `${num(t.vacantSF)} SF vacant${t.areaBasisSF ? ` · ${num(t.areaBasisSF)} SF per-SF basis` : ""}`)}
       ${card("Occupancy", pct(t.occupancyPercent))}
       ${card("In-place rent", usd(t.inPlaceAnnualBaseRent), t.inPlaceWARentPerSFPerMonth != null ? `$${num(t.inPlaceWARentPerSFPerMonth, 2)}/SF/mo` : "")}
       ${card("Vs market", gapSpan(t.inPlaceVsMarketPercent), t.marketWARentPerSFPerMonth != null ? `market $${num(t.marketWARentPerSFPerMonth, 2)}/SF/mo (wtd)` : "")}
@@ -1203,7 +1203,7 @@ function renderPortfolio() {
 
     <h2>Deals <span class="muted">(click a row to open the deal)</span></h2>
     <table><thead><tr><th>Deal</th><th>Location</th><th class="num">SF</th><th class="num">Occ %</th><th class="num">$/SF/mo</th><th class="num">Vs market</th><th class="num">Year-1 NOI</th><th class="num">Value</th><th class="num">$/SF</th><th class="num">Unlev IRR</th></tr></thead><tbody>
-      ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td>${esc(d.name)}<div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
+      ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td>${esc(d.name)}<div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}${d.areaBasisSF ? `<div class="muted">${num(d.areaBasisSF)} basis</div>` : ""}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
     </tbody></table>
 
     ${p.returns ? `<h2>Portfolio returns <span class="muted">(${p.returns.includedDeals.length} of ${p.dealCount} deals${p.returns.excludedDeals.length ? "; excluded: " + p.returns.excludedDeals.map(esc).join(", ") : ""})</span></h2>

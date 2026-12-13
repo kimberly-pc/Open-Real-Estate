@@ -7,10 +7,11 @@
 // a load-factored multi-tenant building whose rent roll is stated in loaded SF, 8% above
 // the usable buildingSF, with netRentableAreaSF = leased + vacant SF.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { computeAll, lint, areaBasisSF } from "../../dist/index.js";
+import { computeAll, computePortfolio, lint, areaBasisSF } from "../../dist/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const base = JSON.parse(readFileSync(join(here, "..", "..", "..", "excel", "fixtures", "stress-area-basis.ore"), "utf8"));
@@ -55,8 +56,63 @@ check("loaded building with netRentableAreaSF: no sf_mismatch", !hasMismatch(com
   delete d.property.physical.grossAreaSF;
   delete d.property.physical.measurementStandard;
   const b = computeAll(d);
-  check("netRentableAreaSF behaves as buildingSF = that area, whole output", JSON.stringify(a) === JSON.stringify(b));
-  check("occupancy.buildingSF reports the area basis", a.occupancy.buildingSF === NRA, `${a.occupancy.buildingSF} vs ${NRA}`);
+  // outputs named buildingSF echo the stated input; the basis is reported as areaBasisSF
+  const stated = base.property.physical.buildingSF;
+  check("property.buildingSF and occupancy.buildingSF report the stated buildingSF",
+    a.property.buildingSF === stated && a.occupancy.buildingSF === stated, `${a.property.buildingSF}, ${a.occupancy.buildingSF} vs ${stated}`);
+  check("occupancy.areaBasisSF reports the net rentable area", a.occupancy.areaBasisSF === NRA, `${a.occupancy.areaBasisSF}`);
+  check("occupancy.areaBasisSF is absent without netRentableAreaSF", b.occupancy.areaBasisSF === undefined);
+  a.occupancy.areaBasisSF = undefined; // JSON.stringify skips undefined
+  a.occupancy.buildingSF = a.property.buildingSF = NRA;
+  check("netRentableAreaSF behaves as buildingSF = that area, every other output", JSON.stringify(a) === JSON.stringify(b));
+}
+
+// 4b. Portfolio: buildingSF stays the stated area; denominators use the basis.
+{
+  const stated = base.property.physical.buildingSF;
+  const p = computePortfolio([{ label: "a", deal: clone(base) }]);
+  const row = p.deals[0], t = p.totals;
+  check("portfolio deal row reports stated buildingSF and areaBasisSF", row.buildingSF === stated && row.areaBasisSF === NRA, `${row.buildingSF}, ${row.areaBasisSF}`);
+  check("portfolio totals report stated buildingSF and areaBasisSF", t.buildingSF === stated && t.areaBasisSF === NRA, `${t.buildingSF}, ${t.areaBasisSF}`);
+  check("portfolio occupancy and value per SF divide by the basis",
+    t.occupancyPercent === row.occupancyPercent && Math.abs(row.valuePerSF - row.concludedValue / NRA) < 0.01
+      && Math.abs(t.concludedValuePerSF - t.concludedValue / NRA) < 0.01);
+  const d = clone(base);
+  d.property.physical.netRentableAreaSF = undefined;
+  const q = computePortfolio([{ label: "a", deal: d }]);
+  check("portfolio has no areaBasisSF without netRentableAreaSF", !("areaBasisSF" in q.totals) && !("areaBasisSF" in q.deals[0]));
+}
+
+// 4c. The command line summary labels both areas.
+{
+  const root = join(here, "..", "..", "..");
+  const text = execFileSync(process.execPath, [join(root, "validator", "cli.mjs"), "summarize",
+    join(root, "excel", "fixtures", "stress-area-basis.ore")], { encoding: "utf8" });
+  const line = text.split("\n").find((l) => l.trim().startsWith("Building"));
+  check("summarize shows building SF and labels the net rentable basis",
+    line.includes("78,400 SF") && line.includes("84,672 SF net rentable"), line);
+}
+
+// 4d. The viewer divides per-SF expenses by the basis and names it on the summary card.
+{
+  const html = readFileSync(join(here, "..", "..", "..", "demo", "index.html"), "utf8").replaceAll("\r\n", "\n");
+  const num = (v, d = 0) => (v == null ? "-" : v.toLocaleString("en-US", { maximumFractionDigits: d }));
+  // run one of the viewer's render functions with stand-ins for its editing helpers
+  const render = (name) => {
+    const from = html.indexOf(`\nfunction ${name}(`);
+    const src = html.slice(from, html.indexOf("\n}\n", from) + 3);
+    const panel = {};
+    const stubs = {
+      $: () => panel, areaBasisSF, num, fmtNum: num, usd: (v) => `$${num(v)}`, pct: num, gapSpan: num, esc: String,
+      card: (...c) => c.join(" | "), edText: () => "", edNum: (_p, v) => num(v), edSel: () => "", edBool: () => "",
+      opBtn: () => "", ENUMS: {},
+    };
+    new Function(...Object.keys(stubs), `${src}; return ${name};`)(...Object.values(stubs))(clone(base), computeAll(clone(base)));
+    return panel.innerHTML;
+  };
+  const annual = Math.round(0.72 * NRA).toLocaleString("en-US");
+  check("viewer expense annual uses the basis", render("renderExpenses").includes(`$${annual}`), annual);
+  check("viewer summary names the net rentable basis", render("renderSummary").includes("84,672 SF net rentable"));
 }
 
 // 5. grossAreaSF and measurementStandard are descriptive: changing them moves nothing.

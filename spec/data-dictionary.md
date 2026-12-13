@@ -72,7 +72,7 @@ are provided it should equal their sum.
 |---|---|---|
 | `buildingSF` **(R)** | number | Total building area, SF, as the author uses it. Default denominator for per-SF metrics and pro-rata shares; descriptive only when `netRentableAreaSF` is stated. |
 | `grossAreaSF` | number | Gross building area, SF (exterior measurement). Descriptive: no metric divides by it. |
-| `netRentableAreaSF` | number | Net rentable area, SF, including any load factor. When present it replaces `buildingSF` as the denominator for **every** per-SF metric (per-SF expenses, `exit_price_psf`, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the `sf_mismatch` check compares the rent roll against it. Absent: `buildingSF` is used. |
+| `netRentableAreaSF` | number | Net rentable area, SF, including any load factor. When present it replaces `buildingSF` as the denominator for **every** per-SF metric (per-SF expenses, `exit_price_psf`, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the `sf_mismatch` check compares the rent roll against it. Absent: `buildingSF` is used. `replacementCostNewPerSF` is a cost rate, not a metric, and still applies to `buildingSF`. Engine outputs named `buildingSF` report the stated `buildingSF`; when this field is present they also carry `areaBasisSF`. |
 | `measurementStandard` | enum | `boma_2017`, `sior`, `gross`, `other`. Declares how the areas were measured; the engine does not recompute areas. |
 | `unitCount` | integer | Number of rentable units, for property counted in units (apartments, storage units, pads, beds). |
 | `officeSF` | number | Office build-out, SF, included within `buildingSF`. |
@@ -316,7 +316,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 
 | Field | Type | Definition |
 |---|---|---|
-| `method` **(R)** | enum | `direct_cap`: capitalize terminal NOI. `exit_price_psf`: `exitPricePerSF` × building SF. `fixed_value`: stated value. `grown_purchase_price`: purchase price compounded at `annualAppreciationPercent`. Each method's parameter is conditionally required. |
+| `method` **(R)** | enum | `direct_cap`: capitalize terminal NOI. `exit_price_psf`: `exitPricePerSF` × the area basis (`netRentableAreaSF` when stated, else `buildingSF`). `fixed_value`: stated value. `grown_purchase_price`: purchase price compounded at `annualAppreciationPercent`. Each method's parameter is conditionally required. |
 | `capRatePercent` | number | Terminal cap rate (required for `direct_cap`). |
 | `noiBasis` | enum | `forward_year` (default): the 12 months after sale. `trailing_year`: the 12 months before. `stabilized_at_market`: all space at market rent/structure at exit — strips residual below-market leases from terminal NOI (the lease-to-market exit). |
 | `deductBelowTheLineItems` | boolean | Capitalize NOI net of reserves. Default false; declared so engines agree. |
@@ -367,7 +367,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | Field | Type | Definition |
 |---|---|---|
 | `landValue` **(R)** | object | Exactly one of `amount` (USD) or `perAcreAmount` (× `siteAreaAcres`); optional `landComparables[]` (`salePrice` **(R)**, `saleDate` **(R)**, `landAcres` **(R)**, `zoning`). |
-| `improvements` **(R)** | object | Exactly one of `replacementCostNew` (USD) or `replacementCostNewPerSF` (× `buildingSF`); `costBasis` (`replacement` default / `reproduction`); `costSource` free text; `siteImprovementsCost` (paving, fencing, yard, rail); `indirectCostsPercent`; `entrepreneurialProfitPercent`. |
+| `improvements` **(R)** | object | Exactly one of `replacementCostNew` (USD) or `replacementCostNewPerSF` (× `buildingSF`, even when `netRentableAreaSF` is stated); `costBasis` (`replacement` default / `reproduction`); `costSource` free text; `siteImprovementsCost` (paving, fencing, yard, rail); `indirectCostsPercent`; `entrepreneurialProfitPercent`. |
 | `depreciation` | object | `physicalDeteriorationPercent`, `functionalObsolescencePercent` (e.g. inadequate clear height), `externalObsolescencePercent`, plus age-life inputs `effectiveAgeYears` / `economicLifeYears`. Percents apply to RCN + site improvements. |
 | `indicatedValue` | number | Land + depreciated improvements (+ profit); stated for self-checking. |
 
@@ -376,7 +376,7 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | Field | Type | Definition |
 |---|---|---|
 | `concludedValue` **(R)** | number | Final value conclusion, USD. |
-| `concludedValuePerSF` | number | Stated for self-checking. |
+| `concludedValuePerSF` | number | Stated for self-checking, per SF of the area basis (`netRentableAreaSF` when stated, else `buildingSF`). |
 | `primaryMethod` | enum | Approach given most weight. |
 | `exposureTimeMonths` / `marketingTimeMonths` | number | Appraisal context. |
 
