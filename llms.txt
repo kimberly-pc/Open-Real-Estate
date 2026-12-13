@@ -59,7 +59,7 @@ NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
 `property_type_coverage` warning, what it has not modeled for other types. Not
-yet modeled: retail percentage rent, office load factors and gross-up, hotel
+yet modeled: retail percentage rent, office load factors, hotel
 operations, international conventions, debt waterfalls.
 
 ## Property that is not industrial
@@ -257,11 +257,11 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].percentOf` | string |  | `egr`, `scheduled_rent`, `scheduled_total` |  | Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr. |
 | `expenses.items[].recoverable` | boolean | yes |  |  | Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
-| `expenses.items[].variable` | boolean |  |  | `false` | Whether the expense varies with building occupancy (janitorial, utilities, repairs, management-related items) and so is eligible for the gross-up provision (expenses.grossUpOccupancyPercent or a lease's reimbursement.grossUpOccupancyPercent). Taxes and insurance are normally not variable. Default false. Only matters when a gross-up percent is stated and the item is recoverable. |
+| `expenses.items[].variable` | boolean |  |  | `false` | Whether the expense varies with building occupancy (janitorial, utilities, repairs, management-related items) and so is eligible for the gross-up provision (expenses.grossUpOccupancyPercent or a lease's reimbursement.grossUpOccupancyPercent). Taxes and insurance are normally not variable. Default false. Only matters when a gross-up percent is stated and the item is recoverable; percent_of_egr and belowTheLine items are never grossed up. |
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
 | `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue. |
 | `expenses.items[].notes` | string |  |  |  |  |
-| `expenses.grossUpOccupancyPercent` | number |  |  |  | Building-level gross-up provision, in percent (e.g. 95). When a recovering (NNN/NN) lease is billed its share of expenses, the items flagged variable are billed as if the building were at least this occupied: the recoverable amount is scaled by this percent over actual occupancy when occupancy is lower. Recoveries only; the landlord's actual expense is unchanged. A lease's reimbursement.grossUpOccupancyPercent overrides it. Absent: no gross-up. The engine applies it to in-place leases; space leased after a lease expires recovers actual expenses. |
+| `expenses.grossUpOccupancyPercent` | number |  |  |  | Building-level gross-up provision, in percent (e.g. 95). When a recovering (NNN/NN) lease is billed its share of expenses, the items flagged variable are billed as if the building were at least this occupied: the recoverable amount is scaled by this percent over actual occupancy when occupancy is lower. Recoveries only; dollar expense items are unchanged, while a percent-of-revenue fee charged on a base that includes recoveries rises with them. A lease's reimbursement.grossUpOccupancyPercent overrides it. Absent: no gross-up. The engine applies it to in-place leases; space leased after a lease expires recovers actual expenses. |
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
 | `marketAssumptions.asOfDate` | date |  |  |  | Date the market assumptions were struck. Defaults to rentRoll.asOfDate. |
@@ -763,7 +763,7 @@ authoritative over generated ones.
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
 | `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
-| `grossUpOccupancyPercent` | number | Gross-up provision, percent occupancy (NNN/NN). The tenant's share of expense items flagged `variable` is computed as if the building were at least this occupied: recoverable amount × (this percent ÷ actual occupancy) when occupancy is lower, with `adminFeePercent` applied on top. Recoveries only; the landlord's actual expense is unchanged. `0` turns it off for this lease; absent falls back to `expenses.grossUpOccupancyPercent`. Applies to in-place leases; space re-leased after expiry recovers actual expenses. |
+| `grossUpOccupancyPercent` | number | Gross-up provision, percent occupancy (NNN/NN). The tenant's share of expense items flagged `variable` is computed as if the building were at least this occupied: recoverable amount × (this percent ÷ actual occupancy) when occupancy is lower, with `adminFeePercent` applied on top. Recoveries only; dollar expense items are unchanged. `0` turns it off for this lease; absent falls back to `expenses.grossUpOccupancyPercent`. Limits: applies to in-place leases (space re-leased after expiry recovers actual expenses); an `expenseCap` is tested on actual expenses and the gross-up amount is added outside it; `percent_of_egr` and `belowTheLine` items are never grossed up, though a fee charged on revenue that includes recoveries rises with them. |
 | `excludedExpenses[]` | string[] | `expenseId`s this lease excludes from recovery, overriding expense-level flags. |
 
 ### `lease.options[]`
@@ -802,7 +802,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | Field | Type | Definition |
 |---|---|---|
 | `items[]` **(R)** | array | Expense items — see below. Min 1. |
-| `grossUpOccupancyPercent` | number | Building default gross-up, percent occupancy (above 0, up to 100). Items flagged `variable` are billed to recovering (NNN/NN) leases as if the building were at least this occupied. Recoveries only. A lease's `reimbursement.grossUpOccupancyPercent` overrides it. Absent: no gross-up. |
+| `grossUpOccupancyPercent` | number | Building default gross-up, percent occupancy (above 0, up to 100). Items flagged `variable` are billed to recovering (NNN/NN) leases as if the building were at least this occupied. Recoveries only (limits under `reimbursement.grossUpOccupancyPercent`). A lease's `reimbursement.grossUpOccupancyPercent` overrides it. Absent: no gross-up. |
 | `notes` | string | Schedule-level notes (source statements, normalization adjustments). |
 
 ### `expenses.items[]`
@@ -817,7 +817,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
-| `variable` | boolean | Varies with occupancy, so eligible for gross-up (see `grossUpOccupancyPercent`). Default false; only matters with a gross-up stated and `recoverable`. |
+| `variable` | boolean | Varies with occupancy, so eligible for gross-up (see `grossUpOccupancyPercent`). Default false; only matters with a gross-up stated and `recoverable`, on a dollar-denominated item that is not `belowTheLine`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
 
@@ -1248,7 +1248,7 @@ These are authoritative; prose above is explanatory.
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 100,
-      "description": "Building-level gross-up provision, in percent (e.g. 95). When a recovering (NNN/NN) lease is billed its share of expenses, the items flagged variable are billed as if the building were at least this occupied: the recoverable amount is scaled by this percent over actual occupancy when occupancy is lower. Recoveries only; the landlord's actual expense is unchanged. A lease's reimbursement.grossUpOccupancyPercent overrides it. Absent: no gross-up. The engine applies it to in-place leases; space leased after a lease expires recovers actual expenses."
+      "description": "Building-level gross-up provision, in percent (e.g. 95). When a recovering (NNN/NN) lease is billed its share of expenses, the items flagged variable are billed as if the building were at least this occupied: the recoverable amount is scaled by this percent over actual occupancy when occupancy is lower. Recoveries only; dollar expense items are unchanged, while a percent-of-revenue fee charged on a base that includes recoveries rises with them. A lease's reimbursement.grossUpOccupancyPercent overrides it. Absent: no gross-up. The engine applies it to in-place leases; space leased after a lease expires recovers actual expenses."
     },
     "notes": {
       "type": "string",
@@ -1313,7 +1313,7 @@ These are authoritative; prose above is explanatory.
         "variable": {
           "type": "boolean",
           "default": false,
-          "description": "Whether the expense varies with building occupancy (janitorial, utilities, repairs, management-related items) and so is eligible for the gross-up provision (expenses.grossUpOccupancyPercent or a lease's reimbursement.grossUpOccupancyPercent). Taxes and insurance are normally not variable. Default false. Only matters when a gross-up percent is stated and the item is recoverable."
+          "description": "Whether the expense varies with building occupancy (janitorial, utilities, repairs, management-related items) and so is eligible for the gross-up provision (expenses.grossUpOccupancyPercent or a lease's reimbursement.grossUpOccupancyPercent). Taxes and insurance are normally not variable. Default false. Only matters when a gross-up percent is stated and the item is recoverable; percent_of_egr and belowTheLine items are never grossed up."
         },
         "belowTheLine": {
           "type": "boolean",
