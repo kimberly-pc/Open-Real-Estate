@@ -2557,7 +2557,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>USD per building SF, applied to property.physical.buildingSF.</td>
+<td>USD per building SF, applied to property.physical.buildingSF, even when netRentableAreaSF is stated.</td>
 </tr>
 <tr>
 <td><code>valuation.costApproach.improvements.costBasis</code></td>
@@ -2693,7 +2693,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Stated for self-checking against property.physical.buildingSF.</td>
+<td>Stated for self-checking against the area basis (property.physical.netRentableAreaSF when stated, else buildingSF).</td>
 </tr>
 <tr>
 <td><code>valuation.reconciliation.primaryMethod</code></td>
@@ -3435,7 +3435,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>netRentableAreaSF</code></td>
 <td>number</td>
-<td>Net rentable area, SF, including any load factor. When present it replaces <code>buildingSF</code> as the denominator for <strong>every</strong> per-SF metric (per-SF expenses, <code>exit_price_psf</code>, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the <code>sf_mismatch</code> check compares the rent roll against it. Absent: <code>buildingSF</code> is used.</td>
+<td>Net rentable area, SF, including any load factor. When present it replaces <code>buildingSF</code> as the denominator for <strong>every</strong> per-SF metric (per-SF expenses, <code>exit_price_psf</code>, value per SF, market rent weighting, occupancy) and for default pro-rata shares, and the <code>sf_mismatch</code> check compares the rent roll against it. Absent: <code>buildingSF</code> is used. <code>replacementCostNewPerSF</code> is a cost rate, not a metric, and still applies to <code>buildingSF</code>. Engine outputs named <code>buildingSF</code> report the stated <code>buildingSF</code>; when this field is present they also carry <code>areaBasisSF</code>.</td>
 </tr>
 <tr>
 <td><code>measurementStandard</code></td>
@@ -4167,7 +4167,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tbody><tr>
 <td><code>method</code> <strong>(R)</strong></td>
 <td>enum</td>
-<td><code>direct_cap</code>: capitalize terminal NOI. <code>exit_price_psf</code>: <code>exitPricePerSF</code> × building SF. <code>fixed_value</code>: stated value. <code>grown_purchase_price</code>: purchase price compounded at <code>annualAppreciationPercent</code>. Each method&#39;s parameter is conditionally required.</td>
+<td><code>direct_cap</code>: capitalize terminal NOI. <code>exit_price_psf</code>: <code>exitPricePerSF</code> × the area basis (<code>netRentableAreaSF</code> when stated, else <code>buildingSF</code>). <code>fixed_value</code>: stated value. <code>grown_purchase_price</code>: purchase price compounded at <code>annualAppreciationPercent</code>. Each method&#39;s parameter is conditionally required.</td>
 </tr>
 <tr>
 <td><code>capRatePercent</code></td>
@@ -4362,7 +4362,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tr>
 <td><code>improvements</code> <strong>(R)</strong></td>
 <td>object</td>
-<td>Exactly one of <code>replacementCostNew</code> (USD) or <code>replacementCostNewPerSF</code> (× <code>buildingSF</code>); <code>costBasis</code> (<code>replacement</code> default / <code>reproduction</code>); <code>costSource</code> free text; <code>siteImprovementsCost</code> (paving, fencing, yard, rail); <code>indirectCostsPercent</code>; <code>entrepreneurialProfitPercent</code>.</td>
+<td>Exactly one of <code>replacementCostNew</code> (USD) or <code>replacementCostNewPerSF</code> (× <code>buildingSF</code>, even when <code>netRentableAreaSF</code> is stated); <code>costBasis</code> (<code>replacement</code> default / <code>reproduction</code>); <code>costSource</code> free text; <code>siteImprovementsCost</code> (paving, fencing, yard, rail); <code>indirectCostsPercent</code>; <code>entrepreneurialProfitPercent</code>.</td>
 </tr>
 <tr>
 <td><code>depreciation</code></td>
@@ -4392,7 +4392,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tr>
 <td><code>concludedValuePerSF</code></td>
 <td>number</td>
-<td>Stated for self-checking.</td>
+<td>Stated for self-checking, per SF of the area basis (<code>netRentableAreaSF</code> when stated, else <code>buildingSF</code>).</td>
 </tr>
 <tr>
 <td><code>primaryMethod</code></td>
@@ -9616,7 +9616,7 @@ self-contained JSON document — every module travels in the one file.</p>
           ],
           &quot;properties&quot;: {
             &quot;replacementCostNew&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Direct cost of improvements, USD. Provide this or replacementCostNewPerSF, not both.&quot; },
-            &quot;replacementCostNewPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;USD per building SF, applied to property.physical.buildingSF.&quot; },
+            &quot;replacementCostNewPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;USD per building SF, applied to property.physical.buildingSF, even when netRentableAreaSF is stated.&quot; },
             &quot;costBasis&quot;: {
               &quot;type&quot;: &quot;string&quot;,
               &quot;enum&quot;: [&quot;replacement&quot;, &quot;reproduction&quot;],
@@ -9659,7 +9659,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;description&quot;: &quot;Final value conclusion across the approaches carried in this file.&quot;,
       &quot;properties&quot;: {
         &quot;concludedValue&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;USD.&quot; },
-        &quot;concludedValuePerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Stated for self-checking against property.physical.buildingSF.&quot; },
+        &quot;concludedValuePerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Stated for self-checking against the area basis (property.physical.netRentableAreaSF when stated, else buildingSF).&quot; },
         &quot;primaryMethod&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;dcf&quot;, &quot;direct_cap&quot;, &quot;sales_comparison&quot;, &quot;cost&quot;], &quot;description&quot;: &quot;The approach given most weight.&quot; },
         &quot;exposureTimeMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Estimated exposure time supporting the conclusion (appraisal context).&quot; },
         &quot;marketingTimeMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0 },
