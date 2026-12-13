@@ -72,7 +72,7 @@ function sum(a: number[], from: number, to: number): number {
 // A type with no entry is fully covered. The format carries all of these; this
 // table is how a file is told, in its own warnings, what was left out.
 const UNIT_BASED_GAP = "units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet.";
-const OFFICE_GAP = "load factors (rentable vs usable area), expense gross-up to occupancy, and parking income are not modeled yet.";
+const OFFICE_GAP = "load factors (rentable vs usable area) and parking income are not modeled yet.";
 const PROPERTY_TYPE_GAPS: Record<string, string> = {
   office: OFFICE_GAP,
   medical_office: OFFICE_GAP,
@@ -739,7 +739,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   }
 
   // --- gross-up: variable recoverable expenses billed as if the building were at the stated occupancy.
-  // Recoveries only; the landlord's actual expense is unchanged. Occupancy is the modeled occupied SF
+  // Recoveries only: dollar expense items are unchanged (percent-of-revenue items are not grossed, though a
+  // fee on a base that includes recoveries rises with them). Occupancy is the modeled occupied SF
   // (in-place, rolled-over and leased-up space) over building SF; no gross-up at or above the stated level.
   const guLeases = new Set<string>();
   for (const g of grossUps) {
@@ -750,11 +751,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     mgRecov[g.m]! += extra;
     if (!guLeases.has(g.leaseId)) {
       guLeases.add(g.leaseId);
-      warnings.add("gross_up_applied", `Lease ${g.leaseId}: variable recoverable expenses grossed up to ${round2(g.gu * 100)}% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up.${g.capped ? " The lease's expense cap is tested on actual expenses; the gross-up amount is added outside it." : ""}`, "gu:" + g.leaseId);
+      warnings.add("gross_up_applied", `Lease ${g.leaseId}: variable recoverable expenses grossed up to ${round2(g.gu * 100)}% occupancy in recoveries. Dollar expense items are unchanged; percent-of-revenue items are not grossed up themselves, but a fee charged on revenue that includes recoveries rises with them. Space leased after expiry recovers actual expenses, not grossed up.${g.capped ? " The lease's expense cap is tested on actual expenses; the gross-up amount is added outside it." : ""}`, "gu:" + g.leaseId);
     }
   }
-  if (grossUps.length > 0 && !(deal.expenses?.items ?? []).some((i) => i.variable === true && i.recoverable)) {
-    warnings.add("gross_up_no_variable_items", "A gross-up occupancy is stated but no recoverable expense item is flagged variable: nothing is grossed up.");
+  if (grossUps.length > 0 && !(deal.expenses?.items ?? []).some((i) => i.variable === true && i.recoverable && !i.belowTheLine && i.amountUnit !== "percent_of_egr")) {
+    warnings.add("gross_up_no_variable_items", "A gross-up occupancy is stated but no recoverable, above-the-line dollar expense item is flagged variable (percent_of_egr and belowTheLine items are never grossed up): nothing is grossed up.");
   }
 
   // --- monthly economics

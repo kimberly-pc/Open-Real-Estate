@@ -1080,7 +1080,7 @@ def build_gross_up(B):
     ws = B.sheet("GrossUp", "7F7F7F")
     put(ws, "A1", "GrossUp: extra recoveries from billing variable recoverable expenses as if the building were at the stated "
                   "occupancy. Share x (1 + admin fee) x variable recoverable expenses x (stated / actual occupancy - 1) while actual < stated. "
-                  "Recoveries only; the landlord's expense is unchanged.", F_SUB)
+                  "Recoveries only; dollar expenses are unchanged.", F_SUB)
     month_header(ws, B)
     ws.column_dimensions["A"].width = 30
     ws.column_dimensions["B"].width = 8

@@ -87,7 +87,7 @@ NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
 \`property_type_coverage\` warning, what it has not modeled for other types. Not
-yet modeled: retail percentage rent, office load factors and gross-up, hotel
+yet modeled: retail percentage rent, office load factors, hotel
 operations, international conventions, debt waterfalls.
 
 ## Property that is not industrial

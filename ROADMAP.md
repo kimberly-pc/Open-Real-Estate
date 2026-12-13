@@ -67,7 +67,7 @@ method options), direct capitalization (with stabilized/mark-to-market bases and
 near-term cost deductions), sales comparison, and cost — while the v0.1 reference
 engine computes DCF and direct cap; sales comparison and cost travel as structured
 disclosure until engine support lands. Not yet modeled: retail percentage
-rent, office load factors and gross-up, hotel operations, a multifamily unit mix,
+rent, office load factors, hotel operations, a multifamily unit mix,
 international conventions, debt waterfalls.
 
 **Field-level coverage and the v0.2 gap backlog** — what the format represents and
@@ -85,7 +85,7 @@ expenditures, and reserving the property→building→suite→lease hierarchy fi
 - Unit mix: a second income shape for multifamily, student and senior housing,
   self-storage and manufactured housing (issue 45). Until then, units are written
   one per lease, which works for small properties (`examples/small-multifamily.ore`)
-- Office and retail lease mechanics: percentage rent, load factors, gross-up,
+- Office and retail lease mechanics: percentage rent, load factors,
   parking income (issue 49)
 - One synthetic example per major type, each with a locked golden
 - International files: country, currency, area units (issue 50)

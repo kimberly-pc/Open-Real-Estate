@@ -172,7 +172,7 @@ authoritative over generated ones.
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
 | `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
-| `grossUpOccupancyPercent` | number | Gross-up provision, percent occupancy (NNN/NN). The tenant's share of expense items flagged `variable` is computed as if the building were at least this occupied: recoverable amount × (this percent ÷ actual occupancy) when occupancy is lower, with `adminFeePercent` applied on top. Recoveries only; the landlord's actual expense is unchanged. `0` turns it off for this lease; absent falls back to `expenses.grossUpOccupancyPercent`. Applies to in-place leases; space re-leased after expiry recovers actual expenses. |
+| `grossUpOccupancyPercent` | number | Gross-up provision, percent occupancy (NNN/NN). The tenant's share of expense items flagged `variable` is computed as if the building were at least this occupied: recoverable amount × (this percent ÷ actual occupancy) when occupancy is lower, with `adminFeePercent` applied on top. Recoveries only; dollar expense items are unchanged. `0` turns it off for this lease; absent falls back to `expenses.grossUpOccupancyPercent`. Limits: applies to in-place leases (space re-leased after expiry recovers actual expenses); an `expenseCap` is tested on actual expenses and the gross-up amount is added outside it; `percent_of_egr` and `belowTheLine` items are never grossed up, though a fee charged on revenue that includes recoveries rises with them. |
 | `excludedExpenses[]` | string[] | `expenseId`s this lease excludes from recovery, overriding expense-level flags. |
 
 ### `lease.options[]`
@@ -211,7 +211,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | Field | Type | Definition |
 |---|---|---|
 | `items[]` **(R)** | array | Expense items — see below. Min 1. |
-| `grossUpOccupancyPercent` | number | Building default gross-up, percent occupancy (above 0, up to 100). Items flagged `variable` are billed to recovering (NNN/NN) leases as if the building were at least this occupied. Recoveries only. A lease's `reimbursement.grossUpOccupancyPercent` overrides it. Absent: no gross-up. |
+| `grossUpOccupancyPercent` | number | Building default gross-up, percent occupancy (above 0, up to 100). Items flagged `variable` are billed to recovering (NNN/NN) leases as if the building were at least this occupied. Recoveries only (limits under `reimbursement.grossUpOccupancyPercent`). A lease's `reimbursement.grossUpOccupancyPercent` overrides it. Absent: no gross-up. |
 | `notes` | string | Schedule-level notes (source statements, normalization adjustments). |
 
 ### `expenses.items[]`
@@ -226,7 +226,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
-| `variable` | boolean | Varies with occupancy, so eligible for gross-up (see `grossUpOccupancyPercent`). Default false; only matters with a gross-up stated and `recoverable`. |
+| `variable` | boolean | Varies with occupancy, so eligible for gross-up (see `grossUpOccupancyPercent`). Default false; only matters with a gross-up stated and `recoverable`, on a dollar-denominated item that is not `belowTheLine`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
 

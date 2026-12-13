@@ -53,7 +53,7 @@ The lease model carries office and retail today. The gaps are specific:
 | Gap | Affects | Changes cash flow? | Tracked |
 |---|---|---|---|
 | Rentable vs usable area, load factor | office | yes, through pro-rata shares | #24 |
-| Expense gross-up to occupancy | office, any multi-tenant | yes | #20 |
+| Expense gross-up to occupancy | office, any multi-tenant | yes | #20 (done, in-place leases) |
 | Parking and other income | office, retail, industrial | yes | #23 |
 | Percentage rent | retail | yes | #49 |
 | Recovery pools with anchor exclusions | retail | result is expressible per lease; the pool is not | #49 |

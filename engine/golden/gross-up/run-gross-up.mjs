@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Gross-up conformance (issue 20): variable recoverable expenses are billed to NNN/NN tenants as
-// if the building were at the stated occupancy; the landlord's actual expense does not change.
+// if the building were at the stated occupancy; dollar expenses do not change (percent fees follow revenue).
 //   node engine/golden/gross-up/run-gross-up.mjs
 //
 // Base file: gross-up.ore (synthetic: 10,000 SF; L1 4,000 SF and L2 3,000 SF on NNN, a 3,000 SF
@@ -68,7 +68,7 @@ for (const t of cases) {
   const rec = got.expenseRecoveries;
   const bad = [];
   if (Math.abs(rec - want) > 1) bad.push(`expenseRecoveries: engine ${rec}, hand ${Math.round(want)}`);
-  // the landlord's own expense is not grossed up (marketing line changes in one case)
+  // the landlord's dollar expenses are not grossed up (marketing line changes in one case)
   const landlordWant = LANDLORD_EXPENSE + (t.name.startsWith("a variable but") ? 54000 : 0);
   if (Math.abs(Math.abs(got.operatingExpenses) - landlordWant) > 1) {
     bad.push(`operatingExpenses: engine ${got.operatingExpenses}, expected magnitude ${landlordWant}`);
@@ -94,5 +94,38 @@ for (const t of cases) {
   const r = computeAll(d).noiBridgeYear1;
   if (Number.isFinite(r.expenseRecoveries) && r.expenseRecoveries === 0) console.log("PASS  empty rent roll: zero recoveries, no divide by zero");
   else { failures++; console.error(`FAIL  empty rent roll recoveries ${r.expenseRecoveries}`); }
+}
+// A percent-of-revenue fee is charged on the revenue the gross-up adds: dollar expenses stay put,
+// the fee rises. 5% of 10,500 added recoveries = 525, so NOI rises 9,975.
+{
+  const fee = (d) => d.expenses.items.push({ expenseId: "E-FEE", name: "Management", category: "management_fee", amount: 5, amountUnit: "percent_of_egr", recoverable: false });
+  const on = computeAll(build(fee));
+  const off = computeAll(build((d) => { fee(d); delete d.expenses.grossUpOccupancyPercent; }));
+  const diff = (k) => on.noiBridgeYear1[k] - off.noiBridgeYear1[k];
+  const rec = diff("expenseRecoveries"), opex = Math.abs(diff("operatingExpenses")), fees = Math.abs(diff("managementFee"));
+  if (Math.abs(rec - 10500) <= 1 && opex <= 1 && Math.abs(fees - 525) <= 1) console.log("PASS  percent fee follows grossed revenue (recoveries +10500, fee +525)");
+  else { failures++; console.error(`FAIL  percent fee: recoveries +${rec}, expenses +${opex}, fee +${fees}`); }
+  const msg = on.warnings.find((w) => w.code === "gross_up_applied")?.message ?? "";
+  if (/percent-of-revenue/.test(msg) && !/landlord's actual expense is unchanged/.test(msg)) console.log("PASS  gross_up_applied states the percent-fee limit");
+  else { failures++; console.error(`FAIL  gross_up_applied wording: ${msg}`); }
+}
+// A stated gross-up with nothing eligible says so: percent_of_egr and belowTheLine items are never grossed.
+{
+  const strip = (d) => d.expenses.items.forEach((i) => delete i.variable);
+  const only = {
+    "percent_of_egr": (d) => { strip(d); d.expenses.items.push({ expenseId: "E-FEE", name: "Management", category: "management_fee", amount: 5, amountUnit: "percent_of_egr", recoverable: true, variable: true }); },
+    "belowTheLine": (d) => { strip(d); Object.assign(d.expenses.items.find((i) => i.expenseId === "E-UTL"), { variable: true, belowTheLine: true }); },
+  };
+  for (const [name, edit] of Object.entries(only)) {
+    const codes = computeAll(build(edit)).warnings.map((w) => w.code);
+    if (codes.includes("gross_up_no_variable_items") && !codes.includes("gross_up_applied")) console.log(`PASS  only variable item is ${name}: gross_up_no_variable_items`);
+    else { failures++; console.error(`FAIL  only variable item is ${name}: warnings ${codes}`); }
+  }
+}
+// An office file must not be told gross-up is unmodeled while it is being applied.
+{
+  const msg = computeAll(build()).warnings.find((w) => w.code === "property_type_coverage")?.message ?? "";
+  if (msg && !/gross-up/.test(msg)) console.log("PASS  office coverage warning does not list gross-up as unmodeled");
+  else { failures++; console.error(`FAIL  office coverage warning: ${msg}`); }
 }
 process.exit(failures ? 1 : 0);
