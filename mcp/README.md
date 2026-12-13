@@ -49,9 +49,11 @@ Claude Desktop (`claude_desktop_config.json`):
 A tool that takes `path` reads only `.ore` or `.ore.json` files, only inside the
 folders in `ORE_MCP_ROOTS` (separate several with `;` on Windows or `:` elsewhere).
 If the variable is not set, the folder the server was started in is the only root.
-Symlinks are resolved before the check, and files over 5 MB are refused. A deal can
-always be passed inline as `ore` instead, which reads nothing from disk. The server
-writes nothing.
+A path outside the roots is refused before the file itself is looked at.
+Symlinks are then resolved, and both checks (folder and file extension) apply to
+the target. Files over 5 MB are refused, and so are inline deals over that size.
+A deal can always be passed inline as `ore` instead, which reads nothing from
+disk. The server writes nothing.
 
 ## Tools
 
@@ -63,9 +65,9 @@ invalid file comes back as a tool error that says what to fix.
 |---|---|---|
 | `validate` | Schema errors (path and message) and lint results (rule code, severity, path, message). Valid means no schema errors and no lint errors; warnings do not block. | none |
 | `run_valuation` | Concluded value and its source, year 1 NOI, direct cap, DCF, loan sizing, unlevered and levered returns, year 1 yield on cost, engine warnings. | `includeSensitivity` (default false) adds the discount rate by exit cap grid |
-| `cash_flows` | Annual rows from the engine: rent, vacancy, recoveries, expenses, NOI, leasing costs, cash flow, yield on cost. | `monthly` (default false), `fromMonth`, `toMonth` (default 1 to 12) |
+| `cash_flows` | Annual rows from the engine: rent, vacancy, recoveries, expenses, NOI, leasing costs, cash flow, yield on cost. | `monthly` (default false), `fromMonth` (default 1), `toMonth` (default `fromMonth` + 11) |
 | `noi_bridge` | One year's NOI built line by line, from scheduled rent to cash flow. | `year` (default 1) |
-| `compare` | Two deals: which inputs differ and how every numeric output moved. Provenance is ignored. | `pathA`/`oreA`, `pathB`/`oreB` |
+| `compare` | Two deals: which inputs differ and how every numeric output moved (null where only one deal has it). Provenance is ignored. | `pathA`/`oreA`, `pathB`/`oreB` |
 | `explain_field` | Type, definition, allowed values, limits and child fields for a path such as `valuation.dcf.discountRatePercent` or `/property/physical/buildingSF`. | `path` only |
 
 `run_valuation`, `cash_flows`, `noi_bridge` and `compare` refuse a file that fails

@@ -8,7 +8,7 @@
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, resolve, sep, delimiter, basename } from "node:path";
+import { dirname, join, resolve, relative, isAbsolute, sep, delimiter, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeAll, buildModel, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 
@@ -33,24 +33,49 @@ const validateSchema = ajv.getSchema("https://oreformat.org/schema/0.1.0/ore.sch
 
 // Which folders a `path` argument may read from. Default: the server's working
 // directory. ORE_MCP_ROOTS (path-delimited) replaces it.
-export function allowedRoots(env = process.env) {
+function rootList(env) {
   const raw = env.ORE_MCP_ROOTS;
-  const roots = raw ? raw.split(delimiter).filter(Boolean) : [process.cwd()];
-  return roots.map((r) => realpathSync(resolve(r)));
+  return (raw ? raw.split(delimiter).filter(Boolean) : [process.cwd()]).map((r) => resolve(r));
 }
 
-function readOreFile(path) {
-  if (!/\.ore(\.json)?$/i.test(path)) throw new UserError(`Only .ore or .ore.json files can be read (got ${basename(path)}).`);
+// The roots with links resolved. A folder that is missing is skipped, so one
+// stale entry does not block the others.
+export function allowedRoots(env = process.env, realpath = realpathSync) {
+  return rootList(env).flatMap((r) => {
+    try {
+      return [realpath(r)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+// path.relative ignores letter case on Windows and copes with a drive root.
+function isInside(root, file) {
+  const rel = relative(root, file);
+  return rel !== "" && rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel);
+}
+
+const ORE_NAME = /\.ore(\.json)?$/i;
+
+function readOreFile(path, realpath) {
+  const wrongType = () => new UserError(`Only .ore or .ore.json files can be read (got ${basename(path)}).`);
+  const outside = () => new UserError(`${path} is outside the folders this server may read. Pass the deal inline as \`ore\`, or set ORE_MCP_ROOTS.`);
+  if (!ORE_NAME.test(path)) throw wrongType();
+  const full = resolve(path);
+  const roots = allowedRoots(process.env, realpath);
+  // Check the name as written before touching the disk: merely resolving a
+  // network path contacts its host, and the answer would reveal what exists.
+  if (![...rootList(process.env), ...roots].some((r) => isInside(r, full))) throw outside();
   let real;
   try {
-    real = realpathSync(resolve(path));
+    real = realpath(full);
   } catch {
     throw new UserError(`No such file: ${path}`);
   }
-  const roots = allowedRoots();
-  if (!roots.some((r) => real === r || real.startsWith(r + sep))) {
-    throw new UserError(`${path} is outside the folders this server may read. Pass the deal inline as \`ore\`, or set ORE_MCP_ROOTS.`);
-  }
+  // Check again on what the links lead to.
+  if (!roots.some((r) => isInside(r, real))) throw outside();
+  if (!ORE_NAME.test(real)) throw wrongType();
   if (statSync(real).size > MAX_BYTES) throw new UserError(`${basename(path)} is over 5 MB.`);
   return readFileSync(real, "utf8");
 }
@@ -59,17 +84,17 @@ export class UserError extends Error {}
 
 // A deal arrives as { path } or { ore } (a JSON string or an object).
 // Returns { deal, name } or throws UserError. `deal` may be non-schema-valid.
-export function loadDeal({ path, ore }) {
+export function loadDeal({ path, ore }, { realpath = realpathSync } = {}) {
   if ((path == null) === (ore == null)) throw new UserError("Give exactly one of `path` (a .ore file) or `ore` (the JSON itself).");
   let text, name;
   if (path != null) {
-    text = readOreFile(path);
+    text = readOreFile(path, realpath);
     name = basename(path);
   } else {
     name = "inline";
+    text = typeof ore === "object" ? JSON.stringify(ore) : ore;
+    if (Buffer.byteLength(text) > MAX_BYTES) throw new UserError("Inline deal is over 5 MB.");
     if (typeof ore === "object") return { deal: ore, name, parseError: null };
-    if (ore.length > MAX_BYTES) throw new UserError("Inline deal is over 5 MB.");
-    text = ore;
   }
   try {
     return { deal: JSON.parse(text), name, parseError: null };
@@ -149,13 +174,14 @@ export function runValuation(input, { includeSensitivity = false } = {}) {
 const sink = { list: [], add() {} };
 const R0 = (n) => Math.round(n);
 
-export function cashFlows(input, { monthly = false, fromMonth = 1, toMonth = 12 } = {}) {
+export function cashFlows(input, { monthly = false, fromMonth = 1, toMonth } = {}) {
   const { name, deal, out } = compute(input);
   const res = { file: name, annualNote: "Year 1 starts at the analysis start date. Costs are negative. The last year may be partial (see `months`).", annual: out.cashFlows.annual };
   if (monthly) {
     const H = out.dcf?.holdMonths ?? 12;
     const m = buildModel(deal, Math.max(H + 36, 48), sink);
-    const lo = Math.max(1, fromMonth), hi = Math.min(H, toMonth);
+    const lo = Math.max(1, fromMonth), hi = Math.min(H, toMonth ?? lo + 11);
+    if (lo > hi) throw new UserError(`No months from ${lo} to ${toMonth ?? lo + 11}: the hold period is months 1 to ${H}, and toMonth must not be before fromMonth.`);
     const rows = [];
     for (let i = lo - 1; i < hi; i++) {
       rows.push({
@@ -166,7 +192,7 @@ export function cashFlows(input, { monthly = false, fromMonth = 1, toMonth = 12 
       });
     }
     res.monthly = rows;
-    res.monthlyNote = `Months ${lo} to ${hi} of ${H} (hold period). Rounded to whole dollars, so rows may differ from annual totals by a dollar or two.`;
+    res.monthlyNote = `Months ${lo} to ${hi} of ${H} (hold period). Rounded to whole dollars, so twelve months added up can differ from the annual figure by up to $6.`;
   }
   return res;
 }
@@ -208,12 +234,15 @@ export function compare(a, b, { maxChanges = 40 } = {}) {
   const oa = flat({ ...A.out, cashFlows: undefined, sensitivity: undefined, warnings: undefined, engineVersion: undefined });
   const ob = flat({ ...B.out, cashFlows: undefined, sensitivity: undefined, warnings: undefined, engineVersion: undefined });
   const deltas = [];
-  for (const k of Object.keys(oa)) {
-    const x = oa[k], y = ob[k];
-    if (typeof x === "number" && typeof y === "number" && x !== y) {
+  // Both sides' keys: debt and levered returns exist in only one deal when the
+  // other has no loan. A missing output reads as null.
+  for (const k of new Set([...Object.keys(oa), ...Object.keys(ob)])) {
+    const x = oa[k] ?? null, y = ob[k] ?? null;
+    if (x === y || (x !== null && typeof x === "object") || (y !== null && typeof y === "object")) continue;
+    if (typeof x === "number" && typeof y === "number") {
       deltas.push({ output: k, a: x, b: y, change: Math.round((y - x) * 100) / 100, changePercent: x !== 0 ? Math.round(((y - x) / Math.abs(x)) * 10000) / 100 : null });
-    } else if (x !== y && !(x === undefined && y === undefined) && (typeof x !== "number" || typeof y !== "number")) {
-      if (typeof x === "string" || typeof y === "string" || x === null || y === null) deltas.push({ output: k, a: x ?? null, b: y ?? null });
+    } else {
+      deltas.push({ output: k, a: x, b: y });
     }
   }
   const wa = new Set(A.out.warnings.map((w) => w.code)), wb = new Set(B.out.warnings.map((w) => w.code));
@@ -281,7 +310,7 @@ export function explainField({ path }) {
       here = deref(cur.node, cur.doc);
     }
     const props = propsOf(here.node, here.doc);
-    if (!props[s]) {
+    if (!Object.hasOwn(props, s)) {
       return {
         path,
         found: false,

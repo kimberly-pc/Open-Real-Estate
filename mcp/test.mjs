@@ -4,11 +4,13 @@
 // Needs engine/dist built (npm run build at the repo root).
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { loadDeal } from "./ore.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -160,16 +162,119 @@ await test("explain_field: nested field, array item field, pointer, unknown path
   assert.ok(nope.validNext.includes("leaseId"));
 });
 
-await test("path policy: files outside the root and non-.ore files are refused", async () => {
+await test("path policy: non-.ore files are refused, and path with ore is refused", async () => {
   const a = await call("validate", { path: "package-lock.json" });
   assert.equal(a.isError, true);
   assert.match(a.text, /Only \.ore/);
-  const b = await call("validate", { path: join(root, "..", "..", "..", "..", "anything.ore") });
-  assert.equal(b.isError, true);
   const c = await call("validate", { path: "examples/single-tenant-nnn.ore", ore: "{}" });
   assert.equal(c.isError, true);
   assert.match(c.text, /exactly one/);
 });
 
+// Path policy against real files in a throwaway folder outside the server's root.
+// Everything written there is synthetic.
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "ore-mcp-test-")));
+const deal = join(tmp, "deal.ore");
+writeFileSync(deal, example("single-tenant-nnn"));
+
+function withRoots(value, fn) {
+  const before = process.env.ORE_MCP_ROOTS;
+  process.env.ORE_MCP_ROOTS = value;
+  try {
+    return fn();
+  } finally {
+    if (before === undefined) delete process.env.ORE_MCP_ROOTS;
+    else process.env.ORE_MCP_ROOTS = before;
+  }
+}
+
+await test("path policy: a file outside the root is refused, whether or not it exists", async () => {
+  for (const path of [deal, join(tmp, "missing.ore")]) {
+    const r = await call("validate", { path });
+    assert.equal(r.isError, true);
+    assert.match(r.text, /outside the folders/);
+  }
+});
+
+await test("path policy: a .ore link to another kind of file is refused without reading it", async () => {
+  // Creating a file symlink needs a privilege on Windows, so the link is
+  // stood in for by the resolver.
+  const target = join(tmp, ".env");
+  writeFileSync(target, "API_KEY=synthetic-not-a-secret\n");
+  const link = join(tmp, "x.ore");
+  const realpath = (p) => (p === link ? target : realpathSync(p));
+  withRoots(tmp, () =>
+    assert.throws(
+      () => loadDeal({ path: link }, { realpath }),
+      (e) => /Only \.ore/.test(e.message) && !e.message.includes("synthetic"),
+    ),
+  );
+});
+
+await test("path policy: a network path outside the roots is never touched", async () => {
+  // The resolver is a stub for this host, so nothing goes on the network.
+  const touched = [];
+  const realpath = (p) => {
+    if (!p.includes("ore-test.invalid")) return realpathSync(p);
+    touched.push(p);
+    throw new Error("touched");
+  };
+  withRoots(tmp, () => assert.throws(() => loadDeal({ path: "//ore-test.invalid/share/x.ore" }, { realpath }), /outside the folders/));
+  assert.deepEqual(touched, []);
+});
+
+await test("path policy: a drive or filesystem root works as a root", async () => {
+  withRoots(parse(tmp).root, () => assert.equal(loadDeal({ path: deal }).name, "deal.ore"));
+});
+
+await test("path policy: root letter case does not matter on Windows", async () => {
+  if (process.platform !== "win32") return;
+  withRoots(tmp.toLowerCase(), () => assert.equal(loadDeal({ path: deal }).name, "deal.ore"));
+  withRoots(tmp.toUpperCase(), () => assert.equal(loadDeal({ path: deal }).name, "deal.ore"));
+});
+
+await test("path policy: a root that does not exist does not block the others", async () => {
+  withRoots([join(tmp, "no-such-folder"), tmp].join(delimiter), () => assert.equal(loadDeal({ path: deal }).name, "deal.ore"));
+});
+
+await test("inline objects are held to the same 5 MB cap as strings", async () => {
+  assert.throws(() => loadDeal({ ore: { pad: "x".repeat(5 * 1024 * 1024) } }), /over 5 MB/);
+});
+
+await test("compare keeps outputs that only one deal has, in both directions", async () => {
+  const withDebt = JSON.parse(example("small-multifamily"));
+  const noDebt = structuredClone(withDebt);
+  delete noDebt.debt;
+  const loan = golden("small-multifamily").debt.loanAmount;
+  assert.ok(loan > 0, "the example has a loan");
+  const fwd = (await call("compare", { oreA: withDebt, oreB: noDebt })).json.outputDeltas;
+  const rev = (await call("compare", { oreA: noDebt, oreB: withDebt })).json.outputDeltas;
+  const pick = (d) => d.find((x) => x.output === "debt.loanAmount");
+  assert.deepEqual(pick(fwd), { output: "debt.loanAmount", a: loan, b: null });
+  assert.deepEqual(pick(rev), { output: "debt.loanAmount", a: null, b: loan });
+  assert.ok(fwd.some((x) => x.output.startsWith("returns.levered.") && x.a !== null && x.b === null));
+  for (const d of [...fwd, ...rev]) assert.ok(d.a !== null || d.b !== null, `empty delta ${d.output}`);
+});
+
+await test("cash_flows: a window starts at fromMonth; a window with no months is an error", async () => {
+  const path = "examples/single-tenant-nnn.ore";
+  const m = (await call("cash_flows", { path, monthly: true, fromMonth: 13 })).json.monthly;
+  assert.deepEqual([m.length, m[0]?.month, m.at(-1)?.month], [12, 13, 24]);
+  for (const args of [{ fromMonth: 12, toMonth: 3 }, { fromMonth: 1000 }]) {
+    const r = await call("cash_flows", { path, monthly: true, ...args });
+    assert.equal(r.isError, true, JSON.stringify(args));
+    assert.match(r.text, /No months/);
+  }
+});
+
+await test("explain_field: names every object has are unknown fields, not a crash", async () => {
+  for (const path of ["constructor", "property.toString", "__proto__", "valuation.hasOwnProperty"]) {
+    const r = await call("explain_field", { path });
+    assert.equal(r.isError, false, `${path}: ${r.text}`);
+    assert.equal(r.json.found, false, path);
+  }
+});
+
+rmSync(tmp, { recursive: true, force: true });
 await client.close();
 console.log(`\n${passed} passed${process.exitCode ? ", with failures" : ""}`);

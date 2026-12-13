@@ -78,12 +78,12 @@ server.registerTool(
     title: "Cash flows by year or month",
     description:
       "Return the deal's cash flows from the reference engine: one row per year (scheduled rent, free rent, vacancy, recoveries, expenses, NOI, leasing costs, cash flow, and yield on cost). " +
-      "Monthly rows are off by default because they are long; set monthly to true and pick a window with fromMonth and toMonth (default months 1 to 12, at most the hold period). Costs are negative.",
+      "Monthly rows are off by default because they are long; set monthly to true and pick a window with fromMonth and toMonth (default 12 months from fromMonth, month 1 if not given, at most the hold period). Costs are negative.",
     inputSchema: {
       ...dealFields,
       monthly: z.boolean().optional().describe("Also return monthly rows. Default false."),
       fromMonth: z.number().int().min(1).optional().describe("First month to return when monthly is true. Default 1."),
-      toMonth: z.number().int().min(1).optional().describe("Last month to return when monthly is true. Default 12."),
+      toMonth: z.number().int().min(1).optional().describe("Last month to return when monthly is true. Default fromMonth + 11."),
     },
     annotations: READ_ONLY,
   },
@@ -107,7 +107,7 @@ server.registerTool(
   {
     title: "Compare two deals",
     description:
-      "Compare two valid .ore files, for example a deal before and after you change an assumption. Returns which input fields differ (path, value in A, value in B; up to 40) and how every numeric engine output moved (value in A, value in B, change, percent change). " +
+      "Compare two valid .ore files, for example a deal before and after you change an assumption. Returns which input fields differ (path, value in A, value in B; up to 40) and how every numeric engine output moved (value in A, value in B, change, percent change). An output only one deal has, such as loan sizing, shows null for the other. " +
       "Also lists warnings that appear in only one. Provenance is ignored. Give each deal as a path or as inline JSON.",
     inputSchema: { ...dealA, ...dealB },
     annotations: READ_ONLY,
