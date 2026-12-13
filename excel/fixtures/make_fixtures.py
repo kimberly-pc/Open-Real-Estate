@@ -11,7 +11,8 @@ annual and mid-period discounting, every terminal-value method, trailing and
 in-place NOI bases, custom NOI, direct-cap exclusions and lump-sum adjustments,
 derived-rate tax reassessment, LTV debt with amortization, growth curves, and
 rollover profiles (first-generation terms that differ from later rollovers),
-and fully abated months where the percent fee floors at zero.
+fully abated months where the percent fee floors at zero, and fees charged
+on effective rent.
 
 They are test inputs, not examples: values are arbitrary and unrealistic in
 places on purpose, but every fixture must pass `ore validate`: there is no
@@ -210,5 +211,23 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+# 9. effective_rent fee basis (issue 85): recoverable and owner-paid fees on base rent after
+#    vacancy and credit loss, alongside a recoverable egr fee, with months where abated rent
+#    uses up part, all, or none of the rent share of general vacancy, and a vacant suite.
+d = load("multi-tenant-infill")
+d["marketAssumptions"]["generalVacancyPercent"] = 6
+d["marketAssumptions"]["creditLossPercent"] = 1.5
+d["expenses"]["items"] = [i for i in d["expenses"]["items"] if i["amountUnit"] != "percent_of_egr"]
+d["expenses"]["items"] += [
+    {"expenseId": "E-F1", "name": "Fee on effective rent, recoverable", "category": "management_fee", "amount": 3, "amountUnit": "percent_of_egr", "percentOf": "effective_rent", "recoverable": True},
+    {"expenseId": "E-F2", "name": "Fee on effective rent", "category": "administrative", "amount": 1.5, "amountUnit": "percent_of_egr", "percentOf": "effective_rent", "recoverable": False},
+    {"expenseId": "E-F3", "name": "Fee on EGR", "category": "administrative", "amount": 1, "amountUnit": "percent_of_egr", "recoverable": True},
+]
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["freeRent"] = [{"startDate": "2026-08-01", "endDate": "2026-08-31", "percentAbated": 5}]
+L200["freeRent"] = [{"startDate": "2026-09-01", "endDate": "2026-09-30"}]
+for lease in (L100, L200, L300):
+    lease.setdefault("freeRent", []).append({"startDate": "2026-10-01", "endDate": "2026-10-31"})
+save("stress-fee-effective-rent", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

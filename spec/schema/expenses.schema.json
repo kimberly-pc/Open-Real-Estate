@@ -62,8 +62,8 @@
         },
         "percentOf": {
           "type": "string",
-          "enum": ["egr", "scheduled_rent", "scheduled_total"],
-          "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr."
+          "enum": ["egr", "scheduled_rent", "scheduled_total", "effective_rent"],
+          "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). effective_rent: scheduled base rent after its share of general vacancy and after credit loss, excluding expense recoveries. A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr."
         },
         "recoverable": {
           "type": "boolean",

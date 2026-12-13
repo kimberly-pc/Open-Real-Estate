@@ -819,7 +819,7 @@ function renderExpenses(deal) {
     return `<tr><td>${edText([...X, i, "name"], it.name, { req: true, w: Math.min(34, Math.max(14, it.name.length + 2)) })}<div class="muted code">${esc(it.expenseId)}</div></td>
       <td>${edSel([...X, i, "category"], it.category, ENUMS.category)}</td>
       <td class="num">${edNum([...X, i, "amount"], it.amount, { req: true })}</td>
-      <td>${edSel([...X, i, "amountUnit"], it.amountUnit, ENUMS.amountUnit, { req: true })}</td>
+      <td>${edSel([...X, i, "amountUnit"], it.amountUnit, ENUMS.amountUnit, { req: true })}${it.amountUnit === "percent_of_egr" && it.percentOf && it.percentOf !== "egr" ? `<div class="muted">charged on ${esc(label(it.percentOf).toLowerCase())}</div>` : ""}</td>
       <td class="num">${annual != null ? usd(annual) : "—"}</td>
       <td class="num">${annual != null ? "$" + num(annual / sf, 2) : "—"}</td>
       <td>${edBool([...X, i, "recoverable"], it.recoverable)}</td>

@@ -183,4 +183,82 @@ for (const t of cases) {
     }
   }
 }
+// Issue 85: effective_rent is base rent after vacancy and credit loss, excluding recoveries.
+//   E = (1-c) * (sched - max(0, g*POT - (POT - sched))), so it never depends on recoveries.
+// Figures from the issue, a year of them: rent 1,000,000, recoveries 300,000, g = 5%, c = 1%,
+// 3% fee. E = 0.99 * (1,000,000 - 50,000) = 940,500 and the fee is 28,215. Made recoverable, the
+// same 28,215 is added to recoveries (328,215), and EGR is 0.95*0.99*1,328,215 = 1,249,186.
+{
+  for (const recoverable of [false, true]) {
+    const d = build({ basis: "effective_rent", recoverable, credit: 1, net: true });
+    d.expenses.items[0].amount = 3;
+    d.expenses.items[1].amount = 300000;
+    for (const l of d.rentRoll.leases) l.baseRent.schedule[0].amount = 1000000 / 12 / 10;
+    const got = computeAll(d).noiBridgeYear1;
+    const rec = 300000 + (recoverable ? 28215 : 0);
+    const egr = 0.95 * 0.99 * (1000000 + rec);
+    const checks = [
+      ["managementFee", -got.managementFee, 28215],
+      ["expenseRecoveries", got.expenseRecoveries, rec],
+      ["effectiveGrossRevenue", got.effectiveGrossRevenue, Math.round(egr)],
+    ];
+    const bad = checks.filter(([, a, w]) => Math.abs(a - w) > 1);
+    const name = `issue 85 table: effective_rent${recoverable ? ", recoverable" : ""}`;
+    if (bad.length === 0) console.log(`PASS  ${name} (fee ${-got.managementFee})`);
+    else {
+      failures++;
+      console.error(`FAIL  ${name}: ${bad.map(([k, a, w]) => `${k} engine ${a}, expected ${w}`).join("; ")}`);
+    }
+  }
+}
+// Single months by hand, net leases, 1% credit loss, recoverable 4% fee. POT 20,000, tax 2,000.
+// Vacant units are leased for month 0 with 100% free rent (rent lost, leases unchanged).
+//   1 unit dark:  sched 18,000, lost 2,000 >= 5% of 20,000 = 1,000, so E = 0.99*18,000 = 17,820.
+//   3% abated on one unit: sched 19,940, lost 60; rent share left 940, E = 0.99*19,000 = 18,810.
+//   (Splitting the whole allowance pro rata would give a smaller E here.)
+//   all units free: sched 0, E = 0, fee 0, recoveries are the tax alone.
+// The fee is 4% of E and is added to recoveries in full, so recoveries = 2,000 + fee.
+// Stabilized (fully let): E = 0.95*0.99*240,000 = 225,720, the same as under pro rata.
+{
+  const monthCases = [
+    { name: "effective_rent, one unit dark for the month", free: [[0, 100]], e: 17820 },
+    { name: "effective_rent, small abatement uses part of the rent share", free: [[0, 3]], e: 18810 },
+    { name: "effective_rent, fully free month", free: Array.from({ length: 10 }, (_, i) => [i, 100]), e: 0 },
+    { name: "effective_rent, no lost rent", free: [], e: 18810 },
+  ];
+  for (const t of monthCases) {
+    for (const recoverable of [false, true]) {
+      const d = build({ basis: "effective_rent", recoverable, credit: 1, net: true });
+      for (const [i, pct] of t.free) d.rentRoll.leases[i].freeRent = [{ startDate: "2030-01-01", endDate: "2030-01-31", percentAbated: pct }];
+      const m = buildModel(d, 2, []);
+      const fee = 0.04 * t.e;
+      const checks = [["mgmtFee", m.mgmtFee[0], fee], ["recoveries", m.recoveries[0], 2000 + (recoverable ? fee : 0)]];
+      const bad = checks.filter(([, a, w]) => Math.abs(a - w) > 0.01);
+      const name = `${t.name}${recoverable ? ", recoverable" : ""}`;
+      if (bad.length === 0) console.log(`PASS  ${name} (fee ${Math.round(m.mgmtFee[0] * 100) / 100})`);
+      else {
+        failures++;
+        console.error(`FAIL  ${name}: ${bad.map(([k, a, w]) => `${k} engine ${a}, expected ${w}`).join("; ")}`);
+      }
+    }
+  }
+  for (const recoverable of [false, true]) {
+    const d = build({ basis: "effective_rent", recoverable, credit: 1, net: true });
+    d.valuation.directCap.noiBasis = "stabilized_at_market";
+    for (const p of Object.values(d.marketAssumptions.leasingProfiles)) p.reimbursementStructure = "nnn";
+    const got = computeAll(d).directCap.basisNOI;
+    // one market-rent suite for the whole building, 8,000 SF at the profile rent
+    const rent = computeAll({ ...d, expenses: { items: [] }, marketAssumptions: { ...d.marketAssumptions, generalVacancyPercent: 0, creditLossPercent: 0 } }).directCap.basisNOI;
+    const e = 0.95 * 0.99 * rent;
+    const fee = 0.04 * e;
+    const g = rent + TAX + (recoverable ? fee : 0);
+    const noi = 0.95 * 0.99 * g - TAX - fee;
+    const name = `effective_rent, stabilized${recoverable ? ", recoverable" : ""}`;
+    if (Math.abs(got - noi) <= 1) console.log(`PASS  ${name} (basis NOI ${got})`);
+    else {
+      failures++;
+      console.error(`FAIL  ${name}: basisNOI engine ${got}, expected ${noi}`);
+    }
+  }
+}
 process.exit(failures ? 1 : 0);
