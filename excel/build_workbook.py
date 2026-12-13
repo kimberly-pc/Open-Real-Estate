@@ -513,7 +513,7 @@ def build_data(B):
     # ---- expenses
     put(ws, f"A{r}", "Expense items (expenses.items) + derived flags + per-lease inclusion masks", F_SUB)
     r += 1
-    derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
+    derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEff", "pEgrR", "pRentR", "pTotR", "pEffR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
                "ctlAbove", "below", "dcExcl", "ctlFlag"]
     hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)]
     header_row(ws, r, 1, hdr)
@@ -541,7 +541,8 @@ def build_data(B):
         ws[f"{ecol['pEgr']}{r}"] = f'=IF(AND({e("isPct")}=1,OR({e("pof")}="",{e("pof")}="egr")),1,0)'
         ws[f"{ecol['pRent']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="scheduled_rent"),1,0)'
         ws[f"{ecol['pTot']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="scheduled_total"),1,0)'
-        for kk in ("pEgr", "pRent", "pTot"):
+        ws[f"{ecol['pEff']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="effective_rent"),1,0)'
+        for kk in ("pEgr", "pRent", "pTot", "pEff"):
             ws[f"{ecol[kk + 'R']}{r}"] = f'=IF(AND({e(kk)}=1,{e("rec")}=TRUE),1,0)'
         ws[f"{ecol['annualCur']}{r}"] = f'=IF({e("exists")}=0,0,IF({e("unit")}="per_sf_per_year",{e("amt")}*{bsf},IF({e("isPct")}=1,0,{e("amt")})))'
         ws[f"{ecol['isTax']}{r}"] = "=0"  # filled after table bounds known
@@ -1117,9 +1118,11 @@ def build_exp_calc(B):
             ("feeEgr", "E_pEgr", "fee on EGR after vacancy and credit loss (egr)"),
             ("feeRent", "E_pRent", "fee on scheduled rent (scheduled_rent)"),
             ("feeTot", "E_pTot", "fee on scheduled rent + recoveries (scheduled_total)"),
+            ("feeEff", "E_pEff", "fee on base rent after vacancy and credit loss (effective_rent)"),
             ("feeEgrR", "E_pEgrR", "recoverable subset: egr"),
             ("feeRentR", "E_pRentR", "recoverable subset: scheduled_rent"),
-            ("feeTotR", "E_pTotR", "recoverable subset: scheduled_total")]):
+            ("feeTotR", "E_pTotR", "recoverable subset: scheduled_total"),
+            ("feeEffR", "E_pEffR", "recoverable subset: effective_rent")]):
         put(ws, f"A{r+1+j}", desc + " (as fraction)", F_BOLD)
         ws[f"C{r+1+j}"] = f'=SUMIF({B[flag]},1,{B["E_amt"]})/100'
         B.name(nm, "ExpCalc", "C", r + 1 + j)
@@ -1136,7 +1139,8 @@ CF_ROWS = [
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
-    ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
+    ("KVAC", "Fee solve: general vacancy constant K"),
+    ("EFFR", "Effective rent (base rent after vacancy and credit loss)"), ("RCA", "Recoveries, vacancy allowance active"),
     ("RCB", "Recoveries, no vacancy allowance"),
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
     ("RCB0", "Recoveries, no vacancy allowance, egr fee not recovered"), ("EGRG", "Gross revenue before vacancy"),
@@ -1213,10 +1217,12 @@ def build_monthly(B):
         # explicit vacancy for the general-vacancy de-duplication counts abated rent as well as downtime
         _ev = f'({g("EXPVAC")}+{g("FREE")})'
         W("KVAC", f'{gv}*{g("POT")}-{_ev}')
-        _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
+        # effective rent: base rent after its share of general vacancy, then credit loss (no recoveries)
+        W("EFFR", f'(1-{cl})*MIN({g("SCHED")},(1-{gv})*{g("POT")})')
+        _fe, _fr, _ft, _ff = B["feeEgrR"], B["feeRentR"], B["feeTotR"], B["feeEffR"]
         def _rc(K, w, fe):
             den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
-            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
+            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}+{_ff}*{g("EFFR")}))'
             return f'{num}/IF({den}<=0,1,{den})'
         W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
         W("RCB", _rc("0", "1", _fe))
@@ -1230,7 +1236,7 @@ def build_monthly(B):
         W("GV", f'{inH}*MAX(0,{gv}*({g("POT")}+{g("RECOVERIES")})-{_ev})')
         W("CL", f'{cl}*MAX(0,{g("EGRG")}-{g("GV")})')
         W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
-        W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")})')
+        W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")}+{B["feeEff"]}*{g("EFFR")})')
         W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
         W("CF", f'{g("NOI")}-{g("BELOW")}-{g("TI")}-{g("LC")}')
         W("HOLD", f'IF({mm}<{H},1,0)', "0")
@@ -1330,8 +1336,8 @@ def build_valuation(B):
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI
         den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
-        egr = (f'(({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
-        fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
+        egr = (f'(({rent}*(1+{B["stabNNN"]}*({B["feeRentR"]}+{B["feeEffR"]}*(1-{gvcl})))+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
+        fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr}+{B["feeEff"]}*{rent}*(1-{gvcl}))'
         return f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
@@ -1793,7 +1799,7 @@ def build_expenses(B):
             (f'=IF({ex},"",{E("id")})', None), (f'=IF({ex},"",{E("name")})', None),
             (f'=IF({ex},"",{E("cat")})', None), (f'=IF({ex},"",{E("amt")})', NF_NUM2),
             (f'=IF({ex},"",{E("unit")})', None),
-            (f'=IF({ex},"",IF({E("isPct")}=1,IF({E("pof")}="scheduled_rent","% of sched. rent",IF({E("pof")}="scheduled_total","% of sched. total","% of EGR")),{E("annualCur")}))', NF_USD),
+            (f'=IF({ex},"",IF({E("isPct")}=1,IF({E("pof")}="scheduled_rent","% of sched. rent",IF({E("pof")}="scheduled_total","% of sched. total",IF({E("pof")}="effective_rent","% of eff. rent","% of EGR"))),{E("annualCur")}))', NF_USD),
             (f'=IF(OR({ex},{E("isPct")}=1),"",{E("annualCur")}/{B["bsf"]})', NF_USD2),
             (f'=IF({ex},"",IF({E("rec")}=TRUE,"yes","no"))', None),
             (f'=IF(OR({ex},{E("rec")}<>TRUE),"",IF({E("ctlFlag")}=1,"yes","no"))', None),
