@@ -3941,7 +3941,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>creditLossBasis</code></td>
 <td>enum</td>
-<td>What <code>creditLossPercent</code> is a percent of. <code>post_vacancy</code> (default): revenue after the general vacancy allowance, so EGR = gross x (1 - general vacancy) x (1 - credit loss). <code>potential_gross</code>: revenue before either allowance, so the two add and EGR = gross x (1 - general vacancy - credit loss); the two bases differ by credit loss x general vacancy x gross. In a month with explicit downtime or abated rent, <code>potential_gross</code> takes credit loss on the revenue actually billed (scheduled rent plus recoveries). Declared in the file, never inferred. Applies to the monthly cash flows and the stabilized-at-market view alike.</td>
+<td>What <code>creditLossPercent</code> is a percent of. <code>post_vacancy</code> (default): revenue after the general vacancy allowance, so EGR = gross x (1 - general vacancy) x (1 - credit loss). <code>potential_gross</code>: revenue before either allowance, so the two add and EGR = gross x (1 - general vacancy - credit loss); at the same billed revenue the two bases differ by credit loss x the general vacancy allowance, which is credit loss x general vacancy x gross in a month with no downtime or abated rent and zero when those absorb the whole allowance. In a month with explicit downtime or abated rent, <code>potential_gross</code> takes credit loss on the revenue actually billed (scheduled rent plus recoveries). Declared in the file, never inferred. Applies to the monthly cash flows and the stabilized-at-market view alike.</td>
 </tr>
 <tr>
 <td><code>leasingProfiles</code> <strong>(R)</strong></td>
