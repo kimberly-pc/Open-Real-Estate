@@ -152,7 +152,7 @@ export interface ExpenseItem {
     amount: number;
     amountUnit: "total_per_year" | "per_sf_per_year" | "percent_of_egr";
     /** Fee base for a percent item; default "egr". Only valid with amountUnit "percent_of_egr". */
-    percentOf?: "egr" | "scheduled_rent" | "scheduled_total";
+    percentOf?: "egr" | "scheduled_rent" | "scheduled_total" | "effective_rent";
     recoverable: boolean;
     controllable?: boolean;
     belowTheLine?: boolean;

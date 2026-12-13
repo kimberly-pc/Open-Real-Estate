@@ -432,14 +432,15 @@ function isControllable(item) {
     return !(item.category === "real_estate_taxes" || item.category === "insurance" || item.category === "utilities");
 }
 function expensesAt(ctx, m, excludeIds) {
-    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
+    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0, eff: 0 }, pctRec: { egr: 0, rent: 0, total: 0, eff: 0 } };
     const growth = ctx.deal.marketAssumptions?.growth.expenses;
     for (const item of ctx.deal.expenses?.items ?? []) {
         if (excludeIds?.includes(item.expenseId))
             continue;
         if (item.amountUnit === "percent_of_egr") {
             const f = item.amount / 100;
-            const basis = item.percentOf === "scheduled_rent" ? "rent" : item.percentOf === "scheduled_total" ? "total" : "egr";
+            const basis = item.percentOf === "scheduled_rent" ? "rent" : item.percentOf === "scheduled_total" ? "total"
+                : item.percentOf === "effective_rent" ? "eff" : "egr";
             out.mgmtPct += f;
             out.pct[basis] += f;
             if (item.recoverable)
@@ -691,11 +692,15 @@ export function buildModel(deal, horizon, warnings) {
         //   N (EGR after both allowances) = (1-c)*(G - gvLoss) = a + b*Rc, with
         //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
         //     gvLoss = 0:    a = (1-c)*R,                       b = (1-c)
-        //   Fee = pE*N + pR*R + pT*(R + Rc)        (pE: egr, pR: scheduled_rent, pT: scheduled_total)
-        //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the recovery
+        //   E (effective rent) = (1-c)*(R - max(0, g*POT - ev)) = (1-c)*min(R, (1-g)*POT): vacancy already
+        //   lost as downtime or free rent counts against the rent share of the allowance; the rest of
+        //   gvLoss falls on recoveries. E does not depend on Rc, so it is a constant in the solve.
+        //   Fee = pE*N + pR*R + pT*(R + Rc) + pF*E
+        //   (pE: egr, pR: scheduled_rent, pT: scheduled_total, pF: effective_rent)
+        //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr, pFr), scaled by the recovery
         //   fraction rf, on top of fixed recoveries Rfix:
-        //     Rc = Rfix + rf*(pEr*(a + b*Rc) + pRr*R + pTr*(R + Rc))
-        //     Rc * (1 - rf*(pEr*b + pTr)) = Rfix + rf*(pEr*a + (pRr + pTr)*R)
+        //     Rc = Rfix + rf*(pEr*(a + b*Rc) + pRr*R + pTr*(R + Rc) + pFr*E)
+        //     Rc * (1 - rf*(pEr*b + pTr)) = Rfix + rf*(pEr*a + (pRr + pTr)*R + pFr*E)
         //   The branch is taken when its own solution has gvLoss >= 0 (the max() is continuous).
         // A fee is never negative: the egr part is charged on max(0, N), since N can go below zero
         // when the general-vacancy allowance exceeds a month's revenue (e.g. a fully abated month).
@@ -706,11 +711,13 @@ export function buildModel(deal, horizon, warnings) {
         const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m];
         // explicit vacancy = downtime plus abated (free) rent: both are potential rent already not collected
         const explicitVacancy = total.pot[m] - total.sched[m];
+        // base rent after its own share of general vacancy, then credit loss; recoveries play no part
+        const effectiveRent = (1 - clPct) * Math.min(rentCollected, (1 - gvPct) * total.pot[m]);
         const solveRc = (K, w, pEr) => {
             const a = (1 - clPct) * (rentCollected - K);
             const b = (1 - clPct) * w;
             const den = 1 - recovFrac * (pEr * b + e.pctRec.total);
-            const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
+            const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected + e.pctRec.eff * effectiveRent);
             return num / (den <= 0 ? 1 : den);
         };
         const solveBranches = (pEr) => {
@@ -723,7 +730,7 @@ export function buildModel(deal, horizon, warnings) {
         const gvLoss = Math.max(0, gvPct * (total.pot[m] + recoveries) - explicitVacancy);
         const clLoss = clPct * Math.max(0, egr - gvLoss);
         const egrNet = egr - gvLoss - clLoss;
-        const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
+        const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr + e.pct.eff * effectiveRent;
         const noi = egrNet - e.aboveFixed - mgmt;
         model.recoveries[m] = recoveries;
         model.generalVacancyLoss[m] = gvLoss;
@@ -759,14 +766,15 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
     // here is the monthly model's: credit loss is taken on revenue after general vacancy, so
     // N = G*(1-g)*(1-c). There is no explicit vacancy to de-duplicate (the stabilized suite is fully
     // let at market, so potential = scheduled), hence the general-vacancy allowance is exactly g*G.
-    // Fee = pE*N + pR*rent + pT*G, and the recoverable subset is recovered (when NNN):
+    // Effective rent (rent after its share of vacancy, then credit loss) is rent*k, k = (1-g)*(1-c).
+    // Fee = pE*N + pR*rent + pT*G + pF*rent*k, and the recoverable subset is recovered (when NNN):
     // G = rent + fixed + F_rec, with, writing k = (1-g)*(1-c),
-    //   F_rec = (pEr*k + pTr)*G + pRr*rent
-    //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
+    //   F_rec = (pEr*k + pTr)*G + (pRr + pFr*k)*rent
+    //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr + pFr*k) + fixed
     const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
     const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-    const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-    const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+    const egr = (rentM * (1 + recovFrac * (e.pctRec.rent + e.pctRec.eff * (1 - gv))) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
+    const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr + e.pct.eff * rentM * (1 - gv);
     return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
 }
 function pvOf(cf, from, to, annualRatePct, timing, convention) {
@@ -1660,7 +1668,7 @@ export const COMPUTED_ENUMS = [
     { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
     { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
     { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
-    { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
+    { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total", "effective_rent"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },
