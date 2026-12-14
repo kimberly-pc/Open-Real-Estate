@@ -365,3 +365,28 @@ test("ore set treats prototype names as ordinary new keys", (t) => {
   }
   assert.equal(run("set", "constructor.name=1", "d.ore").status, 2);
 });
+
+test("ore set: text fields inside arrays keep number-looking text", (t) => {
+  const { run, read } = sandbox(t);
+  for (const [path, get] of [
+    ["rentRoll.leases[0].suite", (d) => d.rentRoll.leases[0].suite],
+    ["rentRoll.leases[0].leaseId", (d) => d.rentRoll.leases[0].leaseId],
+    ["/expenses/items/0/name", (d) => d.expenses.items[0].name],
+  ]) {
+    const r = run("set", `${path}=1001`, "d.ore");
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(get(read()), "1001");
+  }
+});
+
+test("ore fmt: a read-only file leaves the others untouched", (t) => {
+  const { cwd, run } = sandbox(t);
+  const messy = JSON.stringify(JSON.parse(readFileSync(join(cwd, "d.ore"), "utf8")));
+  writeFileSync(join(cwd, "a.ore"), messy);
+  writeFileSync(join(cwd, "b.ore"), messy);
+  chmodSync(join(cwd, "b.ore"), 0o444);
+  const r = run("fmt", "a.ore", "b.ore");
+  chmodSync(join(cwd, "b.ore"), 0o644); // before the sandbox is removed
+  assert.equal(r.status, 2, r.stdout);
+  assert.equal(readFileSync(join(cwd, "a.ore"), "utf8"), messy);
+});

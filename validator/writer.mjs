@@ -51,8 +51,11 @@ function expand(node, seen = new Set()) {
 function childNodes(nodes, key) {
   const out = [];
   for (const n of nodes) {
-    if (typeof key === "number") {
-      if (n.s.items && typeof n.s.items === "object") out.push(...expand({ s: n.s.items, file: n.file }));
+    // set paths carry array indexes as text ("0", or "-" to append)
+    if (n.s.items && typeof n.s.items === "object" && (typeof key === "number" || /^(\d+|-)$/.test(key))) {
+      out.push(...expand({ s: n.s.items, file: n.file }));
+    } else if (typeof key === "number") {
+      continue;
     } else if (n.s.properties && Object.hasOwn(n.s.properties, key)) {
       out.push(...expand({ s: n.s.properties[key], file: n.file }));
     } else if (n.s.additionalProperties && typeof n.s.additionalProperties === "object") {

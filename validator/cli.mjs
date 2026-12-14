@@ -279,6 +279,16 @@ function cmdFmt(args) {
     const text = withEolOf(original, canonicalText(deal));
     if (text !== original) changes.push({ path, text });
   }
+  // Check every target first, so a read-only file leaves the others untouched.
+  if (!flags.has("--check")) {
+    for (const { path } of changes) {
+      try {
+        accessSync(path, constants.W_OK);
+      } catch {
+        fail(`Could not write ${path} (nothing written)`);
+      }
+    }
+  }
   for (const { path, text } of changes) {
     if (flags.has("--check")) console.error(`needs formatting: ${path}`);
     else {
