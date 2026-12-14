@@ -3207,7 +3207,7 @@ different convention, convert the input to ORE&#39;s basis or note the differenc
 <code>engine/src/index.ts</code> that implement it. These rules describe what engine
 <code>0.1.0</code> does; they are not a claim that every choice is final. A paragraph or
 note marked <strong>Known limit</strong>, <strong>Known defect</strong> or <strong>Known issue</strong> describes
-behaviour that is not a convention and is expected to change.</p>
+behaviour that is not a convention and may change.</p>
 <h3>Leasing commission (LC) base</h3>
 <p><strong>Charged on full scheduled base rent over the entire lease term, <em>before</em> free rent is deducted.</strong></p>
 <ul>
@@ -3469,8 +3469,8 @@ stated amount below Year-1 expenses <strong>does</strong> bite in Year 1.</li>
 <code>generalVacancyLoss = max(0, gv% × (potentialBaseRent + recoveries) - explicitVacancy)</code>.
 General vacancy never double-counts explicit modeled downtime.
 <strong>Known issue (#84):</strong> in a month with free rent the allowance can exceed that
-month&#39;s revenue, which leaves negative EGR and NOI. This part of the rule is
-expected to change.</li>
+month&#39;s revenue, which leaves negative EGR and NOI. This part of the rule may
+change.</li>
 <li><strong>Credit loss:</strong> <code>creditLoss = cl% × max(0, egr - generalVacancyLoss)</code>,
 where <code>egr</code> is revenue before both allowances; applied after general vacancy.</li>
 <li><strong>Direct cap <code>noiBasis</code></strong> (<code>valuation.directCap.noiBasis</code>):<ul>

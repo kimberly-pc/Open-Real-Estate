@@ -21,7 +21,7 @@ Each rule ends with an **Engine** line naming the function or functions in
 `engine/src/index.ts` that implement it. These rules describe what engine
 `0.1.0` does; they are not a claim that every choice is final. A paragraph or
 note marked **Known limit**, **Known defect** or **Known issue** describes
-behaviour that is not a convention and is expected to change.
+behaviour that is not a convention and may change.
 
 ### Leasing commission (LC) base
 **Charged on full scheduled base rent over the entire lease term, *before* free rent is deducted.**
@@ -257,8 +257,8 @@ behaviour that is not a convention and is expected to change.
   `generalVacancyLoss = max(0, gv% × (potentialBaseRent + recoveries) - explicitVacancy)`.
   General vacancy never double-counts explicit modeled downtime.
   **Known issue (#84):** in a month with free rent the allowance can exceed that
-  month's revenue, which leaves negative EGR and NOI. This part of the rule is
-  expected to change.
+  month's revenue, which leaves negative EGR and NOI. This part of the rule may
+  change.
 - **Credit loss:** `creditLoss = cl% × max(0, egr - generalVacancyLoss)`,
   where `egr` is revenue before both allowances; applied after general vacancy.
 - **Direct cap `noiBasis`** (`valuation.directCap.noiBasis`):
