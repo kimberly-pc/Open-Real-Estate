@@ -19,15 +19,19 @@ different convention, convert the input to ORE's basis or note the difference in
 
 Each rule ends with an **Engine** line naming the function or functions in
 `engine/src/index.ts` that implement it. These rules describe what engine
-`0.1.0` does; they are not a claim that every choice is final.
+`0.1.0` does; they are not a claim that every choice is final. A paragraph or
+note marked **Known limit**, **Known defect** or **Known issue** describes
+behaviour that is not a convention and is expected to change.
 
 ### Leasing commission (LC) base
 **Charged on full scheduled base rent over the entire lease term, *before* free rent is deducted.**
 
 - **Market / rollover leases** (`newTenant.lcPercentOfRent`, `renewal.lcPercentOfRent`):
   `(lcPercentOfRent / 100) × termRentTotal`, where `termRentTotal` sums scheduled
-  base rent (including escalations) across all `termMonths` months, with **no
-  free rent subtracted**, even when the lease term extends past the hold period.
+  base rent (including escalations) across every month of the new lease's term,
+  with **no free rent subtracted**, even when that term extends past the hold
+  period. The term is the profile's `termMonths`, except on the renewal branch of
+  a `fixed` or `percent_of_market` renewal option that states `renewalTermMonths`.
   Booked in full in the first month of the new lease (not at signing).
 - **In-place unpaid LCs** (`leases[].leasingCommissions.percentOfTotalRent`):
   applies to total remaining scheduled contract rent from
@@ -51,8 +55,22 @@ Each rule ends with an **Engine** line naming the function or functions in
 - **Market / rollover** (`newTenant.freeRentMonths`, `renewal.freeRentMonths`):
   abates 100% of base rent for the first `freeRentMonths` months of the new
   lease. NNN/NN expense recoveries still bill during those months.
+  **Enter whole months.** Known limit: the schema accepts a fraction, but the
+  engine abates each month it starts, so `1.5` abates two full months.
 
 *Engine: `abatement`, `buildModel`, `leaseSegment`.*
+
+### Fee simple values ignore the in-place leases
+**With `valuation.interestAppraised: "fee_simple"`, every lease in `leases[]` is replaced by a market rollover at month `0`.**
+
+- The cash flows use each space's leasing profile (renewal and new-tenant
+  blend); a file with no leasing profiles therefore shows no rent. The leases' own rent, escalations, reimbursements, free rent, unpaid
+  TI/LC and options are not used; the engine warns `fee_simple_basis`.
+- The in-place lease and free-rent rules in this document therefore do not
+  apply to those cash flows. The headline `rent.inPlace...`, `occupancy` and
+  `leaseMetrics` outputs still read the leases in the file.
+
+*Engine: `buildModel`, `rolloverStreams`, `computeAll`.*
 
 ### Sign conventions
 **Enter losses, costs and deductions as positive numbers.**
@@ -90,6 +108,11 @@ Each rule ends with an **Engine** line naming the function or functions in
 - **`analysisStartDate`** (defaulting to `rentRoll.asOfDate` if `valuation` is
   omitted) is month `0`, the first month of analysis year 1. Growth, downtime,
   and discounting measure from here.
+- **Known defect:** `rent.inPlaceAnnualBaseRent`, the other `rent.inPlace...`
+  outputs and the rent weights in `leaseMetrics` apply **0% CPI** (or the
+  lease's `cpiFloorPercent`) to a `cpi` escalation, whatever
+  `growth.cpi` says. They can disagree with month `0` of the cash flows, and can
+  raise `cpi_assumption_missing` although CPI was given.
 - **`asOfDate` fields do not trend anything.** The schema states expense amounts
   as of `rentRoll.asOfDate` and market rent as of `marketAssumptions.asOfDate`,
   but the engine applies both as analysis-year-1 figures. If those dates are well
@@ -115,6 +138,8 @@ Each rule ends with an **Engine** line naming the function or functions in
   `startDate` of the **last entry** in `baseRent.schedule` and steps every
   `frequencyMonths` (default `12`):
   `k = floor((m - lastStepStartMonth) / frequencyMonths)`.
+  Until the last step's start month, the scheduled steps apply as written with
+  no escalation.
   - `fixed_percent`: `lastStepRent × (1 + rate / 100)^k`.
   - `fixed_amount`: `lastStepRent + amount × k` (in `baseRent.unit`).
   - `cpi`: `lastStepRent × (1 + r / 100)^k`, where `r` is Year-1
@@ -147,8 +172,9 @@ Each rule ends with an **Engine** line naming the function or functions in
 
 - With the default `percentOf: "egr"` the fee is the percent times the reported
   `effectiveGrossRevenue`. `percentOf` is only valid on `percent_of_egr` items.
-  The fee is never negative: where the base falls below zero (a fully abated
-  month in which the general-vacancy allowance exceeds revenue), the fee is zero.
+  The fee is never negative: where the base falls below zero, the fee is zero.
+  Known issue (#84): the base can fall below zero because the general-vacancy
+  allowance can exceed a fully abated month's revenue.
 - `percent_of_egr` items do not grow on a curve and are always above the line.
 
 *Engine: `monthlyTotal`, `expensesAt`, `buildModel`.*
@@ -199,6 +225,8 @@ Each rule ends with an **Engine** line naming the function or functions in
   - Market/rollover MG leases model `$0` recoveries in v0.1
     (emits `market_mg_simplified`).
 - **`gross`:** `$0` recoveries.
+- **A leasing profile with no `reimbursementStructure` is `nnn`**, so a vacant
+  suite or rollover recovers expenses even where the in-place lease was `gross`.
 - **`adminFeePercent`:** adds `share × recoverableExpenses × (adminFeePercent / 100)`
   as additional recovery income on top of the tenant's share (e.g. `15` means
   the tenant pays 115% of its recoverable share, the percentage fee excluded).
@@ -228,6 +256,9 @@ Each rule ends with an **Engine** line naming the function or functions in
   (downtime / absorption lost rent). Then:
   `generalVacancyLoss = max(0, gv% × (potentialBaseRent + recoveries) - explicitVacancy)`.
   General vacancy never double-counts explicit modeled downtime.
+  **Known issue (#84):** in a month with free rent the allowance can exceed that
+  month's revenue, which leaves negative EGR and NOI. This part of the rule is
+  expected to change.
 - **Credit loss:** `creditLoss = cl% × max(0, egr - generalVacancyLoss)`,
   where `egr` is revenue before both allowances; applied after general vacancy.
 - **Direct cap `noiBasis`** (`valuation.directCap.noiBasis`):
@@ -268,6 +299,9 @@ is reassessed:** the one named by `expenseId`, otherwise the first with
   `direct_cap` terminal value. It loads the terminal cap rate by the effective
   tax rate so the exit value reflects the buyer's reassessment to the sale price:
   `terminalGross = (terminalNOI + sellerTerminalTax) / (capRate + effectiveTaxRate)`.
+  **Known defect:** this is applied to the DCF value only. The `sensitivity`
+  grid capitalizes terminal NOI at the unloaded cap rate, so its centre can
+  differ from `dcf.indicatedValue`.
 - **Ad valorem vs direct assessments:** `taxReassessment` applies a single
   percentage rate to the targeted tax item. Put fixed parcel / direct
   assessments (which do not reassess on transfer) in their own expense item
@@ -288,7 +322,7 @@ branch and `1 - p` for the new-tenant branch (`rolloverStreams` in
 |---|---|---|
 | Lease start | Month `t` (month after expiry; no downtime) | Month `t + downtimeMonths` |
 | Starting rent | `renewalRentPercentOfMarket × market(t)` (or option rent capped at `market(t)`) | `100% × market(t + downtimeMonths)` |
-| Downtime loss | `$0` | `market(m)` booked as absorption vacancy for each downtime month `t .. t + D - 1` |
+| Downtime loss | `$0` | `market(m)` booked as absorption vacancy for each downtime month `t .. t + D - 1` (`D` = `downtimeMonths`, whole months) |
 | Free rent | First `renewal.freeRentMonths` months of the renewal lease | First `newTenant.freeRentMonths` months of the new lease |
 | TI | `renewal.tiPerSF × leasedSF`, booked in month `t` | `newTenant.tiPerSF × leasedSF`, booked in month `t + D` |
 | LC | `renewal.lcPercentOfRent × termRentTotal`, booked in month `t` | `newTenant.lcPercentOfRent × termRentTotal`, booked in month `t + D` |
@@ -296,6 +330,11 @@ branch and `1 - p` for the new-tenant branch (`rolloverStreams` in
 After each new term expires, both branches recurse into the next rollover using
 the same two-branch blend (switching to `rolloverProfile` if set). A vacant
 suite has no renewal branch for its first lease.
+
+**Enter `downtimeMonths` as a whole number.** Known defect: the schema accepts a
+fraction, but the engine then drops the new-tenant lease (its rent, TI, LC and
+later rollovers) with no warning. A vacant suite with fractional downtime never
+leases.
 
 *Engine: `rolloverStreams`, `leaseSegment`, `termRentTotal`, `resolveRenewalOption`, `rolloverWithRenewalOption`.*
 
@@ -488,17 +527,17 @@ errors.
 | Memo / underwriting term | ORE path or output | Translation notes & traps |
 |---|---|---|
 | **Market leasing assumptions (MLA), leasing profile** | `marketAssumptions.leasingProfiles.<key>` | `<key>` is a free-text name matched by `leases[].spaceType` and `vacantSuites[].spaceType`. Use `rolloverProfile` when initial lease-up terms differ from later rollovers. |
-| **Downtime, months vacant, absorption lag** | `marketAssumptions.leasingProfiles.<key>.downtimeMonths` | Applied to the new-tenant branch and vacant suites only — never to renewals. |
+| **Downtime, months vacant, absorption lag** | `marketAssumptions.leasingProfiles.<key>.downtimeMonths` | Applied to the new-tenant branch and vacant suites only — never to renewals. Whole months only: a fraction is mis-computed (known defect, see section 2). |
 | **Renewal probability, retention rate, turnover** | `marketAssumptions.leasingProfiles.<key>.renewalProbabilityPercent` | Percent `0–100`. Turnover rate is `100 - renewalProbabilityPercent`. |
 | **Going-in cap rate** | `valuation.directCap.capRatePercent` | Always a positive percent (`5.5` = 5.5%). |
 | **Exit cap rate, terminal cap rate, reversion cap** | `valuation.dcf.terminalValue.capRatePercent` | Requires `terminalValue.method: "direct_cap"`. Loaded by `effectiveTaxRatePercent` when `taxReassessment.reassessAtReversion` is true. |
 | **Discount rate, unlevered IRR hurdle** | `valuation.dcf.discountRatePercent` | Separate reversion rate goes in `reversionDiscountRatePercent` if different. |
 | **Rent roll** | `rentRoll.leases[]` and `rentRoll.vacantSuites[]` | Occupied and signed-not-yet-commenced leases go in `leases[]`; unleased space goes in `vacantSuites[]`. |
-| **GPR (Gross Potential Rent)** | *Computed* (`scheduledBaseRent + \|freeRent\| + \|absorptionVacancy\|`) | Not an input field. Memos often quote GPR at 100% market rent; in ORE, potential rent is contract rent for in-place leases plus market rent for vacant, downtime and rolled space (a vacant suite with no leasing profile adds nothing). |
+| **GPR (Gross Potential Rent)** | *Computed* (`scheduledBaseRent + \|freeRent\| + \|absorptionVacancy\|`) | Not an input field. Memos often quote GPR at 100% market rent; in ORE, potential rent is contract rent for in-place leases, market rent for vacant and downtime months, and for rolled space the probability blend of renewal (or option) rent and market rent (a vacant suite with no leasing profile adds nothing). |
 | **Scheduled Base Rent** | *Computed* (`cashFlows.annual[].scheduledBaseRent`) | Collected base rent *after* free rent and downtime, before general vacancy and credit loss. Do not confuse with GPR. |
 | **GOI / EGI / EGR (Gross Operating Income / Effective Gross Income / Effective Gross Revenue)** | *Computed* (`effectiveGrossRevenue`) | All income (base rent + recoveries) after free rent, downtime, general vacancy, and credit loss. Multifamily statements say EGI; ORE says EGR. Management fees quoted as `% of EGI` map to `amountUnit: "percent_of_egr"`, and the default base, `percentOf: "egr"`, is `effectiveGrossRevenue`. If the memo charges the fee on rent, or on rent plus recoveries, before vacancy, set `percentOf` to `scheduled_rent` or `scheduled_total`. |
 | **Vacant-at-asking (vacant space priced at asking rent)** | `rentRoll.vacantSuites[]` + `leasingProfiles.<key>.marketRent` | Never put vacant space in `leases[]` with a fake tenant. Put it in `vacantSuites[]` with a `spaceType` pointing at a leasing profile; the engine models downtime, lease-up rent, TI, LC, and free rent automatically. |
-| **Loss to lease (LTL)** | *Computed* (`rent.inPlaceVsMarketPercent` output) | No input field. In-place rent per occupied SF against blended market rent per SF (`computeAll`); negative means in-place is below market. |
+| **Loss to lease (LTL)** | *Computed* (`rent.inPlaceVsMarketPercent` output) | No input field. In-place rent per occupied SF against blended market rent per SF (`computeAll`); negative means in-place is below market. Known defect: a `cpi` escalation is not applied to this in-place figure. |
 | **Concessions, free rent, rent abatement** | `leases[].freeRent[]` (in-place); `renewal.freeRentMonths` / `newTenant.freeRentMonths` (rollover) | Enter `percentAbated` as a positive percent (`100` = full abatement). Abates base rent only unless `abatesReimbursements: true` is set on an in-place entry. |
 | **Vacancy & collection loss, credit loss, bad debt** | `marketAssumptions.generalVacancyPercent`, `marketAssumptions.creditLossPercent` | Positive percents. General vacancy is automatically de-duplicated against explicit modeled downtime. |
 | **CAM / NNN / NN / Modified Gross / Full-Service Gross** | `leases[].reimbursement.structure` (`nnn`, `nn`, `mg`, `gross`) | For `mg`, provide `baseYear` (and ideally `baseYearExpenseAmount` to avoid deflation estimation) **or** `expenseStopPerSF` — never both. For `nn`, mark landlord-retained roof/structure expenses `recoverable: false`. |
@@ -508,7 +547,7 @@ errors.
 | **Other income (parking, laundry, storage, pet/late fees, signage)** | *No structured field yet* | Document in `rentRoll.notes` until other-income support lands; do not fold into `baseRent`. |
 | **Manager unit, model unit, down unit** | *No structured field yet* | Document in `rentRoll.notes`. Do not invent a lease status or negative rent to represent non-revenue units. |
 | **Direct assessments vs ad valorem property taxes** | Separate `expenses.items[]` entries | Put ad valorem taxes in `category: "real_estate_taxes"` (targeted by `valuation.taxReassessment`) and fixed parcel/direct assessments in a separate item (`category: "other"`) so reassessment on sale does not scale fixed assessments. |
-| **T-12, T-3 annualized, Pro Forma** | `expenses.items[].amount` + `valuation.directCap.noiBasis` | All `expenses.items[].amount` values must be **annualized** as of `rentRoll.asOfDate` (if the memo gives T-3, multiply by 4 and note it in `expenses.notes`). Map historical T-12 NOI to `directCap.noiBasis: "trailing12"` with `customNOI`; map Year-1 pro forma to `noiBasis: "year1"`; map all-at-market pro forma to `noiBasis: "stabilized_at_market"`. |
+| **T-12, T-3 annualized, Pro Forma** | `expenses.items[].amount` + `valuation.directCap.noiBasis` | All dollar `expenses.items[].amount` values (not `percent_of_egr` percents) must be **annualized** as of `rentRoll.asOfDate` (if the memo gives T-3, multiply by 4 and note it in `expenses.notes`). Map historical T-12 NOI to `directCap.noiBasis: "trailing12"` with `customNOI`; map Year-1 pro forma to `noiBasis: "year1"`; map all-at-market pro forma to `noiBasis: "stabilized_at_market"`. |
 | **Make-ready, unit turn cost** | `marketAssumptions.leasingProfiles.<key>.newTenant.tiPerSF` | Convert per-unit turn cost to `$/SF` by dividing by unit SF (e.g. `$2,000 / 1,000 SF = $2.00/SF`). |
 | **GRM (Gross Rent Multiplier)** | *Not an ORE input* | Derived metric (`purchasePrice / annualGPR`). If a memo prices off GRM, state it in `valuation.reconciliation` notes and use `directCap` or `dcf` for engine valuation. |
 | **WALT (Weighted Average Lease Term)** | *Computed* (`leaseMetrics.waltYearsByRent`, `leaseMetrics.waltYearsBySF`) | Remaining years from `analysisStartDate` through `expirationDate` (inclusive), excluding vacant space (`computeLeaseMetrics`). Also emits `rollNext12ByRentPercent` and `rollNext12BySFPercent`. |

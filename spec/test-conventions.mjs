@@ -169,6 +169,42 @@ test("an exclusion list drops the lease out of percentage-fee recovery", () => {
   assert.equal(withFee({ excludedExpenses: ["X"] }), 5000);
 });
 
+test("scheduled steps apply without escalation until the last step", () => {
+  const deal = example();
+  deal.rentRoll.leases[0].baseRent = { unit: "total_per_month", schedule: [{ startDate: "2026-07-01", amount: 10000 }, { startDate: "2030-01-01", amount: 12000 }] };
+  deal.rentRoll.leases[0].escalation = { type: "fixed_percent", rate: 10 };
+  const m = model(deal);
+  assert.deepEqual([0, 11, 12].map((i) => Math.round(m.sched[i])), [10000, 10000, 12000]);
+});
+
+test("fee simple cash flows ignore the in-place lease terms", () => {
+  const feeSimple = (edit) => {
+    const deal = example();
+    deal.valuation.interestAppraised = "fee_simple";
+    edit(deal.rentRoll.leases[0]);
+    return computeAll(deal).cashFlows.annual;
+  };
+  assert.deepEqual(
+    feeSimple((lease) => {
+      lease.baseRent.schedule[0].amount = 9;
+      lease.freeRent = [{ startDate: "2029-01-01", endDate: "2029-03-31" }];
+      lease.tenantImprovements = { totalAmount: 1000 };
+    }),
+    feeSimple(() => {}),
+  );
+});
+
+test("a renewal option term sets the LC term, and a profile defaults to nnn", () => {
+  const option = example();
+  option.rentRoll.leases[0].options = [{ type: "renewal", renewalTermMonths: 60, rentBasis: "fixed", fixedRent: 1.7 }];
+  assert.equal(Math.round(model(option).lc[18]), 14280); // 0.7 x 2% x 17,000 x 60
+  const deal = example();
+  delete deal.marketAssumptions.leasingProfiles.warehouse.reimbursementStructure;
+  deal.expenses.items[0].recoverable = true;
+  const m = model(deal);
+  assert.deepEqual([0, 25].map((i) => Math.round(m.recoveries[i])), [0, 5000]);
+});
+
 test("asOfDate does not trend expenses or market rent", () => {
   const deal = example();
   deal.rentRoll.asOfDate = "2026-01-01";
