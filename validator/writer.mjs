@@ -1,5 +1,6 @@
 // Pure helpers behind `ore set` and `ore fmt`: path parsing, typed value
 // parsing, in-place edits, and canonical key order taken from the JSON Schema.
+// Also finds what a parse/re-serialize round trip of a source text would lose.
 // No I/O except loading the schema files once; the CLI owns reading and writing.
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -52,7 +53,7 @@ function childNodes(nodes, key) {
   for (const n of nodes) {
     if (typeof key === "number") {
       if (n.s.items && typeof n.s.items === "object") out.push(...expand({ s: n.s.items, file: n.file }));
-    } else if (n.s.properties?.[key]) {
+    } else if (n.s.properties && Object.hasOwn(n.s.properties, key)) {
       out.push(...expand({ s: n.s.properties[key], file: n.file }));
     } else if (n.s.additionalProperties && typeof n.s.additionalProperties === "object") {
       out.push(...expand({ s: n.s.additionalProperties, file: n.file }));
@@ -85,9 +86,8 @@ function orderValue(value, nodes) {
   const ordered = [...known, ...rest];
   // $schema always leads, whatever the schema says.
   if (ordered.includes("$schema")) ordered.splice(0, 0, ...ordered.splice(ordered.indexOf("$schema"), 1));
-  const out = {};
-  for (const k of ordered) out[k] = orderValue(value[k], childNodes(nodes, k));
-  return out;
+  // fromEntries defines own properties: assigning out["__proto__"] would drop the key.
+  return Object.fromEntries(ordered.map((k) => [k, orderValue(value[k], childNodes(nodes, k))]));
 }
 
 // Canonical text for a deal: schema property order, 2-space indent, one trailing newline.
@@ -95,11 +95,67 @@ export function canonicalText(deal) {
   return JSON.stringify(orderValue(deal, expand(rootNode())), null, 2) + "\n";
 }
 
+// ---------- lossless check ----------
+
+// A number as sign, significant digits and power of ten, so that 1.50, 1.5 and 15e-1 compare equal.
+function decimalForm(text) {
+  const m = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
+  if (!m) return null; // Infinity
+  const [, sign, int, frac = "", exp = "0"] = m;
+  const digits = (int + frac).replace(/^0+/, "");
+  const significant = digits.replace(/0+$/, "");
+  if (significant === "") return `${sign}0`;
+  return `${sign}${significant}e${Number(exp) - frac.length + digits.length - significant.length}`;
+}
+
+// What JSON.parse + JSON.stringify would silently change in a (valid) JSON text:
+// a repeated key, or a number that comes back as a different value. Returns a
+// message naming the first one, or null when rewriting the text keeps every value.
+export function lossProblem(text) {
+  const stack = []; // open containers: { keys, at } for objects, { at } for arrays
+  const top = () => stack[stack.length - 1];
+  const where = () => "/" + stack.map((f) => f.at).join("/");
+  const line = (index) => text.slice(0, index).split("\n").length;
+  let expectKey = false;
+  for (const m of text.matchAll(/"(?:[^"\\]+|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]/g)) {
+    const token = m[0];
+    if (token === "{") {
+      stack.push({ keys: new Set(), at: "" });
+      expectKey = true;
+    } else if (token === "[") {
+      stack.push({ at: 0 });
+      expectKey = false;
+    } else if (token === "}" || token === "]") {
+      stack.pop();
+      expectKey = false;
+    } else if (token === ",") {
+      if (top().keys) expectKey = true;
+      else top().at++;
+    } else if (token === ":") {
+      expectKey = false;
+    } else if (token[0] === '"') {
+      if (!expectKey) continue;
+      const key = JSON.parse(token);
+      top().at = key;
+      if (top().keys.has(key)) return `duplicate key ${token} at ${where()} (line ${line(m.index)}): only the last value would be kept`;
+      top().keys.add(key);
+    } else {
+      const written = JSON.stringify(Number(token));
+      if (decimalForm(token) !== decimalForm(written)) {
+        return `number ${token} at ${where()} (line ${line(m.index)}) would be rewritten as ${written}`;
+      }
+    }
+  }
+  return null;
+}
+
 // ---------- paths ----------
 
 // "/a/b/0" is a JSON pointer; anything else is dotted: a.b[0].c, a.b.0.c, or a.b[-] to append.
 export function parsePath(text) {
   if (typeof text !== "string" || text === "" || text === "/") throw new Error("empty path");
+  // Git Bash turns an argument like /property/name=x into C:/Program Files/Git/property/name=x.
+  if (/^[A-Za-z]:[\\/]/.test(text)) throw new Error("this is a file system path; in Git Bash use the dotted form (property.name) or set MSYS_NO_PATHCONV=1");
   let segs;
   if (text.startsWith("/")) {
     segs = text.slice(1).split("/").map((s) => s.replace(/~1/g, "/").replace(/~0/g, "~"));
@@ -129,7 +185,7 @@ function walk(deal, segs) {
       cur = cur[Number(seg)];
       resolved.push(Number(seg));
     } else if (cur && typeof cur === "object") {
-      if (!(seg in cur)) throw new Error(`no such field "${seg}" at /${resolved.join("/")}`);
+      if (!Object.hasOwn(cur, seg)) throw new Error(`no such field "${seg}" at /${resolved.join("/")}`);
       cur = cur[seg];
       resolved.push(seg);
     } else {
@@ -151,12 +207,18 @@ export function parseValue(raw, segments, { asString = false } = {}) {
   } catch {
     return raw;
   }
+  // Refuses rather than store something other than what was typed.
+  const asJson = () => {
+    const problem = lossProblem(raw);
+    if (problem) throw new Error(`${problem}; pass --string to store it as text`);
+    return value;
+  };
   if (typeof value === "number" || typeof value === "boolean" || value === null) {
     const types = schemaNodesAt(segments).flatMap((n) => (Array.isArray(n.s.type) ? n.s.type : n.s.type ? [n.s.type] : []));
     const wantsString = types.includes("string") && !types.includes(value === null ? "null" : typeof value === "number" ? "number" : "boolean") && !(typeof value === "number" && types.includes("integer"));
     if (wantsString) return raw;
   }
-  return value;
+  return asJson();
 }
 
 // Set a value in place. New object keys may be created (optional blocks); array elements may be
@@ -176,8 +238,8 @@ export function setPath(deal, pathText, value) {
     before = parent[key];
   } else if (parent && typeof parent === "object") {
     key = last;
-    created = !(key in parent);
-    before = parent[key];
+    created = !Object.hasOwn(parent, key);
+    before = created ? undefined : parent[key];
   } else {
     throw new Error(`cannot set "${last}": ${where} is not an object or array`);
   }

@@ -14,12 +14,12 @@
 
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, accessSync, chmodSync, fsyncSync, realpathSync, renameSync, constants } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
-import { canonicalText, parsePath, parseValue, setPath } from "./writer.mjs";
+import { canonicalText, lossProblem, parsePath, parseValue, setPath } from "./writer.mjs";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
 
@@ -70,6 +70,10 @@ function checkFile(path, validateSchema) {
   } catch (e) {
     return { deal: null, schemaErrors: [], problems: [], parseError: `Not valid JSON: ${e.message}. A .ore file is standard JSON — check for trailing commas or comments.` };
   }
+  return checkDeal(deal, validateSchema);
+}
+
+function checkDeal(deal, validateSchema) {
   const schemaErrors = validateSchema(deal) ? [] : validateSchema.errors.map((e) => `${e.instancePath || "/"} ${e.message}`);
   return { deal, schemaErrors, problems: lint(deal), parseError: null };
 }
@@ -128,15 +132,104 @@ function cmdInit(args) {
   console.log("wrote " + target + " (starter deal with placeholder figures)");
 }
 
+// ---------- writer plumbing (set, fmt) ----------
+
+// set and fmt rewrite the whole document, so they refuse any argument they do not
+// know: a mistyped --check must not turn a check into a write.
+function writerArgs(args, known, usage) {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  const flags = new Set();
+  const pos = [];
+  for (const a of args) {
+    if (known.includes(a)) flags.add(a);
+    else if (a.startsWith("-")) fail(`Unknown flag: ${a}. ${usage}`);
+    else pos.push(a);
+  }
+  // `npm run cli fmt --check f` (no `--`) makes npm swallow the flag.
+  // (A swallowed --force needs no check: without it the edit is only refused.)
+  for (const flag of known.filter((f) => f !== "--force")) {
+    if (!flags.has(flag) && process.env.npm_lifecycle_event === "cli" && process.env[`npm_config_${flag.slice(2)}`]) {
+      fail(`npm took ${flag} for itself; use \`npm run cli -- ...\`.`);
+    }
+  }
+  return { flags, pos };
+}
+
+// Read a file that is about to be rewritten. Refuses anything a rewrite would
+// lose: bytes that are not UTF-8, repeated keys, numbers beyond double precision.
+function readForRewrite(path) {
+  let bytes;
+  try {
+    bytes = readFileSync(path);
+  } catch (e) {
+    fail(`Could not read ${path}: ${e.message}`);
+  }
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    fail(`${path} is not UTF-8; re-save it as UTF-8 first (nothing written).`);
+  }
+  if (text.startsWith("\uFEFF")) fail(`${path} starts with a byte order mark; save it without one first (nothing written).`);
+  let deal, problem;
+  try {
+    deal = JSON.parse(text);
+    problem = lossProblem(text);
+  } catch (e) {
+    fail(`Could not read ${path} as JSON: ${e.message}`);
+  }
+  if (problem) fail(`${path}: ${problem} (nothing written).`);
+  return { text, deal };
+}
+
+// Keep the file's line endings: a CRLF checkout is not a formatting difference.
+function withEolOf(original, text) {
+  const crlf = original.includes("\r\n") && !/(^|[^\r])\n/.test(original);
+  return crlf ? text.replaceAll("\n", "\r\n") : text;
+}
+
+// Write beside the target, then rename over it, so an interrupted write leaves
+// the old file whole. Symlinks are followed; read-only files stay as they are.
+function replaceFile(path, text) {
+  let tmp = null;
+  try {
+    const target = realpathSync(path);
+    accessSync(target, constants.W_OK);
+    const mode = statSync(target).mode;
+    const name = join(dirname(target), `.ore-write-${process.pid}.tmp`);
+    const fd = openSync(name, "wx");
+    tmp = name;
+    try {
+      writeFileSync(fd, text, "utf8");
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    chmodSync(tmp, mode);
+    renameSync(tmp, target);
+  } catch (e) {
+    if (tmp) {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // the message below is the one that matters
+      }
+    }
+    fail(`Could not write ${path}: ${e.message}`);
+  }
+}
+
 // ---------- set ----------
 
 const show = (v) => (v === undefined ? "(unset)" : JSON.stringify(v));
 
 function cmdSet(args) {
-  const force = args.includes("--force");
-  const asString = args.includes("--string");
-  const pos = args.filter((a) => !a.startsWith("--"));
-  if (pos.length !== 2) fail("Usage: ore set <path>=<value> <file.ore> [--force] [--string]");
+  const usage = "Usage: ore set <path>=<value> <file.ore> [--force] [--string]";
+  const { flags, pos } = writerArgs(args, ["--force", "--string"], usage);
+  if (pos.length !== 2) fail(usage);
   const [assignment, file] = pos;
   const eq = assignment.indexOf("=");
   if (eq < 1) fail("Usage: ore set <path>=<value> <file.ore> (the first = separates path from value).");
@@ -147,35 +240,28 @@ function cmdSet(args) {
   } catch (e) {
     fail(`Bad path "${pathText}": ${e.message}`);
   }
-  let deal;
+  const { text: original, deal } = readForRewrite(file);
+  const validateSchema = buildSchemaValidator();
+  const before = structuredClone(deal);
+  let value, change;
   try {
-    deal = JSON.parse(readFileSync(file, "utf8"));
-  } catch (e) {
-    fail(`Could not read ${file} as JSON: ${e.message}`);
-  }
-  const value = parseValue(assignment.slice(eq + 1), segs, { asString });
-  let change;
-  try {
+    value = parseValue(assignment.slice(eq + 1), segs, { asString: flags.has("--string") });
     change = setPath(deal, pathText, value);
   } catch (e) {
     fail(`${e.message} (nothing written)`);
   }
-  const text = JSON.stringify(deal, null, 2) + "\n";
-  const tmp = join(dirname(file), `.ore-set-${process.pid}.tmp`);
-  writeFileSync(tmp, text, "utf8");
-  let r;
-  try {
-    r = checkFile(tmp, buildSchemaValidator());
-  } finally {
-    unlinkSync(tmp);
-  }
-  if (isBlocked(r) && !force) {
-    console.error(`refused: ${change.path} = ${show(value)} would leave ${basename(file)} failing validation (nothing written; --force overrides):`);
+  const r = checkDeal(deal, validateSchema);
+  if (isBlocked(r) && !flags.has("--force")) {
+    const already = isBlocked(checkDeal(before, validateSchema));
+    const why = already
+      ? `${basename(file)} already failed validation and would still fail after ${change.path} = ${show(value)}`
+      : `${change.path} = ${show(value)} would leave ${basename(file)} failing validation`;
+    console.error(`refused: ${why} (nothing written; --force overrides):`);
     for (const e of r.schemaErrors) console.error(`      schema: ${e}`);
     for (const p of r.problems.filter(isLintError)) console.error(`      ${formatProblem(p)}`);
     process.exit(1);
   }
-  writeFileSync(file, text, "utf8");
+  replaceFile(file, withEolOf(original, JSON.stringify(deal, null, 2) + "\n"));
   console.log(`${change.path}: ${show(change.before)} -> ${show(change.after)}${change.created ? " (new)" : ""}`);
   if (isBlocked(r)) console.log(`warning: ${basename(file)} now fails validation (--force).`);
 }
@@ -183,28 +269,24 @@ function cmdSet(args) {
 // ---------- fmt ----------
 
 function cmdFmt(args) {
-  const check = args.includes("--check");
-  const files = args.filter((a) => !a.startsWith("--"));
-  if (files.length === 0) fail("Usage: ore fmt <file.ore> [more.ore ...] [--check]");
-  let dirty = 0;
-  for (const path of collectFiles(files)) {
-    let original, deal;
-    try {
-      original = readFileSync(path, "utf8");
-      deal = JSON.parse(original);
-    } catch (e) {
-      fail(`Could not read ${path} as JSON: ${e.message}`);
-    }
-    const text = canonicalText(deal);
-    if (text === original) continue;
-    dirty++;
-    if (check) console.error(`needs formatting: ${path}`);
+  const usage = "Usage: ore fmt <file.ore> [more.ore ...] [--check]";
+  const { flags, pos } = writerArgs(args, ["--check"], usage);
+  if (pos.length === 0) fail(usage);
+  // Read every file before writing any, so one bad file leaves all untouched.
+  const changes = [];
+  for (const path of collectFiles(pos)) {
+    const { text: original, deal } = readForRewrite(path);
+    const text = withEolOf(original, canonicalText(deal));
+    if (text !== original) changes.push({ path, text });
+  }
+  for (const { path, text } of changes) {
+    if (flags.has("--check")) console.error(`needs formatting: ${path}`);
     else {
-      writeFileSync(path, text, "utf8");
+      replaceFile(path, text);
       console.log(`formatted ${path}`);
     }
   }
-  if (check && dirty) process.exit(1);
+  if (flags.has("--check") && changes.length) process.exit(1);
 }
 
 // ---------- validate ----------
@@ -365,6 +447,8 @@ Usage:
                                         is JSON (5, true, null, {...}) or text.
                                         Refuses a result that fails validation
                                         unless --force; --string keeps text.
+                                        set and fmt also refuse (exit 2) a file
+                                        they cannot rewrite without loss.
   ore fmt <file.ore> [...] [--check]    Rewrite in canonical form (schema key
                                         order, 2-space indent). --check only
                                         reports; exit 1 if any file differs.
@@ -392,7 +476,8 @@ A .ore file is standard JSON; the schema lives in /spec/schema and the engine
 methodology is open source in /engine.`;
 
 const argv = process.argv.slice(2);
-if (argv.includes("--version") || argv.includes("-v")) {
+// set and fmt reject unknown arguments themselves, so -v there must not exit 0.
+if (!["set", "fmt"].includes(argv[0]) && (argv.includes("--version") || argv.includes("-v"))) {
   console.log(`@ore-format/cli ${CLI_VERSION} (engine ${ENGINE_VERSION})`);
   process.exit(0);
 }
