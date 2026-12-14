@@ -606,3 +606,30 @@ test("a member named __proto__ is shown in embedded before/after values, not dro
   assert.deepEqual(Object.keys(after).sort(), ["__proto__", "a"]);
   assert.equal(JSON.stringify(after), '{"__proto__":{"k":1},"a":1}');
 });
+
+test("an added profile or expense keeps the target's position when measured", () => {
+  const base = loadExample("multi-tenant-infill.ore");
+  const target = structuredClone(base);
+  const profiles = target.marketAssumptions.leasingProfiles;
+  const first = Object.keys(profiles)[0];
+  target.marketAssumptions.leasingProfiles = { zz_new: structuredClone(profiles[first]), ...profiles };
+  const item = { ...structuredClone(target.expenses.items[0]), expenseId: "E-NEW", name: "Added line" };
+  target.expenses.items.unshift(item);
+
+  const withProfile = applyGroupPatch(base, target, "leasingProfile:zz_new");
+  assert.equal(Object.keys(withProfile.marketAssumptions.leasingProfiles)[0], "zz_new");
+  assert.equal(applyGroupPatch(base, target, "expense:E-NEW").expenses.items[0].expenseId, "E-NEW");
+});
+
+test("vacancies without a suite id are measured as one group", () => {
+  const base = loadExample("multi-tenant-infill.ore");
+  for (const v of base.rentRoll.vacantSuites) delete v.suite;
+  const target = structuredClone(base);
+  target.rentRoll.vacantSuites[0].sf += 1;
+
+  const result = diffDeals(base, target, { impact: true });
+  const groups = [...new Set(result.changes.map((c) => c.group))];
+  assert.deepEqual(groups, ["vacantSuite:(no suite id)"]);
+  const patched = applyGroupPatch(base, target, groups[0]);
+  assert.deepEqual(patched.rentRoll.vacantSuites, target.rentRoll.vacantSuites);
+});

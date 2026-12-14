@@ -152,6 +152,9 @@ const ELEMENT_GROUPS = {
   "expenses.items": "expense",
 };
 
+const NO_SUITE_GROUP = "vacantSuite:(no suite id)";
+const hasSuite = (item) => item?.suite != null && String(item.suite) !== "";
+
 // ---------- recursive semantic diff ----------
 
 function diffValues(base, target, path, out, group = null) {
@@ -166,7 +169,8 @@ function diffValues(base, target, path, out, group = null) {
       const allKeys = [...new Set([...baseMap.keys(), ...targetMap.keys()])].sort(cmp);
       for (const key of allKeys) {
         const elemPath = `${path}[${key}]`;
-        const elemGroup = Object.hasOwn(ELEMENT_GROUPS, path) ? `${ELEMENT_GROUPS[path]}:${key}` : group;
+        let elemGroup = Object.hasOwn(ELEMENT_GROUPS, path) ? `${ELEMENT_GROUPS[path]}:${key}` : group;
+        if (path === "rentRoll.vacantSuites" && !hasSuite(baseMap.get(key) ?? targetMap.get(key))) elemGroup = NO_SUITE_GROUP;
         const inBase = baseMap.has(key);
         const inTarget = targetMap.has(key);
         if (inBase && !inTarget) {
@@ -234,7 +238,10 @@ function patchKeyedArrayItem(baseArr, targetArr, keyFn, targetKey) {
     }
   }
   if (targetIndexed.has(targetKey) && !baseIndexed.has(targetKey)) {
-    next.push(structuredClone(targetIndexed.get(targetKey)));
+    const order = [...targetIndexed.keys()];
+    const following = order.slice(order.indexOf(targetKey) + 1).find((k) => baseIndexed.has(k));
+    const at = following === undefined ? next.length : next.indexOf(baseIndexed.get(following));
+    next.splice(at, 0, structuredClone(targetIndexed.get(targetKey)));
   }
   return next;
 }
@@ -274,6 +281,16 @@ export function applyGroupPatch(base, target, group) {
       keyFn,
       id,
     );
+    return clone;
+  }
+
+  if (group === NO_SUITE_GROUP) {
+    if (!clone.rentRoll) clone.rentRoll = { leases: [], vacantSuites: [] };
+    const rows = clone.rentRoll.vacantSuites ?? [];
+    const first = rows.findIndex((r) => !hasSuite(r));
+    const next = rows.filter(hasSuite);
+    next.splice(first < 0 ? next.length : first, 0, ...structuredClone((target.rentRoll?.vacantSuites ?? []).filter((r) => !hasSuite(r))));
+    clone.rentRoll.vacantSuites = next;
     return clone;
   }
 
@@ -330,7 +347,17 @@ export function applyGroupPatch(base, target, group) {
     if (Object.prototype.hasOwnProperty.call(targetProfiles, key)) {
       if (!clone.marketAssumptions) clone.marketAssumptions = {};
       if (!clone.marketAssumptions.leasingProfiles) clone.marketAssumptions.leasingProfiles = {};
-      clone.marketAssumptions.leasingProfiles[key] = structuredClone(targetProfiles[key]);
+      const profiles = clone.marketAssumptions.leasingProfiles;
+      const value = structuredClone(targetProfiles[key]);
+      const order = Object.keys(targetProfiles);
+      const following = order.slice(order.indexOf(key) + 1).find((k) => Object.hasOwn(profiles, k));
+      if (Object.hasOwn(profiles, key) || following === undefined) {
+        profiles[key] = value;
+      } else {
+        const entries = Object.entries(profiles);
+        entries.splice(entries.findIndex(([k]) => k === following), 0, [key, value]);
+        clone.marketAssumptions.leasingProfiles = Object.fromEntries(entries);
+      }
     } else if (clone.marketAssumptions?.leasingProfiles) {
       delete clone.marketAssumptions.leasingProfiles[key];
     }
@@ -472,7 +499,7 @@ function profileOrderWarnings(base, target) {
       code: "leasing_profile_order_changed",
       path: "marketAssumptions.leasingProfiles",
       message:
-        "The leasing profiles are written in a different order. A space type with no profile of its own is priced by the first profile, so the order can change the results even though no value changed.",
+        "The leasing profiles are written in a different order. A space type with no profile of its own is priced by the first profile, so the order alone can change the results.",
       before: ka,
       after: kb,
     },
