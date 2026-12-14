@@ -62,10 +62,11 @@ function collectFiles(args) {
 
 // Parse + schema + lint. Returns { deal, schemaErrors, problems } — deal is null
 // only when the file isn't JSON at all.
-function checkFile(path, validateSchema) {
+function checkFile(path, validateSchema, { stripBom = false } = {}) {
   let deal;
   try {
-    deal = JSON.parse(readFileSync(path, "utf8"));
+    const raw = readFileSync(path, "utf8");
+    deal = JSON.parse(stripBom ? raw.replace(/^\uFEFF/, "") : raw);
   } catch (e) {
     return { deal: null, schemaErrors: [], problems: [], parseError: `Not valid JSON: ${e.message}. A .ore file is standard JSON — check for trailing commas or comments.` };
   }
@@ -273,22 +274,20 @@ function cmdExcel(paths, out, withEngine) {
 
 // ---------- diff ----------
 
-function loadJsonDeal(path) {
-  let raw;
+// Same checks as the other commands, on each side; a leading byte order mark is ignored.
+function loadDiffDeal(path, validateSchema) {
   try {
-    raw = readFileSync(path, "utf8");
+    readFileSync(path);
   } catch (e) {
     fail(`Cannot read ${path}: ${e.message}`);
   }
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      fail(`${path} is not a JSON object.`);
-    }
-    return parsed;
-  } catch (e) {
-    fail(`${path} is not valid JSON: ${e.message}`);
+  const r = checkFile(path, validateSchema, { stripBom: true });
+  if (isBlocked(r)) {
+    console.error(`error: ${basename(path)} fails validation — run \`validate\` for detail.`);
+    if (r.parseError) console.error(`      ${r.parseError}`);
+    process.exit(1);
   }
+  return r.deal;
 }
 
 function cmdDiff(paths, asJson, withImpact, flags) {
@@ -296,8 +295,9 @@ function cmdDiff(paths, asJson, withImpact, flags) {
   if (unknown.length > 0) fail(`Unknown option for diff: ${unknown[0]}. Usage: ore diff <base.ore> <target.ore> [--json] [--impact]`);
   if (paths.length !== 2) fail("Usage: ore diff <base.ore> <target.ore> [--json] [--impact]");
   const [basePath, targetPath] = paths;
-  const baseDeal = loadJsonDeal(basePath);
-  const targetDeal = loadJsonDeal(targetPath);
+  const validateSchema = buildSchemaValidator();
+  const baseDeal = loadDiffDeal(basePath, validateSchema);
+  const targetDeal = loadDiffDeal(targetPath, validateSchema);
   let result;
   try {
     result = diffDeals(baseDeal, targetDeal, { impact: withImpact });
@@ -369,7 +369,8 @@ for (let i = 0; i < rest0.length; i++) {
 const asJson = rest.includes("--json");
 const paths = rest.filter((a) => !a.startsWith("--"));
 
-if (!command || command === "help" || command === "--help" || command === "-h") {
+const diffHelp = command === "diff" && rest.some((a) => a === "--help" || a === "-h");
+if (!command || command === "help" || command === "--help" || command === "-h" || diffHelp) {
   console.log(USAGE);
   process.exit(command ? 0 : 2);
 }

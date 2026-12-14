@@ -6,12 +6,10 @@
 
 import { computeAll } from "../engine/dist/index.js";
 
-const DEFAULT_MAX_IMPACT_GROUPS = 25;
-
 /** Version tag carried by every diffDeals() result. */
 export const DIFF_SCHEMA = "ore.diff/1";
 
-/** Code-point string order: independent of locale, so output is byte-stable. */
+/** Plain string order (UTF-16 code units): independent of locale, so output is byte-stable. */
 function cmp(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -70,14 +68,13 @@ function keyExtractorForPath(path) {
   }
   if (path.endsWith(".options")) {
     return (item) => {
-      if (!isPlainObject(item)) return null;
-      const type = item.type ?? null;
-      const notice = item.exerciseNoticeDate ?? null;
-      if (type != null && notice != null) return `${type}:${notice}`;
-      if (type != null) return String(type);
-      if (notice != null) return String(notice);
-      return null;
+      if (!isPlainObject(item) || item.type == null) return null;
+      return [item.type, item.noticeMonths, item.earliestExerciseDate].filter((v) => v != null).join(":");
     };
+  }
+  // Lists of names with no meaningful order: compared as sets.
+  if (path.endsWith(".reimbursement.excludedExpenses") || path === "valuation.directCap.excludeExpenseIds" || path === "valuation.methods") {
+    return (item) => (typeof item === "string" ? item : null);
   }
   if (path.startsWith("marketAssumptions.growth.")) {
     return (item) => (isPlainObject(item) && item.fromYear != null ? String(item.fromYear) : null);
@@ -91,123 +88,108 @@ function keyExtractorForPath(path) {
   if (path.endsWith(".adjustments") && path.startsWith("valuation.salesComparison.comparables")) {
     return (item) => item?.factor ?? null;
   }
+  if (path === "provenance.contacts" || path === "valuation.costApproach.landValue.comparables") {
+    return (item) => item?.name ?? null;
+  }
   if (path === "provenance.sourceDocuments") {
     return (item) => item?.name ?? null;
   }
   return null;
 }
 
+/** Identity of an array item: its domain key, or its whole content when it has none. */
+function baseKeyOf(item, keyFn) {
+  const raw = keyFn(item);
+  return raw != null && String(raw) !== "" ? String(raw) : JSON.stringify(canon(item));
+}
+
 /**
- * Index an array into an ordered Map<key, item> using keyFn.
- * Duplicate keys are disambiguated with `#2`, `#3`, ... so no item is dropped.
+ * Index an array into a Map<key, item> using keyFn. Items sharing a key are
+ * numbered `#2`, `#3`, ... in content order, so their order in the file does not
+ * matter. A number that is already a real key (in either file: `reserved`) is
+ * skipped, so no item is dropped or mistaken for another.
  */
-function indexArrayByKey(arr, keyFn) {
+function indexArrayByKey(arr, keyFn, reserved) {
+  const byKey = new Map();
+  for (const item of arr) {
+    const k = baseKeyOf(item, keyFn);
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(item);
+  }
   const map = new Map();
-  const counts = new Map();
-  for (let i = 0; i < arr.length; i++) {
-    const item = arr[i];
-    const raw = keyFn(item);
-    const baseKey = raw != null && String(raw) !== "" ? String(raw) : `@${i}`;
-    const count = (counts.get(baseKey) ?? 0) + 1;
-    counts.set(baseKey, count);
-    const key = count === 1 ? baseKey : `${baseKey}#${count}`;
-    map.set(key, item);
+  for (const [k, items] of byKey) {
+    if (items.length > 1) {
+      items.sort((a, b) => cmp(JSON.stringify(canon(a)), JSON.stringify(canon(b))));
+    }
+    let n = 1;
+    items.forEach((item, i) => {
+      let key = k;
+      if (i > 0) {
+        do key = `${k}#${++n}`;
+        while (reserved.has(key));
+      }
+      map.set(key, item);
+    });
   }
   return map;
 }
 
+/** Index both sides of a keyed array against the same set of real keys. */
+function indexPair(baseArr, targetArr, keyFn) {
+  const reserved = new Set([...baseArr, ...targetArr].map((item) => baseKeyOf(item, keyFn)));
+  return [indexArrayByKey(baseArr, keyFn, reserved), indexArrayByKey(targetArr, keyFn, reserved)];
+}
+
 // ---------- logical grouping ----------
 
-/**
- * Map a semantic diff path to its logical rollup group.
- * Examples:
- *   rentRoll.leases[L-101].leasedSF            -> lease:L-101
- *   rentRoll.vacantSuites[400].sf              -> vacantSuite:400
- *   expenses.items[E-TAX].amount               -> expense:E-TAX
- *   marketAssumptions.leasingProfiles.wh...    -> leasingProfile:wh
- *   marketAssumptions.growth.expenses          -> marketAssumptions
- *   valuation.dcf.discountRatePercent          -> valuation
- *   debt.interestRatePercent                   -> debt
- *   property.physical.buildingSF               -> property
- */
-export function groupForPath(path) {
-  const leaseMatch = /^rentRoll\.leases\[([^\]]+)\]/.exec(path);
-  if (leaseMatch) return `lease:${leaseMatch[1]}`;
-
-  const vacantMatch = /^rentRoll\.vacantSuites\[([^\]]+)\]/.exec(path);
-  if (vacantMatch) return `vacantSuite:${vacantMatch[1]}`;
-
-  const expenseMatch = /^expenses\.items\[([^\]]+)\]/.exec(path);
-  if (expenseMatch) return `expense:${expenseMatch[1]}`;
-
-  const profileMatch = /^marketAssumptions\.leasingProfiles\.([^.[]+)/.exec(path);
-  if (profileMatch) return `leasingProfile:${profileMatch[1]}`;
-
-  const top = path.split(/[.[]/, 1)[0];
-  return top || "root";
-}
+// Each change belongs to a group: lease:<id>, vacantSuite:<key>, expense:<id>,
+// leasingProfile:<name>, or else the top-level module. The group is decided while
+// walking the objects, never re-read from the path string, so ids and profile
+// names may contain any character.
+const ELEMENT_GROUPS = {
+  "rentRoll.leases": "lease",
+  "rentRoll.vacantSuites": "vacantSuite",
+  "expenses.items": "expense",
+};
 
 // ---------- recursive semantic diff ----------
 
-function diffValues(base, target, path, out) {
+function diffValues(base, target, path, out, group = null) {
   if (Object.is(base, target)) return;
+  const record = (at, kind, before, after, g) => out.push({ path: at, kind, before, after, group: g ?? "root" });
 
   // Arrays
   if (Array.isArray(base) && Array.isArray(target)) {
     const keyFn = keyExtractorForPath(path);
     if (keyFn) {
-      const baseMap = indexArrayByKey(base, keyFn);
-      const targetMap = indexArrayByKey(target, keyFn);
+      const [baseMap, targetMap] = indexPair(base, target, keyFn);
       const allKeys = [...new Set([...baseMap.keys(), ...targetMap.keys()])].sort(cmp);
       for (const key of allKeys) {
         const elemPath = `${path}[${key}]`;
+        const elemGroup = Object.hasOwn(ELEMENT_GROUPS, path) ? `${ELEMENT_GROUPS[path]}:${key}` : group;
         const inBase = baseMap.has(key);
         const inTarget = targetMap.has(key);
         if (inBase && !inTarget) {
-          out.push({
-            path: elemPath,
-            kind: "removed",
-            before: canon(baseMap.get(key)),
-            after: null,
-            group: groupForPath(elemPath),
-          });
+          record(elemPath, "removed", canon(baseMap.get(key)), null, elemGroup);
         } else if (!inBase && inTarget) {
-          out.push({
-            path: elemPath,
-            kind: "added",
-            before: null,
-            after: canon(targetMap.get(key)),
-            group: groupForPath(elemPath),
-          });
+          record(elemPath, "added", null, canon(targetMap.get(key)), elemGroup);
         } else {
-          diffValues(baseMap.get(key), targetMap.get(key), elemPath, out);
+          diffValues(baseMap.get(key), targetMap.get(key), elemPath, out, elemGroup);
         }
       }
       return;
     }
 
-    // Positional comparison for unkeyed arrays (e.g. primitive lists)
+    // Positional comparison for other arrays
     const maxLen = Math.max(base.length, target.length);
     for (let i = 0; i < maxLen; i++) {
       const elemPath = `${path}[${i}]`;
       if (i >= base.length) {
-        out.push({
-          path: elemPath,
-          kind: "added",
-          before: null,
-          after: canon(target[i]),
-          group: groupForPath(elemPath),
-        });
+        record(elemPath, "added", null, canon(target[i]), group);
       } else if (i >= target.length) {
-        out.push({
-          path: elemPath,
-          kind: "removed",
-          before: canon(base[i]),
-          after: null,
-          group: groupForPath(elemPath),
-        });
+        record(elemPath, "removed", canon(base[i]), null, group);
       } else {
-        diffValues(base[i], target[i], elemPath, out);
+        diffValues(base[i], target[i], elemPath, out, group);
       }
     }
     return;
@@ -218,69 +200,52 @@ function diffValues(base, target, path, out) {
     const keys = [...new Set([...Object.keys(base), ...Object.keys(target)])].sort(cmp);
     for (const k of keys) {
       const childPath = path ? `${path}.${k}` : k;
+      const childGroup = path === "marketAssumptions.leasingProfiles" ? `leasingProfile:${k}` : (group ?? k);
       const inBase = Object.prototype.hasOwnProperty.call(base, k) && base[k] !== undefined;
       const inTarget = Object.prototype.hasOwnProperty.call(target, k) && target[k] !== undefined;
       if (inBase && !inTarget) {
-        out.push({
-          path: childPath,
-          kind: "removed",
-          before: canon(base[k], k === "leasingProfiles"),
-          after: null,
-          group: groupForPath(childPath),
-        });
+        record(childPath, "removed", canon(base[k], k === "leasingProfiles"), null, childGroup);
       } else if (!inBase && inTarget) {
-        out.push({
-          path: childPath,
-          kind: "added",
-          before: null,
-          after: canon(target[k], k === "leasingProfiles"),
-          group: groupForPath(childPath),
-        });
+        record(childPath, "added", null, canon(target[k], k === "leasingProfiles"), childGroup);
       } else {
-        diffValues(base[k], target[k], childPath, out);
+        diffValues(base[k], target[k], childPath, out, childGroup);
       }
     }
     return;
   }
 
   // Primitives or mismatched types
-  out.push({
-    path,
-    kind: "changed",
-    before: canon(base),
-    after: canon(target),
-    group: groupForPath(path),
-  });
+  record(path, "changed", canon(base), canon(target), group);
 }
 
 // ---------- ceteris-paribus group patching ----------
 
 function patchKeyedArrayItem(baseArr, targetArr, keyFn, targetKey) {
-  const baseIndexed = indexArrayByKey(baseArr, keyFn);
-  const targetIndexed = indexArrayByKey(targetArr, keyFn);
-  const inTarget = targetIndexed.has(targetKey);
+  const [baseIndexed, targetIndexed] = indexPair(baseArr, targetArr, keyFn);
+  const match = baseIndexed.get(targetKey);
+  // Keep the base file's array order; the index is grouped by key, not by position.
   const next = [];
-  let replaced = false;
-
-  for (const [k, item] of baseIndexed.entries()) {
-    if (k === targetKey) {
-      if (inTarget) {
-        next.push(structuredClone(targetIndexed.get(targetKey)));
-        replaced = true;
-      }
+  for (const item of baseArr) {
+    if (match !== undefined && item === match) {
+      if (targetIndexed.has(targetKey)) next.push(structuredClone(targetIndexed.get(targetKey)));
       // else: removed from target -> omit
     } else {
       next.push(item);
     }
   }
-  if (inTarget && !replaced) {
+  if (targetIndexed.has(targetKey) && !baseIndexed.has(targetKey)) {
     next.push(structuredClone(targetIndexed.get(targetKey)));
   }
   return next;
 }
 
+/**
+ * Copy `srcObj` onto `dstObj`, except the collections that have groups of their
+ * own. A collection present on one side only has no such groups (the whole of it
+ * is one change), so it is copied here.
+ */
 function syncNonReservedKeys(dstObj, srcObj, reservedKeys) {
-  const reserved = new Set(reservedKeys);
+  const reserved = new Set(reservedKeys.filter((k) => Object.hasOwn(dstObj, k) && Object.hasOwn(srcObj, k)));
   for (const k of Object.keys(dstObj)) {
     if (!reserved.has(k) && !Object.prototype.hasOwnProperty.call(srcObj, k)) {
       delete dstObj[k];
@@ -397,12 +362,13 @@ export function applyGroupPatch(base, target, group) {
 const round2 = (x) => Math.round(x * 100) / 100;
 
 function extractMetrics(engineOut) {
+  const num = (v) => (Number.isFinite(v) ? v : null);
   return {
-    year1NOI: engineOut.noi?.year1NOI ?? null,
-    dcfValue: engineOut.dcf?.indicatedValue ?? null,
-    directCapValue: engineOut.directCap?.indicatedValue ?? null,
-    unleveredIRR: engineOut.returns?.unlevered?.irrPercent ?? null,
-    leveredIRR: engineOut.returns?.levered?.irrPercent ?? null,
+    year1NOI: num(engineOut.noi?.year1NOI),
+    dcfValue: num(engineOut.dcf?.indicatedValue),
+    directCapValue: num(engineOut.directCap?.indicatedValue),
+    unleveredIRR: num(engineOut.returns?.unlevered?.irrPercent),
+    leveredIRR: num(engineOut.returns?.levered?.irrPercent),
   };
 }
 
@@ -417,86 +383,67 @@ function diffMetrics(baseM, targetM) {
   };
 }
 
-function impactMagnitude(imp) {
-  return Math.abs(imp.deltaDcfValue ?? imp.deltaDirectCapValue ?? imp.deltaYear1NOI ?? 0);
+const RANKED_METRICS = [
+  ["year1NOI", "year 1 NOI"],
+  ["dcfValue", "DCF value"],
+  ["directCapValue", "direct cap value"],
+];
+
+/** Why a group's effect cannot be measured against the base, or null. */
+function unrankedReason(baseM, patchedM) {
+  const lost = RANKED_METRICS.filter(([k]) => (baseM[k] == null) !== (patchedM[k] == null)).map(([, label]) => label);
+  return lost.length ? `${lost.join(" and ")} can be computed on one side only` : null;
 }
 
-function computeImpact(base, target, changes, maxImpactGroups) {
+/** Rank size: the larger value change; year 1 NOI only when there is no value method. */
+function impactMagnitude(imp) {
+  const values = [imp.deltaDcfValue, imp.deltaDirectCapValue].filter((v) => v != null);
+  if (values.length) return Math.max(...values.map(Math.abs));
+  return Math.abs(imp.deltaYear1NOI ?? 0);
+}
+
+function computeImpact(base, target, changes) {
   const baseMetrics = extractMetrics(computeAll(base));
   const targetMetrics = extractMetrics(computeAll(target));
   const totalDelta = diffMetrics(baseMetrics, targetMetrics);
 
-  // Collect unique changed groups in deterministic order
   const groupCounts = new Map();
   for (const c of changes) {
     groupCounts.set(c.group, (groupCounts.get(c.group) ?? 0) + 1);
   }
-  const allGroups = [...groupCounts.keys()];
-  const evaluatedGroups = allGroups.slice(0, maxImpactGroups);
-  const omittedGroups = allGroups.slice(maxImpactGroups);
 
+  // Every changed group is evaluated: a cap would have to drop some before their size is known.
   const groups = [];
-  for (const group of evaluatedGroups) {
-    const patched = applyGroupPatch(base, target, group);
+  for (const [group, changeCount] of groupCounts) {
     let deltas;
+    let unranked;
     try {
-      const patchedMetrics = extractMetrics(computeAll(patched));
+      const patchedMetrics = extractMetrics(computeAll(applyGroupPatch(base, target, group)));
       deltas = diffMetrics(baseMetrics, patchedMetrics);
+      unranked = unrankedReason(baseMetrics, patchedMetrics);
     } catch {
-      deltas = {
-        deltaYear1NOI: null,
-        deltaDcfValue: null,
-        deltaDirectCapValue: null,
-        deltaUnleveredIRR: null,
-        deltaLeveredIRR: null,
-      };
+      deltas = diffMetrics({}, {});
+      unranked = "the engine cannot run the base with only this change applied";
     }
-    groups.push({
-      group,
-      changeCount: groupCounts.get(group),
-      ...deltas,
-    });
+    groups.push({ group, changeCount, ...deltas, unranked });
   }
 
+  // Unranked groups come first, so an unmeasured change is never read as a small one.
   groups.sort((a, b) => {
-    const diff = impactMagnitude(b) - impactMagnitude(a);
+    const diff =
+      Number(b.unranked != null) - Number(a.unranked != null) ||
+      (a.unranked == null ? impactMagnitude(b) - impactMagnitude(a) : 0);
     return diff !== 0 ? diff : cmp(a.group, b.group);
   });
 
   // Interaction residual = totalDelta - sum(group deltas), so the bridge reconciles exactly.
-  const deltaKeys = [
-    "deltaYear1NOI",
-    "deltaDcfValue",
-    "deltaDirectCapValue",
-    "deltaUnleveredIRR",
-    "deltaLeveredIRR",
-  ];
   const interactionResidual = {};
-  for (const k of deltaKeys) {
-    if (totalDelta[k] == null) {
-      interactionResidual[k] = null;
-      continue;
-    }
-    let sum = 0;
-    let allFinite = true;
-    for (const g of groups) {
-      if (g[k] == null) {
-        allFinite = false;
-        break;
-      }
-      sum += g[k];
-    }
-    interactionResidual[k] = allFinite ? round2(totalDelta[k] - sum) : null;
+  for (const k of Object.keys(totalDelta)) {
+    const known = totalDelta[k] != null && groups.every((g) => g[k] != null);
+    interactionResidual[k] = known ? round2(totalDelta[k] - groups.reduce((s, g) => s + g[k], 0)) : null;
   }
 
-  return {
-    base: baseMetrics,
-    target: targetMetrics,
-    totalDelta,
-    groups,
-    interactionResidual,
-    omittedGroups,
-  };
+  return { base: baseMetrics, target: targetMetrics, totalDelta, groups, interactionResidual };
 }
 
 // ---------- warnings ----------
@@ -532,6 +479,57 @@ function profileOrderWarnings(base, target) {
   ];
 }
 
+// The engine reads these lists in the order they are written. Rows are matched by
+// identity, so a change of order alone yields no change record: warn instead.
+function arrayOrderWarnings(base, target) {
+  const warnings = [];
+  // `selected` picks the items whose relative order the engine depends on.
+  const check = (a, b, path, selected = () => true) => {
+    if (!Array.isArray(a) || !Array.isArray(b)) return;
+    const keyFn = keyExtractorForPath(path);
+    const ids = (arr) => arr.filter(selected).map((x) => baseKeyOf(x, keyFn));
+    const content = (arr) => arr.filter(selected).map((x) => JSON.stringify(canon(x)));
+    // Compare the relative order of what both sides have, by identity and by content.
+    const moved = [ids, content].some((read) => {
+      const x = read(a);
+      const y = read(b);
+      const inX = new Set(x);
+      const inY = new Set(y);
+      const cx = x.filter((v) => inY.has(v));
+      const cy = y.filter((v) => inX.has(v));
+      return cx.length === cy.length && cx.some((v, i) => v !== cy[i]);
+    });
+    if (moved) {
+      warnings.push({
+        code: "array_order_changed",
+        path,
+        message: `The order of ${path} changed. The engine reads this list in order, so the order can change the results. A change of order alone is not ranked as a change of its own; it shows only in the total.`,
+        before: ids(a),
+        after: ids(b),
+      });
+    }
+  };
+
+  const keyFn = keyExtractorForPath("rentRoll.leases");
+  const [baseLeases, targetLeases] = indexPair(base?.rentRoll?.leases ?? [], target?.rentRoll?.leases ?? [], keyFn);
+  for (const id of [...baseLeases.keys()].sort(cmp)) {
+    if (!targetLeases.has(id)) continue;
+    const a = baseLeases.get(id);
+    const b = targetLeases.get(id);
+    check(a?.baseRent?.schedule, b?.baseRent?.schedule, `rentRoll.leases[${id}].baseRent.schedule`);
+    check(a?.options, b?.options, `rentRoll.leases[${id}].options`, (o) => o?.type === "renewal");
+  }
+  for (const curve of ["cpi", "expenses", "marketRent"]) {
+    check(base?.marketAssumptions?.growth?.[curve], target?.marketAssumptions?.growth?.[curve], `marketAssumptions.growth.${curve}`);
+  }
+  // Tax reassessment with no expenseId takes the first real estate tax item.
+  const takesFirst = (d) => d?.valuation?.taxReassessment && !d.valuation.taxReassessment.expenseId;
+  if (takesFirst(base) || takesFirst(target)) {
+    check(base?.expenses?.items, target?.expenses?.items, "expenses.items", (x) => x?.category === "real_estate_taxes");
+  }
+  return warnings;
+}
+
 // ---------- public API ----------
 
 /**
@@ -539,10 +537,10 @@ function profileOrderWarnings(base, target) {
  *
  * @param {object} base
  * @param {object} target
- * @param {{ impact?: boolean, maxImpactGroups?: number }} [options]
+ * @param {{ impact?: boolean }} [options]
  */
 export function diffDeals(base, target, options = {}) {
-  const { impact: withImpact = false, maxImpactGroups = DEFAULT_MAX_IMPACT_GROUPS } = options;
+  const { impact: withImpact = false } = options;
   const changes = [];
   diffValues(base, target, "", changes);
 
@@ -559,25 +557,12 @@ export function diffDeals(base, target, options = {}) {
 
   let impact = null;
   if (withImpact) {
-    impact = computeImpact(base, target, changes, maxImpactGroups);
-    const groupRank = new Map();
-    const groupMag = new Map();
-    impact.groups.forEach((g, idx) => {
-      groupRank.set(g.group, idx);
-      groupMag.set(g.group, impactMagnitude(g));
-    });
-    changes.sort((a, b) => {
-      const ma = groupMag.get(a.group) ?? -1;
-      const mb = groupMag.get(b.group) ?? -1;
-      if (mb !== ma) return mb - ma;
-      const ra = groupRank.get(a.group) ?? Number.MAX_SAFE_INTEGER;
-      const rb = groupRank.get(b.group) ?? Number.MAX_SAFE_INTEGER;
-      if (ra !== rb) return ra - rb;
-      return cmp(a.path, b.path);
-    });
+    impact = computeImpact(base, target, changes);
+    const groupRank = new Map(impact.groups.map((g, i) => [g.group, i]));
+    changes.sort((a, b) => groupRank.get(a.group) - groupRank.get(b.group) || cmp(a.path, b.path));
   }
 
-  const warnings = profileOrderWarnings(base, target);
+  const warnings = [...profileOrderWarnings(base, target), ...arrayOrderWarnings(base, target)];
 
   return {
     schema: DIFF_SCHEMA,
@@ -656,14 +641,9 @@ export function formatDiffText(result, baseLabel, targetLabel) {
     lines.push("No semantic differences found.");
     return lines.join("\n");
   }
-  if (result.changes.length === 0) {
-    lines.push("No value changes.");
-    lines.push(...warnLines);
-    return lines.join("\n");
-  }
-
   const s = result.summary;
-  lines.push(
+  if (result.changes.length === 0) lines.push("No field changes.");
+  else lines.push(
     `Summary: ${s.totalChanges} change${s.totalChanges === 1 ? "" : "s"} across ${s.groupsChanged} group${s.groupsChanged === 1 ? "" : "s"} ` +
     `(${s.added} added, ${s.removed} removed, ${s.changed} changed)`,
   );
@@ -688,6 +668,12 @@ export function formatDiffText(result, baseLabel, targetLabel) {
       ["left", "right", "right", "right"],
     ));
 
+  }
+  // Nothing to attribute or list, but the headline totals above can still have moved.
+  if (result.changes.length === 0) return lines.join("\n");
+
+  if (result.impact) {
+    const imp = result.impact;
     lines.push("");
     lines.push("Value-Weighted Impact Attribution:");
     const attrRows = imp.groups.map((g) => [
@@ -697,6 +683,7 @@ export function formatDiffText(result, baseLabel, targetLabel) {
       fmtSignedMoney(g.deltaDcfValue),
       fmtSignedMoney(g.deltaDirectCapValue),
       fmtSignedBpsOrPct(g.deltaUnleveredIRR),
+      fmtSignedBpsOrPct(g.deltaLeveredIRR),
     ]);
     attrRows.push([
       "interaction residual",
@@ -705,6 +692,7 @@ export function formatDiffText(result, baseLabel, targetLabel) {
       fmtSignedMoney(imp.interactionResidual.deltaDcfValue),
       fmtSignedMoney(imp.interactionResidual.deltaDirectCapValue),
       fmtSignedBpsOrPct(imp.interactionResidual.deltaUnleveredIRR),
+      fmtSignedBpsOrPct(imp.interactionResidual.deltaLeveredIRR),
     ]);
     attrRows.push([
       "TOTAL DELTA",
@@ -713,14 +701,15 @@ export function formatDiffText(result, baseLabel, targetLabel) {
       fmtSignedMoney(imp.totalDelta.deltaDcfValue),
       fmtSignedMoney(imp.totalDelta.deltaDirectCapValue),
       fmtSignedBpsOrPct(imp.totalDelta.deltaUnleveredIRR),
+      fmtSignedBpsOrPct(imp.totalDelta.deltaLeveredIRR),
     ]);
     lines.push(renderTable(
-      ["Group", "Changes", "Δ Year 1 NOI", "Δ DCF Value", "Δ Direct Cap", "Δ Unlev IRR"],
+      ["Group", "Changes", "Δ Year 1 NOI", "Δ DCF Value", "Δ Direct Cap", "Δ Unlev IRR", "Δ Lev IRR"],
       attrRows,
-      ["left", "right", "right", "right", "right", "right"],
+      ["left", "right", "right", "right", "right", "right", "right"],
     ));
-    if (imp.omittedGroups.length > 0) {
-      lines.push(`Note: ${imp.omittedGroups.length} additional group(s) folded into interaction residual (${imp.omittedGroups.join(", ")}).`);
+    for (const g of imp.groups) {
+      if (g.unranked) lines.push(`Not ranked: ${g.group} (${g.unranked}). It is listed first; its effect is not known to be small.`);
     }
   }
 
@@ -741,20 +730,20 @@ export function formatDiffText(result, baseLabel, targetLabel) {
           : c.kind === "removed"
             ? `- ${fmtValue(c.before)}`
             : `${fmtValue(c.before)} -> ${fmtValue(c.after)}`;
-      const valDelta = g ? (g.deltaDcfValue ?? g.deltaDirectCapValue) : null;
       return [
         c.kind,
         c.group,
         c.path,
         changeStr,
         g ? fmtSignedMoney(g.deltaYear1NOI) : "—",
-        valDelta != null ? fmtSignedMoney(valDelta) : "—",
+        g ? fmtSignedMoney(g.deltaDcfValue) : "—",
+        g ? fmtSignedMoney(g.deltaDirectCapValue) : "—",
       ];
     });
     lines.push(renderTable(
-      ["Kind", "Group", "Path", "Before -> After", "Group Δ NOI", "Group Δ Value"],
+      ["Kind", "Group", "Path", "Before -> After", "Group Δ NOI", "Group Δ DCF", "Group Δ Direct Cap"],
       rows,
-      ["left", "left", "left", "left", "right", "right"],
+      ["left", "left", "left", "left", "right", "right", "right"],
     ));
   } else {
     const rows = result.changes.map((c) => {
