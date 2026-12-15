@@ -212,6 +212,19 @@ const toc = [
   ["schemas", "JSON Schemas"],
 ];
 const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Headings get GitHub-style ids so in-page links such as #enum-values resolve.
+// Section ids are reserved first; a repeated heading gets -1, -2, ...
+const usedIds = new Map(htmlSections.map(([id]) => [id, 1]));
+marked.use({
+  renderer: {
+    heading({ tokens, depth, text }) {
+      const base = text.replace(/<[^>]*>/g, "").toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+      const n = usedIds.get(base) || 0;
+      usedIds.set(base, n + 1);
+      return `<h${depth} id="${n ? `${base}-${n}` : base}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+    },
+  },
+});
 const body = htmlSections
   .map(([id, md]) => `<section id="${id}">\n${marked.parse(md, { gfm: true })}</section>`)
   .join("\n<hr>\n");
