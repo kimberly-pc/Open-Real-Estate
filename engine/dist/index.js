@@ -15,7 +15,54 @@
 //
 // Conformance: engine outputs are locked by the golden files in
 // engine/golden/. Any methodology change must re-lock goldens consciously.
+import { evidenceIssues, evaluateReadiness, usesEvidence } from "./evidence.js";
+export { usesEvidence };
 export const ENGINE_VERSION = "0.1.0";
+export function assessReadiness(document) {
+    return evaluateReadiness(document, lint(document).filter(p => p.severity === "error"));
+}
+export class IncompleteInputError extends Error {
+    readiness;
+    output;
+    constructor(readiness, output) {
+        super(`Inputs not ready for ${output}: ` + readiness.outputs[output].reasons.map(r => r.message).join(" "));
+        this.readiness = readiness;
+        this.output = output;
+        this.name = "IncompleteInputError";
+    }
+}
+/** Null for files without evidence fields: they calculate exactly as before. */
+function requireReady(document, output) {
+    if (!usesEvidence(document))
+        return null;
+    const readiness = assessReadiness(document);
+    if (!readiness.outputs[output].ready)
+        throw new IncompleteInputError(readiness, output);
+    return readiness;
+}
+/** Partial-source callers can inspect readiness without fabricating an underwriting. */
+export function computeAvailable(document) {
+    const readiness = assessReadiness(document);
+    return { readiness, results: !usesEvidence(document) || readiness.outputs.noi.ready ? computeAll(document) : null,
+        unitObservations: document.rentRoll?.unitObservations ?? [] };
+}
+/** Reasons a calculating export (the Excel workbook) would overstate what the file supports. */
+export function exportBlockers(document) {
+    if (!usesEvidence(document))
+        return [];
+    const { outputs } = assessReadiness(document);
+    const d = document;
+    const needed = ["noi"];
+    if (d.valuation)
+        needed.push("valuation");
+    if (d.debt)
+        needed.push("debt");
+    const seen = new Map();
+    for (const key of needed)
+        for (const r of outputs[key].reasons)
+            seen.set(r.code + r.path + r.message, r);
+    return [...seen.values()];
+}
 // ---------------------------------------------------------------- utilities
 function monthIndex(dateStr, startStr) {
     const [y, m] = dateStr.split("-").map(Number);
@@ -184,14 +231,6 @@ function rolloverProfileOf(ctx, profile) {
         return profile;
     return ctx.deal.marketAssumptions?.leasingProfiles?.[key] ?? profile;
 }
-// ------------------------------------------------------------ unit status
-//
-// A row's `status` says what the unit is, not only what it pays. `occupied`
-// (the default) is an in-place lease. `vacant` on a lease row is a vacant unit
-// a source listed at its asking rent: the rent and dates are ignored and the
-// space leases up like a vacantSuites entry. The non-revenue statuses produce
-// no rent, are never leased up, and leave the occupancy and stabilized views.
-const NON_REVENUE_STATUS = new Set(["manager", "employee", "model", "down", "non_revenue"]);
 /** The rent roll sorted by status. With no `status` anywhere it is exactly the leases and vacantSuites as written. */
 export function rentRollView(deal) {
     const rr = deal.rentRoll;
@@ -544,6 +583,7 @@ function capCeilingsAnnual(ctx, lease, years) {
     return out;
 }
 export function buildModel(deal, horizon, warnings) {
+    requireReady(deal, "noi");
     const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
     const reassess = resolveTaxReassessment(deal);
     const ctx = {
@@ -1217,7 +1257,10 @@ function unitCounts(view) {
         occupancyPercent: rentable > 0 ? round2((occupied / rentable) * 100) : null,
     };
 }
-export function computeAll(deal) {
+export function computeAll(document) {
+    const readiness = requireReady(document, "noi");
+    const ready = (output) => !readiness || readiness.outputs[output].ready;
+    const deal = document;
     const warnings = new Warnings();
     const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
     const sf = deal.property.physical.buildingSF;
@@ -1260,12 +1303,12 @@ export function computeAll(deal) {
     const waMarket = blended != null && rentableSF > 0 ? blended / rentableSF : null; // per rentable SF: non-revenue area is not priced
     const gapPct = waInPlace != null && waMarket ? round2(((waInPlace - waMarket) / waMarket) * 100) : null;
     const e0 = expensesAt({ ...ctx0, horizon: 1 }, 0);
-    const directCap = computeDirectCap(deal, model, warnings);
-    const dcf = computeDCF(deal, model, warnings);
-    const debt = buildDebt(deal, model, H, warnings);
-    const returns = computeReturns(deal, model, dcf, debt);
-    const sensitivity = computeSensitivity(deal, model, warnings);
-    let concludedValue = deal.valuation?.reconciliation?.concludedValue ?? null;
+    const directCap = ready("valuation") ? computeDirectCap(deal, model, warnings) : null;
+    const dcf = ready("valuation") ? computeDCF(deal, model, warnings) : null;
+    const debt = ready("debt") ? buildDebt(deal, model, H, warnings) : null;
+    const returns = ready("returns") ? computeReturns(deal, model, dcf, debt) : { unlevered: null, levered: null };
+    const sensitivity = ready("valuation") ? computeSensitivity(deal, model, warnings) : null;
+    let concludedValue = ready("valuation") ? deal.valuation?.reconciliation?.concludedValue ?? null : null;
     let concludedSource = concludedValue != null ? "reconciliation (producer-stated)" : null;
     if (concludedValue == null) {
         const pm = deal.valuation?.reconciliation?.primaryMethod;
@@ -1279,6 +1322,7 @@ export function computeAll(deal) {
     const annual = withYieldOnCost(deal, model, annualTable(model, H), warnings);
     return {
         engineVersion: ENGINE_VERSION,
+        ...(readiness ? { readiness } : {}),
         property: {
             name: deal.property.name,
             cityState: `${deal.property.address.city}, ${deal.property.address.state}`,
@@ -1410,7 +1454,9 @@ export function computePortfolio(entries) {
             for (let m = 0; m < H; m++)
                 combined[k][m] += model[k][m];
         }
-        const dcfRes = computeDCF(p.deal, model, wLocal);
+        // A file that is not ready for returns stays out of the portfolio returns.
+        const gated = p.out.readiness?.outputs;
+        const dcfRes = !gated || gated.returns.ready ? computeDCF(p.deal, model, wLocal) : null;
         const price = p.deal.valuation?.purchasePrice;
         if (dcfRes && price != null) {
             const cost = price * (1 + (p.deal.valuation?.acquisitionCostsPercent ?? 0) / 100);
@@ -1419,7 +1465,7 @@ export function computePortfolio(entries) {
             for (let m = 0; m < H; m++)
                 cfU[m + 1] += model.cashFlow[m];
             cfU[H] += dcfRes.terminalNet;
-            const debt = buildDebt(p.deal, model, H, wLocal);
+            const debt = !gated || gated.debt.ready ? buildDebt(p.deal, model, H, wLocal) : null;
             const net = debt?.netProceeds ?? 0;
             if (debt)
                 anyDebt = true;
@@ -1537,6 +1583,9 @@ export function computePortfolio(entries) {
     };
 }
 // ------------------------------------------------------------------ lint
+// The non-revenue statuses (see the unit status note above). Declared here, in the lint
+// section, because the standalone validator copies this section on its own.
+const NON_REVENUE_STATUS = new Set(["manager", "employee", "model", "down", "non_revenue"]);
 //
 // Cross-field rules (references, unique ids, option fields) live here because
 // JSON Schema cannot express them. Ids, severities, and JSON Pointers are the
@@ -1582,7 +1631,7 @@ export function lint(deal) {
         problems.push(lintIssue("error", "version", `formatVersion ${d.formatVersion} is not 0.1.x.`, "/formatVersion"));
     if (!d.property)
         problems.push(lintIssue("error", "missing", "property module is required.", "/property"));
-    else if (!d.property.physical?.buildingSF)
+    else if (d.dataMode !== "observations" && !d.property.physical?.buildingSF)
         problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
     const profiles = leasingProfilesOf(d);
     const expenseIds = expenseIdsOf(d);
@@ -1711,12 +1760,16 @@ export function lint(deal) {
     if (typeof taxExpenseId === "string" && !expenseIds.has(taxExpenseId)) {
         problems.push(lintIssue("error", "expense_ref_unknown", `taxReassessment.expenseId "${taxExpenseId}" does not match an expenses.items expenseId.`, "/valuation/taxReassessment/expenseId"));
     }
+    problems.push(...evidenceIssues(d));
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
-    if (!d.marketAssumptions)
+    const sourceOnly = d.dataMode === "observations"; // forward modules are not allowed there
+    if (!sourceOnly && !d.marketAssumptions)
         problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));
-    if (!d.valuation)
+    if (!sourceOnly && !d.valuation)
         problems.push(lintIssue("warning", "advice", "No valuation module: engine reports operating metrics only.", "/valuation"));
+    if (!usesEvidence(d) && !d.expenses?.items?.length)
+        problems.push(lintIssue("warning", "expenses_missing", "No operating expenses: the engine calculates NOI as if there are none.", "/expenses"));
     return problems;
 }
 // The enums the engine computes from. An unrecognised value here does not

@@ -1,5 +1,99 @@
-import type { OreFile, Lease, VacantSuite, Warning, LintProblem } from "./types.js";
+import type { OreFile, Lease, VacantSuite, Warning, LintProblem, ObservationFile, Readiness, ReadinessReason } from "./types.js";
+import { usesEvidence } from "./evidence.js";
+export { usesEvidence };
 export declare const ENGINE_VERSION = "0.1.0";
+export declare function assessReadiness(document: unknown): Readiness;
+export declare class IncompleteInputError extends Error {
+    readonly readiness: Readiness;
+    readonly output: keyof Readiness["outputs"];
+    constructor(readiness: Readiness, output: keyof Readiness["outputs"]);
+}
+/** Partial-source callers can inspect readiness without fabricating an underwriting. */
+export declare function computeAvailable(document: OreFile | ObservationFile): {
+    readiness: Readiness;
+    results: {
+        property: {
+            name: string;
+            cityState: string;
+            market: string | null;
+            submarket: string | null;
+            buildingSF: number;
+            yearBuilt: number | null;
+            clearHeightFt: number | null;
+        };
+        occupancy: {
+            units?: {
+                total: number;
+                occupied: number;
+                vacant: number;
+                nonRevenue: number;
+                occupancyPercent: number | null;
+            } | undefined;
+            occupancyPercent: number | null;
+            nonRevenueSF?: number | undefined;
+            buildingSF: number;
+            occupiedSF: number;
+            vacantSF: number;
+        };
+        leaseMetrics: LeaseMetrics;
+        rent: {
+            inPlaceAnnualBaseRent: number;
+            inPlaceWARentPerSFPerMonth: number | null;
+            marketRentPerSFPerMonth: number | null;
+            inPlaceVsMarketPercent: number | null;
+        };
+        expenses: {
+            aboveLineAnnualExclMgmt: number;
+            belowTheLineAnnual: number;
+            managementFeePercentOfEGR: number | null;
+        };
+        noi: {
+            year1NOI: number;
+            stabilizedAtMarketNOI: number | null;
+        };
+        noiBridgeYear1: AnnualRow;
+        cashFlows: {
+            annual: AnnualRowWithYield[];
+        };
+        directCap: DirectCapResult | null;
+        dcf: DcfResult | null;
+        debt: {
+            loanAmount: number;
+            netProceeds: number;
+            year1DebtService: number | null;
+            dscrYear1: number | null;
+        } | null;
+        returns: {
+            yieldOnCost: {
+                year1Percent: number | null;
+                year1MarketPercent: number | null;
+            };
+            unlevered: {
+                irrPercent: number | null;
+                npvAtDiscountRate: number | null;
+                equityMultiple: number | null;
+                totalProfit: number | null;
+            } | null;
+            levered: {
+                irrPercent: number | null;
+                equityMultiple: number | null;
+                initialEquity: number;
+                totalProfit: number | null;
+            } | null;
+        };
+        sensitivity: SensitivityResult | null;
+        concluded: {
+            value: number | null;
+            source: string | null;
+        };
+        warnings: Warning[];
+        readiness?: Readiness | undefined;
+        engineVersion: string;
+    } | null;
+    unitObservations: import("./types.js").UnitObservation[];
+};
+/** Reasons a calculating export (the Excel workbook) would overstate what the file supports. */
+export declare function exportBlockers(document: unknown): ReadinessReason[];
 declare class Warnings {
     list: Warning[];
     private seen;
@@ -125,8 +219,7 @@ export interface LeaseMetrics {
     rollNext12ByRentPercent: number;
     rollNext12BySFPercent: number;
 }
-export declare function computeAll(deal: OreFile): {
-    engineVersion: string;
+export declare function computeAll(document: OreFile | ObservationFile): {
     property: {
         name: string;
         cityState: string;
@@ -202,6 +295,8 @@ export declare function computeAll(deal: OreFile): {
         source: string | null;
     };
     warnings: Warning[];
+    readiness?: Readiness | undefined;
+    engineVersion: string;
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {
@@ -283,4 +378,3 @@ export declare const COMPUTED_ENUMS: readonly {
     values: readonly string[];
     schema: string;
 }[];
-export {};
