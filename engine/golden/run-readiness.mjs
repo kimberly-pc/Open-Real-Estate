@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { computeAll, computeAvailable, computePortfolio, assessReadiness, exportBlockers, lint, IncompleteInputError } from "../dist/index.js";
+import { computeAll, computeAvailable, usesEvidence, computePortfolio, assessReadiness, exportBlockers, lint, IncompleteInputError } from "../dist/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -161,6 +161,53 @@ const tests = {
       "later observation vacant": (d, u) => d.rentRoll.unitObservations.push({ ...u, observationId: "later", observedOn: "2099-01-01", physicalStatus: "vacant" }),
     };
     for (const [name, mutate] of Object.entries(quiet)) assert.deepEqual(found(build(mutate)), [], name);
+  },
+  "observed-vacant unit on a lease row the engine does not pay is not a conflict"() {
+    const found = (d) => lint(d).filter((p) => p.code === "observed_vacant_modeled_leased");
+    const build = (status) => {
+      const d = scenario();
+      d.rentRoll.unitObservations[0].physicalStatus = "vacant";
+      if (status) d.rentRoll.leases[0].status = status;
+      return d;
+    };
+    assert.equal(found(build()).length, 1, "a paying lease still warns");
+    assert.equal(found(build("occupied")).length, 1, "status occupied pays rent and warns");
+    // The engine ignores the rent on these rows, so the model already agrees with the observation.
+    for (const status of ["vacant", "manager", "employee", "model", "down", "non_revenue"]) {
+      assert.deepEqual(found(build(status)), [], status);
+    }
+  },
+  "observed-occupied unit modeled as vacant follows the row status"() {
+    const found = (d) => lint(d).filter((p) => p.code === "observed_occupied_modeled_vacant");
+    const build = ({ lease, suite }) => {
+      const d = scenario();
+      const [row] = d.rentRoll.leases.splice(0, 1);
+      d.evidence.assertions = [];
+      d.rentRoll.unitObservations[0].physicalStatus = "occupied";
+      if (lease) d.rentRoll.leases.push({ ...row, status: lease });
+      if (suite) d.rentRoll.vacantSuites = [{ suite: row.suite, sf: row.leasedSF, ...(suite === true ? {} : { status: suite }) }];
+      return d;
+    };
+    assert.equal(found(build({ suite: true })).length, 1, "a vacant suite with no status warns");
+    assert.equal(found(build({ suite: "vacant" })).length, 1, "a vacant suite with status vacant warns");
+    assert.equal(found(build({ lease: "vacant" })).length, 1, "a lease row marked vacant is modeled as vacant");
+    // A non-revenue status is not vacancy, so it is not the conflict this warning describes.
+    for (const status of ["manager", "employee", "model", "down", "non_revenue"]) {
+      assert.deepEqual(found(build({ suite: status })), [], `suite ${status}`);
+      assert.deepEqual(found(build({ lease: status })), [], `lease ${status}`);
+    }
+  },
+  "evidence on a file with unit status leaves the status results unchanged"() {
+    const d = load("examples", "unit-status-multifamily.ore");
+    const before = JSON.stringify(computeAll(d));
+    assert.equal(usesEvidence(d), false);
+    const e = structuredClone(d);
+    e.formatVersion = "0.1.1";
+    e.dataMode = "scenario";
+    e.evidence = { sources: [], assertions: [] };
+    const after = computeAll(e);
+    assert.deepEqual(after.occupancy.units, JSON.parse(before).occupancy.units);
+    assert.equal(after.occupancy.occupancyPercent, JSON.parse(before).occupancy.occupancyPercent);
   },
   "evidence lint rules"() {
     const cases = [

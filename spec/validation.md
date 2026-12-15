@@ -83,8 +83,8 @@ Two rules are warnings. Each reads a unit's latest observation, points at its
 
 | Code | Warns when |
 |---|---|
-| `observed_vacant_modeled_leased` | The observation is `vacant`, and a lease with that `suite`, in term on `observedOn`, has a base rent above zero. |
-| `observed_occupied_modeled_vacant` | The observation is `occupied`, is dated on or after `rentRoll.asOfDate`, and the unit is a vacant suite with no lease in term on `observedOn`. |
+| `observed_vacant_modeled_leased` | The observation is `vacant`, and a lease with that `suite`, in term on `observedOn`, has a base rent above zero and a `status` of `occupied` (the default). A lease row the engine does not pay (`vacant` or a non-revenue status) does not count. |
+| `observed_occupied_modeled_vacant` | The observation is `occupied`, is dated on or after `rentRoll.asOfDate`, and the unit is modeled as vacant (a `vacantSuites` entry whose `status` is `vacant`, the default, or a lease row with `status` `vacant`) with no paying lease in term on `observedOn`. A non-revenue `status` is not vacancy. |
 
 A file with none of these fields and no `expenses.items` gets the warning
 `expenses_missing`, reported last.

@@ -89,14 +89,19 @@ export function evidenceIssues(input: unknown): LintProblem[] {
     if (prior === undefined || String(u.observedOn) > String(observations[prior]!.observedOn)) latest.set(u.unitId, i);
   });
   const leases = list(d.rentRoll?.leases), vacantSuites = list(d.rentRoll?.vacantSuites);
+  // A row's `status` decides how the engine treats it: only `occupied` (the default) pays rent. A lease row
+  // marked `vacant` is leased up like a vacant suite, and the other statuses are non-revenue units.
+  const rowStatus = (r: Obj, fallback: string): string => (typeof r.status === "string" ? r.status : fallback);
   for (const [unitId, i] of latest) {
     const u = observations[i]!;
-    const inTerm = leases.filter(l => l.suite === unitId && !(l.commencementDate > u.observedOn) && !(l.expirationDate < u.observedOn));
+    const inTerm = leases.filter(l => l.suite === unitId && rowStatus(l, "occupied") === "occupied" && !(l.commencementDate > u.observedOn) && !(l.expirationDate < u.observedOn));
+    const modeledVacant = leases.some(l => l.suite === unitId && rowStatus(l, "occupied") === "vacant")
+      || vacantSuites.some(v => v.suite === unitId && rowStatus(v, "vacant") === "vacant");
     const warn = (code: string, message: string) => out.push({ severity: "warning", code, path: `/rentRoll/unitObservations/${i}/physicalStatus`, message });
     if (u.physicalStatus === "vacant" && inTerm.some(l => list(l.baseRent?.schedule).some(s => s.amount > 0)))
       warn("observed_vacant_modeled_leased", `Unit ${unitId} was observed vacant on ${u.observedOn} but is modeled as a rent-paying lease. Calculated figures include its rent.`);
     // vacantSuites speaks as of the roll date, so an earlier sighting is ordinary turnover.
-    if (u.physicalStatus === "occupied" && !inTerm.length && !(u.observedOn < d.rentRoll.asOfDate) && vacantSuites.some(v => v.suite === unitId))
+    if (u.physicalStatus === "occupied" && !inTerm.length && !(u.observedOn < d.rentRoll.asOfDate) && modeledVacant)
       warn("observed_occupied_modeled_vacant", `Unit ${unitId} was observed occupied on ${u.observedOn} but is modeled as a vacant suite. Calculated figures treat it as vacant.`);
   }
   return out;
