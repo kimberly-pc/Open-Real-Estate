@@ -102,14 +102,17 @@ NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
 <code>property_type_coverage</code> warning, what it has not modeled for other types. Not
-yet modeled: retail percentage rent, office load factors and gross-up, hotel
+yet modeled: office load factors and gross-up, hotel
 operations, international conventions, debt waterfalls.</p>
 <h2>Property that is not industrial</h2>
 <ul>
 <li><strong>Office, retail, medical office:</strong> write leases exactly as for industrial. Omit
 physical fields that do not apply (clear height, dock doors). If the source has
-percentage rent, parking income, or a load factor, put it in the lease or
-property <code>notes</code>: there is no structured field yet, and you must not invent one.</li>
+parking income or a load factor, put it in the lease or property <code>notes</code>:
+there is no structured field yet, and you must not invent one. Percentage rent
+has one: <code>lease.percentageRent</code> (rate, natural or artificial breakpoint,
+and the tenant&#39;s reported sales). Never estimate sales the source does not
+state; leave <code>sales</code> out and the engine models none and warns.</li>
 <li><strong>Multifamily, student housing, self-storage, manufactured housing:</strong> there is no
 unit mix in the format yet. Write ONE LEASE PER UNIT:
 <code>baseRent.unit: &quot;total_per_month&quot;</code> with the unit&#39;s monthly rent,
@@ -902,6 +905,86 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Retail percentage (overage) rent: a percent of the tenant&#39;s sales above a breakpoint, paid on top of base rent. Computed monthly from the commencement date through the expiration month; rollover leases carry none. Free rent abates base rent only. The engine never invents sales: without <code>sales</code> no percentage rent is modeled and a warning is raised.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.ratePercent</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Percent of sales above the breakpoint, e.g. 6 for 6%.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.breakpoint</code></td>
+<td>object</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Sales level above which percentage rent is owed.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.breakpoint.type</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>natural</code>, <code>artificial</code></td>
+<td></td>
+<td>natural: the sales level at which ratePercent of sales equals base rent (annual base rent divided by the rate); it follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales. artificial: the stated amountAnnual.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.breakpoint.amountAnnual</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Annual sales breakpoint in USD. Required for artificial; not allowed for natural.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.sales</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>The tenant&#39;s gross sales as an annual level at the analysis start (reported trailing sales are the usual source). Provide exactly one of annualAmount or perSFAnnual.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.sales.annualAmount</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Annual sales, total USD.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.sales.perSFAnnual</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Annual sales, USD per leased SF.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.sales.growthPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Annual sales growth in percent, applied on each anniversary of the analysis start.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].percentageRent.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Free text: how sales are reported, exclusions from gross sales, audit rights.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].freeRent</code></td>
@@ -3697,6 +3780,38 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <td>CPI collar per interval (<code>cpi</code> only). Engines use the CPI growth assumption from <code>marketAssumptions</code>.</td>
 </tr>
 </tbody></table>
+<h3><code>lease.percentageRent</code></h3>
+<p>Retail percentage (overage) rent, paid on top of base rent. Computed monthly from commencement through the expiration month; rollover and renewal leases carry none. The engine never invents sales: with no <code>sales</code> it models no percentage rent for the lease and warns (<code>percentage_rent_no_sales</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ratePercent</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Percent of sales above the breakpoint (<code>6</code> = 6%).</td>
+</tr>
+<tr>
+<td><code>breakpoint</code> <strong>(R)</strong></td>
+<td>object</td>
+<td><code>type</code> <strong>(R)</strong>: <code>natural</code> (annual base rent ÷ rate; follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales) or <code>artificial</code> (the stated <code>amountAnnual</code>, USD per year, required for artificial and not allowed for natural; constant over the lease).</td>
+</tr>
+<tr>
+<td><code>sales</code></td>
+<td>object</td>
+<td>Annual sales at the analysis start: exactly one of <code>annualAmount</code> (total USD) or <code>perSFAnnual</code> (USD per leased SF), plus optional <code>growthPercent</code> (annual, applied on each anniversary of the analysis start, default 0).</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>How sales are reported, exclusions from gross sales, audit rights.</td>
+</tr>
+</tbody></table>
+<p>Each month: monthly sales <code>S</code> = annual sales ÷ 12 (grown on anniversaries), contractual monthly base rent <code>R</code> (before free rent). Natural: <code>max(0, rate × S − R)</code>. Artificial: <code>rate × max(0, S − amountAnnual ÷ 12)</code>. The result is scheduled revenue: it is in effective gross revenue and in fees charged on scheduled rent or EGR, is subject to the general-vacancy and credit-loss allowances like base rent, is not abated by free rent, and is not a recovery. The annual table shows it on its own <code>percentageRent</code> line (only for files that have one); <code>scheduledBaseRent</code> stays base rent only.</p>
 <h3><code>lease.reimbursement</code></h3>
 <table>
 <thead>
@@ -8786,6 +8901,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;baseRent&quot;: { &quot;$ref&quot;: &quot;#/$defs/baseRent&quot; },
         &quot;escalation&quot;: { &quot;$ref&quot;: &quot;#/$defs/escalation&quot; },
         &quot;reimbursement&quot;: { &quot;$ref&quot;: &quot;#/$defs/reimbursement&quot; },
+        &quot;percentageRent&quot;: { &quot;$ref&quot;: &quot;#/$defs/percentageRent&quot; },
         &quot;freeRent&quot;: {
           &quot;type&quot;: &quot;array&quot;,
           &quot;description&quot;: &quot;Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).&quot;,
@@ -8938,6 +9054,72 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;then&quot;: { &quot;required&quot;: [&quot;amount&quot;] }
         }
       ]
+    },
+    &quot;percentageRent&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;ratePercent&quot;, &quot;breakpoint&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;Retail percentage (overage) rent: a percent of the tenant&#39;s sales above a breakpoint, paid on top of base rent. Computed monthly from the commencement date through the expiration month; rollover leases carry none. Free rent abates base rent only. The engine never invents sales: without `sales` no percentage rent is modeled and a warning is raised.&quot;,
+      &quot;properties&quot;: {
+        &quot;ratePercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;maximum&quot;: 100,
+          &quot;description&quot;: &quot;Percent of sales above the breakpoint, e.g. 6 for 6%.&quot;
+        },
+        &quot;breakpoint&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;required&quot;: [&quot;type&quot;],
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;Sales level above which percentage rent is owed.&quot;,
+          &quot;properties&quot;: {
+            &quot;type&quot;: {
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;enum&quot;: [&quot;natural&quot;, &quot;artificial&quot;],
+              &quot;description&quot;: &quot;natural: the sales level at which ratePercent of sales equals base rent (annual base rent divided by the rate); it follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales. artificial: the stated amountAnnual.&quot;
+            },
+            &quot;amountAnnual&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;description&quot;: &quot;Annual sales breakpoint in USD. Required for artificial; not allowed for natural.&quot;
+            }
+          },
+          &quot;allOf&quot;: [
+            { &quot;if&quot;: { &quot;properties&quot;: { &quot;type&quot;: { &quot;const&quot;: &quot;artificial&quot; } }, &quot;required&quot;: [&quot;type&quot;] }, &quot;then&quot;: { &quot;required&quot;: [&quot;amountAnnual&quot;] } },
+            { &quot;if&quot;: { &quot;properties&quot;: { &quot;type&quot;: { &quot;const&quot;: &quot;natural&quot; } }, &quot;required&quot;: [&quot;type&quot;] }, &quot;then&quot;: { &quot;not&quot;: { &quot;required&quot;: [&quot;amountAnnual&quot;] } } }
+          ]
+        },
+        &quot;sales&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;The tenant&#39;s gross sales as an annual level at the analysis start (reported trailing sales are the usual source). Provide exactly one of annualAmount or perSFAnnual.&quot;,
+          &quot;oneOf&quot;: [
+            { &quot;required&quot;: [&quot;annualAmount&quot;] },
+            { &quot;required&quot;: [&quot;perSFAnnual&quot;] }
+          ],
+          &quot;properties&quot;: {
+            &quot;annualAmount&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;description&quot;: &quot;Annual sales, total USD.&quot;
+            },
+            &quot;perSFAnnual&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;description&quot;: &quot;Annual sales, USD per leased SF.&quot;
+            },
+            &quot;growthPercent&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;default&quot;: 0,
+              &quot;description&quot;: &quot;Annual sales growth in percent, applied on each anniversary of the analysis start.&quot;
+            }
+          }
+        },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Free text: how sales are reported, exclusions from gross sales, audit rights.&quot; }
+      }
     },
     &quot;reimbursement&quot;: {
       &quot;type&quot;: &quot;object&quot;,

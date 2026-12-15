@@ -59,15 +59,18 @@ NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
 `property_type_coverage` warning, what it has not modeled for other types. Not
-yet modeled: retail percentage rent, office load factors and gross-up, hotel
+yet modeled: office load factors and gross-up, hotel
 operations, international conventions, debt waterfalls.
 
 ## Property that is not industrial
 
 - **Office, retail, medical office:** write leases exactly as for industrial. Omit
   physical fields that do not apply (clear height, dock doors). If the source has
-  percentage rent, parking income, or a load factor, put it in the lease or
-  property `notes`: there is no structured field yet, and you must not invent one.
+  parking income or a load factor, put it in the lease or property `notes`:
+  there is no structured field yet, and you must not invent one. Percentage rent
+  has one: `lease.percentageRent` (rate, natural or artificial breakpoint,
+  and the tenant's reported sales). Never estimate sales the source does not
+  state; leave `sales` out and the engine models none and warns.
 - **Multifamily, student housing, self-storage, manufactured housing:** there is no
   unit mix in the format yet. Write ONE LEASE PER UNIT:
   `baseRent.unit: "total_per_month"` with the unit's monthly rent,
@@ -206,6 +209,16 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].reimbursement.expenseCap.basis` | string |  | `non_cumulative`, `cumulative`, `cumulative_compounded` | `cumulative_compounded` | cumulative_compounded: ceiling = base × (1+cap)^(year−1) (unused room carries forward and compounds). cumulative: ceiling = base × (1 + cap×(year−1)) (linear, unused room carries forward). non_cumulative: ceiling = prior year's billed controllable × (1+cap) (no carry-forward — a low year lowers the future ceiling). |
 | `rentRoll.leases[].reimbursement.expenseCap.baseYearControllableAmount` | number |  |  |  | Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1). |
 | `rentRoll.leases[].reimbursement.notes` | string |  |  |  |  |
+| `rentRoll.leases[].percentageRent` | object |  |  |  | Retail percentage (overage) rent: a percent of the tenant's sales above a breakpoint, paid on top of base rent. Computed monthly from the commencement date through the expiration month; rollover leases carry none. Free rent abates base rent only. The engine never invents sales: without `sales` no percentage rent is modeled and a warning is raised. |
+| `rentRoll.leases[].percentageRent.ratePercent` | number | yes |  |  | Percent of sales above the breakpoint, e.g. 6 for 6%. |
+| `rentRoll.leases[].percentageRent.breakpoint` | object | yes |  |  | Sales level above which percentage rent is owed. |
+| `rentRoll.leases[].percentageRent.breakpoint.type` | string | yes | `natural`, `artificial` |  | natural: the sales level at which ratePercent of sales equals base rent (annual base rent divided by the rate); it follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales. artificial: the stated amountAnnual. |
+| `rentRoll.leases[].percentageRent.breakpoint.amountAnnual` | number |  |  |  | Annual sales breakpoint in USD. Required for artificial; not allowed for natural. |
+| `rentRoll.leases[].percentageRent.sales` | object |  |  |  | The tenant's gross sales as an annual level at the analysis start (reported trailing sales are the usual source). Provide exactly one of annualAmount or perSFAnnual. |
+| `rentRoll.leases[].percentageRent.sales.annualAmount` | number |  |  |  | Annual sales, total USD. |
+| `rentRoll.leases[].percentageRent.sales.perSFAnnual` | number |  |  |  | Annual sales, USD per leased SF. |
+| `rentRoll.leases[].percentageRent.sales.growthPercent` | number |  |  | `0` | Annual sales growth in percent, applied on each anniversary of the analysis start. |
+| `rentRoll.leases[].percentageRent.notes` | string |  |  |  | Free text: how sales are reported, exclusions from gross sales, audit rights. |
 | `rentRoll.leases[].freeRent` | array |  |  |  | Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted). |
 | `rentRoll.leases[].freeRent[]` | object |  |  |  |  |
 | `rentRoll.leases[].freeRent[].startDate` | date | yes |  |  |  |
@@ -748,6 +761,19 @@ authoritative over generated ones.
 | `amount` | number | Amount per interval in `baseRent.unit` (required for `fixed_amount`). |
 | `frequencyMonths` | integer | Months between escalations, default 12. |
 | `cpiFloorPercent` / `cpiCapPercent` | number | CPI collar per interval (`cpi` only). Engines use the CPI growth assumption from `marketAssumptions`. |
+
+### `lease.percentageRent`
+
+Retail percentage (overage) rent, paid on top of base rent. Computed monthly from commencement through the expiration month; rollover and renewal leases carry none. The engine never invents sales: with no `sales` it models no percentage rent for the lease and warns (`percentage_rent_no_sales`).
+
+| Field | Type | Definition |
+|---|---|---|
+| `ratePercent` **(R)** | number | Percent of sales above the breakpoint (`6` = 6%). |
+| `breakpoint` **(R)** | object | `type` **(R)**: `natural` (annual base rent ÷ rate; follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales) or `artificial` (the stated `amountAnnual`, USD per year, required for artificial and not allowed for natural; constant over the lease). |
+| `sales` | object | Annual sales at the analysis start: exactly one of `annualAmount` (total USD) or `perSFAnnual` (USD per leased SF), plus optional `growthPercent` (annual, applied on each anniversary of the analysis start, default 0). |
+| `notes` | string | How sales are reported, exclusions from gross sales, audit rights. |
+
+Each month: monthly sales `S` = annual sales ÷ 12 (grown on anniversaries), contractual monthly base rent `R` (before free rent). Natural: `max(0, rate × S − R)`. Artificial: `rate × max(0, S − amountAnnual ÷ 12)`. The result is scheduled revenue: it is in effective gross revenue and in fees charged on scheduled rent or EGR, is subject to the general-vacancy and credit-loss allowances like base rent, is not abated by free rent, and is not a recovery. The annual table shows it on its own `percentageRent` line (only for files that have one); `scheduledBaseRent` stays base rent only.
 
 ### `lease.reimbursement`
 
@@ -1853,6 +1879,7 @@ These are authoritative; prose above is explanatory.
         "baseRent": { "$ref": "#/$defs/baseRent" },
         "escalation": { "$ref": "#/$defs/escalation" },
         "reimbursement": { "$ref": "#/$defs/reimbursement" },
+        "percentageRent": { "$ref": "#/$defs/percentageRent" },
         "freeRent": {
           "type": "array",
           "description": "Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).",
@@ -2005,6 +2032,72 @@ These are authoritative; prose above is explanatory.
           "then": { "required": ["amount"] }
         }
       ]
+    },
+    "percentageRent": {
+      "type": "object",
+      "required": ["ratePercent", "breakpoint"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Retail percentage (overage) rent: a percent of the tenant's sales above a breakpoint, paid on top of base rent. Computed monthly from the commencement date through the expiration month; rollover leases carry none. Free rent abates base rent only. The engine never invents sales: without `sales` no percentage rent is modeled and a warning is raised.",
+      "properties": {
+        "ratePercent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "Percent of sales above the breakpoint, e.g. 6 for 6%."
+        },
+        "breakpoint": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "Sales level above which percentage rent is owed.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["natural", "artificial"],
+              "description": "natural: the sales level at which ratePercent of sales equals base rent (annual base rent divided by the rate); it follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales. artificial: the stated amountAnnual."
+            },
+            "amountAnnual": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Annual sales breakpoint in USD. Required for artificial; not allowed for natural."
+            }
+          },
+          "allOf": [
+            { "if": { "properties": { "type": { "const": "artificial" } }, "required": ["type"] }, "then": { "required": ["amountAnnual"] } },
+            { "if": { "properties": { "type": { "const": "natural" } }, "required": ["type"] }, "then": { "not": { "required": ["amountAnnual"] } } }
+          ]
+        },
+        "sales": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "The tenant's gross sales as an annual level at the analysis start (reported trailing sales are the usual source). Provide exactly one of annualAmount or perSFAnnual.",
+          "oneOf": [
+            { "required": ["annualAmount"] },
+            { "required": ["perSFAnnual"] }
+          ],
+          "properties": {
+            "annualAmount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Annual sales, total USD."
+            },
+            "perSFAnnual": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Annual sales, USD per leased SF."
+            },
+            "growthPercent": {
+              "type": "number",
+              "default": 0,
+              "description": "Annual sales growth in percent, applied on each anniversary of the analysis start."
+            }
+          }
+        },
+        "notes": { "type": "string", "description": "Free text: how sales are reported, exclusions from gross sales, audit rights." }
+      }
     },
     "reimbursement": {
       "type": "object",
