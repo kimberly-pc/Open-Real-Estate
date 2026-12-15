@@ -1155,7 +1155,7 @@ error either: it defaults to the `real_estate_taxes` item.
 
 ## Evidence and observation rules
 
-These run after the cross-field rules and before the enum rules. All are errors.
+These run after the cross-field rules and before the enum rules. All in this table are errors.
 
 | Code | Fails when |
 |---|---|
@@ -1175,6 +1175,11 @@ These run after the cross-field rules and before the enum rules. All are errors.
 | `assertion_value_mismatch` | Its `value` differs from the value at `path`. Editing an input that a source supports therefore fails until the assertion is updated or changed to `contradicted`. |
 | `evidence_period_invalid` | The economic period is incomplete or ends before it starts. |
 | `observation_incomplete`, `unit_observation_duplicate` | An observation lacks `unitId` or `observedOn`, or a unit has two observations on one date. |
+
+One rule is a warning, `observed_vacant_modeled_leased`: a unit's latest
+observation is `vacant`, and a lease with that `suite`, in term on `observedOn`,
+has a base rent above zero. It does not change readiness, and the calculation
+still includes the rent. The pointer is the observation's `physicalStatus`.
 
 A file with none of these fields and no `expenses.items` gets the warning
 `expenses_missing`, reported last.

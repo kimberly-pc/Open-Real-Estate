@@ -5095,7 +5095,7 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 </tr>
 </tbody></table>
 <h2>Evidence and observation rules</h2>
-<p>These run after the cross-field rules and before the enum rules. All are errors.</p>
+<p>These run after the cross-field rules and before the enum rules. All in this table are errors.</p>
 <table>
 <thead>
 <tr>
@@ -5168,6 +5168,10 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>An observation lacks <code>unitId</code> or <code>observedOn</code>, or a unit has two observations on one date.</td>
 </tr>
 </tbody></table>
+<p>One rule is a warning, <code>observed_vacant_modeled_leased</code>: a unit&#39;s latest
+observation is <code>vacant</code>, and a lease with that <code>suite</code>, in term on <code>observedOn</code>,
+has a base rent above zero. It does not change readiness, and the calculation
+still includes the rent. The pointer is the observation&#39;s <code>physicalStatus</code>.</p>
 <p>A file with none of these fields and no <code>expenses.items</code> gets the warning
 <code>expenses_missing</code>, reported last.</p>
 <h2>Output readiness</h2>

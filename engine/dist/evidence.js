@@ -112,6 +112,25 @@ export function evidenceIssues(input) {
             if (!assertionIds.has(id))
                 issue("assertion_ref_unknown", `${base}/assertionIds/${j}`, "Assertion ID is not declared.");
     });
+    // A warning, not an error: either the source or the model may be right. Only the
+    // latest observation of a unit speaks for it, and only about a lease in term then.
+    const latest = new Map();
+    observations.forEach((u, i) => {
+        const prior = latest.get(u.unitId);
+        if (prior === undefined || String(u.observedOn) > String(observations[prior].observedOn))
+            latest.set(u.unitId, i);
+    });
+    const leases = list(d.rentRoll?.leases);
+    for (const [unitId, i] of latest) {
+        const u = observations[i];
+        if (u.physicalStatus !== "vacant")
+            continue;
+        const paying = leases.some(l => l.suite === unitId
+            && !(l.commencementDate > u.observedOn) && !(l.expirationDate < u.observedOn)
+            && list(l.baseRent?.schedule).some(s => s.amount > 0));
+        if (paying)
+            out.push({ severity: "warning", code: "observed_vacant_modeled_leased", path: `/rentRoll/unitObservations/${i}/physicalStatus`, message: `Unit ${unitId} was observed vacant on ${u.observedOn} but is modeled as a rent-paying lease. Calculated figures include its rent.` });
+    }
     return out;
 }
 export function evaluateReadiness(input, errors) {

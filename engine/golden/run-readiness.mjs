@@ -117,6 +117,27 @@ const tests = {
     assert.deepEqual(p.returns.includedDeals, ["ok"]);
     assert.deepEqual(p.returns.excludedDeals, ["doubt"]);
   },
+  "observed-vacant unit modeled as a paying lease warns and does not block"() {
+    const code = "observed_vacant_modeled_leased";
+    const build = (mutate = () => {}) => {
+      const d = scenario();
+      d.rentRoll.unitObservations[0].physicalStatus = "vacant";
+      mutate(d, d.rentRoll.unitObservations[0], d.rentRoll.leases[0]);
+      return d;
+    };
+    const found = (d) => lint(d).filter((p) => p.code === code);
+    const d = build();
+    assert.deepEqual(found(d).map((p) => [p.severity, p.path]), [["warning", "/rentRoll/unitObservations/0/physicalStatus"]]);
+    assert.equal(assessReadiness(d).outputs.noi.ready, true);
+    const quiet = {
+      occupied: (_, u) => (u.physicalStatus = "occupied"),
+      "lease not yet started": (_, u, l) => (u.observedOn = "2000-01-01"),
+      "lease already ended": (_, u) => (u.observedOn = "2099-01-01"),
+      "no rent": (_, u, l) => l.baseRent.schedule.forEach((s) => (s.amount = 0)),
+      "later observation occupied": (d, u) => d.rentRoll.unitObservations.push({ ...u, observationId: "later", observedOn: "2099-01-01", physicalStatus: "occupied" }),
+    };
+    for (const [name, mutate] of Object.entries(quiet)) assert.deepEqual(found(build(mutate)), [], name);
+  },
   "evidence lint rules"() {
     const cases = [
       ["evidence_version", (d) => (d.formatVersion = "0.1.0")],
