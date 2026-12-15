@@ -552,6 +552,142 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Usable yard area in acres, if a meaningful component of value (IOS or excess land).</td>
 </tr>
 <tr>
+<td><code>property.groundLease</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>The ground-rent payment stream when the property sits on leased land. Its own line in the NOI bridge (negative when paid, positive when received); not an expense, not other income, not in any fee base, and not subject to vacancy or credit loss.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.position</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>lessee</code>, <code>lessor</code></td>
+<td></td>
+<td>lessee: the owner is the ground tenant and pays. lessor: the owner is the ground landlord and receives.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.amount</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>The payment in effect at the analysis start, USD, as a positive number whichever the position.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.amountUnit</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>total_per_year</code>, <code>total_per_month</code></td>
+<td></td>
+<td>total_per_year is spread evenly over twelve months.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.escalation</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>How the payment steps up. The count of steps restarts at each reset.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.escalation.type</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>fixed_percent</code>, <code>cpi</code>, <code>none</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.groundLease.escalation.rate</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Percent per interval. Required when type is fixed_percent.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.escalation.frequencyMonths</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td><code>12</code></td>
+<td>Months between steps.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.escalation.cpiFloorPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Minimum CPI step in percent per interval.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.escalation.cpiCapPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Maximum CPI step in percent per interval.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.resets</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Dated overrides (a reappraisal). From the month of effectiveDate the payment is the stated amount, and escalation counts from that date. Ascending dates, each after the analysis start month.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.resets[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.groundLease.resets[].effectiveDate</code></td>
+<td>date</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.groundLease.resets[].amount</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.groundLease.resets[].amountUnit</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>total_per_year</code>, <code>total_per_month</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.groundLease.termEndsOn</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Last day of the ground lease. Omit for a term beyond the analysis. For a lessor the rent stops after the month containing this date.</td>
+</tr>
+<tr>
+<td><code>property.groundLease.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>property.notes</code></td>
 <td>string</td>
 <td></td>
@@ -3359,6 +3495,11 @@ object other than a keyed map may carry and every reader ignores. See
 <td>Free-text narrative.</td>
 </tr>
 <tr>
+<td><code>groundLease</code></td>
+<td>object</td>
+<td>Ground-rent payment stream when the land is leased — see below.</td>
+</tr>
+<tr>
 <td><code>notes</code></td>
 <td>string</td>
 <td>Measurement conventions, entitlements, anything needed to interpret the module.</td>
@@ -3461,6 +3602,47 @@ object other than a keyed map may carry and every reader ignores. See
 </tbody></table>
 <p><code>property.siteAreaAcres</code> (number) is the total site area; when <code>parcels[].landAcres</code>
 are provided it should equal their sum.</p>
+<h3><code>property.groundLease</code></h3>
+<p>Optional. Present when the property sits on leased land. The payment is its own line (<code>groundRent</code>, negative when paid, positive when received) in the NOI bridge and annual cash flows, after the management fee. It is not recoverable, not in any fee base, and not subject to vacancy or credit loss.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>position</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>lessee</code> (the owner is the ground tenant and pays) or <code>lessor</code> (the owner is the ground landlord and receives).</td>
+</tr>
+<tr>
+<td><code>amount</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Payment in effect at the analysis start, USD, positive for either position.</td>
+</tr>
+<tr>
+<td><code>amountUnit</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>total_per_year</code> (spread over twelve months) or <code>total_per_month</code>.</td>
+</tr>
+<tr>
+<td><code>escalation</code></td>
+<td>object</td>
+<td><code>type</code> <strong>(R)</strong> (<code>fixed_percent</code>, <code>cpi</code>, <code>none</code>), <code>rate</code>, <code>frequencyMonths</code> (default 12), <code>cpiFloorPercent</code>, <code>cpiCapPercent</code>. Steps count from the analysis start, and restart at each reset.</td>
+</tr>
+<tr>
+<td><code>resets[]</code></td>
+<td>array</td>
+<td>Reappraisal overrides: <code>effectiveDate</code>, <code>amount</code>, <code>amountUnit</code>, all <strong>(R)</strong>. From the month of <code>effectiveDate</code> the payment is the stated amount. Ascending, each after the analysis start month.</td>
+</tr>
+<tr>
+<td><code>termEndsOn</code></td>
+<td>date</td>
+<td>Last day of the ground lease. A lessor receives nothing after the month containing it (the reversion is not modeled). A lessee&#39;s term should cover the analysis; the engine warns when it does not.</td>
+</tr>
+</tbody></table>
 <h3><code>property.physical</code> <strong>(R)</strong></h3>
 <table>
 <thead>
@@ -4713,6 +4895,26 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>other_income_amount</code></td>
 <td>error or warning</td>
 <td>An <code>otherIncome[]</code> line&#39;s <code>amount</code> is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is <code>amount</code>.</td>
+</tr>
+<tr>
+<td><code>ground_rent_amount</code></td>
+<td>error</td>
+<td><code>property.groundLease.amount</code> (or a reset amount) is not positive. The position states the direction; the amount is always positive.</td>
+</tr>
+<tr>
+<td><code>ground_rent_resets_unordered</code></td>
+<td>error</td>
+<td><code>groundLease.resets[]</code> effective dates are not in ascending order.</td>
+</tr>
+<tr>
+<td><code>ground_rent_reset_out_of_range</code></td>
+<td>warning</td>
+<td>A reset&#39;s <code>effectiveDate</code> is not after the analysis start month, so it replaces the stated amount or has no effect.</td>
+</tr>
+<tr>
+<td><code>ground_lease_ended</code></td>
+<td>warning</td>
+<td><code>groundLease.termEndsOn</code> falls in a month before the analysis start.</td>
 </tr>
 <tr>
 <td><code>rent_steps_unordered</code></td>
@@ -9999,6 +10201,50 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;fencedYard&quot;: { &quot;type&quot;: &quot;boolean&quot;, &quot;description&quot;: &quot;Whether the property has a secured/fenced yard area.&quot; },
         &quot;yardAcres&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Usable yard area in acres, if a meaningful component of value (IOS or excess land).&quot; }
+      }
+    },
+    &quot;groundLease&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;position&quot;, &quot;amount&quot;, &quot;amountUnit&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;The ground-rent payment stream when the property sits on leased land. Its own line in the NOI bridge (negative when paid, positive when received); not an expense, not other income, not in any fee base, and not subject to vacancy or credit loss.&quot;,
+      &quot;properties&quot;: {
+        &quot;position&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;lessee&quot;, &quot;lessor&quot;], &quot;description&quot;: &quot;lessee: the owner is the ground tenant and pays. lessor: the owner is the ground landlord and receives.&quot; },
+        &quot;amount&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;The payment in effect at the analysis start, USD, as a positive number whichever the position.&quot; },
+        &quot;amountUnit&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;total_per_year&quot;, &quot;total_per_month&quot;], &quot;description&quot;: &quot;total_per_year is spread evenly over twelve months.&quot; },
+        &quot;escalation&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;required&quot;: [&quot;type&quot;],
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;How the payment steps up. The count of steps restarts at each reset.&quot;,
+          &quot;properties&quot;: {
+            &quot;type&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;fixed_percent&quot;, &quot;cpi&quot;, &quot;none&quot;] },
+            &quot;rate&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Percent per interval. Required when type is fixed_percent.&quot; },
+            &quot;frequencyMonths&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;default&quot;: 12, &quot;description&quot;: &quot;Months between steps.&quot; },
+            &quot;cpiFloorPercent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Minimum CPI step in percent per interval.&quot; },
+            &quot;cpiCapPercent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Maximum CPI step in percent per interval.&quot; }
+          },
+          &quot;allOf&quot;: [ { &quot;if&quot;: { &quot;properties&quot;: { &quot;type&quot;: { &quot;const&quot;: &quot;fixed_percent&quot; } } }, &quot;then&quot;: { &quot;required&quot;: [&quot;rate&quot;] } } ]
+        },
+        &quot;resets&quot;: {
+          &quot;type&quot;: &quot;array&quot;,
+          &quot;description&quot;: &quot;Dated overrides (a reappraisal). From the month of effectiveDate the payment is the stated amount, and escalation counts from that date. Ascending dates, each after the analysis start month.&quot;,
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [&quot;effectiveDate&quot;, &quot;amount&quot;, &quot;amountUnit&quot;],
+            &quot;additionalProperties&quot;: false,
+            &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+            &quot;properties&quot;: {
+              &quot;effectiveDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot; },
+              &quot;amount&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0 },
+              &quot;amountUnit&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;total_per_year&quot;, &quot;total_per_month&quot;] }
+            }
+          }
+        },
+        &quot;termEndsOn&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Last day of the ground lease. Omit for a term beyond the analysis. For a lessor the rent stops after the month containing this date.&quot; },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
       }
     },
     &quot;notes&quot;: {

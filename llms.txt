@@ -162,6 +162,23 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.physical.coverageRatio` | number |  |  |  | Building footprint divided by site area (floor-area ratio for single-story industrial), expressed as a decimal, e.g. 0.45. |
 | `property.physical.fencedYard` | boolean |  |  |  | Whether the property has a secured/fenced yard area. |
 | `property.physical.yardAcres` | number |  |  |  | Usable yard area in acres, if a meaningful component of value (IOS or excess land). |
+| `property.groundLease` | object |  |  |  | The ground-rent payment stream when the property sits on leased land. Its own line in the NOI bridge (negative when paid, positive when received); not an expense, not other income, not in any fee base, and not subject to vacancy or credit loss. |
+| `property.groundLease.position` | string | yes | `lessee`, `lessor` |  | lessee: the owner is the ground tenant and pays. lessor: the owner is the ground landlord and receives. |
+| `property.groundLease.amount` | number | yes |  |  | The payment in effect at the analysis start, USD, as a positive number whichever the position. |
+| `property.groundLease.amountUnit` | string | yes | `total_per_year`, `total_per_month` |  | total_per_year is spread evenly over twelve months. |
+| `property.groundLease.escalation` | object |  |  |  | How the payment steps up. The count of steps restarts at each reset. |
+| `property.groundLease.escalation.type` | string | yes | `fixed_percent`, `cpi`, `none` |  |  |
+| `property.groundLease.escalation.rate` | number |  |  |  | Percent per interval. Required when type is fixed_percent. |
+| `property.groundLease.escalation.frequencyMonths` | integer |  |  | `12` | Months between steps. |
+| `property.groundLease.escalation.cpiFloorPercent` | number |  |  |  | Minimum CPI step in percent per interval. |
+| `property.groundLease.escalation.cpiCapPercent` | number |  |  |  | Maximum CPI step in percent per interval. |
+| `property.groundLease.resets` | array |  |  |  | Dated overrides (a reappraisal). From the month of effectiveDate the payment is the stated amount, and escalation counts from that date. Ascending dates, each after the analysis start month. |
+| `property.groundLease.resets[]` | object |  |  |  |  |
+| `property.groundLease.resets[].effectiveDate` | date | yes |  |  |  |
+| `property.groundLease.resets[].amount` | number | yes |  |  |  |
+| `property.groundLease.resets[].amountUnit` | string | yes | `total_per_year`, `total_per_month` |  |  |
+| `property.groundLease.termEndsOn` | date |  |  |  | Last day of the ground lease. Omit for a term beyond the analysis. For a lessor the rent stops after the month containing this date. |
+| `property.groundLease.notes` | string |  |  |  |  |
 | `property.notes` | string |  |  |  | Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly. |
 | `rentRoll` | object | yes |  |  | The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed. |
 | `rentRoll.asOfDate` | date | yes |  |  | Date the rent roll was struck (ISO 8601, YYYY-MM-DD). All leases and vacancies reflect this date. |
@@ -630,6 +647,7 @@ object other than a keyed map may carry and every reader ignores. See
 | `propertySubtype` | string | Lowercase snake_case. For `industrial`, one of `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other`. Open text for other asset classes until their lists are settled (e.g. `garden`, `mid_rise`, `grocery_anchored`). |
 | `tenancy` | enum | `single` or `multi`, as currently operated. |
 | `description` | string | Free-text narrative. |
+| `groundLease` | object | Ground-rent payment stream when the land is leased — see below. |
 | `notes` | string | Measurement conventions, entitlements, anything needed to interpret the module. |
 
 ### `property.address` **(R)**
@@ -662,6 +680,19 @@ object other than a keyed map may carry and every reader ignores. See
 
 `property.siteAreaAcres` (number) is the total site area; when `parcels[].landAcres`
 are provided it should equal their sum.
+
+### `property.groundLease`
+
+Optional. Present when the property sits on leased land. The payment is its own line (`groundRent`, negative when paid, positive when received) in the NOI bridge and annual cash flows, after the management fee. It is not recoverable, not in any fee base, and not subject to vacancy or credit loss.
+
+| Field | Type | Definition |
+|---|---|---|
+| `position` **(R)** | enum | `lessee` (the owner is the ground tenant and pays) or `lessor` (the owner is the ground landlord and receives). |
+| `amount` **(R)** | number | Payment in effect at the analysis start, USD, positive for either position. |
+| `amountUnit` **(R)** | enum | `total_per_year` (spread over twelve months) or `total_per_month`. |
+| `escalation` | object | `type` **(R)** (`fixed_percent`, `cpi`, `none`), `rate`, `frequencyMonths` (default 12), `cpiFloorPercent`, `cpiCapPercent`. Steps count from the analysis start, and restart at each reset. |
+| `resets[]` | array | Reappraisal overrides: `effectiveDate`, `amount`, `amountUnit`, all **(R)**. From the month of `effectiveDate` the payment is the stated amount. Ascending, each after the analysis start month. |
+| `termEndsOn` | date | Last day of the ground lease. A lessor receives nothing after the month containing it (the reversion is not modeled). A lessee's term should cover the analysis; the engine warns when it does not. |
 
 ### `property.physical` **(R)**
 
@@ -1083,6 +1114,10 @@ error either: it defaults to the `real_estate_taxes` item.
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `other_income_ended` | warning | An `otherIncome[]` line's `endsOn` falls in a month before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`). The line contributes nothing. The pointer is `endsOn`. |
 | `other_income_amount` | error or warning | An `otherIncome[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
+| `ground_rent_amount` | error | `property.groundLease.amount` (or a reset amount) is not positive. The position states the direction; the amount is always positive. |
+| `ground_rent_resets_unordered` | error | `groundLease.resets[]` effective dates are not in ascending order. |
+| `ground_rent_reset_out_of_range` | warning | A reset's `effectiveDate` is not after the analysis start month, so it replaces the stated amount or has no effect. |
+| `ground_lease_ended` | warning | `groundLease.termEndsOn` falls in a month before the analysis start. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1684,6 +1719,50 @@ These are authoritative; prose above is explanatory.
         },
         "fencedYard": { "type": "boolean", "description": "Whether the property has a secured/fenced yard area." },
         "yardAcres": { "type": "number", "minimum": 0, "description": "Usable yard area in acres, if a meaningful component of value (IOS or excess land)." }
+      }
+    },
+    "groundLease": {
+      "type": "object",
+      "required": ["position", "amount", "amountUnit"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "The ground-rent payment stream when the property sits on leased land. Its own line in the NOI bridge (negative when paid, positive when received); not an expense, not other income, not in any fee base, and not subject to vacancy or credit loss.",
+      "properties": {
+        "position": { "type": "string", "enum": ["lessee", "lessor"], "description": "lessee: the owner is the ground tenant and pays. lessor: the owner is the ground landlord and receives." },
+        "amount": { "type": "number", "exclusiveMinimum": 0, "description": "The payment in effect at the analysis start, USD, as a positive number whichever the position." },
+        "amountUnit": { "type": "string", "enum": ["total_per_year", "total_per_month"], "description": "total_per_year is spread evenly over twelve months." },
+        "escalation": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "How the payment steps up. The count of steps restarts at each reset.",
+          "properties": {
+            "type": { "type": "string", "enum": ["fixed_percent", "cpi", "none"] },
+            "rate": { "type": "number", "description": "Percent per interval. Required when type is fixed_percent." },
+            "frequencyMonths": { "type": "integer", "exclusiveMinimum": 0, "default": 12, "description": "Months between steps." },
+            "cpiFloorPercent": { "type": "number", "description": "Minimum CPI step in percent per interval." },
+            "cpiCapPercent": { "type": "number", "description": "Maximum CPI step in percent per interval." }
+          },
+          "allOf": [ { "if": { "properties": { "type": { "const": "fixed_percent" } } }, "then": { "required": ["rate"] } } ]
+        },
+        "resets": {
+          "type": "array",
+          "description": "Dated overrides (a reappraisal). From the month of effectiveDate the payment is the stated amount, and escalation counts from that date. Ascending dates, each after the analysis start month.",
+          "items": {
+            "type": "object",
+            "required": ["effectiveDate", "amount", "amountUnit"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "effectiveDate": { "type": "string", "format": "date" },
+              "amount": { "type": "number", "exclusiveMinimum": 0 },
+              "amountUnit": { "type": "string", "enum": ["total_per_year", "total_per_month"] }
+            }
+          }
+        },
+        "termEndsOn": { "type": "string", "format": "date", "description": "Last day of the ground lease. Omit for a term beyond the analysis. For a lessor the rent stops after the month containing this date." },
+        "notes": { "type": "string" }
       }
     },
     "notes": {
