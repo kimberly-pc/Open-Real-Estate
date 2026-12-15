@@ -50,6 +50,34 @@ The reference engine is TypeScript (Node ≥ 20). Repo layout is described in th
 [README](README.md). Before opening a PR, run `npm install && npm test`: it builds
 the engine, validates every example, and reproduces every golden output.
 
+### Update both engines
+
+ORE has two implementations of the calculation: the TypeScript reference engine
+(`engine/`) and the Python port (`python/`). A change to engine behavior (any
+output value, warning, default or lint rule) lands in one PR that updates all of:
+
+1. the TypeScript engine, and the goldens it moves (`npm run golden:update`, with
+   the reason in the commit message);
+2. the Python port, `python/src/ore_format/`;
+3. the workbook builder, `excel/build_workbook.py`, when the methodology changes
+   (see `npm run excel:test`);
+4. the parity cases: a new input shape gets an example or fixture that exercises
+   it, and a new field gets a mutation in `python/tests/differential.mjs`.
+
+Check that the two engines agree before opening the PR:
+
+```bash
+npm ci && npm run build            # parity runs the built engine
+pip install ./python
+python -m unittest discover -s python/tests
+npm run parity                     # about ten seconds; add -- --cases 2000 --seed 7 to dig
+```
+
+`npm run parity` prints, for each mismatch, the file or generated case, the JSON
+path, and both values. CI runs the same command. If the Python port cannot yet
+match a case, name the cause in `python/tests/known_differences.json`; that list
+is empty today and is for documented port gaps only.
+
 Good places to start: the open issues, and the gap backlog in
 [`spec/coverage.md`](spec/coverage.md) (items G3, G6, G9, G10, G12 are scoped and
 self-contained).
