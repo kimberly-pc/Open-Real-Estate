@@ -1,0 +1,35 @@
+{
+  "allowCustomDataForDataTypeAny": false,
+  "functions": [
+    {
+      "id": "NOI",
+      "name": "NOI",
+      "description": "Net operating income from the ORE reference engine. Year 1 by default; a year number, or \"stabilized\".",
+      "parameters": [
+        { "name": "ore", "description": "The .ore file content (JSON text) held in a cell.", "type": "string", "dimensionality": "scalar" },
+        { "name": "year", "description": "Optional. Year number or \"stabilized\".", "type": "any", "dimensionality": "scalar", "optional": true }
+      ],
+      "result": { "type": "number", "dimensionality": "scalar" }
+    },
+    {
+      "id": "VALUE",
+      "name": "VALUE",
+      "description": "Value from the ORE reference engine: \"concluded\" (default), \"dcf\" or \"directcap\".",
+      "parameters": [
+        { "name": "ore", "description": "The .ore file content (JSON text) held in a cell.", "type": "string", "dimensionality": "scalar" },
+        { "name": "method", "description": "Optional. concluded, dcf or directcap.", "type": "string", "dimensionality": "scalar", "optional": true }
+      ],
+      "result": { "type": "number", "dimensionality": "scalar" }
+    },
+    {
+      "id": "IRR",
+      "name": "IRR",
+      "description": "Internal rate of return in percent from the ORE reference engine; unlevered unless levered is TRUE.",
+      "parameters": [
+        { "name": "ore", "description": "The .ore file content (JSON text) held in a cell.", "type": "string", "dimensionality": "scalar" },
+        { "name": "levered", "description": "Optional. TRUE for the levered return.", "type": "boolean", "dimensionality": "scalar", "optional": true }
+      ],
+      "result": { "type": "number", "dimensionality": "scalar" }
+    }
+  ]
+}

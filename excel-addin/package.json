@@ -1,0 +1,12 @@
+{
+  "name": "@ore-format/excel",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Scaffold for the ORE Office.js add-in (validate + run). Not published, not confirmed in desktop Excel. No dependencies.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test core.test.mjs pane.test.mjs package.test.mjs",
+    "serve": "node serve.mjs"
+  }
+}

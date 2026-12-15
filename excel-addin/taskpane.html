@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ORE</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <style>body{font:14px sans-serif;margin:8px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+  <h3>ORE (scaffold)</h3>
+  <p>Select the cells holding a .ore file's text (one chunk per cell), or pick a file.</p>
+  <button id="run">Validate and run selection</button>
+  <p><input type="file" id="file" accept=".ore,.json"></p>
+  <p>Write results to sheet (name, optional): <input id="sheet" size="14"></p>
+  <h4 id="verdict"></h4>
+  <pre id="summary"></pre>
+  <pre id="messages"></pre>
+  <script type="module" src="taskpane.js"></script>
+</body>
+</html>
