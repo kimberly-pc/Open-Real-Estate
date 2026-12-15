@@ -229,7 +229,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>Situs address. US addresses only for now (see the international issue in the tracker).</td>
+<td>Situs address. Required unless the root <code>dataMode</code> is &quot;observations&quot;. US addresses only for now (see the international issue in the tracker).</td>
 </tr>
 <tr>
 <td><code>property.address.street1</code></td>
@@ -381,7 +381,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>Physical and functional characteristics of the improvements.</td>
+<td>Physical and functional characteristics of the improvements. Required, with <code>buildingSF</code>, unless the root <code>dataMode</code> is &quot;observations&quot;; unknown area is omitted, never written as zero.</td>
 </tr>
 <tr>
 <td><code>property.physical.buildingSF</code></td>
@@ -581,7 +581,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).</td>
+<td>Required unless the root <code>dataMode</code> is &quot;observations&quot;. All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[]</code></td>
@@ -1217,6 +1217,126 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 </tr>
 <tr>
 <td><code>rentRoll.vacantSuites[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Dated observations of units, kept apart from the calculated <code>leases</code> and <code>vacantSuites</code>. An unknown physical status never means vacant, and a stated rent never means collected. Requires formatVersion 0.1.1 or later.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].observationId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Identifier unique within the file.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].unitId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Unit or suite identifier. Matches <code>leases[].suite</code> or <code>vacantSuites[].suite</code> when the unit is also modeled.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].observedOn</code></td>
+<td>date</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Date the observation describes, which may differ from the date of the document that reports it.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].physicalStatus</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>occupied</code>, <code>vacant</code>, <code>unknown</code></td>
+<td></td>
+<td>Physical occupancy as the source establishes it. A blank status cell is &quot;unknown&quot;.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].sf</code></td>
+<td>number,null</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Unit area in square feet; null or omitted when the source does not state it.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].statedRentMonthly</code></td>
+<td>number,null</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Monthly rent the source states, in dollars. Null when blank, which is not zero. Not evidence of collection.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].leaseStartDate</code></td>
+<td>string,null</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Lease start the source states.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].leaseEndDate</code></td>
+<td>string,null</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Lease end the source states.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].availability</code></td>
+<td>string</td>
+<td></td>
+<td><code>available</code>, <code>unavailable</code>, <code>unknown</code></td>
+<td></td>
+<td>Whether the unit is offered for lease.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].collectionStatus</code></td>
+<td>string</td>
+<td></td>
+<td><code>collecting</code>, <code>not_collecting</code>, <code>unknown</code></td>
+<td></td>
+<td>Whether rent is actually being received. Omitted means unknown.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].assertionIds</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>evidence.assertions[].assertionId</code> values supporting this observation.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].assertionIds[]</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.unitObservations[].notes</code></td>
 <td>string</td>
 <td></td>
 <td></td>
@@ -3063,6 +3183,190 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 </tr>
+<tr>
+<td><code>evidence</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Where values come from and how far they can be relied on. An assertion describes a value elsewhere in the file; it never replaces it. &quot;verified&quot; is the producer&#39;s own statement and is neither engine nor human approval. Requires formatVersion 0.1.1 or later.</td>
+</tr>
+<tr>
+<td><code>evidence.sources</code></td>
+<td>array</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Documents or records that assertions cite.</td>
+</tr>
+<tr>
+<td><code>evidence.sources[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>evidence.sources[].sourceId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Identifier unique within the file.</td>
+</tr>
+<tr>
+<td><code>evidence.sources[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>What the source is, e.g. &quot;Seller rent roll&quot;.</td>
+</tr>
+<tr>
+<td><code>evidence.sources[].sha256</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>SHA-256 of the source file, so a reader holding it can confirm it is the same one.</td>
+</tr>
+<tr>
+<td><code>evidence.sources[].documentDate</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Date on the document itself, distinct from the period it describes.</td>
+</tr>
+<tr>
+<td><code>evidence.sources[].retrievedAt</code></td>
+<td>date-time</td>
+<td></td>
+<td></td>
+<td></td>
+<td>When the producer obtained the document.</td>
+</tr>
+<tr>
+<td><code>evidence.sources[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>evidence.assertions</code></td>
+<td>array</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Statements about individual values in this file.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].assertionId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Identifier unique within the file.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].path</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>JSON Pointer (RFC 6901) to the value described, e.g. &quot;/rentRoll/unitObservations/0/statedRentMonthly&quot;.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].state</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>reported</code>, <code>verified</code>, <code>assumed</code>, <code>unknown</code>, <code>contradicted</code></td>
+<td></td>
+<td>&quot;reported&quot;: a source says so. &quot;verified&quot;: the producer checked it against a source. &quot;assumed&quot;: a hypothesis. &quot;unknown&quot;: not established. &quot;contradicted&quot;: sources disagree with it or with each other.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].value</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>The value asserted. Required for reported, verified and contradicted. For reported, verified and assumed it must equal the value at <code>path</code> when given. For unknown it is null or omitted.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].sourceIds</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>sources[].sourceId</code> values. Required for reported and verified.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].sourceIds[]</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].locator</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Where in the source, e.g. &quot;page 2, row Rent&quot;. Required for reported and verified.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].economicAsOf</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Date the value is true as of.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].periodStart</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>First day of the period the value covers.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].periodEnd</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Last day of the period the value covers.</td>
+</tr>
+<tr>
+<td><code>evidence.assertions[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>dataMode</code></td>
+<td>string</td>
+<td></td>
+<td><code>underwriting</code>, <code>scenario</code>, <code>observations</code></td>
+<td><code>underwriting</code></td>
+<td>What the file is. &quot;observations&quot; carries dated source facts that may be incomplete and is never calculated. &quot;scenario&quot; is a calculable hypothesis. &quot;underwriting&quot; is a producer&#39;s underwriting inputs. None of them records anyone&#39;s approval. Requires formatVersion 0.1.1 or later.</td>
+</tr>
 </tbody></table>
 </section>
 <hr>
@@ -3266,6 +3570,183 @@ object other than a keyed map may carry and every reader ignores. See
 <td><code>provenance</code></td>
 <td>object</td>
 <td>Provenance module — see below.</td>
+</tr>
+<tr>
+<td><code>dataMode</code></td>
+<td>enum</td>
+<td><code>underwriting</code> (default), <code>scenario</code>, or <code>observations</code>. See below. Needs <code>formatVersion</code> 0.1.1.</td>
+</tr>
+<tr>
+<td><code>evidence</code></td>
+<td>object</td>
+<td>Sources and assertions about values in the file — see below. Needs <code>formatVersion</code> 0.1.1.</td>
+</tr>
+</tbody></table>
+<h2><code>dataMode</code>, observations and evidence</h2>
+<p>An <code>observations</code> file carries what source documents say, gaps included, and is
+never calculated. It requires <code>name</code>, <code>propertyType</code>, <code>rentRoll.asOfDate</code>,
+<code>rentRoll.unitObservations</code> and <code>evidence</code>; address and physical details may be
+partial, and forward modules are not allowed. A <code>scenario</code> file is a calculable
+hypothesis. Neither mode records approval. Readiness rules are in
+<a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/validation.md"><code>validation.md</code></a>.</p>
+<h3><code>rentRoll.unitObservations[]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>observationId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Unique within the file.</td>
+</tr>
+<tr>
+<td><code>unitId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Matches <code>leases[].suite</code> or <code>vacantSuites[].suite</code> when the unit is also modeled.</td>
+</tr>
+<tr>
+<td><code>observedOn</code> <strong>(R)</strong></td>
+<td>date</td>
+<td>Date the observation describes.</td>
+</tr>
+<tr>
+<td><code>physicalStatus</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>occupied</code>, <code>vacant</code>, <code>unknown</code>. A blank status is <code>unknown</code>, never <code>vacant</code>.</td>
+</tr>
+<tr>
+<td><code>sf</code></td>
+<td>number or null</td>
+<td>Unit area; omitted or null when not stated.</td>
+</tr>
+<tr>
+<td><code>statedRentMonthly</code></td>
+<td>number or null</td>
+<td>Rent the source states. Blank is null, not zero. Not proof of collection.</td>
+</tr>
+<tr>
+<td><code>leaseStartDate</code>, <code>leaseEndDate</code></td>
+<td>date or null</td>
+<td>As the source states them.</td>
+</tr>
+<tr>
+<td><code>availability</code></td>
+<td>enum</td>
+<td><code>available</code>, <code>unavailable</code>, <code>unknown</code>.</td>
+</tr>
+<tr>
+<td><code>collectionStatus</code></td>
+<td>enum</td>
+<td><code>collecting</code>, <code>not_collecting</code>, <code>unknown</code>.</td>
+</tr>
+<tr>
+<td><code>assertionIds</code></td>
+<td>string[]</td>
+<td>Supporting assertions.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free text.</td>
+</tr>
+</tbody></table>
+<h3><code>evidence.sources[]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sourceId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Unique within the file.</td>
+</tr>
+<tr>
+<td><code>name</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>What the source is.</td>
+</tr>
+<tr>
+<td><code>sha256</code></td>
+<td>string</td>
+<td>Hash of the source file.</td>
+</tr>
+<tr>
+<td><code>documentDate</code></td>
+<td>date</td>
+<td>Date on the document.</td>
+</tr>
+<tr>
+<td><code>retrievedAt</code></td>
+<td>date-time</td>
+<td>When it was obtained.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free text.</td>
+</tr>
+</tbody></table>
+<h3><code>evidence.assertions[]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>assertionId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Unique within the file.</td>
+</tr>
+<tr>
+<td><code>path</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>JSON Pointer to the value described.</td>
+</tr>
+<tr>
+<td><code>state</code> <strong>(R)</strong></td>
+<td>enum</td>
+<td><code>reported</code>, <code>verified</code>, <code>assumed</code>, <code>unknown</code>, <code>contradicted</code>.</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>any</td>
+<td>Required for reported, verified and contradicted; null or omitted for unknown.</td>
+</tr>
+<tr>
+<td><code>sourceIds</code></td>
+<td>string[]</td>
+<td>Required for reported and verified.</td>
+</tr>
+<tr>
+<td><code>locator</code></td>
+<td>string</td>
+<td>Where in the source. Required for reported and verified.</td>
+</tr>
+<tr>
+<td><code>economicAsOf</code></td>
+<td>date</td>
+<td>Date the value is true as of.</td>
+</tr>
+<tr>
+<td><code>periodStart</code>, <code>periodEnd</code></td>
+<td>date</td>
+<td>Period the value covers; give both or neither.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free text.</td>
 </tr>
 </tbody></table>
 <h2><code>property</code></h2>
@@ -4613,6 +5094,123 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
 </tr>
 </tbody></table>
+<h2>Evidence and observation rules</h2>
+<p>These run after the cross-field rules and before the enum rules. All are errors.</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Fails when</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>data_mode_unknown</code></td>
+<td><code>dataMode</code> is not a listed value.</td>
+</tr>
+<tr>
+<td><code>evidence_version</code></td>
+<td><code>dataMode</code>, <code>evidence</code> or <code>rentRoll.unitObservations</code> appears with a <code>formatVersion</code> below 0.1.1.</td>
+</tr>
+<tr>
+<td><code>observation_calculation_input</code></td>
+<td>An <code>observations</code> file carries <code>leases</code>, <code>vacantSuites</code>, <code>expenses</code>, <code>marketAssumptions</code>, <code>valuation</code> or <code>debt</code>.</td>
+</tr>
+<tr>
+<td><code>evidence_structure</code></td>
+<td><code>evidence</code> lacks its <code>sources</code> or <code>assertions</code> array.</td>
+</tr>
+<tr>
+<td><code>source_id_duplicate</code>, <code>assertion_id_duplicate</code>, <code>observation_id_duplicate</code></td>
+<td>An id repeats.</td>
+</tr>
+<tr>
+<td><code>source_sha_invalid</code></td>
+<td><code>sha256</code> is not 64 hexadecimal characters.</td>
+</tr>
+<tr>
+<td><code>source_ref_unknown</code>, <code>assertion_ref_unknown</code></td>
+<td>A cited <code>sourceId</code> or <code>assertionId</code> is not declared.</td>
+</tr>
+<tr>
+<td><code>assertion_pointer_invalid</code></td>
+<td><code>path</code> is not a JSON Pointer.</td>
+</tr>
+<tr>
+<td><code>assertion_state_unknown</code>, <code>physical_status_unknown</code></td>
+<td>A state or status is not a listed value.</td>
+</tr>
+<tr>
+<td><code>assertion_value_missing</code></td>
+<td>A reported, verified or contradicted assertion has no <code>value</code>.</td>
+</tr>
+<tr>
+<td><code>assertion_source_missing</code></td>
+<td>A reported or verified assertion lacks <code>sourceIds</code> or <code>locator</code>.</td>
+</tr>
+<tr>
+<td><code>unknown_value</code></td>
+<td>An unknown assertion has a non-null <code>value</code>.</td>
+</tr>
+<tr>
+<td><code>assertion_target_missing</code></td>
+<td>A reported, verified or assumed assertion points at nothing.</td>
+</tr>
+<tr>
+<td><code>assertion_value_mismatch</code></td>
+<td>Its <code>value</code> differs from the value at <code>path</code>. Editing an input that a source supports therefore fails until the assertion is updated or changed to <code>contradicted</code>.</td>
+</tr>
+<tr>
+<td><code>evidence_period_invalid</code></td>
+<td>The economic period is incomplete or ends before it starts.</td>
+</tr>
+<tr>
+<td><code>observation_incomplete</code>, <code>unit_observation_duplicate</code></td>
+<td>An observation lacks <code>unitId</code> or <code>observedOn</code>, or a unit has two observations on one date.</td>
+</tr>
+</tbody></table>
+<p>A file with none of these fields and no <code>expenses.items</code> gets the warning
+<code>expenses_missing</code>, reported last.</p>
+<h2>Output readiness</h2>
+<p>Valid is not the same as ready. For a file that uses <code>dataMode</code>, <code>evidence</code> or
+<code>rentRoll.unitObservations</code>, a conforming engine decides readiness per output
+and returns nothing rather than a number it cannot support. Files without those
+fields calculate as they always have.</p>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Rent schedule</td>
+<td>No lint errors, not <code>observations</code> mode, <code>buildingSF</code>, <code>leases</code>, and every observed unit modeled as a lease or vacant suite. A unit whose latest observation is <code>unknown</code> needs <code>scenario</code> mode and an <code>assumed</code> assertion on its lease or suite.</td>
+</tr>
+<tr>
+<td>Physical occupancy</td>
+<td>Observations covering <code>property.physical.unitCount</code> on the roll date, none <code>unknown</code>.</td>
+</tr>
+<tr>
+<td>NOI</td>
+<td>Rent schedule, plus at least one expense item. A missing schedule is not zero.</td>
+</tr>
+<tr>
+<td>Debt</td>
+<td>NOI and a <code>debt</code> module.</td>
+</tr>
+<tr>
+<td>Valuation</td>
+<td>NOI and a <code>valuation</code> module.</td>
+</tr>
+<tr>
+<td>Returns</td>
+<td>Valuation, <code>purchasePrice</code> and <code>dcf</code>. Levered returns also need debt.</td>
+</tr>
+</tbody></table>
+<p>An <code>unknown</code> or <code>contradicted</code> assertion on an input, on anything inside it or
+on anything containing it, withholds the outputs that use that input.</p>
+<p>Readiness is not approval. The engine always reports approval as
+<code>not_assessed</code>, and an assertion marked <code>verified</code> is the producer&#39;s statement.</p>
 <h2>Enum values</h2>
 <table>
 <thead>
@@ -8578,8 +9176,54 @@ self-contained JSON document — every module travels in the one file.</p>
     &quot;marketAssumptions&quot;: { &quot;$ref&quot;: &quot;marketAssumptions.schema.json&quot; },
     &quot;valuation&quot;: { &quot;$ref&quot;: &quot;valuation.schema.json&quot; },
     &quot;debt&quot;: { &quot;$ref&quot;: &quot;debt.schema.json&quot; },
-    &quot;provenance&quot;: { &quot;$ref&quot;: &quot;provenance.schema.json&quot; }
-  }
+    &quot;provenance&quot;: { &quot;$ref&quot;: &quot;provenance.schema.json&quot; },
+    &quot;evidence&quot;: { &quot;$ref&quot;: &quot;evidence.schema.json&quot; },
+    &quot;dataMode&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;enum&quot;: [&quot;underwriting&quot;, &quot;scenario&quot;, &quot;observations&quot;],
+      &quot;default&quot;: &quot;underwriting&quot;,
+      &quot;description&quot;: &quot;What the file is. \&quot;observations\&quot; carries dated source facts that may be incomplete and is never calculated. \&quot;scenario\&quot; is a calculable hypothesis. \&quot;underwriting\&quot; is a producer&#39;s underwriting inputs. None of them records anyone&#39;s approval. Requires formatVersion 0.1.1 or later.&quot;
+    }
+  },
+  &quot;allOf&quot;: [
+    {
+      &quot;if&quot;: { &quot;properties&quot;: { &quot;dataMode&quot;: { &quot;const&quot;: &quot;observations&quot; } }, &quot;required&quot;: [&quot;dataMode&quot;] },
+      &quot;then&quot;: {
+        &quot;required&quot;: [&quot;evidence&quot;],
+        &quot;properties&quot;: {
+          &quot;rentRoll&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [&quot;unitObservations&quot;],
+            &quot;properties&quot;: { &quot;leases&quot;: false, &quot;vacantSuites&quot;: false }
+          },
+          &quot;expenses&quot;: false,
+          &quot;marketAssumptions&quot;: false,
+          &quot;valuation&quot;: false,
+          &quot;debt&quot;: false
+        }
+      },
+      &quot;else&quot;: {
+        &quot;properties&quot;: {
+          &quot;property&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [&quot;address&quot;, &quot;physical&quot;],
+            &quot;properties&quot;: { &quot;physical&quot;: { &quot;type&quot;: &quot;object&quot;, &quot;required&quot;: [&quot;buildingSF&quot;] } }
+          },
+          &quot;rentRoll&quot;: { &quot;type&quot;: &quot;object&quot;, &quot;required&quot;: [&quot;leases&quot;] }
+        }
+      }
+    },
+    {
+      &quot;if&quot;: {
+        &quot;anyOf&quot;: [
+          { &quot;required&quot;: [&quot;dataMode&quot;] },
+          { &quot;required&quot;: [&quot;evidence&quot;] },
+          { &quot;properties&quot;: { &quot;rentRoll&quot;: { &quot;type&quot;: &quot;object&quot;, &quot;required&quot;: [&quot;unitObservations&quot;] } }, &quot;required&quot;: [&quot;rentRoll&quot;] }
+        ]
+      },
+      &quot;then&quot;: { &quot;properties&quot;: { &quot;formatVersion&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^0\\.1\\.[1-9]\\d*$&quot; } } }
+    }
+  ]
 }
 </code></pre>
 <h3>debt.schema.json</h3>
@@ -8646,6 +9290,75 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;description&quot;: &quot;Loan funding date. Defaults to valuation.analysisStartDate.&quot;
     },
     &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+  }
+}
+</code></pre>
+<h3>evidence.schema.json</h3>
+<pre><code class="language-json">{
+  &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
+  &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/evidence.schema.json&quot;,
+  &quot;title&quot;: &quot;ORE Evidence Module&quot;,
+  &quot;description&quot;: &quot;Where values come from and how far they can be relied on. An assertion describes a value elsewhere in the file; it never replaces it. \&quot;verified\&quot; is the producer&#39;s own statement and is neither engine nor human approval. Requires formatVersion 0.1.1 or later.&quot;,
+  &quot;type&quot;: &quot;object&quot;,
+  &quot;required&quot;: [&quot;sources&quot;, &quot;assertions&quot;],
+  &quot;additionalProperties&quot;: false,
+  &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+  &quot;properties&quot;: {
+    &quot;sources&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;Documents or records that assertions cite.&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;sourceId&quot;, &quot;name&quot;],
+        &quot;additionalProperties&quot;: false,
+        &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+        &quot;properties&quot;: {
+          &quot;sourceId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Identifier unique within the file.&quot; },
+          &quot;name&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;What the source is, e.g. \&quot;Seller rent roll\&quot;.&quot; },
+          &quot;sha256&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^[0-9a-fA-F]{64}$&quot;, &quot;description&quot;: &quot;SHA-256 of the source file, so a reader holding it can confirm it is the same one.&quot; },
+          &quot;documentDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date on the document itself, distinct from the period it describes.&quot; },
+          &quot;retrievedAt&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date-time&quot;, &quot;description&quot;: &quot;When the producer obtained the document.&quot; },
+          &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+        }
+      }
+    },
+    &quot;assertions&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;Statements about individual values in this file.&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;assertionId&quot;, &quot;path&quot;, &quot;state&quot;],
+        &quot;additionalProperties&quot;: false,
+        &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+        &quot;properties&quot;: {
+          &quot;assertionId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Identifier unique within the file.&quot; },
+          &quot;path&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^(/([^~/]|~[01])*)+$&quot;, &quot;description&quot;: &quot;JSON Pointer (RFC 6901) to the value described, e.g. \&quot;/rentRoll/unitObservations/0/statedRentMonthly\&quot;.&quot; },
+          &quot;state&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;reported&quot;, &quot;verified&quot;, &quot;assumed&quot;, &quot;unknown&quot;, &quot;contradicted&quot;], &quot;description&quot;: &quot;\&quot;reported\&quot;: a source says so. \&quot;verified\&quot;: the producer checked it against a source. \&quot;assumed\&quot;: a hypothesis. \&quot;unknown\&quot;: not established. \&quot;contradicted\&quot;: sources disagree with it or with each other.&quot; },
+          &quot;value&quot;: { &quot;description&quot;: &quot;The value asserted. Required for reported, verified and contradicted. For reported, verified and assumed it must equal the value at `path` when given. For unknown it is null or omitted.&quot; },
+          &quot;sourceIds&quot;: { &quot;type&quot;: &quot;array&quot;, &quot;uniqueItems&quot;: true, &quot;items&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1 }, &quot;description&quot;: &quot;`sources[].sourceId` values. Required for reported and verified.&quot; },
+          &quot;locator&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Where in the source, e.g. \&quot;page 2, row Rent\&quot;. Required for reported and verified.&quot; },
+          &quot;economicAsOf&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the value is true as of.&quot; },
+          &quot;periodStart&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;First day of the period the value covers.&quot; },
+          &quot;periodEnd&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Last day of the period the value covers.&quot; },
+          &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+        },
+        &quot;dependentRequired&quot;: { &quot;periodStart&quot;: [&quot;periodEnd&quot;], &quot;periodEnd&quot;: [&quot;periodStart&quot;] },
+        &quot;allOf&quot;: [
+          {
+            &quot;if&quot;: { &quot;properties&quot;: { &quot;state&quot;: { &quot;enum&quot;: [&quot;reported&quot;, &quot;verified&quot;] } }, &quot;required&quot;: [&quot;state&quot;] },
+            &quot;then&quot;: { &quot;required&quot;: [&quot;value&quot;, &quot;sourceIds&quot;, &quot;locator&quot;], &quot;properties&quot;: { &quot;sourceIds&quot;: { &quot;type&quot;: &quot;array&quot;, &quot;minItems&quot;: 1 } } }
+          },
+          {
+            &quot;if&quot;: { &quot;properties&quot;: { &quot;state&quot;: { &quot;const&quot;: &quot;contradicted&quot; } }, &quot;required&quot;: [&quot;state&quot;] },
+            &quot;then&quot;: { &quot;required&quot;: [&quot;value&quot;] }
+          },
+          {
+            &quot;if&quot;: { &quot;properties&quot;: { &quot;state&quot;: { &quot;const&quot;: &quot;unknown&quot; } }, &quot;required&quot;: [&quot;state&quot;] },
+            &quot;then&quot;: { &quot;properties&quot;: { &quot;value&quot;: { &quot;type&quot;: &quot;null&quot; } } }
+          }
+        ]
+      }
+    }
   }
 }
 </code></pre>
@@ -8893,7 +9606,7 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;title&quot;: &quot;ORE Property Module&quot;,
   &quot;description&quot;: &quot;Identity, location, and physical characteristics of the property. Any commercial property type; the examples and the reference engine&#39;s deepest coverage are industrial (see spec/coverage.md for coverage by type).&quot;,
   &quot;type&quot;: &quot;object&quot;,
-  &quot;required&quot;: [&quot;name&quot;, &quot;propertyType&quot;, &quot;address&quot;, &quot;physical&quot;],
+  &quot;required&quot;: [&quot;name&quot;, &quot;propertyType&quot;],
   &quot;additionalProperties&quot;: false,
   &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
   &quot;allOf&quot;: [
@@ -8962,7 +9675,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;required&quot;: [&quot;street1&quot;, &quot;city&quot;, &quot;state&quot;, &quot;postalCode&quot;],
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
-      &quot;description&quot;: &quot;Situs address. US addresses only for now (see the international issue in the tracker).&quot;,
+      &quot;description&quot;: &quot;Situs address. Required unless the root `dataMode` is \&quot;observations\&quot;. US addresses only for now (see the international issue in the tracker).&quot;,
       &quot;properties&quot;: {
         &quot;street1&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Primary street address line.&quot; },
         &quot;street2&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Secondary address line (suite, building, etc.).&quot; },
@@ -9020,10 +9733,9 @@ self-contained JSON document — every module travels in the one file.</p>
     },
     &quot;physical&quot;: {
       &quot;type&quot;: &quot;object&quot;,
-      &quot;required&quot;: [&quot;buildingSF&quot;],
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
-      &quot;description&quot;: &quot;Physical and functional characteristics of the improvements.&quot;,
+      &quot;description&quot;: &quot;Physical and functional characteristics of the improvements. Required, with `buildingSF`, unless the root `dataMode` is \&quot;observations\&quot;; unknown area is omitted, never written as zero.&quot;,
       &quot;properties&quot;: {
         &quot;buildingSF&quot;: {
           &quot;type&quot;: &quot;number&quot;,
@@ -9194,7 +9906,7 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;title&quot;: &quot;ORE Rent Roll Module&quot;,
   &quot;description&quot;: &quot;The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed.&quot;,
   &quot;type&quot;: &quot;object&quot;,
-  &quot;required&quot;: [&quot;asOfDate&quot;, &quot;leases&quot;],
+  &quot;required&quot;: [&quot;asOfDate&quot;],
   &quot;additionalProperties&quot;: false,
   &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
   &quot;properties&quot;: {
@@ -9205,7 +9917,7 @@ self-contained JSON document — every module travels in the one file.</p>
     },
     &quot;leases&quot;: {
       &quot;type&quot;: &quot;array&quot;,
-      &quot;description&quot;: &quot;All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).&quot;,
+      &quot;description&quot;: &quot;Required unless the root `dataMode` is \&quot;observations\&quot;. All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).&quot;,
       &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/lease&quot; }
     },
     &quot;vacantSuites&quot;: {
@@ -9230,12 +9942,38 @@ self-contained JSON document — every module travels in the one file.</p>
         }
       }
     },
+    &quot;unitObservations&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;minItems&quot;: 1,
+      &quot;description&quot;: &quot;Dated observations of units, kept apart from the calculated `leases` and `vacantSuites`. An unknown physical status never means vacant, and a stated rent never means collected. Requires formatVersion 0.1.1 or later.&quot;,
+      &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/unitObservation&quot; }
+    },
     &quot;notes&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;description&quot;: &quot;Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.).&quot;
     }
   },
   &quot;$defs&quot;: {
+    &quot;unitObservation&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;observationId&quot;, &quot;unitId&quot;, &quot;observedOn&quot;, &quot;physicalStatus&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;properties&quot;: {
+        &quot;observationId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Identifier unique within the file.&quot; },
+        &quot;unitId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Unit or suite identifier. Matches `leases[].suite` or `vacantSuites[].suite` when the unit is also modeled.&quot; },
+        &quot;observedOn&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the observation describes, which may differ from the date of the document that reports it.&quot; },
+        &quot;physicalStatus&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;occupied&quot;, &quot;vacant&quot;, &quot;unknown&quot;], &quot;description&quot;: &quot;Physical occupancy as the source establishes it. A blank status cell is \&quot;unknown\&quot;.&quot; },
+        &quot;sf&quot;: { &quot;type&quot;: [&quot;number&quot;, &quot;null&quot;], &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Unit area in square feet; null or omitted when the source does not state it.&quot; },
+        &quot;statedRentMonthly&quot;: { &quot;type&quot;: [&quot;number&quot;, &quot;null&quot;], &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Monthly rent the source states, in dollars. Null when blank, which is not zero. Not evidence of collection.&quot; },
+        &quot;leaseStartDate&quot;: { &quot;type&quot;: [&quot;string&quot;, &quot;null&quot;], &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Lease start the source states.&quot; },
+        &quot;leaseEndDate&quot;: { &quot;type&quot;: [&quot;string&quot;, &quot;null&quot;], &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Lease end the source states.&quot; },
+        &quot;availability&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;available&quot;, &quot;unavailable&quot;, &quot;unknown&quot;], &quot;description&quot;: &quot;Whether the unit is offered for lease.&quot; },
+        &quot;collectionStatus&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;collecting&quot;, &quot;not_collecting&quot;, &quot;unknown&quot;], &quot;description&quot;: &quot;Whether rent is actually being received. Omitted means unknown.&quot; },
+        &quot;assertionIds&quot;: { &quot;type&quot;: &quot;array&quot;, &quot;uniqueItems&quot;: true, &quot;items&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1 }, &quot;description&quot;: &quot;`evidence.assertions[].assertionId` values supporting this observation.&quot; },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
+      }
+    },
     &quot;lease&quot;: {
       &quot;type&quot;: &quot;object&quot;,
       &quot;required&quot;: [&quot;leaseId&quot;, &quot;tenant&quot;, &quot;leasedSF&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],

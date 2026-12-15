@@ -121,7 +121,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.propertySubtype` | string |  | when `propertyType` is `industrial`: `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other` |  | Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. "garden", "mid_rise", "grocery_anchored", "suburban". |
 | `property.tenancy` | string |  | `single`, `multi` |  | Single-tenant or multi-tenant configuration as currently operated. |
 | `property.description` | string |  |  |  | Free-text narrative description of the property. |
-| `property.address` | object | yes |  |  | Situs address. US addresses only for now (see the international issue in the tracker). |
+| `property.address` | object | yes |  |  | Situs address. Required unless the root `dataMode` is "observations". US addresses only for now (see the international issue in the tracker). |
 | `property.address.street1` | string | yes |  |  | Primary street address line. |
 | `property.address.street2` | string |  |  |  | Secondary address line (suite, building, etc.). |
 | `property.address.city` | string | yes |  |  |  |
@@ -140,7 +140,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.parcels[].landAcres` | number |  |  |  | Land area of this parcel in acres. |
 | `property.parcels[].zoning` | string |  |  |  | Zoning designation, e.g. "M-1". |
 | `property.siteAreaAcres` | number |  |  |  | Total site area in acres across all parcels. If `parcels[].landAcres` are provided, this should equal their sum. |
-| `property.physical` | object | yes |  |  | Physical and functional characteristics of the improvements. |
+| `property.physical` | object | yes |  |  | Physical and functional characteristics of the improvements. Required, with `buildingSF`, unless the root `dataMode` is "observations"; unknown area is omitted, never written as zero. |
 | `property.physical.buildingSF` | number | yes |  |  | Total rentable building area in square feet. The denominator for per-SF metrics and pro-rata shares unless a lease overrides it. |
 | `property.physical.unitCount` | integer |  |  |  | Number of rentable units, for property counted in units (apartments, storage units, pads, beds). The denominator for per-unit metrics. |
 | `property.physical.officeSF` | number |  |  |  | Office build-out area in square feet, included within buildingSF. |
@@ -165,7 +165,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.notes` | string |  |  |  | Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly. |
 | `rentRoll` | object | yes |  |  | The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed. |
 | `rentRoll.asOfDate` | date | yes |  |  | Date the rent roll was struck (ISO 8601, YYYY-MM-DD). All leases and vacancies reflect this date. |
-| `rentRoll.leases` | array | yes |  |  | All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites). |
+| `rentRoll.leases` | array | yes |  |  | Required unless the root `dataMode` is "observations". All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites). |
 | `rentRoll.leases[]` | object |  |  |  |  |
 | `rentRoll.leases[].leaseId` | string | yes |  |  | Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules. |
 | `rentRoll.leases[].status` | string |  | `occupied`, `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue` | `occupied` | What this row is. `occupied` (the default) pays the rent written here. `vacant` is a vacant unit that a source listed with an asking rent: the engine ignores the rent and dates and leases the space up exactly as a `vacantSuites[]` entry, so it counts as vacant, not occupied. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent: the engine ignores the rent, never leases the space up, leaves its area out of the occupancy denominator, and does not price it at market in the stabilized view. The area still counts in `buildingSF`. For a unit with nothing to say about rent, prefer a `vacantSuites[]` entry with one of these statuses. |
@@ -246,6 +246,21 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.vacantSuites[].sf` | number | yes |  |  | Vacant area in square feet. |
 | `rentRoll.vacantSuites[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property. |
 | `rentRoll.vacantSuites[].notes` | string |  |  |  |  |
+| `rentRoll.unitObservations` | array |  |  |  | Dated observations of units, kept apart from the calculated `leases` and `vacantSuites`. An unknown physical status never means vacant, and a stated rent never means collected. Requires formatVersion 0.1.1 or later. |
+| `rentRoll.unitObservations[]` | object |  |  |  |  |
+| `rentRoll.unitObservations[].observationId` | string | yes |  |  | Identifier unique within the file. |
+| `rentRoll.unitObservations[].unitId` | string | yes |  |  | Unit or suite identifier. Matches `leases[].suite` or `vacantSuites[].suite` when the unit is also modeled. |
+| `rentRoll.unitObservations[].observedOn` | date | yes |  |  | Date the observation describes, which may differ from the date of the document that reports it. |
+| `rentRoll.unitObservations[].physicalStatus` | string | yes | `occupied`, `vacant`, `unknown` |  | Physical occupancy as the source establishes it. A blank status cell is "unknown". |
+| `rentRoll.unitObservations[].sf` | number,null |  |  |  | Unit area in square feet; null or omitted when the source does not state it. |
+| `rentRoll.unitObservations[].statedRentMonthly` | number,null |  |  |  | Monthly rent the source states, in dollars. Null when blank, which is not zero. Not evidence of collection. |
+| `rentRoll.unitObservations[].leaseStartDate` | string,null |  |  |  | Lease start the source states. |
+| `rentRoll.unitObservations[].leaseEndDate` | string,null |  |  |  | Lease end the source states. |
+| `rentRoll.unitObservations[].availability` | string |  | `available`, `unavailable`, `unknown` |  | Whether the unit is offered for lease. |
+| `rentRoll.unitObservations[].collectionStatus` | string |  | `collecting`, `not_collecting`, `unknown` |  | Whether rent is actually being received. Omitted means unknown. |
+| `rentRoll.unitObservations[].assertionIds` | array |  |  |  | `evidence.assertions[].assertionId` values supporting this observation. |
+| `rentRoll.unitObservations[].assertionIds[]` | string |  |  |  |  |
+| `rentRoll.unitObservations[].notes` | string |  |  |  |  |
 | `rentRoll.notes` | string |  |  |  | Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.). |
 | `expenses` | object |  |  |  | Operating expense schedule with recoverability flags. Amounts are annualized as of rentRoll.asOfDate and grow per the expense growth assumption in marketAssumptions unless an item carries its own growth override. |
 | `expenses.items` | array | yes |  |  |  |
@@ -476,6 +491,29 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `provenance.contacts[].phone` | string |  |  |  |  |
 | `provenance.confidentiality` | string |  |  |  | Free-text confidentiality statement or NDA reference governing the file's distribution. |
 | `provenance.notes` | string |  |  |  |  |
+| `evidence` | object |  |  |  | Where values come from and how far they can be relied on. An assertion describes a value elsewhere in the file; it never replaces it. "verified" is the producer's own statement and is neither engine nor human approval. Requires formatVersion 0.1.1 or later. |
+| `evidence.sources` | array | yes |  |  | Documents or records that assertions cite. |
+| `evidence.sources[]` | object |  |  |  |  |
+| `evidence.sources[].sourceId` | string | yes |  |  | Identifier unique within the file. |
+| `evidence.sources[].name` | string | yes |  |  | What the source is, e.g. "Seller rent roll". |
+| `evidence.sources[].sha256` | string |  |  |  | SHA-256 of the source file, so a reader holding it can confirm it is the same one. |
+| `evidence.sources[].documentDate` | date |  |  |  | Date on the document itself, distinct from the period it describes. |
+| `evidence.sources[].retrievedAt` | date-time |  |  |  | When the producer obtained the document. |
+| `evidence.sources[].notes` | string |  |  |  |  |
+| `evidence.assertions` | array | yes |  |  | Statements about individual values in this file. |
+| `evidence.assertions[]` | object |  |  |  |  |
+| `evidence.assertions[].assertionId` | string | yes |  |  | Identifier unique within the file. |
+| `evidence.assertions[].path` | string | yes |  |  | JSON Pointer (RFC 6901) to the value described, e.g. "/rentRoll/unitObservations/0/statedRentMonthly". |
+| `evidence.assertions[].state` | string | yes | `reported`, `verified`, `assumed`, `unknown`, `contradicted` |  | "reported": a source says so. "verified": the producer checked it against a source. "assumed": a hypothesis. "unknown": not established. "contradicted": sources disagree with it or with each other. |
+| `evidence.assertions[].value` |  |  |  |  | The value asserted. Required for reported, verified and contradicted. For reported, verified and assumed it must equal the value at `path` when given. For unknown it is null or omitted. |
+| `evidence.assertions[].sourceIds` | array |  |  |  | `sources[].sourceId` values. Required for reported and verified. |
+| `evidence.assertions[].sourceIds[]` | string |  |  |  |  |
+| `evidence.assertions[].locator` | string |  |  |  | Where in the source, e.g. "page 2, row Rent". Required for reported and verified. |
+| `evidence.assertions[].economicAsOf` | date |  |  |  | Date the value is true as of. |
+| `evidence.assertions[].periodStart` | date |  |  |  | First day of the period the value covers. |
+| `evidence.assertions[].periodEnd` | date |  |  |  | Last day of the period the value covers. |
+| `evidence.assertions[].notes` | string |  |  |  |  |
+| `dataMode` | string |  | `underwriting`, `scenario`, `observations` | `underwriting` | What the file is. "observations" carries dated source facts that may be incomplete and is never calculated. "scenario" is a calculable hypothesis. "underwriting" is a producer's underwriting inputs. None of them records anyone's approval. Requires formatVersion 0.1.1 or later. |
 
 ---
 
@@ -613,6 +651,58 @@ object other than a keyed map may carry and every reader ignores. See
 | `valuation` | object | Valuation module — see below. |
 | `debt` | object | Optional debt module — see below. |
 | `provenance` | object | Provenance module — see below. |
+| `dataMode` | enum | `underwriting` (default), `scenario`, or `observations`. See below. Needs `formatVersion` 0.1.1. |
+| `evidence` | object | Sources and assertions about values in the file — see below. Needs `formatVersion` 0.1.1. |
+
+## `dataMode`, observations and evidence
+
+An `observations` file carries what source documents say, gaps included, and is
+never calculated. It requires `name`, `propertyType`, `rentRoll.asOfDate`,
+`rentRoll.unitObservations` and `evidence`; address and physical details may be
+partial, and forward modules are not allowed. A `scenario` file is a calculable
+hypothesis. Neither mode records approval. Readiness rules are in
+[`validation.md`](https://github.com/graham1776/Open-Real-Estate/blob/main/spec/validation.md).
+
+### `rentRoll.unitObservations[]`
+
+| Field | Type | Definition |
+|---|---|---|
+| `observationId` **(R)** | string | Unique within the file. |
+| `unitId` **(R)** | string | Matches `leases[].suite` or `vacantSuites[].suite` when the unit is also modeled. |
+| `observedOn` **(R)** | date | Date the observation describes. |
+| `physicalStatus` **(R)** | enum | `occupied`, `vacant`, `unknown`. A blank status is `unknown`, never `vacant`. |
+| `sf` | number or null | Unit area; omitted or null when not stated. |
+| `statedRentMonthly` | number or null | Rent the source states. Blank is null, not zero. Not proof of collection. |
+| `leaseStartDate`, `leaseEndDate` | date or null | As the source states them. |
+| `availability` | enum | `available`, `unavailable`, `unknown`. |
+| `collectionStatus` | enum | `collecting`, `not_collecting`, `unknown`. |
+| `assertionIds` | string[] | Supporting assertions. |
+| `notes` | string | Free text. |
+
+### `evidence.sources[]`
+
+| Field | Type | Definition |
+|---|---|---|
+| `sourceId` **(R)** | string | Unique within the file. |
+| `name` **(R)** | string | What the source is. |
+| `sha256` | string | Hash of the source file. |
+| `documentDate` | date | Date on the document. |
+| `retrievedAt` | date-time | When it was obtained. |
+| `notes` | string | Free text. |
+
+### `evidence.assertions[]`
+
+| Field | Type | Definition |
+|---|---|---|
+| `assertionId` **(R)** | string | Unique within the file. |
+| `path` **(R)** | string | JSON Pointer to the value described. |
+| `state` **(R)** | enum | `reported`, `verified`, `assumed`, `unknown`, `contradicted`. |
+| `value` | any | Required for reported, verified and contradicted; null or omitted for unknown. |
+| `sourceIds` | string[] | Required for reported and verified. |
+| `locator` | string | Where in the source. Required for reported and verified. |
+| `economicAsOf` | date | Date the value is true as of. |
+| `periodStart`, `periodEnd` | date | Period the value covers; give both or neither. |
+| `notes` | string | Free text. |
 
 ## `property`
 
@@ -1063,6 +1153,54 @@ error either: it defaults to the `real_estate_taxes` item.
 | `non_revenue_unit_has_rent` | warning | A lease whose `status` is `manager`, `employee`, `model`, `down` or `non_revenue` has a `baseRent.schedule[]` amount above zero. The engine ignores the rent; the unit produces none. The pointer is the lease's `status`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
+## Evidence and observation rules
+
+These run after the cross-field rules and before the enum rules. All are errors.
+
+| Code | Fails when |
+|---|---|
+| `data_mode_unknown` | `dataMode` is not a listed value. |
+| `evidence_version` | `dataMode`, `evidence` or `rentRoll.unitObservations` appears with a `formatVersion` below 0.1.1. |
+| `observation_calculation_input` | An `observations` file carries `leases`, `vacantSuites`, `expenses`, `marketAssumptions`, `valuation` or `debt`. |
+| `evidence_structure` | `evidence` lacks its `sources` or `assertions` array. |
+| `source_id_duplicate`, `assertion_id_duplicate`, `observation_id_duplicate` | An id repeats. |
+| `source_sha_invalid` | `sha256` is not 64 hexadecimal characters. |
+| `source_ref_unknown`, `assertion_ref_unknown` | A cited `sourceId` or `assertionId` is not declared. |
+| `assertion_pointer_invalid` | `path` is not a JSON Pointer. |
+| `assertion_state_unknown`, `physical_status_unknown` | A state or status is not a listed value. |
+| `assertion_value_missing` | A reported, verified or contradicted assertion has no `value`. |
+| `assertion_source_missing` | A reported or verified assertion lacks `sourceIds` or `locator`. |
+| `unknown_value` | An unknown assertion has a non-null `value`. |
+| `assertion_target_missing` | A reported, verified or assumed assertion points at nothing. |
+| `assertion_value_mismatch` | Its `value` differs from the value at `path`. Editing an input that a source supports therefore fails until the assertion is updated or changed to `contradicted`. |
+| `evidence_period_invalid` | The economic period is incomplete or ends before it starts. |
+| `observation_incomplete`, `unit_observation_duplicate` | An observation lacks `unitId` or `observedOn`, or a unit has two observations on one date. |
+
+A file with none of these fields and no `expenses.items` gets the warning
+`expenses_missing`, reported last.
+
+## Output readiness
+
+Valid is not the same as ready. For a file that uses `dataMode`, `evidence` or
+`rentRoll.unitObservations`, a conforming engine decides readiness per output
+and returns nothing rather than a number it cannot support. Files without those
+fields calculate as they always have.
+
+| Output | Needs |
+|---|---|
+| Rent schedule | No lint errors, not `observations` mode, `buildingSF`, `leases`, and every observed unit modeled as a lease or vacant suite. A unit whose latest observation is `unknown` needs `scenario` mode and an `assumed` assertion on its lease or suite. |
+| Physical occupancy | Observations covering `property.physical.unitCount` on the roll date, none `unknown`. |
+| NOI | Rent schedule, plus at least one expense item. A missing schedule is not zero. |
+| Debt | NOI and a `debt` module. |
+| Valuation | NOI and a `valuation` module. |
+| Returns | Valuation, `purchasePrice` and `dcf`. Levered returns also need debt. |
+
+An `unknown` or `contradicted` assertion on an input, on anything inside it or
+on anything containing it, withholds the outputs that use that input.
+
+Readiness is not approval. The engine always reports approval as
+`not_assessed`, and an assertion marked `verified` is the producer's statement.
+
 ## Enum values
 
 | Id | Severity | Rule |
@@ -1150,8 +1288,54 @@ These are authoritative; prose above is explanatory.
     "marketAssumptions": { "$ref": "marketAssumptions.schema.json" },
     "valuation": { "$ref": "valuation.schema.json" },
     "debt": { "$ref": "debt.schema.json" },
-    "provenance": { "$ref": "provenance.schema.json" }
-  }
+    "provenance": { "$ref": "provenance.schema.json" },
+    "evidence": { "$ref": "evidence.schema.json" },
+    "dataMode": {
+      "type": "string",
+      "enum": ["underwriting", "scenario", "observations"],
+      "default": "underwriting",
+      "description": "What the file is. \"observations\" carries dated source facts that may be incomplete and is never calculated. \"scenario\" is a calculable hypothesis. \"underwriting\" is a producer's underwriting inputs. None of them records anyone's approval. Requires formatVersion 0.1.1 or later."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "dataMode": { "const": "observations" } }, "required": ["dataMode"] },
+      "then": {
+        "required": ["evidence"],
+        "properties": {
+          "rentRoll": {
+            "type": "object",
+            "required": ["unitObservations"],
+            "properties": { "leases": false, "vacantSuites": false }
+          },
+          "expenses": false,
+          "marketAssumptions": false,
+          "valuation": false,
+          "debt": false
+        }
+      },
+      "else": {
+        "properties": {
+          "property": {
+            "type": "object",
+            "required": ["address", "physical"],
+            "properties": { "physical": { "type": "object", "required": ["buildingSF"] } }
+          },
+          "rentRoll": { "type": "object", "required": ["leases"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          { "required": ["dataMode"] },
+          { "required": ["evidence"] },
+          { "properties": { "rentRoll": { "type": "object", "required": ["unitObservations"] } }, "required": ["rentRoll"] }
+        ]
+      },
+      "then": { "properties": { "formatVersion": { "type": "string", "pattern": "^0\\.1\\.[1-9]\\d*$" } } }
+    }
+  ]
 }
 ```
 
@@ -1221,6 +1405,78 @@ These are authoritative; prose above is explanatory.
       "description": "Loan funding date. Defaults to valuation.analysisStartDate."
     },
     "notes": { "type": "string" }
+  }
+}
+```
+
+### evidence.schema.json
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oreformat.org/schema/0.1.0/evidence.schema.json",
+  "title": "ORE Evidence Module",
+  "description": "Where values come from and how far they can be relied on. An assertion describes a value elsewhere in the file; it never replaces it. \"verified\" is the producer's own statement and is neither engine nor human approval. Requires formatVersion 0.1.1 or later.",
+  "type": "object",
+  "required": ["sources", "assertions"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": true },
+  "properties": {
+    "sources": {
+      "type": "array",
+      "description": "Documents or records that assertions cite.",
+      "items": {
+        "type": "object",
+        "required": ["sourceId", "name"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "sourceId": { "type": "string", "minLength": 1, "description": "Identifier unique within the file." },
+          "name": { "type": "string", "minLength": 1, "description": "What the source is, e.g. \"Seller rent roll\"." },
+          "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "SHA-256 of the source file, so a reader holding it can confirm it is the same one." },
+          "documentDate": { "type": "string", "format": "date", "description": "Date on the document itself, distinct from the period it describes." },
+          "retrievedAt": { "type": "string", "format": "date-time", "description": "When the producer obtained the document." },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "assertions": {
+      "type": "array",
+      "description": "Statements about individual values in this file.",
+      "items": {
+        "type": "object",
+        "required": ["assertionId", "path", "state"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "assertionId": { "type": "string", "minLength": 1, "description": "Identifier unique within the file." },
+          "path": { "type": "string", "pattern": "^(/([^~/]|~[01])*)+$", "description": "JSON Pointer (RFC 6901) to the value described, e.g. \"/rentRoll/unitObservations/0/statedRentMonthly\"." },
+          "state": { "type": "string", "enum": ["reported", "verified", "assumed", "unknown", "contradicted"], "description": "\"reported\": a source says so. \"verified\": the producer checked it against a source. \"assumed\": a hypothesis. \"unknown\": not established. \"contradicted\": sources disagree with it or with each other." },
+          "value": { "description": "The value asserted. Required for reported, verified and contradicted. For reported, verified and assumed it must equal the value at `path` when given. For unknown it is null or omitted." },
+          "sourceIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "`sources[].sourceId` values. Required for reported and verified." },
+          "locator": { "type": "string", "minLength": 1, "description": "Where in the source, e.g. \"page 2, row Rent\". Required for reported and verified." },
+          "economicAsOf": { "type": "string", "format": "date", "description": "Date the value is true as of." },
+          "periodStart": { "type": "string", "format": "date", "description": "First day of the period the value covers." },
+          "periodEnd": { "type": "string", "format": "date", "description": "Last day of the period the value covers." },
+          "notes": { "type": "string" }
+        },
+        "dependentRequired": { "periodStart": ["periodEnd"], "periodEnd": ["periodStart"] },
+        "allOf": [
+          {
+            "if": { "properties": { "state": { "enum": ["reported", "verified"] } }, "required": ["state"] },
+            "then": { "required": ["value", "sourceIds", "locator"], "properties": { "sourceIds": { "type": "array", "minItems": 1 } } }
+          },
+          {
+            "if": { "properties": { "state": { "const": "contradicted" } }, "required": ["state"] },
+            "then": { "required": ["value"] }
+          },
+          {
+            "if": { "properties": { "state": { "const": "unknown" } }, "required": ["state"] },
+            "then": { "properties": { "value": { "type": "null" } } }
+          }
+        ]
+      }
+    }
   }
 }
 ```
@@ -1477,7 +1733,7 @@ These are authoritative; prose above is explanatory.
   "title": "ORE Property Module",
   "description": "Identity, location, and physical characteristics of the property. Any commercial property type; the examples and the reference engine's deepest coverage are industrial (see spec/coverage.md for coverage by type).",
   "type": "object",
-  "required": ["name", "propertyType", "address", "physical"],
+  "required": ["name", "propertyType"],
   "additionalProperties": false,
   "patternProperties": { "^x-": true },
   "allOf": [
@@ -1546,7 +1802,7 @@ These are authoritative; prose above is explanatory.
       "required": ["street1", "city", "state", "postalCode"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Situs address. US addresses only for now (see the international issue in the tracker).",
+      "description": "Situs address. Required unless the root `dataMode` is \"observations\". US addresses only for now (see the international issue in the tracker).",
       "properties": {
         "street1": { "type": "string", "minLength": 1, "description": "Primary street address line." },
         "street2": { "type": "string", "description": "Secondary address line (suite, building, etc.)." },
@@ -1604,10 +1860,9 @@ These are authoritative; prose above is explanatory.
     },
     "physical": {
       "type": "object",
-      "required": ["buildingSF"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Physical and functional characteristics of the improvements.",
+      "description": "Physical and functional characteristics of the improvements. Required, with `buildingSF`, unless the root `dataMode` is \"observations\"; unknown area is omitted, never written as zero.",
       "properties": {
         "buildingSF": {
           "type": "number",
@@ -1784,7 +2039,7 @@ These are authoritative; prose above is explanatory.
   "title": "ORE Rent Roll Module",
   "description": "The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed.",
   "type": "object",
-  "required": ["asOfDate", "leases"],
+  "required": ["asOfDate"],
   "additionalProperties": false,
   "patternProperties": { "^x-": true },
   "properties": {
@@ -1795,7 +2050,7 @@ These are authoritative; prose above is explanatory.
     },
     "leases": {
       "type": "array",
-      "description": "All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).",
+      "description": "Required unless the root `dataMode` is \"observations\". All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).",
       "items": { "$ref": "#/$defs/lease" }
     },
     "vacantSuites": {
@@ -1820,12 +2075,38 @@ These are authoritative; prose above is explanatory.
         }
       }
     },
+    "unitObservations": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Dated observations of units, kept apart from the calculated `leases` and `vacantSuites`. An unknown physical status never means vacant, and a stated rent never means collected. Requires formatVersion 0.1.1 or later.",
+      "items": { "$ref": "#/$defs/unitObservation" }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.)."
     }
   },
   "$defs": {
+    "unitObservation": {
+      "type": "object",
+      "required": ["observationId", "unitId", "observedOn", "physicalStatus"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "properties": {
+        "observationId": { "type": "string", "minLength": 1, "description": "Identifier unique within the file." },
+        "unitId": { "type": "string", "minLength": 1, "description": "Unit or suite identifier. Matches `leases[].suite` or `vacantSuites[].suite` when the unit is also modeled." },
+        "observedOn": { "type": "string", "format": "date", "description": "Date the observation describes, which may differ from the date of the document that reports it." },
+        "physicalStatus": { "type": "string", "enum": ["occupied", "vacant", "unknown"], "description": "Physical occupancy as the source establishes it. A blank status cell is \"unknown\"." },
+        "sf": { "type": ["number", "null"], "exclusiveMinimum": 0, "description": "Unit area in square feet; null or omitted when the source does not state it." },
+        "statedRentMonthly": { "type": ["number", "null"], "minimum": 0, "description": "Monthly rent the source states, in dollars. Null when blank, which is not zero. Not evidence of collection." },
+        "leaseStartDate": { "type": ["string", "null"], "format": "date", "description": "Lease start the source states." },
+        "leaseEndDate": { "type": ["string", "null"], "format": "date", "description": "Lease end the source states." },
+        "availability": { "type": "string", "enum": ["available", "unavailable", "unknown"], "description": "Whether the unit is offered for lease." },
+        "collectionStatus": { "type": "string", "enum": ["collecting", "not_collecting", "unknown"], "description": "Whether rent is actually being received. Omitted means unknown." },
+        "assertionIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "`evidence.assertions[].assertionId` values supporting this observation." },
+        "notes": { "type": "string" }
+      }
+    },
     "lease": {
       "type": "object",
       "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],

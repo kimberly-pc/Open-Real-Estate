@@ -10,6 +10,11 @@
       "code": "advice",
       "severity": "warning",
       "path": "/marketAssumptions"
+    },
+    {
+      "code": "expenses_missing",
+      "severity": "warning",
+      "path": "/expenses"
     }
   ]
 }

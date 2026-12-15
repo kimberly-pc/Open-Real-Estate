@@ -55,6 +55,54 @@ error either: it defaults to the `real_estate_taxes` item.
 | `non_revenue_unit_has_rent` | warning | A lease whose `status` is `manager`, `employee`, `model`, `down` or `non_revenue` has a `baseRent.schedule[]` amount above zero. The engine ignores the rent; the unit produces none. The pointer is the lease's `status`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
+## Evidence and observation rules
+
+These run after the cross-field rules and before the enum rules. All are errors.
+
+| Code | Fails when |
+|---|---|
+| `data_mode_unknown` | `dataMode` is not a listed value. |
+| `evidence_version` | `dataMode`, `evidence` or `rentRoll.unitObservations` appears with a `formatVersion` below 0.1.1. |
+| `observation_calculation_input` | An `observations` file carries `leases`, `vacantSuites`, `expenses`, `marketAssumptions`, `valuation` or `debt`. |
+| `evidence_structure` | `evidence` lacks its `sources` or `assertions` array. |
+| `source_id_duplicate`, `assertion_id_duplicate`, `observation_id_duplicate` | An id repeats. |
+| `source_sha_invalid` | `sha256` is not 64 hexadecimal characters. |
+| `source_ref_unknown`, `assertion_ref_unknown` | A cited `sourceId` or `assertionId` is not declared. |
+| `assertion_pointer_invalid` | `path` is not a JSON Pointer. |
+| `assertion_state_unknown`, `physical_status_unknown` | A state or status is not a listed value. |
+| `assertion_value_missing` | A reported, verified or contradicted assertion has no `value`. |
+| `assertion_source_missing` | A reported or verified assertion lacks `sourceIds` or `locator`. |
+| `unknown_value` | An unknown assertion has a non-null `value`. |
+| `assertion_target_missing` | A reported, verified or assumed assertion points at nothing. |
+| `assertion_value_mismatch` | Its `value` differs from the value at `path`. Editing an input that a source supports therefore fails until the assertion is updated or changed to `contradicted`. |
+| `evidence_period_invalid` | The economic period is incomplete or ends before it starts. |
+| `observation_incomplete`, `unit_observation_duplicate` | An observation lacks `unitId` or `observedOn`, or a unit has two observations on one date. |
+
+A file with none of these fields and no `expenses.items` gets the warning
+`expenses_missing`, reported last.
+
+## Output readiness
+
+Valid is not the same as ready. For a file that uses `dataMode`, `evidence` or
+`rentRoll.unitObservations`, a conforming engine decides readiness per output
+and returns nothing rather than a number it cannot support. Files without those
+fields calculate as they always have.
+
+| Output | Needs |
+|---|---|
+| Rent schedule | No lint errors, not `observations` mode, `buildingSF`, `leases`, and every observed unit modeled as a lease or vacant suite. A unit whose latest observation is `unknown` needs `scenario` mode and an `assumed` assertion on its lease or suite. |
+| Physical occupancy | Observations covering `property.physical.unitCount` on the roll date, none `unknown`. |
+| NOI | Rent schedule, plus at least one expense item. A missing schedule is not zero. |
+| Debt | NOI and a `debt` module. |
+| Valuation | NOI and a `valuation` module. |
+| Returns | Valuation, `purchasePrice` and `dcf`. Levered returns also need debt. |
+
+An `unknown` or `contradicted` assertion on an input, on anything inside it or
+on anything containing it, withholds the outputs that use that input.
+
+Readiness is not approval. The engine always reports approval as
+`not_assessed`, and an assertion marked `verified` is the producer's statement.
+
 ## Enum values
 
 | Id | Severity | Rule |

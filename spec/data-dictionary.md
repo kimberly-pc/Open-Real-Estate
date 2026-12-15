@@ -23,6 +23,58 @@ object other than a keyed map may carry and every reader ignores. See
 | `valuation` | object | Valuation module — see below. |
 | `debt` | object | Optional debt module — see below. |
 | `provenance` | object | Provenance module — see below. |
+| `dataMode` | enum | `underwriting` (default), `scenario`, or `observations`. See below. Needs `formatVersion` 0.1.1. |
+| `evidence` | object | Sources and assertions about values in the file — see below. Needs `formatVersion` 0.1.1. |
+
+## `dataMode`, observations and evidence
+
+An `observations` file carries what source documents say, gaps included, and is
+never calculated. It requires `name`, `propertyType`, `rentRoll.asOfDate`,
+`rentRoll.unitObservations` and `evidence`; address and physical details may be
+partial, and forward modules are not allowed. A `scenario` file is a calculable
+hypothesis. Neither mode records approval. Readiness rules are in
+[`validation.md`](validation.md).
+
+### `rentRoll.unitObservations[]`
+
+| Field | Type | Definition |
+|---|---|---|
+| `observationId` **(R)** | string | Unique within the file. |
+| `unitId` **(R)** | string | Matches `leases[].suite` or `vacantSuites[].suite` when the unit is also modeled. |
+| `observedOn` **(R)** | date | Date the observation describes. |
+| `physicalStatus` **(R)** | enum | `occupied`, `vacant`, `unknown`. A blank status is `unknown`, never `vacant`. |
+| `sf` | number or null | Unit area; omitted or null when not stated. |
+| `statedRentMonthly` | number or null | Rent the source states. Blank is null, not zero. Not proof of collection. |
+| `leaseStartDate`, `leaseEndDate` | date or null | As the source states them. |
+| `availability` | enum | `available`, `unavailable`, `unknown`. |
+| `collectionStatus` | enum | `collecting`, `not_collecting`, `unknown`. |
+| `assertionIds` | string[] | Supporting assertions. |
+| `notes` | string | Free text. |
+
+### `evidence.sources[]`
+
+| Field | Type | Definition |
+|---|---|---|
+| `sourceId` **(R)** | string | Unique within the file. |
+| `name` **(R)** | string | What the source is. |
+| `sha256` | string | Hash of the source file. |
+| `documentDate` | date | Date on the document. |
+| `retrievedAt` | date-time | When it was obtained. |
+| `notes` | string | Free text. |
+
+### `evidence.assertions[]`
+
+| Field | Type | Definition |
+|---|---|---|
+| `assertionId` **(R)** | string | Unique within the file. |
+| `path` **(R)** | string | JSON Pointer to the value described. |
+| `state` **(R)** | enum | `reported`, `verified`, `assumed`, `unknown`, `contradicted`. |
+| `value` | any | Required for reported, verified and contradicted; null or omitted for unknown. |
+| `sourceIds` | string[] | Required for reported and verified. |
+| `locator` | string | Where in the source. Required for reported and verified. |
+| `economicAsOf` | date | Date the value is true as of. |
+| `periodStart`, `periodEnd` | date | Period the value covers; give both or neither. |
+| `notes` | string | Free text. |
 
 ## `property`
 

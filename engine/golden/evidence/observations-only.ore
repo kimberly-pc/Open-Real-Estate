@@ -1,0 +1,27 @@
+{
+  "formatVersion": "0.1.1",
+  "dataMode": "observations",
+  "property": {
+    "name": "Synthetic Four-Unit",
+    "propertyType": "multifamily",
+    "physical": { "unitCount": 4 }
+  },
+  "rentRoll": {
+    "asOfDate": "2025-01-15",
+    "unitObservations": [
+      { "observationId": "o1", "unitId": "1", "observedOn": "2025-01-15", "physicalStatus": "vacant", "statedRentMonthly": null },
+      { "observationId": "o2", "unitId": "2", "observedOn": "2025-01-15", "physicalStatus": "unknown", "statedRentMonthly": 2000, "assertionIds": ["a1"] },
+      { "observationId": "o3", "unitId": "3", "observedOn": "2025-01-15", "physicalStatus": "unknown", "statedRentMonthly": 1500 },
+      { "observationId": "o4", "unitId": "4", "observedOn": "2025-01-15", "physicalStatus": "vacant", "statedRentMonthly": null }
+    ]
+  },
+  "evidence": {
+    "sources": [
+      { "sourceId": "roll", "name": "Synthetic rent roll", "documentDate": "2025-01-20" }
+    ],
+    "assertions": [
+      { "assertionId": "a1", "path": "/rentRoll/unitObservations/1/statedRentMonthly", "state": "reported", "value": 2000, "sourceIds": ["roll"], "locator": "page 1, unit 2", "economicAsOf": "2025-01-15" },
+      { "assertionId": "a2", "path": "/rentRoll/unitObservations/1/collectionStatus", "state": "unknown", "value": null }
+    ]
+  }
+}

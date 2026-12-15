@@ -144,7 +144,7 @@
 </footer>
 
 <script type="module">
-import { computeAll, computePortfolio, lint } from "../engine/dist/index.js";
+import { computeAvailable, computePortfolio, exportBlockers, usesEvidence, lint } from "../engine/dist/index.js";
 import { createStarterDeal } from "../validator/starter-deal.js";
 
 const $ = (id) => document.getElementById(id);
@@ -181,7 +181,7 @@ function markSaved(entry) { entry.savedText = entry.text; entry.baseOut = entry.
 function applyText(entry, text) {
   entry.text = text;
   entry.draft = null;
-  entry.deal = null; entry.out = null; entry.error = null; entry.problems = [];
+  entry.deal = null; entry.out = null; entry.error = null; entry.problems = []; entry.readiness = null;
   try {
     entry.deal = JSON.parse(text);
   } catch (e) {
@@ -190,7 +190,11 @@ function applyText(entry, text) {
   }
   entry.problems = lint(entry.deal);
   if (entry.problems.filter(lintError).length === 0) {
-    try { entry.out = computeAll(entry.deal); } catch (e) { entry.error = `Engine error: ${e.message}`; }
+    try {
+      const available = computeAvailable(entry.deal);
+      entry.out = available.results;
+      if (usesEvidence(entry.deal)) entry.readiness = available.readiness;
+    } catch (e) { entry.error = `Engine error: ${e.message}`; }
   }
 }
 
@@ -355,6 +359,7 @@ function renderSingle(entry) {
     activate(state.tab === "json" ? "json" : "summary");
     return;
   }
+  if (entry.readiness && !entry.out) { renderNotReady(entry); return; }
   const { deal, out, problems, error } = entry;
   const warnCount = (out?.warnings.length ?? 0) + problems.length + (error ? 1 : 0);
   $("tabs").innerHTML = TABS.map(([id, label]) =>
@@ -370,7 +375,10 @@ function renderSingle(entry) {
   };
   $("results").style.display = "flex";
   renderResults(entry);
-  safe("summary", () => renderSummary(deal, out));
+  safe("summary", () => {
+    renderSummary(deal, out);
+    if (entry.readiness) $("tab-summary").insertAdjacentHTML("afterbegin", readinessHtml(entry.readiness));
+  });
   safe("rentroll", () => renderRentRoll(deal, entry));
   safe("expenses", () => renderExpenses(deal));
   safe("market", () => renderMarket(deal));
@@ -379,6 +387,36 @@ function renderSingle(entry) {
   renderWarnings(problems, out, error);
   renderEditor(entry);
   activate(state.tab);
+}
+
+// Which outputs the file supports. Shown for any file that carries evidence fields.
+function readinessHtml(r) {
+  const labels = { rentSchedule: "Rent schedule", physicalOccupancy: "Physical occupancy", noi: "NOI", debt: "Debt", valuation: "Valuation", returns: "Returns" };
+  const o = r.physicalObservations;
+  const rows = Object.entries(labels).map(([key, label]) => {
+    const s = r.outputs[key];
+    return `<tr><td>${label}</td><td>${s.ready ? "ready" : "not ready"}</td><td class="muted">${esc([...new Set(s.reasons.map((x) => x.message))].join(" "))}</td></tr>`;
+  }).join("");
+  return `<div class="warnbox">Mode: <span class="code">${esc(r.mode)}</span>. Approval is not assessed: a valid or calculated file has not been approved by anyone.${o.observed ? ` Observed ${esc(o.asOfDate)}: ${o.occupied} occupied, ${o.vacant} vacant, ${o.unknown} unknown.` : ""}</div>
+    <table><thead><tr><th>Output</th><th>Status</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// A file that cannot be calculated shows what it does carry, not an error.
+function renderNotReady(entry) {
+  const { deal, problems, readiness } = entry;
+  const shown = ["summary", "warnings", "json"];
+  $("tabs").innerHTML = TABS.filter(([id]) => shown.includes(id)).map(([id, label]) => `<button data-t="${id}">${label}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { state.tab = b.dataset.t; activate(state.tab); });
+  TABS.forEach(([id]) => $("tab-" + id).innerHTML = "");
+  const rent = (v) => (v == null ? "—" : usd(v));
+  const observations = deal.rentRoll?.unitObservations ?? [];
+  $("tab-summary").innerHTML = `<h2>${esc(deal.property?.name ?? entry.name)}</h2>${readinessHtml(readiness)}
+    ${observations.length ? `<h2>Unit observations</h2><table><thead><tr><th>Unit</th><th>Observed</th><th>Physical status</th><th class="num">Stated rent / month</th><th>Collection</th></tr></thead><tbody>${observations.map((u) => `<tr><td>${esc(u.unitId)}</td><td>${esc(u.observedOn)}</td><td>${esc(u.physicalStatus)}</td><td class="num">${rent(u.statedRentMonthly)}</td><td>${esc(u.collectionStatus ?? "unknown")}</td></tr>`).join("")}</tbody></table>` : ""}`;
+  $("results").innerHTML = "";
+  $("results").style.display = "none";
+  renderWarnings(problems, null, null);
+  renderEditor(entry);
+  activate(shown.includes(state.tab) ? state.tab : "summary");
 }
 
 function activate(t) {
@@ -1127,6 +1165,8 @@ async function saveAsEntry(entry) {
 // Workbook. Plain .xlsx: nothing to enable, so it opens where macros are blocked.
 async function downloadExcel(entry) {
   if (!entry.deal) return;
+  const blockers = exportBlockers(entry.deal);
+  if (blockers.length) { flash(`Not ready for a calculating workbook: ${blockers[0].message}`); return; }
   flash("Building the workbook…");
   try {
     const { workbookFor } = await import("./excel.js");
@@ -1172,7 +1212,7 @@ window.addEventListener("beforeunload", (e) => {
 // -------------------------------------------------------------- portfolio
 
 function renderPortfolio() {
-  const valid = state.files.filter((f) => f.deal && !f.error && f.problems.filter(lintError).length === 0);
+  const valid = state.files.filter((f) => f.deal && f.out && !f.error && f.problems.filter(lintError).length === 0);
   const invalid = state.files.filter((f) => !valid.includes(f));
   if (valid.length < 2) {
     $("portfolio").innerHTML = `<div class="errbox">Portfolio view needs at least two valid files. ${invalid.length ? "Fix or remove: " + invalid.map((f) => esc(f.name)).join(", ") : ""}</div>`;
@@ -1188,7 +1228,7 @@ function renderPortfolio() {
   const t = p.totals;
   const maxExpSF = Math.max(...p.leaseExpirations.map((e) => e.sf), 1);
   $("portfolio").innerHTML = `
-    <h2>Portfolio — ${p.dealCount} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
+    <h2>Portfolio — ${p.dealCount} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid or not-ready file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
     <div class="cards">
       ${card("Building SF", num(t.buildingSF), `${num(t.vacantSF)} SF vacant`)}
       ${card("Occupancy", pct(t.occupancyPercent))}

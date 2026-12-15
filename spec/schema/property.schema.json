@@ -4,7 +4,7 @@
   "title": "ORE Property Module",
   "description": "Identity, location, and physical characteristics of the property. Any commercial property type; the examples and the reference engine's deepest coverage are industrial (see spec/coverage.md for coverage by type).",
   "type": "object",
-  "required": ["name", "propertyType", "address", "physical"],
+  "required": ["name", "propertyType"],
   "additionalProperties": false,
   "patternProperties": { "^x-": true },
   "allOf": [
@@ -73,7 +73,7 @@
       "required": ["street1", "city", "state", "postalCode"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Situs address. US addresses only for now (see the international issue in the tracker).",
+      "description": "Situs address. Required unless the root `dataMode` is \"observations\". US addresses only for now (see the international issue in the tracker).",
       "properties": {
         "street1": { "type": "string", "minLength": 1, "description": "Primary street address line." },
         "street2": { "type": "string", "description": "Secondary address line (suite, building, etc.)." },
@@ -131,10 +131,9 @@
     },
     "physical": {
       "type": "object",
-      "required": ["buildingSF"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Physical and functional characteristics of the improvements.",
+      "description": "Physical and functional characteristics of the improvements. Required, with `buildingSF`, unless the root `dataMode` is \"observations\"; unknown area is omitted, never written as zero.",
       "properties": {
         "buildingSF": {
           "type": "number",

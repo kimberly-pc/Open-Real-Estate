@@ -24,6 +24,52 @@
     "marketAssumptions": { "$ref": "marketAssumptions.schema.json" },
     "valuation": { "$ref": "valuation.schema.json" },
     "debt": { "$ref": "debt.schema.json" },
-    "provenance": { "$ref": "provenance.schema.json" }
-  }
+    "provenance": { "$ref": "provenance.schema.json" },
+    "evidence": { "$ref": "evidence.schema.json" },
+    "dataMode": {
+      "type": "string",
+      "enum": ["underwriting", "scenario", "observations"],
+      "default": "underwriting",
+      "description": "What the file is. \"observations\" carries dated source facts that may be incomplete and is never calculated. \"scenario\" is a calculable hypothesis. \"underwriting\" is a producer's underwriting inputs. None of them records anyone's approval. Requires formatVersion 0.1.1 or later."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "dataMode": { "const": "observations" } }, "required": ["dataMode"] },
+      "then": {
+        "required": ["evidence"],
+        "properties": {
+          "rentRoll": {
+            "type": "object",
+            "required": ["unitObservations"],
+            "properties": { "leases": false, "vacantSuites": false }
+          },
+          "expenses": false,
+          "marketAssumptions": false,
+          "valuation": false,
+          "debt": false
+        }
+      },
+      "else": {
+        "properties": {
+          "property": {
+            "type": "object",
+            "required": ["address", "physical"],
+            "properties": { "physical": { "type": "object", "required": ["buildingSF"] } }
+          },
+          "rentRoll": { "type": "object", "required": ["leases"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          { "required": ["dataMode"] },
+          { "required": ["evidence"] },
+          { "properties": { "rentRoll": { "type": "object", "required": ["unitObservations"] } }, "required": ["rentRoll"] }
+        ]
+      },
+      "then": { "properties": { "formatVersion": { "type": "string", "pattern": "^0\\.1\\.[1-9]\\d*$" } } }
+    }
+  ]
 }

@@ -18,10 +18,48 @@
 
 import type {
   OreFile, Lease, VacantSuite, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  DirectCap, Dcf, Debt, RentUnit, ExpenseItem, ObservationFile, Readiness, ReadinessReason,
 } from "./types.js";
 
+import { evidenceIssues, evaluateReadiness, usesEvidence } from "./evidence.js";
+export { usesEvidence };
 export const ENGINE_VERSION = "0.1.0";
+
+export function assessReadiness(document: unknown): Readiness {
+  return evaluateReadiness(document, lint(document).filter(p => p.severity === "error"));
+}
+export class IncompleteInputError extends Error {
+  constructor(public readonly readiness: Readiness, public readonly output: keyof Readiness["outputs"]) {
+    super(`Inputs not ready for ${output}: ` + readiness.outputs[output].reasons.map(r => r.message).join(" "));
+    this.name = "IncompleteInputError";
+  }
+}
+/** Null for files without evidence fields: they calculate exactly as before. */
+function requireReady(document: unknown, output: keyof Readiness["outputs"]): Readiness | null {
+  if (!usesEvidence(document)) return null;
+  const readiness = assessReadiness(document);
+  if (!readiness.outputs[output].ready) throw new IncompleteInputError(readiness, output);
+  return readiness;
+}
+/** Partial-source callers can inspect readiness without fabricating an underwriting. */
+export function computeAvailable(document: OreFile | ObservationFile) {
+  const readiness = assessReadiness(document);
+  return { readiness, results: !usesEvidence(document) || readiness.outputs.noi.ready ? computeAll(document) : null,
+    unitObservations: document.rentRoll?.unitObservations ?? [] };
+}
+/** Reasons a calculating export (the Excel workbook) would overstate what the file supports. */
+export function exportBlockers(document: unknown): ReadinessReason[] {
+  if (!usesEvidence(document)) return [];
+  const { outputs } = assessReadiness(document);
+  const d = document as Partial<OreFile>;
+  const needed: (keyof Readiness["outputs"])[] = ["noi"];
+  if (d.valuation) needed.push("valuation");
+  if (d.debt) needed.push("debt");
+  const seen = new Map<string, ReadinessReason>();
+  for (const key of needed) for (const r of outputs[key].reasons) seen.set(r.code + r.path + r.message, r);
+  return [...seen.values()];
+}
+
 
 // ---------------------------------------------------------------- utilities
 
@@ -617,6 +655,7 @@ export interface MonthlyModel {
 }
 
 export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): MonthlyModel {
+  requireReady(deal, "noi");
   const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
   const reassess = resolveTaxReassessment(deal);
   const ctx: EngineCtx = {
@@ -1328,7 +1367,10 @@ function unitCounts(view: RentRollView) {
   };
 }
 
-export function computeAll(deal: OreFile) {
+export function computeAll(document: OreFile | ObservationFile) {
+  const readiness = requireReady(document, "noi");
+  const ready = (output: keyof Readiness["outputs"]) => !readiness || readiness.outputs[output].ready;
+  const deal = document as OreFile;
   const warnings = new Warnings();
   const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
   const sf = deal.property.physical.buildingSF;
@@ -1372,13 +1414,13 @@ export function computeAll(deal: OreFile) {
   const gapPct = waInPlace != null && waMarket ? round2(((waInPlace - waMarket) / waMarket) * 100) : null;
 
   const e0 = expensesAt({ ...ctx0, horizon: 1 }, 0);
-  const directCap = computeDirectCap(deal, model, warnings);
-  const dcf = computeDCF(deal, model, warnings);
-  const debt = buildDebt(deal, model, H, warnings);
-  const returns = computeReturns(deal, model, dcf, debt);
-  const sensitivity = computeSensitivity(deal, model, warnings);
+  const directCap = ready("valuation") ? computeDirectCap(deal, model, warnings) : null;
+  const dcf = ready("valuation") ? computeDCF(deal, model, warnings) : null;
+  const debt = ready("debt") ? buildDebt(deal, model, H, warnings) : null;
+  const returns = ready("returns") ? computeReturns(deal, model, dcf, debt) : { unlevered: null, levered: null };
+  const sensitivity = ready("valuation") ? computeSensitivity(deal, model, warnings) : null;
 
-  let concludedValue: number | null = deal.valuation?.reconciliation?.concludedValue ?? null;
+  let concludedValue: number | null = ready("valuation") ? deal.valuation?.reconciliation?.concludedValue ?? null : null;
   let concludedSource: string | null = concludedValue != null ? "reconciliation (producer-stated)" : null;
   if (concludedValue == null) {
     const pm = deal.valuation?.reconciliation?.primaryMethod;
@@ -1394,6 +1436,7 @@ export function computeAll(deal: OreFile) {
 
   return {
     engineVersion: ENGINE_VERSION,
+    ...(readiness ? { readiness } : {}),
     property: {
       name: deal.property.name,
       cityState: `${deal.property.address.city}, ${deal.property.address.state}`,
@@ -1531,7 +1574,9 @@ export function computePortfolio(entries: PortfolioEntry[]) {
     for (const k of modelKeys) {
       for (let m = 0; m < H; m++) combined[k][m]! += model[k][m]!;
     }
-    const dcfRes = computeDCF(p.deal, model, wLocal);
+    // A file that is not ready for returns stays out of the portfolio returns.
+    const gated = p.out.readiness?.outputs;
+    const dcfRes = !gated || gated.returns.ready ? computeDCF(p.deal, model, wLocal) : null;
     const price = p.deal.valuation?.purchasePrice;
     if (dcfRes && price != null) {
       const cost = price * (1 + (p.deal.valuation?.acquisitionCostsPercent ?? 0) / 100);
@@ -1539,7 +1584,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       cfU[0]! -= cost;
       for (let m = 0; m < H; m++) cfU[m + 1]! += model.cashFlow[m]!;
       cfU[H]! += dcfRes.terminalNet;
-      const debt = buildDebt(p.deal, model, H, wLocal);
+      const debt = !gated || gated.debt.ready ? buildDebt(p.deal, model, H, wLocal) : null;
       const net = debt?.netProceeds ?? 0;
       if (debt) anyDebt = true;
       equitySum += cost - net;
@@ -1708,7 +1753,7 @@ export function lint(deal: unknown): LintProblem[] {
   if (!d.formatVersion) problems.push(lintIssue("error", "missing", "formatVersion is required.", "/formatVersion"));
   else if (!/^0\.1\.\d+$/.test(d.formatVersion)) problems.push(lintIssue("error", "version", `formatVersion ${d.formatVersion} is not 0.1.x.`, "/formatVersion"));
   if (!d.property) problems.push(lintIssue("error", "missing", "property module is required.", "/property"));
-  else if (!d.property.physical?.buildingSF) problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
+  else if ((d as unknown as {dataMode?: string}).dataMode !== "observations" && !d.property.physical?.buildingSF) problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
 
   const profiles = leasingProfilesOf(d);
   const expenseIds = expenseIdsOf(d);
@@ -1866,11 +1911,14 @@ export function lint(deal: unknown): LintProblem[] {
     ));
   }
 
+  problems.push(...evidenceIssues(d));
   problems.push(...enumIssues(d));
   problems.push(...unusedProfileIssues(d, profiles));
 
-  if (!d.marketAssumptions) problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));
-  if (!d.valuation) problems.push(lintIssue("warning", "advice", "No valuation module: engine reports operating metrics only.", "/valuation"));
+  const sourceOnly = (d as { dataMode?: string }).dataMode === "observations"; // forward modules are not allowed there
+  if (!sourceOnly && !d.marketAssumptions) problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));
+  if (!sourceOnly && !d.valuation) problems.push(lintIssue("warning", "advice", "No valuation module: engine reports operating metrics only.", "/valuation"));
+  if (!usesEvidence(d) && !d.expenses?.items?.length) problems.push(lintIssue("warning", "expenses_missing", "No operating expenses: the engine calculates NOI as if there are none.", "/expenses"));
   return problems;
 }
 

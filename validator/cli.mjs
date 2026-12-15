@@ -15,7 +15,7 @@ import addFormats from "ajv-formats";
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
+import { computeAll, computeAvailable, exportBlockers, usesEvidence, lint, ENGINE_VERSION } from "../engine/dist/index.js";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
@@ -125,6 +125,22 @@ function cmdInit(args) {
   console.log("wrote " + target + " (starter deal with placeholder figures)");
 }
 
+// ---------- readiness ----------
+
+const OUTPUT_LABELS = { rentSchedule: "rent schedule", physicalOccupancy: "physical occupancy", noi: "NOI", debt: "debt", valuation: "valuation", returns: "returns" };
+
+function readinessLines(deal) {
+  const { readiness } = computeAvailable(deal);
+  const o = readiness.physicalObservations;
+  const lines = [`      mode: ${readiness.mode} · approval: not assessed`];
+  if (o.observed) lines.push(`      observed ${o.asOfDate}: ${o.occupied} occupied, ${o.vacant} vacant, ${o.unknown} unknown`);
+  for (const [key, label] of Object.entries(OUTPUT_LABELS)) {
+    const s = readiness.outputs[key];
+    lines.push(`      ${label}: ${s.ready ? "ready" : "not ready — " + [...new Set(s.reasons.map((x) => x.message))].join(" ")}`);
+  }
+  return lines;
+}
+
 // ---------- validate ----------
 
 function cmdValidate(paths) {
@@ -145,6 +161,8 @@ function cmdValidate(paths) {
     for (const p of (r.problems ?? []).filter((p) => !isLintError(p))) {
       console.log(`      ${formatProblem(p)}`);
     }
+    // Valid is not the same as ready: say which outputs this file cannot support.
+    if (!isBlocked(r) && usesEvidence(r.deal)) console.log(readinessLines(r.deal).join("\n"));
   }
   process.exit(failures === 0 ? 0 : 1);
 }
@@ -199,10 +217,12 @@ function cmdSummarize(paths, asJson) {
       console.error(`error: ${basename(path)} fails validation — run \`validate\` for detail.`);
       process.exit(1);
     }
-    results.push({ path, out: computeAll(r.deal) });
+    const { results: out, readiness } = computeAvailable(r.deal);
+    results.push(out ? { path, out } : { path, out: null, readiness, deal: r.deal });
   }
   if (asJson) {
-    const strip = ({ path, out }) => ({
+    const strip = ({ path, out, readiness }) => (!out ? { file: basename(path), readiness } : {
+      ...(out.readiness ? { readiness: out.readiness } : {}),
       file: basename(path),
       property: out.property,
       occupancy: out.occupancy,
@@ -218,7 +238,9 @@ function cmdSummarize(paths, asJson) {
     const payload = results.map(strip);
     console.log(JSON.stringify(payload.length === 1 ? payload[0] : payload, null, 2));
   } else {
-    console.log(results.map(({ path, out }) => summarizeOne(path, out)).join("\n\n"));
+    console.log(results.map(({ path, out, deal }) => out
+      ? summarizeOne(path, out)
+      : [`${basename(path)} — ${deal.property.name}`, ...readinessLines(deal)].join("\n")).join("\n\n"));
   }
 }
 
@@ -232,7 +254,9 @@ function cmdCompute(paths) {
     console.error(`error: ${basename(paths[0])} fails validation — run \`validate\` for detail.`);
     process.exit(1);
   }
-  console.log(JSON.stringify(computeAll(r.deal), null, 2));
+  const available = computeAvailable(r.deal);
+  console.log(JSON.stringify(available.results ?? available, null, 2));
+  if (!available.results) process.exit(1);
 }
 
 // ---------- tape ----------
@@ -250,7 +274,7 @@ function loadValid(path) {
 function cmdTape(paths, asJson, withEngine) {
   if (paths.length !== 1) fail("tape takes exactly one .ore file.");
   const deal = loadValid(paths[0]);
-  const rows = dealTape(deal, withEngine ? computeAll(deal) : null);
+  const rows = dealTape(deal, withEngine ? computeAll(deal) : null); // --engine throws if NOI is not ready
   process.stdout.write(asJson ? JSON.stringify(rows, null, 1) + "\n" : tapeToTSV(rows));
 }
 
@@ -264,6 +288,9 @@ function cmdExcel(paths, out, withEngine) {
   const template = join(root, "excel", macro ? "ORE-Workbook.xlsm" : "ORE-Workbook.xlsx");
   if (!existsSync(template)) fail(`workbook template not found at ${template}`);
   const deal = loadValid(paths[0]);
+  // The workbook recalculates whatever it is given, so it only gets files that are ready.
+  const blockers = exportBlockers(deal);
+  if (blockers.length) fail(`not ready for a calculating workbook:\n  ${blockers.map((x) => x.message).join("\n  ")}`);
   const rows = dealTape(deal, withEngine ? computeAll(deal) : null);
   writeFileSync(target, workbookWithTape(readFileSync(template), rows));
   console.log(`wrote ${target} (${rows.length} tape rows${withEngine ? ", engine outputs included for the Check sheet" : ""})`);

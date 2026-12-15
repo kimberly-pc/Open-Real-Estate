@@ -14,6 +14,8 @@ export interface OreFile {
     valuation?: Valuation;
     debt?: Debt;
     provenance?: unknown;
+    dataMode?: "underwriting" | "scenario";
+    evidence?: Evidence;
 }
 export interface Property {
     name: string;
@@ -55,6 +57,7 @@ export interface Property {
     notes?: string;
 }
 export interface RentRoll {
+    unitObservations?: UnitObservation[];
     asOfDate: string;
     leases: Lease[];
     vacantSuites?: VacantSuite[];
@@ -299,4 +302,85 @@ export interface LintProblem extends Warning {
     severity: "error" | "warning";
     /** JSON Pointer (RFC 6901) to the offending value, when the issue has a location. */
     path?: string;
+}
+/** Source observations are not calculation-ready leases. Unknown area is omitted, never zero. */
+export interface ObservationFile {
+    formatVersion: string;
+    dataMode: "observations";
+    property: Omit<Property, "address" | "physical"> & {
+        address?: Property["address"];
+        physical?: Partial<Property["physical"]>;
+    };
+    rentRoll: {
+        asOfDate: string;
+        unitObservations: UnitObservation[];
+        notes?: string;
+    };
+    evidence: Evidence;
+    provenance?: unknown;
+}
+export interface Evidence {
+    sources: {
+        sourceId: string;
+        name: string;
+        sha256?: string;
+        documentDate?: string;
+        retrievedAt?: string;
+        notes?: string;
+    }[];
+    assertions: {
+        assertionId: string;
+        path: string;
+        state: "reported" | "verified" | "assumed" | "unknown" | "contradicted";
+        value: unknown;
+        sourceIds?: string[];
+        locator?: string;
+        economicAsOf?: string;
+        periodStart?: string;
+        periodEnd?: string;
+        notes?: string;
+    }[];
+}
+export interface UnitObservation {
+    observationId: string;
+    unitId: string;
+    observedOn: string;
+    physicalStatus: "occupied" | "vacant" | "unknown";
+    sf?: number | null;
+    statedRentMonthly?: number | null;
+    leaseStartDate?: string | null;
+    leaseEndDate?: string | null;
+    availability?: "available" | "unavailable" | "unknown";
+    collectionStatus?: "collecting" | "not_collecting" | "unknown";
+    assertionIds?: string[];
+    notes?: string;
+}
+export interface ReadinessReason {
+    code: string;
+    path: string;
+    message: string;
+}
+export interface OutputReadiness {
+    ready: boolean;
+    reasons: ReadinessReason[];
+}
+export interface Readiness {
+    mode: "underwriting" | "scenario" | "observations";
+    approval: "not_assessed";
+    outputs: {
+        rentSchedule: OutputReadiness;
+        physicalOccupancy: OutputReadiness;
+        noi: OutputReadiness;
+        debt: OutputReadiness;
+        valuation: OutputReadiness;
+        returns: OutputReadiness;
+    };
+    physicalObservations: {
+        asOfDate: string | null;
+        occupied: number;
+        vacant: number;
+        unknown: number;
+        observed: number;
+        completeInventory: boolean;
+    };
 }

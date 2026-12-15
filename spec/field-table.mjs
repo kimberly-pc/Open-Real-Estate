@@ -60,8 +60,21 @@ function exclusivity(node) {
   return ` Exactly one of ${names.join(", ")}.`;
 }
 
+// The root schema requires some module fields only outside observation mode
+// (allOf[].else). Collect those paths so the Req. column stays accurate.
+function conditionallyRequired(root) {
+  const paths = new Set();
+  const walk = (node, path) => {
+    for (const k of node.required ?? []) paths.add(path ? `${path}.${k}` : k);
+    for (const [k, v] of Object.entries(node.properties ?? {})) if (v && typeof v === "object") walk(v, path ? `${path}.${k}` : k);
+  };
+  for (const branch of root.allOf ?? []) if (branch.else) walk(branch.else, "");
+  return paths;
+}
+
 export function fieldRows() {
   const byFile = loadSchemas();
+  const elseRequired = conditionallyRequired(byFile["ore.schema.json"]);
   const rows = [];
   const conditionalByPath = {};
   const walk = (raw, file, path, required) => {
@@ -94,7 +107,8 @@ export function fieldRows() {
       const req = new Set(node.required ?? []);
       for (const [k, child] of Object.entries(node.properties)) {
         if (k === "$schema" && !path) { walk(child, f, k, false); continue; }
-        walk(child, f, path ? `${path}.${k}` : k, req.has(k));
+        const childPath = path ? `${path}.${k}` : k;
+        walk(child, f, childPath, req.has(k) || elseRequired.has(childPath));
       }
     }
     if (node.type === "object" && node.additionalProperties && typeof node.additionalProperties === "object") {
