@@ -1724,7 +1724,7 @@ def build_annual(B):
             cost = f'({acq}+SUMPRODUCT(({M}<{b}),{rowrange("TI", B)})+SUMPRODUCT(({M}<{b}),{rowrange("LC", B)}))'
             noi = (f'IF({c}{r+1}<12,"",{c}{B.n["AN_row"]["noi"]})' if key == "yieldOnCostPercent"
                    else B.stab(f"{y}*12"))
-            f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IF({noi}="","",{noi}/{cost})))'
+            f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IFERROR({noi}/{cost},"")))'
             put(ws, f"{c}{rr}", f, F_BASE, NF_PCT)
         rr += 1
     yl = CL(3 + NYR - 1)
