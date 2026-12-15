@@ -18,6 +18,8 @@
     "test:standalone": "node --test validator/test-standalone.mjs",
     "excel:build": "python3 excel/build_workbook.py && python3 excel/build_xlsm.py",
     "excel:test": "python3 excel/test_workbook.py && python3 excel/test_macro.py",
+    "docs:build": "node docs/build-site.mjs",
+    "docs:check": "node docs/check-site.mjs",
     "demo": "npx -y http-server -c-1 -o /demo/ ."
   },
   "devDependencies": {

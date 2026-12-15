@@ -1,0 +1,75 @@
+{
+  "repo": "https://github.com/graham1776/Open-Real-Estate",
+  "branch": "main",
+  "sections": [
+    {
+      "title": "Start here",
+      "pages": [
+        { "title": "Overview", "src": "README.md" },
+        { "title": "Examples", "src": "examples/README.md" },
+        { "title": "Roadmap", "src": "ROADMAP.md" }
+      ]
+    },
+    {
+      "title": "The format",
+      "pages": [
+        { "title": "Spec overview", "src": "spec/README.md" },
+        { "title": "Data dictionary", "src": "spec/data-dictionary.md" },
+        { "title": "Validation", "src": "spec/validation.md" },
+        { "title": "Coverage matrix", "src": "spec/coverage.md" }
+      ]
+    },
+    {
+      "title": "Tools",
+      "pages": [
+        { "title": "Engine", "src": "engine/README.md" },
+        { "title": "Validator CLI", "src": "validator/README.md" },
+        { "title": "Viewer", "src": "demo/README.md" },
+        { "title": "Excel workbook", "src": "excel/README.md" }
+      ]
+    },
+    {
+      "title": "Design notes",
+      "pages": [
+        { "title": "Documentation index", "src": "docs/README.md" },
+        { "title": "LLMs and Excel", "src": "docs/design/llm-and-excel.md" },
+        { "title": "Property types", "src": "docs/design/property-types.md" },
+        { "title": "Institutional model benchmark", "src": "docs/design/institutional-model-benchmark.md" }
+      ]
+    },
+    {
+      "title": "Decisions",
+      "pages": [
+        { "title": "Demo-first sequencing", "src": "docs/decisions/2026-06-10-demo-first-sequencing.md" },
+        { "title": "Name availability", "src": "docs/decisions/2026-06-10-name-availability.md" },
+        { "title": "Excel workbook", "src": "docs/decisions/2026-11-06-excel-workbook.md" }
+      ]
+    },
+    {
+      "title": "Project",
+      "pages": [
+        { "title": "Contributing", "src": "CONTRIBUTING.md" },
+        { "title": "Governance", "src": "GOVERNANCE.md" }
+      ]
+    }
+  ],
+  "links": [
+    { "title": "Viewer (drop a .ore file)", "href": "demo/" },
+    { "title": "Format reference", "href": "reference.html" },
+    { "title": "llms.txt", "href": "llms.txt" }
+  ],
+  "static": [
+    "index.html",
+    "reference.html",
+    "llms.txt",
+    "demo",
+    "engine/dist",
+    "validator/starter-deal.js",
+    "validator/tape.mjs",
+    "examples",
+    "excel/ORE-Workbook.xlsx",
+    "excel/ORE-Workbook.xlsm",
+    "docs/images",
+    "spec/schema"
+  ]
+}
