@@ -238,4 +238,21 @@ L200["loadFactor"] = {"usableSF": round(L200["leasedSF"] / 1.1, 2), "loadFactorP
                       "marketLoadFactorPercent": 25}
 save("stress-load-factor", d)
 
+# 11. Co-tenancy (issue 49): the fee-basis deal with an anchor that does not renew. L-200 gets
+#     its own leasing profile (renewal 0, six months dark) and expires inside the hold; L-100
+#     pays half of base rent from two months after the anchor goes dark (the other named anchor
+#     renews with probability 65%, so it is not evaluated and warns); L-300 pays 75% while the
+#     anchor is dark but only inside a stated window, and carries a termination right (flagged).
+d = copy.deepcopy(fee_basis_deal)
+L100, L200, L300 = d["rentRoll"]["leases"]
+profiles = d["marketAssumptions"]["leasingProfiles"]
+anchor_profile = copy.deepcopy(profiles["small_bay"])
+anchor_profile.update({"renewalProbabilityPercent": 0, "downtimeMonths": 6})
+profiles["anchor"] = anchor_profile
+L200["spaceType"] = "anchor"
+L100["coTenancy"] = {"anchorLeaseIds": ["L-200", "L-300"], "cureMonths": 2, "alternativeRentPercentOfBaseRent": 50}
+L300["coTenancy"] = {"anchorLeaseIds": ["L-200"], "alternativeRentPercentOfBaseRent": 75,
+                     "startDate": "2027-03-01", "endDate": "2027-04-30", "terminationRight": True}
+save("stress-co-tenancy", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

@@ -52,6 +52,7 @@ MS = 12      # rent schedule steps per lease
 MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
+MCA = 4      # co-tenancy anchors per lease
 NE = 25      # expense line items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
@@ -356,7 +357,11 @@ LEASE_FIELDS = [
     ("prBrk", "percentageRent.breakpoint.amountAnnual"), ("prAmt", "percentageRent.sales.annualAmount"),
     ("prPSF", "percentageRent.sales.perSFAnnual"), ("prG", "percentageRent.sales.growthPercent"),
     ("lfUsable", "loadFactor.usableSF"), ("lfMkt", "loadFactor.marketLoadFactorPercent"),
+    ("coAlt", "coTenancy.alternativeRentPercentOfBaseRent"), ("coCure", "coTenancy.cureMonths"),
+    ("coStart", "coTenancy.startDate"), ("coEnd", "coTenancy.endDate"),
 ]
+for k in range(MCA):
+    LEASE_FIELDS += [(f"coA{k}", f"coTenancy.anchorLeaseIds[{k}]")]
 for k in range(MS):
     LEASE_FIELDS += [(f"st{k}", f"baseRent.schedule[{k}].startDate"), (f"amt{k}", f"baseRent.schedule[{k}].amount")]
 for k in range(MF):
@@ -672,6 +677,11 @@ def build_data(B):
     ws.cell(row=r + 1, column=3, value=(
         f'=IF(AND({B["feeSimple"]}=0,SUMPRODUCT(--(Data!${prc}${B["L_row0"]}:${prc}${B["L_row0"] + NL - 1}<>""))>0),1,0)')).font = F_BASE
     B.name("hasPct", D, "C", r + 1)
+    ws.cell(row=r + 2, column=1, value="hasCo").font = F_BASE
+    coc = lcol["coAlt"]
+    ws.cell(row=r + 2, column=3, value=(
+        f'=IF(AND({B["feeSimple"]}=0,SUMPRODUCT(--(Data!${coc}${B["L_row0"]}:${coc}${B["L_row0"] + NL - 1}<>""))>0),1,0)')).font = F_BASE
+    B.name("hasCo", D, "C", r + 2)
     B.n["L_hasExcl"] = None
     for row in ws.iter_rows(min_row=3):
         for c in row:
@@ -716,6 +726,10 @@ def build_space_params(B):
         "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "inclCol",
         # percentage rent (percentageRentAt): ok = rate and sales stated; nat = natural breakpoint
         "prOK", "prRate", "prNat", "prBrk", "prSales", "prG",
+        # co-tenancy (coTenancyWindows): on = in-place lease with a rent remedy; alt = remedy share of base rent;
+        # per anchor k: row index in the lease list (0 = not evaluated), window start and end (half-open)
+        "coOn", "coAlt",
+    ] + [x for k in range(MCA) for x in (f"coI{k}", f"coS{k}", f"coE{k}")] + [
     ]
     cols = keys
     col = {k: CL(1 + j) for j, k in enumerate(keys)}
@@ -880,11 +894,31 @@ def build_space_params(B):
             put_("prBrk", f'=IF({L("prBrk")}<>"",{L("prBrk")},0)')
             put_("prSales", f'=IF({P("prOK")}=0,0,IF({L("prAmt")}<>"",{L("prAmt")},{L("prPSF")}*{P("sf")}))')
             put_("prG", f'=IF({L("prG")}<>"",{L("prG")}/100,0)')
+            put_("coOn", f'=IF(AND({P("isIP")}=1,{L("coAlt")}<>""),1,0)')
+            put_("coAlt", f'=IF({P("coOn")}=1,{L("coAlt")}/100,1)')
+            idr = f"{D}!${lc['id']}${B['L_row0']}:${lc['id']}${B['L_row0'] + NL - 1}"
+            spr0, spr1 = B["SP_row0"], B["SP_row0"] + NL - 1
+            sprng = lambda k: f"${col[k]}${spr0}:${col[k]}${spr1}"
+            cure = f'IF({L("coCure")}="",0,{L("coCure")})'
+            eff0 = f'IF({L("coStart")}="",0,{DK(L("coStart"))}-{B["startK"]})'
+            eff1 = f'IF({L("coEnd")}="",{BIG},{DK(L("coEnd"))}-{B["startK"]}+1)'
+            for k in range(MCA):
+                a = L(f"coA{k}")
+                put_(f"coI{k}", f'=IF(OR({P("coOn")}=0,{a}="",{a}={L("id")}),0,IFERROR(MATCH({a},{idr},0),0))')
+                ok = f'AND({P(f"coI{k}")}>0,IF({P(f"coI{k}")}>0,INDEX({sprng("hasProf")},{P(f"coI{k}")}),0)=1,IF({P(f"coI{k}")}>0,INDEX({sprng("p")},{P(f"coI{k}")}),1)=0)'
+                ex = f'INDEX({sprng("expiry")},{P(f"coI{k}")})'
+                put_(f"coS{k}", f'=IF({ok},MAX({ex}+{cure},{eff0},{P("c0")}),{BIG})')
+                put_(f"coE{k}", f'=IF({ok},MIN({ex}+INDEX({sprng("D")},{P(f"coI{k}")}),{eff1},{P("expiry")},{h}),0)')
         else:
             for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin",
                       "hasExcl", "hasCap", "capC", "capBase", "mgOK", "mgBase", "needRB", "tiAmt", "lcAmt", "la", "fa",
-                      "prOK", "prRate", "prNat", "prBrk", "prSales", "prG"]:
+                      "prOK", "prRate", "prNat", "prBrk", "prSales", "prG", "coOn"]:
                 put_(k, 0)
+            put_("coAlt", 1)
+            for k in range(MCA):
+                put_(f"coI{k}", 0)
+                put_(f"coS{k}", BIG)
+                put_(f"coE{k}", 0)
             put_("fs", BIG)
             put_("ls", BIG)
             put_("cf", 12)
@@ -907,7 +941,7 @@ def build_space_params(B):
 # SpaceCalc: per-space monthly streams
 # =====================================================================
 BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
-         "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM", "PCT"]
+         "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM", "PCT", "COF", "COR"]
 BLOCK_DESC = {
     "EL": "rollover events after the first (probability mass)",
     "N": "new-tenant lease starts after the first event (mass)",
@@ -935,6 +969,8 @@ BLOCK_DESC = {
     "LC": "OUT leasing commissions",
     "CVM": "OUT contract minus market rent",
     "PCT": "OUT percentage rent (in-place lease; added to POT and SCHED downstream)",
+    "COF": "co-tenancy factor on in-place contract rent (1 = no remedy active)",
+    "COR": "OUT base rent given up under a co-tenancy remedy",
 }
 BH = len(BLOCK) + 1  # rows per block incl. title row
 
@@ -1037,6 +1073,9 @@ def build_space_calc(B, sp_ws):
                          f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT(({mm}-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscR")})^INT(({mm}-{P("ls")})/{P("cf")})),'
                          f'IF({mm}<{P("fs")},{P("fa")},LOOKUP({mm},{ssr},{sar}))))'))
                 W("IP", f'IF(AND({P("isIP")}=1,{mm}>={P("c0")},{mm}<{P("expiry")}),1,0)')
+                inwin = ",".join(f'AND({mm}>={P(f"coS{k}")},{mm}<{P(f"coE{k}")})' for k in range(MCA))
+                W("COF", f'IF({P("coOn")}=0,1,IF(OR({inwin}),{P("coAlt")},1))')
+                W("COR", f'{inH}*{cell("IP")}*{cell("CR")}*(1-{cell("COF")})')
                 prod = "*".join(f'(1-IF(AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")}),{P(f"frp{k}")},0))' for k in range(MF))
                 W("AB", f'IF({cell("IP")}=1,{prod},1)')
                 anyr = ",".join(f'AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")},{P(f"frr{k}")}=1)' for k in range(MF))
@@ -1057,15 +1096,17 @@ def build_space_calc(B, sp_ws):
                 for k in ("CR", "IP", "ABR", "RB", "CTRL", "CEIL", "MGR"):
                     W(k, "0")
                 W("AB", "1")
+                W("COF", "1")
+                W("COR", "0")
                 rsf_ip = "0"
             o0 = f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0},0)'
             on0 = f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),1-{p0},0)'
             free0 = f'IF({mm}-{t0}<{P("Fr0")},{cell("R0P")},0)'
             freen0 = f'IF({mm}-{s0}<{P("Fn")},{cell("N0P")},0)'
-            W("POT", (f'{inH}*({cell("CR")}*{cell("IP")}+{cell("POTG")}+{cell("R0P")}+{cell("N0P")}'
+            W("POT", (f'{inH}*({cell("CR")}*{cell("COF")}*{cell("IP")}+{cell("POTG")}+{cell("R0P")}+{cell("N0P")}'
                       f'+({cell("DN0")}*{P("mkt0")}+{cell("DN")}*{P("mkt0_r")})*{GM(c)})'))
-            W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
-            W("FREE", f'{inH}*({cell("CR")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
+            W("SCHED", f'{inH}*({cell("CR")}*{cell("COF")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
+            W("FREE", f'{inH}*({cell("CR")}*{cell("COF")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
             W("OCC", f'{inH}*{P("rsf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
             W("RSF", f'{inH}*({rsf_ip}+{P("rsf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
             W("TI", (f'{inH}*({P("rsf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
@@ -1076,11 +1117,11 @@ def build_space_calc(B, sp_ws):
                      f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)'
                      f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")},0)'
                      f'+IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")}),{P("lcAmt")},0))'))
-            W("CVM", f'{inH}*{cell("IP")}*{P("hasProf")}*({cell("CR")}-{P("mkt0")}*{GM(c)})')
+            W("CVM", f'{inH}*{cell("IP")}*{P("hasProf")}*({cell("CR")}*{cell("COF")}-{P("mkt0")}*{GM(c)})')
             # percentage rent (percentageRentAt): natural = max(0, rate x sales - contract rent);
             # artificial = rate x max(0, sales - breakpoint/12); sales = annual/12, grown on anniversaries
             salesm = f'{P("prSales")}/12*(1+{P("prG")})^INT({mm}/12)'
-            W("PCT", (f'{inH}*{cell("IP")}*{P("prOK")}*IF({P("prNat")}=1,MAX(0,{P("prRate")}*{salesm}-{cell("CR")}),'
+            W("PCT", (f'{inH}*{cell("IP")}*{P("prOK")}*IF({P("prNat")}=1,MAX(0,{P("prRate")}*{salesm}-{cell("CR")}*{cell("COF")}),'
                       f'{P("prRate")}*MAX(0,{salesm}-{P("prBrk")}/12))') if s < NL else "0")
     B.n["SC_last"] = row0 + NS * BH - 1
     for row in ws.iter_rows(min_row=row0, max_row=B["SC_last"], min_col=M0, max_col=M0 + MAXM - 1):
@@ -1161,7 +1202,7 @@ CF_ROWS = [
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
-    ("PCT", "Percentage rent"),
+    ("PCT", "Percentage rent"), ("COR", "Co-tenancy rent relief"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
     ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
@@ -1236,7 +1277,7 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM", "PCT"):
+        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM", "PCT", "COR"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
         for k in ("ABOVE", "RECOV", "BELOW"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
@@ -1527,6 +1568,7 @@ def build_valuation(B):
 ANNUAL = [
     ("scheduledBaseRent", "Scheduled base rent", "SCHED", 1),
     ("percentageRent", "Percentage rent", "PCT", 1),
+    ("coTenancyRelief", "Co-tenancy rent relief", "COR", 1),
     ("freeRent", "Free rent", "FREE", -1),
     ("absorptionVacancy", "Absorption & turnover vacancy", "EXPVAC", -1),
     ("expenseRecoveries", "Expense recoveries", "RECOVERIES", 1),
@@ -2059,13 +2101,13 @@ def build_check(B):
     add("Stabilized NOI at market", B["stab0"], "noi.stabilizedAtMarketNOI")
     for key, lab, _, _ in ANNUAL:
         cell = f"'Annual CF'!$C${br[key]}"
-        add(f"NOI bridge Y1: {lab}", f'IF({B["hasPct"]}=0,"",{cell})' if key == "percentageRent" else cell,
+        add(f"NOI bridge Y1: {lab}", f'IF({B["hasPct"]}=0,"",{cell})' if key == "percentageRent" else (f'IF({B["hasCo"]}=0,"",{cell})' if key == "coTenancyRelief" else cell),
             f"noiBridgeYear1.{key}")
     for y in range(NYR):
         c = CL(3 + y)
         for key, lab, _, _ in ANNUAL:
             cell = f"'Annual CF'!${c}${an[key]}"
-            add(f"Year {y+1}: {lab}", f'IF({B["hasPct"]}=0,"",{cell})' if key == "percentageRent" else cell,
+            add(f"Year {y+1}: {lab}", f'IF({B["hasPct"]}=0,"",{cell})' if key == "percentageRent" else (f'IF({B["hasCo"]}=0,"",{cell})' if key == "coTenancyRelief" else cell),
                 f"cashFlows.annual[{y}].{key}")
         for key, lab in (("yieldOnCostPercent", "Yield on cost %"), ("marketYieldOnCostPercent", "Market yield on cost %")):
             cell = f"'Annual CF'!${c}${an[key]}"
