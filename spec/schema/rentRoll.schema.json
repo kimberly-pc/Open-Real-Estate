@@ -119,6 +119,79 @@
           "enum": ["market", "affordable", "rent_controlled", "other"],
           "description": "Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally."
         },
+        "leaseUp": {
+          "type": "object",
+          "required": ["startDate", "unitsPerMonth"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "A dated lease-up of this unit type, as stated by the file. Units not yet leased pay no rent. The engine never assumes an absorption pace. Use for new or delivered units (occupiedUnits must be 0); not valid on rent restricted types or together with renovation.",
+          "properties": {
+            "startDate": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$",
+              "description": "Month in which the first units are leased (YYYY-MM or YYYY-MM-DD, only the month counts)."
+            },
+            "unitsPerMonth": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Units leased each month from startDate until the stabilized occupancy is reached."
+            },
+            "stabilizedOccupancyPercent": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 100,
+              "description": "Share of unitCount that is leased when the lease-up ends. The rest stays vacant and is covered by marketAssumptions.generalVacancyPercent, so the two should not both state the same vacancy."
+            },
+            "concessionMonths": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Whole months of free rent for each unit from the month it is leased."
+            }
+          }
+        },
+        "renovation": {
+          "type": "object",
+          "required": ["startDate", "unitsPerMonth", "totalUnits", "downtimeMonths"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "A dated renovation (value-add) program for part of this unit type, as stated by the file. Each month unitsPerMonth units are taken offline (no rent) for downtimeMonths, then return at the type's market rent plus the premium. Renovation cost is a capital outflow reported with the TI costs; route it through dated capital items when the file has them. Not valid on rent restricted types or together with leaseUp.",
+          "properties": {
+            "startDate": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$",
+              "description": "Month in which the first units are taken offline (YYYY-MM or YYYY-MM-DD, only the month counts)."
+            },
+            "unitsPerMonth": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Units taken offline each month until totalUnits have started."
+            },
+            "totalUnits": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Units in the program; must not exceed unitCount."
+            },
+            "downtimeMonths": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Whole months each unit is offline; a fraction is not modeled. 0 means no lost rent."
+            },
+            "rentPremiumPercent": {
+              "type": "number",
+              "minimum": 0,
+              "default": 0,
+              "description": "Premium over the unit type's market rent (marketRentPerUnitPerMonth, grown on the market rent curve) earned by a renovated unit once it is back in service."
+            },
+            "costPerUnit": {
+              "type": "number",
+              "minimum": 0,
+              "default": 0,
+              "description": "Renovation cost per unit (USD), spent in the month the unit is taken offline. Not grown."
+            }
+          }
+        },
         "notes": {
           "type": "string",
           "description": "Free-text notes on this unit type."

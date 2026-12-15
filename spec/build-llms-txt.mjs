@@ -101,7 +101,12 @@ operations, international conventions, debt waterfalls.
   count, occupied units, average unit SF, average in-place rent and market rent per
   unit per month. No leases, tenant names or leasing profiles are needed. Always
   give \`averageUnitSF\` if the source has it; without it no per-SF rent is reported.
-  Put loss-to-lease burn-off, concessions, non-revenue units and turnover in
+  A new or delivered type can state a dated lease-up in \`leaseUp\`
+  (\`startDate\`, \`unitsPerMonth\`, optional \`stabilizedOccupancyPercent\` and
+  \`concessionMonths\`; \`occupiedUnits\` is 0), and a value-add program in
+  \`renovation\` (\`startDate\`, \`unitsPerMonth\`, \`totalUnits\`, whole-month
+  \`downtimeMonths\`, \`rentPremiumPercent\`, \`costPerUnit\`). Month counts are whole
+  numbers, and nothing is assumed beyond what the file states. Put loss-to-lease burn-off, concessions, non-revenue units and turnover in
   \`marketAssumptions.unitMixAssumptions\`. **Vacancy:** the engine does not lease
   up vacant units. They are assumed to earn rent, so set
   \`marketAssumptions.generalVacancyPercent\` to at least the physical vacancy

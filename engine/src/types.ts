@@ -76,7 +76,25 @@ export interface UnitType {
   inPlaceRentPerUnitPerMonth: number;
   marketRentPerUnitPerMonth: number;
   rentRestriction?: "market" | "affordable" | "rent_controlled" | "other";
+  leaseUp?: UnitLeaseUp;
+  renovation?: UnitRenovation;
   notes?: string;
+}
+
+export interface UnitLeaseUp {
+  startDate: string;
+  unitsPerMonth: number;
+  stabilizedOccupancyPercent?: number;
+  concessionMonths?: number;
+}
+
+export interface UnitRenovation {
+  startDate: string;
+  unitsPerMonth: number;
+  totalUnits: number;
+  downtimeMonths: number;
+  rentPremiumPercent?: number;
+  costPerUnit?: number;
 }
 
 export interface Lease {

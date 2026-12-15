@@ -159,3 +159,63 @@ test("lint: per-unit other income basis problems and the double-vacancy warning"
   assert.deepEqual(codesOf(run([{ ...base, amountUnit: "per_unit_per_month", takeRatePercent: 150 }])), ["error:other_income_unit_basis"]);
   assert.deepEqual(codesOf(run([{ ...base, amountUnit: "per_unit_per_month", takeRatePercent: 50 }])), []);
 });
+
+// Lease-up and renovation schedules. Base deck: 100 units at 1,000 a month, no growth, no loss to lease.
+const noLtl = { unitMixAssumptions: { lossToLeaseBurnOffMonths: 0 } };
+const leaseUp = (o = {}) => unit({ occupiedUnits: 0, inPlaceRentPerUnitPerMonth: 0, leaseUp: { startDate: "2026-01", unitsPerMonth: 10, ...o } });
+const reno = (o = {}) => unit({ inPlaceRentPerUnitPerMonth: 1000, renovation: { startDate: "2026-01", unitsPerMonth: 10, totalUnits: 40, downtimeMonths: 2, ...o } });
+
+test("lease-up: units pay rent only once leased, then the full unit mix", () => {
+  // 10 more units a month: leased 10, 20, ... 100 (month 10), 100. Unit-months 550 + 100 + 100 = 750, at 1,000 each.
+  const out = computeAll(deal({ mix: [leaseUp()], ma: noLtl }));
+  assert.equal(year(out, 1).effectiveGrossRevenue, 750000);
+  assert.equal(year(out, 2).effectiveGrossRevenue, 1200000);
+  assert.ok(!codes(out).includes("unit_mix_vacancy_uncovered"));
+});
+
+test("lease-up: stabilized occupancy, free months and general vacancy", () => {
+  // Target 90 units, 2 free months each. Collected unit-months: 10, 10, then 20, 30, ... 100 (month 10), 100 = 660.
+  // The 10 units above the target are covered by 10% general vacancy: 660,000 x 0.9 = 594,000.
+  const out = computeAll(deal({ mix: [leaseUp({ stabilizedOccupancyPercent: 90, concessionMonths: 2 })], ma: { ...noLtl, generalVacancyPercent: 10 } }));
+  assert.equal(year(out, 1).effectiveGrossRevenue, 594000);
+  assert.equal(year(out, 2).effectiveGrossRevenue, 1080000);
+});
+
+test("renovation: offline months lose rent, returned units earn the premium, cost is capital", () => {
+  // 10 units start each month for 4 months, 2 months offline: offline unit-months 10+20+20+20+10 = 80 (80,000 lost).
+  // Returned unit-months 10+20+30 + 40 x 7 = 340 at a 20% premium on 1,000 = 68,000. Cost 40 x 5,000.
+  const out = computeAll(deal({ mix: [reno({ rentPremiumPercent: 20, costPerUnit: 5000 })], ma: noLtl }));
+  assert.equal(year(out, 1).effectiveGrossRevenue, 1188000);
+  assert.equal(year(out, 2).effectiveGrossRevenue, 1296000);
+  assert.equal(year(out, 1).tiCosts, -200000);
+  assert.equal(year(out, 2).tiCosts + 0, 0);
+  // No downtime and no premium is no change.
+  assert.equal(year(computeAll(deal({ mix: [reno({ downtimeMonths: 0 })], ma: noLtl })), 1).effectiveGrossRevenue, 1200000);
+});
+
+test("lease-up and renovation never invent a schedule: files without them are unchanged", () => {
+  const plain = computeAll(deal({ mix: [unit()] }));
+  const stated = computeAll(deal({ mix: [unit({ renovation: { startDate: "2026-01", unitsPerMonth: 1, totalUnits: 1, downtimeMonths: 0 } })] }));
+  assert.deepEqual(stated.cashFlows.annual.map((r) => r.noi), plain.cashFlows.annual.map((r) => r.noi));
+});
+
+test("lint and schema: whole-month counts and unusable schedules", () => {
+  const run = (u) => lint(deal({ mix: [u] })).map((p) => `${p.severity}:${p.code}`);
+  assert.deepEqual(run(reno({ downtimeMonths: 1.5 })), ["error:unit_mix_month_count"]);
+  assert.deepEqual(run(leaseUp({ concessionMonths: 0.5 })), ["error:unit_mix_month_count"]);
+  assert.deepEqual(run(reno({ totalUnits: 101 })), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run(unit({ occupiedUnits: 5, leaseUp: { startDate: "2026-01", unitsPerMonth: 5 } })), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run({ ...reno(), leaseUp: { startDate: "2026-01", unitsPerMonth: 5 }, occupiedUnits: 0 }), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run({ ...reno(), rentRestriction: "affordable" }), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run(reno({ startDate: "soon" })), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run(reno()), []);
+  assert.deepEqual(run(leaseUp()), []);
+  const dir = new URL("../../../spec/schema/", import.meta.url);
+  const ajv = new Ajv2020(); addFormats(ajv);
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".schema.json"))) ajv.addSchema(JSON.parse(readFileSync(new URL(f, dir), "utf8")));
+  const valid = ajv.getSchema("https://oreformat.org/schema/0.1.0/ore.schema.json");
+  const clean = (mix) => JSON.parse(JSON.stringify({ ...deal({ mix }), expenses: undefined }));
+  assert.ok(valid(clean([reno({ rentPremiumPercent: 10, costPerUnit: 100 })])), JSON.stringify(valid.errors));
+  assert.ok(valid(clean([leaseUp({ stabilizedOccupancyPercent: 95, concessionMonths: 1 })])), JSON.stringify(valid.errors));
+  assert.ok(!valid(clean([reno({ downtimeMonths: 1.5 })])));
+});

@@ -115,7 +115,43 @@ function hasNoHeldRent(u: UnitType): boolean {
 
 /** Monthly amount by which a unit type sits below market at analysis start. Zero when there is no rent to hold. */
 function belowMarketRent(u: UnitType): number {
-  return hasNoHeldRent(u) ? 0 : u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+  return hasNoHeldRent(u) || u.leaseUp ? 0 : u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+}
+
+/** Units reached by month x at a fixed pace from start month k, capped: min(cap, perMonth * max(0, x - k + 1)). */
+function rampUnits(x: number, k: number, perMonth: number, cap: number): number {
+  return Math.min(cap, perMonth * Math.max(0, x - k + 1));
+}
+
+interface UnitProgram { loss: number; prem: number; cost: number }
+
+/**
+ * Stated lease-up and renovation schedules for month m, in dollars. g is the market rent growth factor.
+ * loss: rent not collected (unleased units and lease-up free months; renovated units while offline).
+ * prem: rent premium on renovated units back in service. cost: renovation spend started this month (not grown).
+ * Only what the file states: no absorption or renovation pace is ever assumed.
+ */
+function unitProgramAt(unitMix: UnitType[], start: string, m: number, g: number): UnitProgram {
+  const out: UnitProgram = { loss: 0, prem: 0, cost: 0 };
+  for (const u of unitMix) {
+    const rent = u.marketRentPerUnitPerMonth * g;
+    const lu = u.leaseUp;
+    if (lu) {
+      const k = monthIndex(lu.startDate, start);
+      const target = (u.unitCount * (lu.stabilizedOccupancyPercent ?? 100)) / 100;
+      out.loss += rent * (target - rampUnits(m - (lu.concessionMonths ?? 0), k, lu.unitsPerMonth, target));
+    }
+    const rn = u.renovation;
+    if (rn) {
+      const k = monthIndex(rn.startDate, start);
+      const started = rampUnits(m, k, rn.unitsPerMonth, rn.totalUnits);
+      const returned = rampUnits(m - rn.downtimeMonths, k, rn.unitsPerMonth, rn.totalUnits);
+      out.loss += rent * (started - returned);
+      out.prem += rent * ((rn.rentPremiumPercent ?? 0) / 100) * returned;
+      out.cost += (started - rampUnits(m - 1, k, rn.unitsPerMonth, rn.totalUnits)) * (rn.costPerUnit ?? 0);
+    }
+  }
+  return out;
 }
 
 /** Monthly rent at analysis start by which restricted units sit below market. */
@@ -814,11 +850,12 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   const umTurnCost = new Array<number>(horizon).fill(0);
   const unitMix = deal.rentRoll.unitMix ?? [];
   if (unitMix.length > 0) {
-    let totalUnits = 0, umMarketRent0 = 0, umGap0 = 0, restrictedUnits = 0, unheldUnits = 0, occupiedUnits = 0;
+    let totalUnits = 0, umMarketRent0 = 0, umGap0 = 0, restrictedUnits = 0, unheldUnits = 0, occupiedUnits = 0, physUnits = 0;
     const restrictedGap0 = restrictedRentGap(unitMix);
     for (const u of unitMix) {
       totalUnits += u.unitCount;
       occupiedUnits += u.occupiedUnits;
+      if (!u.leaseUp) physUnits += u.unitCount; // a type in lease-up is vacant by design: its schedule carries the loss
       umMarketRent0 += u.unitCount * u.marketRentPerUnitPerMonth;
       if (hasNoHeldRent(u)) unheldUnits += u.unitCount;
       else if (isRestricted(u)) restrictedUnits += u.unitCount;
@@ -830,7 +867,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     if (unheldUnits > 0) {
       warnings.add("unit_mix_restricted_no_rent", `${unheldUnits} affordable or rent-controlled units belong to unit types with no occupied units or no in-place rent, so there is no rent to hold: they are priced at market rent. State the regulated rent in marketRentPerUnitPerMonth, or check the file.`);
     }
-    const vacancy = unitVacancyUncovered(totalUnits, occupiedUnits, deal.marketAssumptions?.generalVacancyPercent ?? 0);
+    const vacancy = unitVacancyUncovered(physUnits, occupiedUnits, deal.marketAssumptions?.generalVacancyPercent ?? 0);
     if (vacancy) warnings.add("unit_mix_vacancy_uncovered", vacancy);
     const uma = deal.marketAssumptions?.unitMixAssumptions;
     const burnOff = uma?.lossToLeaseBurnOffMonths ?? 12;
@@ -840,15 +877,19 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const turnCostPerUnit = uma?.turnCostPerUnit ?? 0;
     for (let m = 0; m < horizon; m++) {
       const g = growthFactor(deal.marketAssumptions?.growth.marketRent, m);
-      const gpr = umMarketRent0 * g;
+      const prog = unitProgramAt(unitMix, start, m, g);
+      const gpr = umMarketRent0 * g + prog.prem;
       const ltl = burnOff > 0 && m < burnOff ? umGap0 * (1 - m / burnOff) : 0;
-      // percentage allowances are never charged on rent a restricted unit cannot earn
+      // percentage allowances are never charged on rent a restricted unit cannot earn, nor on
+      // rent already lost to lease-up or to units offline for renovation
       const held = gpr - restrictedGap0 * g;
-      const deduct = ltl + restrictedGap0 * g + held * (concessionsPct + nonRevPct);
+      const base = held - prog.loss;
+      const deduct = ltl + restrictedGap0 * g + prog.loss + base * (concessionsPct + nonRevPct);
       umPot[m] = gpr;
-      umRent[m] = held - ltl;
+      umRent[m] = base - ltl;
       total.pot[m]! += gpr;
       total.sched[m]! += gpr - deduct;
+      total.ti[m]! += prog.cost;
       umDeduct[m] = deduct;
       umTurnCost[m] = ((totalUnits * turnoverPct) / 12) * turnCostPerUnit * growthFactor(deal.marketAssumptions?.growth.expenses, m);
     }
@@ -994,7 +1035,9 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   };
   let umMarketRent0 = 0;
   for (const u of unitMix) umMarketRent0 += u.unitCount * u.marketRentPerUnitPerMonth;
-  const umGPR = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth);
+  // Stabilized: lease-up and offline time are over, so only the premium on renovated units back in service counts.
+  const umGPR = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth)
+    + unitProgramAt(unitMix, ctx.start, atMonth, growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth)).prem;
   const uma = deal.marketAssumptions?.unitMixAssumptions;
   const concessionsPct = (uma?.concessionsPercent ?? 0) / 100;
   const nonRevPct = (uma?.nonRevenueUnitsPercent ?? 0) / 100;
@@ -1901,11 +1944,12 @@ function lintIssue(severity: LintProblem["severity"], code: string, message: str
 // and general vacancy covers the units vacant today.
 function unitMixIssues(d: OreFile, unitMix: UnitType[]): LintProblem[] {
   const out: LintProblem[] = [];
-  let units = 0, occupied = 0;
+  let units = 0, occupied = 0, physical = 0;
   for (const u of unitMix) {
     if (typeof u?.unitCount !== "number" || typeof u.occupiedUnits !== "number") return out;
     units += u.unitCount;
     occupied += u.occupiedUnits;
+    if (!u.leaseUp) physical += u.unitCount; // a type in lease-up is vacant by design
   }
   const phys = d.property?.physical?.unitCount;
   if (typeof phys === "number" && phys !== units) {
@@ -1917,7 +1961,7 @@ function unitMixIssues(d: OreFile, unitMix: UnitType[]): LintProblem[] {
   if (taken > 100) {
     out.push(lintIssue("error", "unit_mix_deductions_exceed_rent", `concessionsPercent + nonRevenueUnitsPercent + generalVacancyPercent is ${taken}% of gross potential rent; together they cannot exceed 100%.`, "/marketAssumptions/unitMixAssumptions"));
   }
-  const vacancy = units > 0 && occupied <= units ? unitVacancyUncovered(units, occupied, gv) : null;
+  const vacancy = physical > 0 && occupied <= physical ? unitVacancyUncovered(physical, occupied, gv) : null;
   if (vacancy) out.push(lintIssue("warning", "unit_mix_vacancy_uncovered", vacancy, "/rentRoll/unitMix"));
   return out;
 }
@@ -2108,6 +2152,28 @@ export function lint(deal: unknown): LintProblem[] {
             `occupiedUnits (${u.occupiedUnits}) exceeds unitCount (${u.unitCount}).`,
             jsonPointer(["rentRoll", "unitMix", i, "occupiedUnits"]),
           ));
+        }
+        const at = (...p: (string | number)[]) => jsonPointer(["rentRoll", "unitMix", i, ...p]);
+        const isDate = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}(-\d{2})?$/.test(v);
+        const count = (v: unknown, min: number) => typeof v === "number" && Number.isInteger(v) && v >= min;
+        const lu = u.leaseUp, rn = u.renovation;
+        const restricted = u.rentRestriction === "affordable" || u.rentRestriction === "rent_controlled";
+        if (lu && rn) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}] has both leaseUp and renovation; a unit type takes one schedule.`, at("renovation")));
+        if ((lu || rn) && restricted) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}] is rent restricted, so it cannot carry a lease-up or renovation schedule (restricted units are held at in-place rent).`, at(lu ? "leaseUp" : "renovation")));
+        if (lu) {
+          if (!isDate(lu.startDate)) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}].leaseUp.startDate must be YYYY-MM or YYYY-MM-DD.`, at("leaseUp", "startDate")));
+          if (!count(lu.unitsPerMonth, 1)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].leaseUp.unitsPerMonth must be a whole number of units, at least 1.`, at("leaseUp", "unitsPerMonth")));
+          if (lu.concessionMonths != null && !count(lu.concessionMonths, 0)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].leaseUp.concessionMonths must be a whole number of months (0 or more).`, at("leaseUp", "concessionMonths")));
+          const sp = lu.stabilizedOccupancyPercent;
+          if (sp != null && !(typeof sp === "number" && sp >= 0 && sp <= 100)) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}].leaseUp.stabilizedOccupancyPercent must be between 0 and 100.`, at("leaseUp", "stabilizedOccupancyPercent")));
+          if (typeof u.occupiedUnits === "number" && u.occupiedUnits > 0) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}] is in lease-up, so occupiedUnits must be 0; units already occupied belong in another unit type.`, at("occupiedUnits")));
+        }
+        if (rn) {
+          if (!isDate(rn.startDate)) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}].renovation.startDate must be YYYY-MM or YYYY-MM-DD.`, at("renovation", "startDate")));
+          if (!count(rn.unitsPerMonth, 1)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].renovation.unitsPerMonth must be a whole number of units, at least 1.`, at("renovation", "unitsPerMonth")));
+          if (!count(rn.totalUnits, 1)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].renovation.totalUnits must be a whole number of units, at least 1.`, at("renovation", "totalUnits")));
+          else if (typeof u.unitCount === "number" && rn.totalUnits > u.unitCount) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}].renovation.totalUnits (${rn.totalUnits}) exceeds unitCount (${u.unitCount}).`, at("renovation", "totalUnits")));
+          if (!count(rn.downtimeMonths, 0)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].renovation.downtimeMonths must be a whole number of months (0 or more); a fraction is not modeled.`, at("renovation", "downtimeMonths")));
         }
       });
       problems.push(...unitMixIssues(d, unitMix));
