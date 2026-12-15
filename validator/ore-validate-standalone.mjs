@@ -570,6 +570,23 @@ export function lint(deal) {
                 if (l[f] == null)
                     problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));
             }
+            if (l.loadFactor != null) {
+                const lfp = jsonPointer(["rentRoll", "leases", i, "loadFactor"]);
+                const lf = l.loadFactor;
+                if (typeof lf !== "object" || Array.isArray(lf)) {
+                    problems.push(lintIssue("warning", "load_factor_out_of_range", `leases[${i}].loadFactor is not an object.`, lfp));
+                }
+                else {
+                    for (const f of ["usableSF", "loadFactorPercent", "marketLoadFactorPercent"]) {
+                        const v = lf[f];
+                        if (v === undefined && f === "marketLoadFactorPercent")
+                            continue;
+                        const bad = typeof v !== "number" || !Number.isFinite(v) || (f === "usableSF" ? v <= 0 : f === "loadFactorPercent" ? v < 0 : v < 0 || v > 100);
+                        if (bad)
+                            problems.push(lintIssue("warning", "load_factor_out_of_range", `leases[${i}].loadFactor.${f} must be a number${f === "usableSF" ? " above 0" : f === "loadFactorPercent" ? " of at least 0" : " from 0 to 100"}; the engine treats an unusable load factor as not stated.`, jsonPointer(["rentRoll", "leases", i, "loadFactor", f])));
+                    }
+                }
+            }
             if (l.loadFactor && typeof l.loadFactor === "object" && typeof l.leasedSF === "number" && typeof l.loadFactor.usableSF === "number" && typeof l.loadFactor.loadFactorPercent === "number") {
                 const implied = l.loadFactor.usableSF * (1 + l.loadFactor.loadFactorPercent / 100);
                 if (Math.abs(implied - l.leasedSF) > 0.005 * l.leasedSF) {

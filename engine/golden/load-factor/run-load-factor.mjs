@@ -81,5 +81,17 @@ const codes = (out) => out.warnings.map((w) => w.code);
   eq("blocks without a market load are inert", JSON.stringify(computeAll(d).cashFlows), a);
 }
 
+// Unusable values (schema-invalid) are treated as not stated: the lease area is used and the engine warns.
+{
+  const d = clone();
+  d.rentRoll.leases[0].loadFactor.usableSF = -5;
+  const out = computeAll(d);
+  eq("Y2 base rent with a non-positive usableSF (falls back to leasedSF)", out.cashFlows.annual[1].scheduledBaseRent, 504000);
+  eq("warning: load factor ignored", codes(out).includes("load_factor_ignored"), true);
+  const e = clone();
+  e.rentRoll.leases[0].loadFactor.marketLoadFactorPercent = -100;
+  eq("Y2 base rent with a -100% market load", computeAll(e).cashFlows.annual[1].scheduledBaseRent, 504000);
+}
+
 if (failures) { console.error(`${failures} failure(s)`); process.exit(1); }
 console.log("load-factor golden: all checks passed");

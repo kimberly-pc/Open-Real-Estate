@@ -246,9 +246,13 @@ function marketRate(profile: LeasingProfile, sf: number, m: number, ctx: EngineC
  * Area the space is re-let on at market (lease.loadFactor). Usable area times one plus the market load factor
  * when the lease states both; otherwise the lease's rentable area (leasedSF). The engine never invents a load.
  */
+function loadFactorUsable(lf: Lease["loadFactor"]): boolean {
+  return !!lf && typeof lf.usableSF === "number" && lf.usableSF > 0 && typeof lf.marketLoadFactorPercent === "number" && lf.marketLoadFactorPercent > -100;
+}
+
 function rolloverArea(lease: Lease): number {
   const lf = lease.loadFactor;
-  if (lf && lf.marketLoadFactorPercent != null && lf.usableSF != null) return lf.usableSF * (1 + lf.marketLoadFactorPercent / 100);
+  if (lf && loadFactorUsable(lf)) return lf.usableSF * (1 + lf.marketLoadFactorPercent! / 100);
   return lease.leasedSF;
 }
 
@@ -637,8 +641,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       continue;
     }
     const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
-    if (lease.loadFactor?.marketLoadFactorPercent != null && lease.loadFactor.usableSF != null && rolloverArea(lease) !== lease.leasedSF) {
-      warnings.add("load_factor_rollover_area", `Lease ${lease.leaseId}: after expiry the space is re-let on ${Math.round(rolloverArea(lease) * 100) / 100} rentable SF (usable ${lease.loadFactor.usableSF} x (1 + ${lease.loadFactor.marketLoadFactorPercent}% market load)), not the ${lease.leasedSF} SF of the expiring lease.`, "lfra:" + lease.leaseId);
+    if (lease.loadFactor?.marketLoadFactorPercent != null && !loadFactorUsable(lease.loadFactor)) {
+      warnings.add("load_factor_ignored", `Lease ${lease.leaseId}: loadFactor has a non-positive usableSF or a market load of -100% or less; treated as not stated, so the space is re-let on leasedSF.`, "lfig:" + lease.leaseId);
+    }
+    if (loadFactorUsable(lease.loadFactor) && rolloverArea(lease) !== lease.leasedSF) {
+      warnings.add("load_factor_rollover_area", `Lease ${lease.leaseId}: after expiry the space is re-let on ${Math.round(rolloverArea(lease) * 100) / 100} rentable SF (usable ${lease.loadFactor!.usableSF} x (1 + ${lease.loadFactor!.marketLoadFactorPercent}% market load)), not the ${lease.leasedSF} SF of the expiring lease.`, "lfra:" + lease.leaseId);
     }
     if (lease.percentageRent) {
       const bp = lease.percentageRent.breakpoint;
@@ -1711,6 +1718,20 @@ export function lint(deal: unknown): LintProblem[] {
       if (l == null || typeof l !== "object") return;
       for (const f of ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"] as const) {
         if (l[f] == null) problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));
+      }
+      if (l.loadFactor != null) {
+        const lfp = jsonPointer(["rentRoll", "leases", i, "loadFactor"]);
+        const lf = l.loadFactor as unknown as Record<string, unknown>;
+        if (typeof lf !== "object" || Array.isArray(lf)) {
+          problems.push(lintIssue("warning", "load_factor_out_of_range", `leases[${i}].loadFactor is not an object.`, lfp));
+        } else {
+          for (const f of ["usableSF", "loadFactorPercent", "marketLoadFactorPercent"]) {
+            const v = lf[f];
+            if (v === undefined && f === "marketLoadFactorPercent") continue;
+            const bad = typeof v !== "number" || !Number.isFinite(v) || (f === "usableSF" ? v <= 0 : f === "loadFactorPercent" ? v < 0 : v < 0 || v > 100);
+            if (bad) problems.push(lintIssue("warning", "load_factor_out_of_range", `leases[${i}].loadFactor.${f} must be a number${f === "usableSF" ? " above 0" : f === "loadFactorPercent" ? " of at least 0" : " from 0 to 100"}; the engine treats an unusable load factor as not stated.`, jsonPointer(["rentRoll", "leases", i, "loadFactor", f])));
+          }
+        }
       }
       if (l.loadFactor && typeof l.loadFactor === "object" && typeof l.leasedSF === "number" && typeof l.loadFactor.usableSF === "number" && typeof l.loadFactor.loadFactorPercent === "number") {
         const implied = l.loadFactor.usableSF * (1 + l.loadFactor.loadFactorPercent / 100);

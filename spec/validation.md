@@ -104,3 +104,5 @@ These predate the cross-field rules. They stay in `lint()` so a file can be chec
 | `missing` | error | `formatVersion`, `property`, `property.physical.buildingSF`, `rentRoll`, `rentRoll.asOfDate`, or a required lease field is absent. |
 | `version` | error | `formatVersion` is not `0.1.x`. |
 | `advice` | warning | `marketAssumptions` or `valuation` is omitted. The engine can still report what the remaining inputs support. |
+| `load_factor_mismatch` | warning | A lease's `loadFactor.usableSF` x (1 + `loadFactorPercent` / 100) differs from `leasedSF` by more than 0.5%. |
+| `load_factor_out_of_range` | warning | A `loadFactor` field is not a number, `usableSF` is not above 0, `loadFactorPercent` is below 0, or `marketLoadFactorPercent` is outside 0 to 100. The engine treats an unusable block as not stated and warns `load_factor_ignored`. |

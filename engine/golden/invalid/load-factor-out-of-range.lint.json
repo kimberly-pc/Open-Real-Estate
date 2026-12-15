@@ -1,0 +1,8 @@
+{
+  "schemaValid": false,
+  "issues": [
+    { "code": "load_factor_out_of_range", "severity": "warning", "path": "/rentRoll/leases/0/loadFactor/usableSF" },
+    { "code": "load_factor_out_of_range", "severity": "warning", "path": "/rentRoll/leases/0/loadFactor/marketLoadFactorPercent" },
+    { "code": "load_factor_mismatch", "severity": "warning", "path": "/rentRoll/leases/0/loadFactor" }
+  ]
+}
