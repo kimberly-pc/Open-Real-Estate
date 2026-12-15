@@ -144,11 +144,12 @@ function unitProgramAt(unitMix: UnitType[], start: string, m: number, g: number)
     const rn = u.renovation;
     if (rn) {
       const k = monthIndex(rn.startDate, start);
-      const started = rampUnits(m, k, rn.unitsPerMonth, rn.totalUnits);
-      const returned = rampUnits(m - rn.downtimeMonths, k, rn.unitsPerMonth, rn.totalUnits);
+      const total = Math.min(rn.totalUnits, u.unitCount); // never renovate units the type does not have
+      const started = rampUnits(m, k, rn.unitsPerMonth, total);
+      const returned = rampUnits(m - rn.downtimeMonths, k, rn.unitsPerMonth, total);
       out.loss += rent * (started - returned);
       out.prem += rent * ((rn.rentPremiumPercent ?? 0) / 100) * returned;
-      out.cost += (started - rampUnits(m - 1, k, rn.unitsPerMonth, rn.totalUnits)) * (rn.costPerUnit ?? 0);
+      out.cost += (started - rampUnits(m - 1, k, rn.unitsPerMonth, total)) * (rn.costPerUnit ?? 0);
     }
   }
   return out;
@@ -866,6 +867,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     }
     if (unheldUnits > 0) {
       warnings.add("unit_mix_restricted_no_rent", `${unheldUnits} affordable or rent-controlled units belong to unit types with no occupied units or no in-place rent, so there is no rent to hold: they are priced at market rent. State the regulated rent in marketRentPerUnitPerMonth, or check the file.`);
+    }
+    for (const u of unitMix) {
+      if (u.renovation && u.renovation.totalUnits > u.unitCount) {
+        warnings.add("unit_mix_renovation_capped", `${u.unitTypeId}: renovation.totalUnits (${u.renovation.totalUnits}) is above the type's unitCount (${u.unitCount}); only ${u.unitCount} units are renovated and charged.`);
+      }
     }
     const vacancy = unitVacancyUncovered(physUnits, occupiedUnits, deal.marketAssumptions?.generalVacancyPercent ?? 0);
     if (vacancy) warnings.add("unit_mix_vacancy_uncovered", vacancy);
@@ -2154,7 +2160,7 @@ export function lint(deal: unknown): LintProblem[] {
           ));
         }
         const at = (...p: (string | number)[]) => jsonPointer(["rentRoll", "unitMix", i, ...p]);
-        const isDate = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}(-\d{2})?$/.test(v);
+        const isDate = (v: unknown) => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])(-\d{2})?$/.test(v);
         const count = (v: unknown, min: number) => typeof v === "number" && Number.isInteger(v) && v >= min;
         const lu = u.leaseUp, rn = u.renovation;
         const restricted = u.rentRestriction === "affordable" || u.rentRestriction === "rent_controlled";
@@ -2165,7 +2171,7 @@ export function lint(deal: unknown): LintProblem[] {
           if (!count(lu.unitsPerMonth, 1)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].leaseUp.unitsPerMonth must be a whole number of units, at least 1.`, at("leaseUp", "unitsPerMonth")));
           if (lu.concessionMonths != null && !count(lu.concessionMonths, 0)) problems.push(lintIssue("error", "unit_mix_month_count", `unitMix[${i}].leaseUp.concessionMonths must be a whole number of months (0 or more).`, at("leaseUp", "concessionMonths")));
           const sp = lu.stabilizedOccupancyPercent;
-          if (sp != null && !(typeof sp === "number" && sp >= 0 && sp <= 100)) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}].leaseUp.stabilizedOccupancyPercent must be between 0 and 100.`, at("leaseUp", "stabilizedOccupancyPercent")));
+          if (sp != null && !(typeof sp === "number" && sp > 0 && sp <= 100)) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}].leaseUp.stabilizedOccupancyPercent must be above 0 and at most 100.`, at("leaseUp", "stabilizedOccupancyPercent")));
           if (typeof u.occupiedUnits === "number" && u.occupiedUnits > 0) problems.push(lintIssue("error", "unit_mix_schedule", `unitMix[${i}] is in lease-up, so occupiedUnits must be 0; units already occupied belong in another unit type.`, at("occupiedUnits")));
         }
         if (rn) {

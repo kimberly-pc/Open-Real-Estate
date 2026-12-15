@@ -208,6 +208,8 @@ test("lint and schema: whole-month counts and unusable schedules", () => {
   assert.deepEqual(run({ ...reno(), leaseUp: { startDate: "2026-01", unitsPerMonth: 5 }, occupiedUnits: 0 }), ["error:unit_mix_schedule"]);
   assert.deepEqual(run({ ...reno(), rentRestriction: "affordable" }), ["error:unit_mix_schedule"]);
   assert.deepEqual(run(reno({ startDate: "soon" })), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run(reno({ startDate: "2026-13" })), ["error:unit_mix_schedule"]);
+  assert.deepEqual(run(leaseUp({ stabilizedOccupancyPercent: 0 })), ["error:unit_mix_schedule"]);
   assert.deepEqual(run(reno()), []);
   assert.deepEqual(run(leaseUp()), []);
   const dir = new URL("../../../spec/schema/", import.meta.url);
@@ -218,4 +220,13 @@ test("lint and schema: whole-month counts and unusable schedules", () => {
   assert.ok(valid(clean([reno({ rentPremiumPercent: 10, costPerUnit: 100 })])), JSON.stringify(valid.errors));
   assert.ok(valid(clean([leaseUp({ stabilizedOccupancyPercent: 95, concessionMonths: 1 })])), JSON.stringify(valid.errors));
   assert.ok(!valid(clean([reno({ downtimeMonths: 1.5 })])));
+  assert.ok(!valid(clean([leaseUp({ stabilizedOccupancyPercent: 0 })])));
+  assert.ok(!valid(clean([reno({ startDate: "2026-13" })])));
+});
+
+test("renovation: totalUnits above unitCount is capped, charged once, and warned about", () => {
+  // The unit type has 100 units: 150 requested renovate 100, so the cost is 100 x 100.
+  const out = computeAll(deal({ mix: [reno({ unitsPerMonth: 50, totalUnits: 150, costPerUnit: 100 })], ma: noLtl }));
+  assert.equal(year(out, 1).tiCosts, -10000);
+  assert.ok(codes(out).includes("unit_mix_renovation_capped"));
 });

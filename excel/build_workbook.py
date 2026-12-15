@@ -568,7 +568,7 @@ def build_data(B):
         ws[f"{umcol['luC']}{r}"] = f'=IF({hasLU},N({u("luConc")}),0)'
         ws[f"{umcol['rnK']}{r}"] = f'=IF({hasRN},{DK(u("rnStart"))}-{B["startK"]},0)'
         ws[f"{umcol['rnP']}{r}"] = f'=IF({hasRN},N({u("rnPace")}),0)'
-        ws[f"{umcol['rnN']}{r}"] = f'=IF({hasRN},N({u("rnTotal")}),0)'
+        ws[f"{umcol['rnN']}{r}"] = f'=IF({hasRN},MIN(N({u("rnTotal")}),N({u("units")})),0)'
         ws[f"{umcol['rnD']}{r}"] = f'=IF({hasRN},N({u("rnDown")}),0)'
         ws[f"{umcol['rnPremF']}{r}"] = f'=IF({hasRN},N({u("rnPrem")})/100,0)'
         ws[f"{umcol['rnCost']}{r}"] = f'=IF({hasRN},N({u("rnCostRaw")}),0)'
