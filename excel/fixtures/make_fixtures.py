@@ -193,6 +193,7 @@ d["expenses"]["items"] += [
     {"expenseId": "E-F3", "name": "Fee on scheduled total", "category": "administrative", "amount": 1, "amountUnit": "percent_of_egr", "percentOf": "scheduled_total", "recoverable": False},
 ]
 save("stress-fee-basis", d)
+fee_basis_deal = copy.deepcopy(d)
 
 # 7. Fee floor: abated months where the general-vacancy allowance exceeds revenue, so EGR
 #    after allowances is negative and the (recoverable) egr fee must be 0, not negative.
@@ -210,5 +211,20 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+
+# 9. Percentage rent (issue 49): the fee-basis deal (general vacancy, credit loss, recoverable
+#    and unrecoverable percent fees) with percentage rent on every in-place lease: a natural
+#    breakpoint above base rent (sales growing, a free-rent month that abates base rent only), an
+#    artificial breakpoint on a lease that expires inside the horizon, and a lease whose terms
+#    state no sales (no percentage rent, a warning).
+d = copy.deepcopy(fee_basis_deal)
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["percentageRent"] = {"ratePercent": 5, "breakpoint": {"type": "natural"},
+                          "sales": {"perSFAnnual": 340, "growthPercent": 3}}
+L100["freeRent"] = [{"startDate": "2026-08-01", "endDate": "2026-08-31"}]
+L200["percentageRent"] = {"ratePercent": 4, "breakpoint": {"type": "artificial", "amountAnnual": 5000000},
+                          "sales": {"annualAmount": 5600000}}
+L300["percentageRent"] = {"ratePercent": 6, "breakpoint": {"type": "natural"}}
+save("stress-percentage-rent", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
