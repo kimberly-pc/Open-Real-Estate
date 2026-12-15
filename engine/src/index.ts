@@ -503,16 +503,6 @@ function evaluateCostItems(
   return total;
 }
 
-// Indexes of cost lines labelled transfer_tax on a side that also carries a
-// transferTax schedule: both are charged, so the tax is likely counted twice.
-function doubleCountedTaxItems(items: TransactionCostItem[] | undefined, tax: TransferTax | undefined): number[] {
-  if (!tax || !Array.isArray(items)) return [];
-  return items.flatMap((item, i) => (item?.category === "transfer_tax" ? [i] : []));
-}
-
-const doubleCountMessage = (item: TransactionCostItem, schedule: string) =>
-  `Cost item "${item.name}" has category "transfer_tax" and ${schedule} is also set; both are charged.`;
-
 export function totalAcquisitionCost(deal: OreFile, warnings?: Warnings): number {
   const v = deal.valuation;
   if (!v?.purchasePrice) return 0;
@@ -1715,6 +1705,16 @@ export type PortfolioOutput = ReturnType<typeof computePortfolio>;
 const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket"] as const;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Indexes of cost lines labelled transfer_tax on a side that also carries a
+// transferTax schedule: both are charged, so the tax is likely counted twice.
+function doubleCountedTaxItems(items: TransactionCostItem[] | undefined, tax: TransferTax | undefined): number[] {
+  if (!tax || !Array.isArray(items)) return [];
+  return items.flatMap((item, i) => (item?.category === "transfer_tax" ? [i] : []));
+}
+
+const doubleCountMessage = (item: TransactionCostItem, schedule: string) =>
+  `Cost item "${item.name}" has category "transfer_tax" and ${schedule} is also set; both are charged.`;
 
 function jsonPointer(segments: (string | number)[]): string {
   const enc = (s: string) => s.replace(/~/g, "~0").replace(/\//g, "~1");
