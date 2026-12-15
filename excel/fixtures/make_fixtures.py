@@ -211,4 +211,21 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Dual SF basis (issue 15): leases written on a contract area (leasedSF) larger than the
+# market-lettable area (rolloverSF). Contract rent, in-place per-SF TI/LC, an expense stop and
+# a fixed per-SF renewal option stay on leasedSF; rollover, pro-rata share and occupancy use rolloverSF.
+d = load("multi-tenant-infill")
+a, b, c = d["rentRoll"]["leases"]
+a["leasedSF"], a["rolloverSF"] = 28000, 24600
+a["tenantImprovements"] = {"amountPerSF": 2.0}
+a["leasingCommissions"] = {"amountPerSF": 1.0}
+b["leasedSF"], b["rolloverSF"] = 21000, 18900
+del b["reimbursement"]["baseYear"], b["reimbursement"]["baseYearExpenseAmount"]
+b["reimbursement"]["expenseStopPerSF"] = 3.1
+c["leasedSF"], c["rolloverSF"] = 23000, 20700
+for o in c["options"]:
+    if o["type"] == "renewal":
+        o["rentBasis"], o["fixedRent"] = "fixed", 1.1
+save("stress-dual-sf-basis", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

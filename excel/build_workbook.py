@@ -337,7 +337,7 @@ SCALARS = [
 LEASE_FIELDS = [
     ("id", "leaseId"), ("tenant", "tenant.name"), ("dba", "tenant.dba"), ("parent", "tenant.parentCompany"),
     ("industry", "tenant.industry"), ("credit", "tenant.creditNotes"),
-    ("suite", "suite"), ("spaceType", "spaceType"), ("sf", "leasedSF"),
+    ("suite", "suite"), ("spaceType", "spaceType"), ("csf", "leasedSF"), ("rsf", "rolloverSF"),
     ("comm", "commencementDate"), ("exp", "expirationDate"), ("unit", "baseRent.unit"),
     ("escType", "escalation.type"), ("escRate", "escalation.rate"), ("escAmt", "escalation.amount"),
     ("escFreq", "escalation.frequencyMonths"), ("cpiFloor", "escalation.cpiFloorPercent"),
@@ -693,7 +693,7 @@ def build_space_params(B):
         return cols.index(key)
 
     keys = [
-        "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
+        "kind", "src", "exists", "isLease", "label", "sf", "csf", "spaceType", "prof", "hasProf", "prof_r",
         # profile: the space's own (first lease generated) and, suffixed _r, its rolloverProfile (every later rollover)
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
         "s0",
@@ -736,7 +736,8 @@ def build_space_params(B):
             put_("exists", f'=IF({L("id")}<>"",1,0)')
             put_("isLease", 1)
             put_("label", f'=IF({P("exists")}=1,{L("id")}&" "&{L("tenant")},"")')
-            put_("sf", f'=IF({P("exists")}=1,{L("sf")},0)')
+            put_("csf", f'=IF({P("exists")}=1,{L("csf")},0)')
+            put_("sf", f'=IF({P("exists")}=1,IF({L("rsf")}<>"",{L("rsf")},{L("csf")}),0)')  # rolloverSFOf: lettable area, else contract area
             put_("spaceType", f'={L("spaceType")}')
         else:
             v = s - NL
@@ -748,6 +749,7 @@ def build_space_params(B):
             put_("exists", f'=IF({V("sf")}<>"",1,0)')
             put_("isLease", 0)
             put_("label", f'=IF({P("exists")}=1,"Vacant "&{V("suite")},"")')
+            put_("csf", f'=IF({P("exists")}=1,{V("sf")},0)')
             put_("sf", f'=IF({P("exists")}=1,{V("sf")},0)')
             put_("spaceType", f'={V("spaceType")}')
         # profileFor(): exact spaceType key; no spaceType -> the first profile. An
@@ -782,7 +784,7 @@ def build_space_params(B):
         PF = lambda f: f'INDEX({B["P_" + f]},{P("prof")})'
         put_("feeS" if False else "isIP", f'=IF(AND({P("isLease")}=1,{P("exists")}=1,{B["feeSimple"]}=0),1,0)')
         if isL:
-            put_("mult", f'=IF({L("unit")}="per_sf_per_month",{P("sf")},IF({L("unit")}="per_sf_per_year",{P("sf")}/12,IF({L("unit")}="total_per_month",1,1/12)))')
+            put_("mult", f'=IF({L("unit")}="per_sf_per_month",{P("csf")},IF({L("unit")}="per_sf_per_year",{P("csf")}/12,IF({L("unit")}="total_per_month",1,1/12)))')
             put_("commIdx", f'=IF({P("exists")}=1,{DK(L("comm"))}-{B["startK"]},0)')
             put_("expIdx", f'=IF({P("exists")}=1,{DK(L("exp"))}-{B["startK"]},-1)')
         else:
@@ -855,7 +857,7 @@ def build_space_params(B):
             put_("mgOK", f'=IF(AND({P("isMG")}=1,OR({L("stop")}<>"",{L("baseAmt")}<>"",{L("baseYear")}<>"")),1,0)')
             put_("mgBase", 0)  # filled by SpaceCalc builder (needs RB at month 0)
             put_("needRB", f'=IF(AND({P("isIP")}=1,OR({P("hasExcl")}=1,{P("admin")}<>0,{P("isMG")}=1)),1,0)')
-            put_("tiAmt", f'=IF({P("isIP")}=0,0,IF({L("tiTot")}<>"",{L("tiTot")},IF({L("tiPSF")}<>"",{L("tiPSF")}*{P("sf")},0)))')
+            put_("tiAmt", f'=IF({P("isIP")}=0,0,IF({L("tiTot")}<>"",{L("tiTot")},IF({L("tiPSF")}<>"",{L("tiPSF")}*{P("csf")},0)))')
             put_("tiFm", f'=IF({L("tiDate")}<>"",MAX(0,{DK(L("tiDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
             put_("lcAmt", 0)  # filled by SpaceCalc builder (percentOfTotalRent needs the CR row)
             put_("lcFm", f'=IF({L("lcDate")}<>"",MAX(0,{DK(L("lcDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
@@ -968,11 +970,11 @@ def build_space_calc(B, sp_ws):
             spc("capBase").value = (f'=IF({P("hasCap")}=0,0,IF(Data!${B["L_col"]["capBase"]}${B["L_row0"]+s}<>"",'
                                     f'Data!${B["L_col"]["capBase"]}${B["L_row0"]+s},SpaceCalc!$F${rw["CTRL"]}*12))')
             Lr = lambda f: f'Data!${B["L_col"][f]}${B["L_row0"]+s}'
-            spc("mgBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("sf")}/12/{P("share")},'
+            spc("mgBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("csf")}/12/{P("share")},'
                                    f'IF({Lr("baseAmt")}<>"",{Lr("baseAmt")}/12,'
                                    f'SpaceCalc!$F${rw["RB"]}/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
             spc("lcAmt").value = (f'=IF({P("isIP")}=0,0,IF({Lr("lcPct")}<>"",{Lr("lcPct")}/100*SUMPRODUCT(SpaceCalc!{RR("CR")},SpaceCalc!{RR("IP")}),'
-                                  f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("sf")},0))))')
+                                  f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("csf")},0))))')
         incl = CL(B["E_inclCol0"] + s) if s < NL else None
         for m in range(MAXM):
             c = mcol(m)
@@ -1736,12 +1738,12 @@ def build_rent_roll(B):
             (L("tenant"), '"—"', None),
             (L("suite"), V("suite"), None),
             (L("spaceType"), V("spaceType"), None),
-            (L("sf"), V("sf"), NF_NUM),
-            (f'{L("sf")}/{bsf}', f'{V("sf")}/{bsf}', NF_PCT1),
+            (L("csf"), V("sf"), NF_NUM),
+            (f'{P("sf")}/{bsf}', f'{V("sf")}/{bsf}', NF_PCT1),
             (DATEV(L("comm")), '""', NF_DATE),
             (DATEV(L("exp")), '""', NF_DATE),
             (f'MAX(0,{P("expIdx")}+1)/12', '""', "0.0"),
-            (f'{P("cr0m")}/{L("sf")}', '""', NF_USD2),
+            (f'{P("cr0m")}/{L("csf")}', '""', NF_USD2),
             (f'{P("cr0m")}*12', '""', NF_USD),
             (esc, '""', None),
             (L("struct"), '""', None),
