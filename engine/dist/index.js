@@ -425,6 +425,29 @@ function abatement(lease, m, ctx) {
     }
     return { rentFactor: factor, abatesReimb };
 }
+/**
+ * Fixed point of a recovery equation x = (num + extra(x)) / den where the adjusted fee adds
+ * extra to the recoveries. The recovered fee is max(0, min(max(l1, l2), l3)): l1 the percent
+ * fee's recoverable share, l2 the minimum's, l3 the cap. Each is linear in x, so with
+ * min(max(l1, l2), l3) = max(min(l1, l3), min(l2, l3)) the fixed point is the largest of the
+ * fixed points of x = base, base + min(l1, l3), base + min(l2, l3) (each a min of two
+ * increasing linear maps, so its fixed point is the smaller of the two). Without a cap it is
+ * the largest of the fixed points with l1 and l2. lin(basis) gives a base as a + b*x.
+ */
+function solveAdjusted(num, den, rf, adj, lin) {
+    const fp = (al, be) => { const d = den - be; return (num + al) / (d <= 0 ? 1 : d); };
+    const p0 = fp(0, 0);
+    if (adj == null || !adj.recoverable || rf <= 0)
+        return p0;
+    const bf = lin(adj.basis);
+    const p1 = fp(rf * adj.p * bf.a, rf * adj.p * bf.b);
+    const p2 = fp(rf * adj.min, 0);
+    if (adj.cap == null)
+        return Math.max(p0, p1, p2);
+    const cb = lin(adj.cap.of);
+    const p3 = fp(adj.cap.c * cb.a, adj.cap.c * cb.b);
+    return Math.max(p0, Math.min(p1, p3), Math.min(p2, p3));
+}
 /** Controllable classification: explicit flag, else category default (taxes/insurance/utilities are not controllable). */
 function isControllable(item) {
     if (item.controllable != null)
@@ -432,7 +455,7 @@ function isControllable(item) {
     return !(item.category === "real_estate_taxes" || item.category === "insurance" || item.category === "utilities");
 }
 function expensesAt(ctx, m, excludeIds) {
-    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
+    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 }, adj: null };
     const growth = ctx.deal.marketAssumptions?.growth.expenses;
     for (const item of ctx.deal.expenses?.items ?? []) {
         if (excludeIds?.includes(item.expenseId))
@@ -441,6 +464,15 @@ function expensesAt(ctx, m, excludeIds) {
             const f = item.amount / 100;
             const basis = item.percentOf === "scheduled_rent" ? "rent" : item.percentOf === "scheduled_total" ? "total" : "egr";
             out.mgmtPct += f;
+            if (out.adj == null && (item.minimumAnnual != null || item.recoveryCap != null)) {
+                const curve = item.growthOverridePercent != null ? item.growthOverridePercent : growth;
+                out.adj = {
+                    p: f, basis, recoverable: item.recoverable === true,
+                    min: ((item.minimumAnnual ?? 0) / 12) * growthFactor(curve, m),
+                    cap: item.recoveryCap ? { c: item.recoveryCap.percent / 100, of: item.recoveryCap.of === "scheduled_total" ? "total" : "egr" } : null,
+                };
+                continue;
+            }
             out.pct[basis] += f;
             if (item.recoverable)
                 out.pctRec[basis] += f;
@@ -705,12 +737,16 @@ export function buildModel(deal, horizon, warnings) {
         const rentCollected = total.sched[m];
         const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m];
         const explicitVacancy = total.pot[m] - total.sched[m] - total.free[m];
+        // One fee may carry a minimum and a recovery cap (expense item minimumAnnual, recoveryCap);
+        // it is solved by solveAdjusted on top of the same linear system, with bases a + b*Rc.
         const solveRc = (K, w, pEr) => {
             const a = (1 - clPct) * (rentCollected - K);
             const b = (1 - clPct) * w;
             const den = 1 - recovFrac * (pEr * b + e.pctRec.total);
             const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
-            return num / (den <= 0 ? 1 : den);
+            if (e.adj == null)
+                return num / (den <= 0 ? 1 : den);
+            return solveAdjusted(num, den, recovFrac, e.adj, (bs) => bs === "egr" ? { a, b } : bs === "rent" ? { a: rentCollected, b: 0 } : { a: rentCollected, b: 1 });
         };
         const solveBranches = (pEr) => {
             const rc = solveRc(gvPct * total.pot[m] - explicitVacancy, 1 - gvPct, pEr);
@@ -722,7 +758,11 @@ export function buildModel(deal, horizon, warnings) {
         const gvLoss = Math.max(0, gvPct * (total.pot[m] + recoveries) - explicitVacancy);
         const clLoss = clPct * Math.max(0, egr - gvLoss);
         const egrNet = egr - gvLoss - clLoss;
-        const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
+        let mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
+        if (e.adj) {
+            const base = e.adj.basis === "egr" ? Math.max(0, egrNet) : e.adj.basis === "rent" ? rentCollected : egr;
+            mgmt += Math.max(e.adj.p * base, e.adj.min);
+        }
         const noi = egrNet - e.aboveFixed - mgmt;
         model.recoveries[m] = recoveries;
         model.generalVacancyLoss[m] = gvLoss;
@@ -764,8 +804,14 @@ function stabilizedAnnualNOI(deal, atMonth, warnings) {
     //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
     const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
     const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-    const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-    const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+    const num = rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed;
+    // A fee with a minimum or recovery cap adds to G the same way as in the monthly model; here the
+    // bases are linear in G: egr = (1-gv)*G, scheduled_rent = rent, scheduled_total = G.
+    const egr = e.adj == null ? num / (den <= 0 ? 1 : den)
+        : solveAdjusted(num, den, recovFrac, e.adj, (bs) => bs === "egr" ? { a: 0, b: 1 - gv } : bs === "rent" ? { a: rentM, b: 0 } : { a: 0, b: 1 });
+    let fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+    if (e.adj)
+        fee += Math.max(e.adj.p * (e.adj.basis === "egr" ? egr * (1 - gv) : e.adj.basis === "rent" ? rentM : egr), e.adj.min);
     return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
 }
 function pvOf(cf, from, to, annualRatePct, timing, convention) {
@@ -1622,6 +1668,23 @@ export function lint(deal) {
             }
         });
     }
+    if (Array.isArray(items)) {
+        let adjustedFirst = false;
+        items.forEach((item, i) => {
+            if (item == null || typeof item !== "object")
+                return;
+            const adjusted = item.minimumAnnual != null || item.recoveryCap != null;
+            if (!adjusted)
+                return;
+            if (adjustedFirst) {
+                problems.push(lintIssue("error", "fee_adjustment_multiple", "More than one expense item sets minimumAnnual or recoveryCap; the engine solves one adjusted fee per file.", jsonPointer(["expenses", "items", i, "expenseId"])));
+            }
+            adjustedFirst = true;
+            if (item.recoveryCap != null && item.recoverable !== true) {
+                problems.push(lintIssue("warning", "recovery_cap_not_recoverable", `Expense "${item.expenseId}" sets recoveryCap but is not recoverable, so the cap changes nothing.`, jsonPointer(["expenses", "items", i, "recoveryCap"])));
+            }
+        });
+    }
     problems.push(...rolloverProfileIssues(profiles));
     const excludeExpenseIds = d.valuation?.directCap?.excludeExpenseIds;
     if (Array.isArray(excludeExpenseIds)) {
@@ -1660,6 +1723,7 @@ export const COMPUTED_ENUMS = [
     { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
     { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
     { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
+    { path: ["expenses", "items", "*", "recoveryCap", "of"], values: ["egr", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/recoveryCap/properties/of" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
     { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },

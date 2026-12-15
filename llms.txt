@@ -254,6 +254,10 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].amount` | number | yes |  |  | Annual amount in the unit declared by amountUnit, as of rentRoll.asOfDate. |
 | `expenses.items[].amountUnit` | string | yes | `total_per_year`, `per_sf_per_year`, `percent_of_egr` |  | total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. |
 | `expenses.items[].percentOf` | string |  | `egr`, `scheduled_rent`, `scheduled_total` |  | Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr. |
+| `expenses.items[].minimumAnnual` | number |  |  |  | Minimum fee, USD per year, on a percent_of_egr item: each month the fee is the larger of the percent fee and minimumAnnual / 12, so a month with downtime or free rent still pays at least the minimum. The minimum grows on the item's expense growth curve (growthOverridePercent, else marketAssumptions.growth.expenses), like any dollar expense. A recoverable fee is recovered from tenants including the part the minimum adds. Only valid with amountUnit percent_of_egr; at most one item per file may set minimumAnnual or recoveryCap. |
+| `expenses.items[].recoveryCap` | object |  |  |  | Cap on what tenants reimburse of this fee, on a percent_of_egr item: the recovered fee is the smaller of the recoverable share of the fee and percent of the base named by of. The fee the owner pays is unchanged; the part not recovered stays an owner expense. Only matters on a recoverable item. Only valid with amountUnit percent_of_egr; at most one item per file may set minimumAnnual or recoveryCap. |
+| `expenses.items[].recoveryCap.percent` | number | yes |  |  | Cap as a percent of the base, e.g. 3. |
+| `expenses.items[].recoveryCap.of` | string | yes | `egr`, `scheduled_total` |  | Base the cap is measured on, meaning what percentOf means for the same value: egr is effective gross revenue after general vacancy and credit loss; scheduled_total is scheduled base rent plus expense recoveries, before vacancy and credit loss. |
 | `expenses.items[].recoverable` | boolean | yes |  |  | Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
@@ -810,6 +814,8 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
 | `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
+| `minimumAnnual` | number | Minimum fee on a `percent_of_egr` item, USD per year (at least 0). Each month the fee is the larger of the percent fee and `minimumAnnual / 12`, so a month with downtime or free rent still pays at least the minimum. It grows on the item's expense growth curve (`growthOverridePercent`, else `marketAssumptions.growth.expenses`). On a `recoverable` item the minimum is recovered like the rest of the fee. Only valid with `percent_of_egr`. At most one item per file may set `minimumAnnual` or `recoveryCap`. |
+| `recoveryCap` | object | Cap on what tenants reimburse of a `percent_of_egr` fee: `{ "percent": 3, "of": "egr" }`. The recovered fee is the smaller of the recoverable share of the fee and `percent` of the base named by `of` (`egr` or `scheduled_total`, meaning what they mean for `percentOf`). The fee the owner pays is unchanged; the part not recovered stays an owner expense. Applies at the item level, to every recovering lease alike. Only matters on a `recoverable` item. Only valid with `percent_of_egr`. At most one item per file may set `minimumAnnual` or `recoveryCap`. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
@@ -1054,6 +1060,8 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
+| `fee_adjustment_multiple` | error | More than one expense item sets `minimumAnnual` or `recoveryCap`. The engine solves one adjusted fee per file in closed form, so the first version allows one. The pointer is the later item's `expenseId`. |
+| `recovery_cap_not_recoverable` | warning | An expense item sets `recoveryCap` but is not `recoverable`, so the cap changes nothing. The pointer is the item's `recoveryCap`. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
@@ -1290,6 +1298,21 @@ These are authoritative; prose above is explanatory.
           "enum": ["egr", "scheduled_rent", "scheduled_total"],
           "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr."
         },
+        "minimumAnnual": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Minimum fee, USD per year, on a percent_of_egr item: each month the fee is the larger of the percent fee and minimumAnnual / 12, so a month with downtime or free rent still pays at least the minimum. The minimum grows on the item's expense growth curve (growthOverridePercent, else marketAssumptions.growth.expenses), like any dollar expense. A recoverable fee is recovered from tenants including the part the minimum adds. Only valid with amountUnit percent_of_egr; at most one item per file may set minimumAnnual or recoveryCap."
+        },
+        "recoveryCap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["percent", "of"],
+          "description": "Cap on what tenants reimburse of this fee, on a percent_of_egr item: the recovered fee is the smaller of the recoverable share of the fee and percent of the base named by of. The fee the owner pays is unchanged; the part not recovered stays an owner expense. Only matters on a recoverable item. Only valid with amountUnit percent_of_egr; at most one item per file may set minimumAnnual or recoveryCap.",
+          "properties": {
+            "percent": { "type": "number", "minimum": 0, "description": "Cap as a percent of the base, e.g. 3." },
+            "of": { "type": "string", "enum": ["egr", "scheduled_total"], "description": "Base the cap is measured on, meaning what percentOf means for the same value: egr is effective gross revenue after general vacancy and credit loss; scheduled_total is scheduled base rent plus expense recoveries, before vacancy and credit loss." }
+          }
+        },
         "recoverable": {
           "type": "boolean",
           "description": "Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions."
@@ -1310,7 +1333,7 @@ These are authoritative; prose above is explanatory.
         "notes": { "type": "string" }
       },
       "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },
-      "else": { "properties": { "percentOf": false } }
+      "else": { "properties": { "percentOf": false, "minimumAnnual": false, "recoveryCap": false } }
     }
   }
 }
