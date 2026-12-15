@@ -118,7 +118,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property` | object | yes |  |  | Identity, location, and physical characteristics of the property. Any commercial property type; the examples and the reference engine's deepest coverage are industrial (see spec/coverage.md for coverage by type). |
 | `property.name` | string | yes |  |  | Display name of the property, e.g. "4250 Valley Blvd" or "Gateway Logistics Center". |
 | `property.propertyType` | string | yes | `industrial`, `office`, `medical_office`, `life_science`, `retail`, `multifamily`, `student_housing`, `senior_housing`, `manufactured_housing`, `self_storage`, `data_center`, `hospitality`, `mixed_use`, `land`, `other` |  | Asset class. The format carries any of these; how much of each the reference engine models is listed by type in spec/coverage.md, and the engine names any gap for a given file in a `property_type_coverage` warning. Use "mixed_use" when no single use dominates, and "other" with a note in `description` if none fit. |
-| `property.propertySubtype` | string |  | when `propertyType` is `industrial`: `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other` |  | Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. "garden", "mid_rise", "grocery_anchored", "suburban". |
+| `property.propertySubtype` | string |  | when `propertyType` is `industrial`: `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `life_science`, `truck_terminal`, `industrial_outdoor_storage`, `other` |  | Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, life_science, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. "garden", "mid_rise", "grocery_anchored", "suburban". |
 | `property.tenancy` | string |  | `single`, `multi` |  | Single-tenant or multi-tenant configuration as currently operated. |
 | `property.description` | string |  |  |  | Free-text narrative description of the property. |
 | `property.address` | object | yes |  |  | Situs address. US addresses only for now (see the international issue in the tracker). |
@@ -580,7 +580,8 @@ The rules:
   (`build-llms-txt.mjs`, `field-table.mjs`); regenerate after any spec change.
 
 Where a field corresponds to a concept in an existing open standard (NCREIF PREA
-Reporting Standards, REDI), the data dictionary notes the mapping.
+Reporting Standards, REDI), the data dictionary notes the mapping. The REDI crosswalk
+is [`docs/redi-crosswalk.md`](https://github.com/graham1776/Open-Real-Estate/blob/main/docs/redi-crosswalk.md).
 
 ---
 
@@ -618,7 +619,7 @@ object other than a keyed map may carry and every reader ignores. See
 |---|---|---|
 | `name` **(R)** | string | Display name of the property. |
 | `propertyType` **(R)** | enum | Asset class: `industrial`, `office`, `medical_office`, `life_science`, `retail`, `multifamily`, `student_housing`, `senior_housing`, `manufactured_housing`, `self_storage`, `data_center`, `hospitality`, `mixed_use`, `land`, `other`. The format carries all of them; what the engine models for each is in `coverage.md`, and the engine names the gap for a given file in a `property_type_coverage` warning. |
-| `propertySubtype` | string | Lowercase snake_case. For `industrial`, one of `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other`. Open text for other asset classes until their lists are settled (e.g. `garden`, `mid_rise`, `grocery_anchored`). |
+| `propertySubtype` | string | Lowercase snake_case. For `industrial`, one of `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `life_science`, `truck_terminal`, `industrial_outdoor_storage`, `other`. Open text for other asset classes until their lists are settled (e.g. `garden`, `mid_rise`, `grocery_anchored`). |
 | `tenancy` | enum | `single` or `multi`, as currently operated. |
 | `description` | string | Free-text narrative. |
 | `notes` | string | Measurement conventions, entitlements, anything needed to interpret the module. |
@@ -998,6 +999,8 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added
 field-by-field, anchored on `expenses.items[].category` and the valuation parameters,
 before v0.1.0 is tagged.
+
+The REDI mapping is published in [`docs/redi-crosswalk.md`](https://github.com/graham1776/Open-Real-Estate/blob/main/docs/redi-crosswalk.md).
 
 ---
 
@@ -1486,6 +1489,7 @@ These are authoritative; prose above is explanatory.
               "manufacturing",
               "flex",
               "cold_storage",
+              "life_science",
               "truck_terminal",
               "industrial_outdoor_storage",
               "other"
@@ -1525,7 +1529,7 @@ These are authoritative; prose above is explanatory.
     "propertySubtype": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$",
-      "description": "Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. \"garden\", \"mid_rise\", \"grocery_anchored\", \"suburban\"."
+      "description": "Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, life_science, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. \"garden\", \"mid_rise\", \"grocery_anchored\", \"suburban\"."
     },
     "tenancy": {
       "type": "string",
