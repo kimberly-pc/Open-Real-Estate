@@ -482,6 +482,37 @@ interface ExpenseMonth {
   /** Percent items by fee base, as fractions: all of them, and the recoverable subset. */
   pct: FeePct;
   pctRec: FeePct;
+  /** The one percent fee with a minimum and/or recovery cap, kept out of the buckets above (else null). */
+  adj: FeeAdj | null;
+}
+
+/** A percent fee with a monthly minimum and/or a cap on what is recovered. p is a fraction. */
+interface FeeAdj {
+  p: number; basis: keyof FeePct; recoverable: boolean;
+  min: number;                 // monthly minimum fee, USD (0 when none)
+  cap: { c: number; of: "egr" | "total" } | null; // c a fraction
+}
+
+/**
+ * Fixed point of a recovery equation x = (num + extra(x)) / den where the adjusted fee adds
+ * extra to the recoveries. The recovered fee is max(0, min(max(l1, l2), l3)): l1 the percent
+ * fee's recoverable share, l2 the minimum's, l3 the cap. Each is linear in x, so with
+ * min(max(l1, l2), l3) = max(min(l1, l3), min(l2, l3)) the fixed point is the largest of the
+ * fixed points of x = base, base + min(l1, l3), base + min(l2, l3) (each a min of two
+ * increasing linear maps, so its fixed point is the smaller of the two). Without a cap it is
+ * the largest of the fixed points with l1 and l2. lin(basis) gives a base as a + b*x.
+ */
+function solveAdjusted(num: number, den: number, rf: number, adj: FeeAdj | null, lin: (b: keyof FeePct) => { a: number; b: number }): number {
+  const fp = (al: number, be: number): number => { const d = den - be; return (num + al) / (d <= 0 ? 1 : d); };
+  const p0 = fp(0, 0);
+  if (adj == null || !adj.recoverable || rf <= 0) return p0;
+  const bf = lin(adj.basis);
+  const p1 = fp(rf * adj.p * bf.a, rf * adj.p * bf.b);
+  const p2 = fp(rf * adj.min, 0);
+  if (adj.cap == null) return Math.max(p0, p1, p2);
+  const cb = lin(adj.cap.of);
+  const p3 = fp(adj.cap.c * cb.a, adj.cap.c * cb.b);
+  return Math.max(p0, Math.min(p1, p3), Math.min(p2, p3));
 }
 
 /** Fee-base buckets (expense item `percentOf`): egr (default), scheduled_rent, scheduled_total. */
@@ -494,7 +525,7 @@ function isControllable(item: ExpenseItem): boolean {
 }
 
 function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[]): ExpenseMonth {
-  const out: ExpenseMonth = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
+  const out: ExpenseMonth = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 }, adj: null };
   const growth = ctx.deal.marketAssumptions?.growth.expenses;
   for (const item of ctx.deal.expenses?.items ?? []) {
     if (excludeIds?.includes(item.expenseId)) continue;
@@ -502,6 +533,15 @@ function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[]): ExpenseMo
       const f = item.amount / 100;
       const basis = item.percentOf === "scheduled_rent" ? "rent" : item.percentOf === "scheduled_total" ? "total" : "egr";
       out.mgmtPct += f;
+      if (out.adj == null && (item.minimumAnnual != null || item.recoveryCap != null)) {
+        const curve = item.growthOverridePercent != null ? item.growthOverridePercent : growth;
+        out.adj = {
+          p: f, basis, recoverable: item.recoverable === true,
+          min: ((item.minimumAnnual ?? 0) / 12) * growthFactor(curve, m),
+          cap: item.recoveryCap ? { c: item.recoveryCap.percent / 100, of: item.recoveryCap.of === "scheduled_total" ? "total" : "egr" } : null,
+        };
+        continue;
+      }
       out.pct[basis] += f;
       if (item.recoverable) out.pctRec[basis] += f;
       continue;
@@ -770,12 +810,15 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const rentCollected = total.sched[m]!;
     const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m]!;
     const explicitVacancy = total.pot[m]! - total.sched[m]! - total.free[m]!;
+    // One fee may carry a minimum and a recovery cap (expense item minimumAnnual, recoveryCap);
+    // it is solved by solveAdjusted on top of the same linear system, with bases a + b*Rc.
     const solveRc = (K: number, w: number, pEr: number): number => {
       const a = (1 - clPct) * (rentCollected - K);
       const b = (1 - clPct) * w;
       const den = 1 - recovFrac * (pEr * b + e.pctRec.total);
       const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
-      return num / (den <= 0 ? 1 : den);
+      if (e.adj == null) return num / (den <= 0 ? 1 : den);
+      return solveAdjusted(num, den, recovFrac, e.adj, (bs) => bs === "egr" ? { a, b } : bs === "rent" ? { a: rentCollected, b: 0 } : { a: rentCollected, b: 1 });
     };
     const solveBranches = (pEr: number): number => {
       const rc = solveRc(gvPct * total.pot[m]! - explicitVacancy, 1 - gvPct, pEr);
@@ -787,7 +830,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries) - explicitVacancy);
     const clLoss = clPct * Math.max(0, egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
-    const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
+    let mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
+    if (e.adj) {
+      const base = e.adj.basis === "egr" ? Math.max(0, egrNet) : e.adj.basis === "rent" ? rentCollected : egr;
+      mgmt += Math.max(e.adj.p * base, e.adj.min);
+    }
     const noi = egrNet - e.aboveFixed - mgmt;
 
     model.recoveries[m] = recoveries;
@@ -831,8 +878,13 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
   const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
   const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-  const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-  const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+  const num = rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed;
+  // A fee with a minimum or recovery cap adds to G the same way as in the monthly model; here the
+  // bases are linear in G: egr = (1-gv)*G, scheduled_rent = rent, scheduled_total = G.
+  const egr = e.adj == null ? num / (den <= 0 ? 1 : den)
+    : solveAdjusted(num, den, recovFrac, e.adj, (bs) => bs === "egr" ? { a: 0, b: 1 - gv } : bs === "rent" ? { a: rentM, b: 0 } : { a: 0, b: 1 });
+  let fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
+  if (e.adj) fee += Math.max(e.adj.p * (e.adj.basis === "egr" ? egr * (1 - gv) : e.adj.basis === "rent" ? rentM : egr), e.adj.min);
   return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
 }
 
