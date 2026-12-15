@@ -46,8 +46,8 @@ jobs:
       # the Python engine reproduces every golden output, text for text
       - run: python -m unittest discover -s python/tests
       # Cross-engine parity: both engines on every valid .ore file in examples/,
-      # excel/fixtures/ and engine/golden/, and on 600 seeded variations. Field by
-      # field; floats within 1e-6 relative. Needs no secrets, so it runs the same
+      # excel/fixtures/ and engine/golden/, and on 600 seeded variations. Strict:
+      # output and lint must be text-exact. Needs no secrets, so it runs the same
       # for pull requests from forks (the trigger is pull_request, never
       # pull_request_target, and the token is read-only).
       - name: Cross-engine parity (TypeScript vs Python)
