@@ -4854,6 +4854,16 @@ here; its default applies.</p>
 <td>warning</td>
 <td><code>marketAssumptions</code> or <code>valuation</code> is omitted. The engine can still report what the remaining inputs support.</td>
 </tr>
+<tr>
+<td><code>load_factor_mismatch</code></td>
+<td>warning</td>
+<td>A lease&#39;s <code>loadFactor.usableSF</code> x (1 + <code>loadFactorPercent</code> / 100) differs from <code>leasedSF</code> by more than 0.5%.</td>
+</tr>
+<tr>
+<td><code>load_factor_out_of_range</code></td>
+<td>warning</td>
+<td>A <code>loadFactor</code> field is not a number, <code>usableSF</code> is not above 0, <code>loadFactorPercent</code> is below 0, or <code>marketLoadFactorPercent</code> is outside 0 to 100. The engine treats an unusable block as not stated and warns <code>load_factor_ignored</code>.</td>
+</tr>
 </tbody></table>
 </section>
 <hr>
