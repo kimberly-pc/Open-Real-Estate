@@ -724,7 +724,7 @@ function renderSummary(deal, out) {
       ${card("Building SF", edNum(["property", "physical", "buildingSF"], ph.buildingSF, { req: true, d: 0 }))}
       ${units ? card("Units", edNum(["property", "physical", "unitCount"], units, { d: 0 }), value ? `${usd(value / units)} per unit` : "") : ""}
       ${card("Occupancy", o ? pct(o.occupancyPercent) : "—", o ? `${num(o.vacantSF)} SF vacant` : "")}
-      ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / Math.max(1, deal.rentRoll.leases.length))}/unit/mo` : ""}` : "")}
+      ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / Math.max(1, deal.rentRoll.leases.filter((l) => !(l.expirationDate < (deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate))).length))}/unit/mo` : ""}` : "")}
       ${card("Vs market", r ? gapSpan(r.inPlaceVsMarketPercent) : "—", r?.marketRentPerSFPerMonth != null ? `market $${num(r.marketRentPerSFPerMonth, 2)}/SF/mo` : "")}
       ${out?.leaseMetrics ? card("WALT", out.leaseMetrics.waltYearsByRent != null ? `${num(out.leaseMetrics.waltYearsByRent, 1)} yrs` : "—", `${num(out.leaseMetrics.rollNext12ByRentPercent, 1)}% rolls &lt;12 mo`) : ""}
       ${card("Year built", ph.yearBuilt ?? "—", ph.yearRenovated ? `renovated ${ph.yearRenovated}` : "")}
