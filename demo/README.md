@@ -33,6 +33,12 @@ and see the portfolio.
     chip with ●, and prompt before the tab closes.
   - **New deal:** starts a minimal valid file from a template, so a deal can be
     authored here and not only opened here.
+  - **Generated forms (first slice):** the Expenses tab ends with a block built from
+    the JSON Schema itself (`demo/schema-forms.js`): every field the schema defines for
+    `expenses`, with enums, bounds, required marks and descriptions taken from the
+    schema, and add/remove for lists. Fields it cannot model show as a JSON editor.
+    Fields and `x-` extensions it does not name are kept as written. Needs the page
+    served over http (it fetches `spec/schema/`); opened from disk the block is absent.
   - **Edit JSON** remains for anything the forms do not cover (options, free
     rent periods, comparables) and for repairing a file that is not valid JSON.
   The first form edit re-serializes the file with its own indentation; key order

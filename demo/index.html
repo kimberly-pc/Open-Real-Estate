@@ -76,6 +76,14 @@
   input.ed[type=date] { width: 13ch; }
   select.ed { cursor: pointer; padding-right: 0; }
   .edbox { accent-color: var(--accent); cursor: pointer; }
+  .sf-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 3px 0; }
+  .sf-label { min-width: 15em; font-weight: 600; }
+  .sf-help { flex-basis: 100%; margin-left: 15em; font-size: 12px; }
+  .sf-item { border-left: 3px solid #d8dee6; margin: 6px 0 6px 6px; padding-left: 10px; }
+  .sf-itemhead { font-weight: 600; margin-bottom: 2px; }
+  .sf-list { margin: 8px 0; }
+  .sf-listhead { font-weight: 700; margin-top: 6px; }
+  textarea.ed { width: 38em; max-width: 100%; min-height: 4em; font-family: ui-monospace, monospace; font-size: 12px; }
   .btn.mini { font-size: 12px; padding: 1px 7px; color: var(--muted); }
   .btn.go { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .btn.go:hover:not(:disabled) { background: #0047cc; color: #fff; }
@@ -146,6 +154,7 @@
 <script type="module">
 import { computeAll, computePortfolio, lint } from "../engine/dist/index.js";
 import { createStarterDeal } from "../validator/starter-deal.js";
+import { createRegistry, buildField, coerce, fieldAt, renderForm, skeleton } from "./schema-forms.js";
 
 const $ = (id) => document.getElementById(id);
 const usd = (n) => n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -430,27 +439,62 @@ const fmtNum = (n, d) => n == null || n === "" ? "" : Number(n).toLocaleString("
 function edNum(path, value, opts = {}) {
   const shown = opts.plain ? String(value ?? "") : fmtNum(value, opts.d);
   const w = opts.w ?? Math.max(4, shown.length + 2);
-  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" data-path="${pathAttr(path)}" data-raw="${value ?? ""}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
+  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" data-raw="${value ?? ""}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
 }
 function edText(path, value, opts = {}) {
   const v = value ?? "";
   const w = opts.w ?? Math.min(40, Math.max(6, String(v).length + 2));
-  return `<input class="ed" data-kind="text" data-path="${pathAttr(path)}" ${opts.req ? "data-req=1" : ""} value="${esc(v)}" placeholder="${esc(opts.ph ?? "—")}" style="width:${w}ch" title="Click to change">`;
+  return `<input class="ed" data-kind="text" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" ${opts.req ? "data-req=1" : ""} value="${esc(v)}" placeholder="${esc(opts.ph ?? "—")}" style="width:${w}ch" title="Click to change">`;
 }
 function edDate(path, value, opts = {}) {
-  return `<input class="ed" type="date" data-kind="date" data-path="${pathAttr(path)}" ${opts.req ? "data-req=1" : ""} value="${esc(value ?? "")}">`;
+  return `<input class="ed" type="date" data-kind="date" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" ${opts.req ? "data-req=1" : ""} value="${esc(value ?? "")}">`;
 }
 // A dropdown. Options show their LABELS; opts.raw shows them as written (for
 // identifiers such as leasing profile keys). opts: req, blank, raw
 function edSel(path, value, options, opts = {}) {
   const list = options.includes(value) || value == null ? options : [value, ...options];
-  return `<select class="ed" data-kind="enum" data-path="${pathAttr(path)}" ${opts.req ? "data-req=1" : ""}>${opts.req ? "" : `<option value=""${value == null ? " selected" : ""}>${esc(opts.blank ?? "—")}</option>`}${list.map((o) => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(opts.raw || !options.includes(o) ? o : label(o))}</option>`).join("")}</select>`;
+  return `<select class="ed" data-kind="enum" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" ${opts.req ? "data-req=1" : ""}>${opts.req ? "" : `<option value=""${value == null ? " selected" : ""}>${esc(opts.blank ?? "—")}</option>`}${list.map((o) => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(opts.raw || !options.includes(o) ? o : label(o))}</option>`).join("")}</select>`;
 }
-function edBool(path, value) {
-  return `<input type="checkbox" class="edbox" data-kind="bool" data-path="${pathAttr(path)}" ${value ? "checked" : ""}>`;
+function edBool(path, value, opts = {}) {
+  return `<input type="checkbox" class="edbox" data-kind="bool" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" ${value ? "checked" : ""}>`;
 }
 const opBtn = (op, label, args = {}, title = "") =>
   `<button class="btn mini" data-op="${op}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${label}</button>`;
+
+// Generated forms (demo/schema-forms.js): the schema files are fetched once; if
+// they cannot be (e.g. the page is opened from disk) the hand-built tables stay
+// and the generated block is simply absent.
+let forms = null;
+const SCHEMA_FILES = ["ore", "property", "rentRoll", "expenses", "marketAssumptions", "valuation", "debt", "provenance"];
+async function loadSchemas() {
+  try {
+    const docs = await Promise.all(SCHEMA_FILES.map(async (n) => {
+      const r = await fetch(new URL(`../spec/schema/${n}.schema.json`, import.meta.url));
+      if (!r.ok) throw new Error(`${n}: ${r.status}`);
+      return r.json();
+    }));
+    const reg = createRegistry(docs);
+    forms = { reg, model: buildField(reg, reg.root, reg.root.$id, "deal") };
+    render();
+  } catch { forms = null; }
+}
+const SF = { attrs: "data-sf=1" };
+const formHelpers = {
+  esc,
+  num: (p, v, f) => edNum(p, v, { ...SF, req: f.required, plain: true, w: 10, title: f.description }),
+  text: (p, v, f) => edText(p, v, { ...SF, req: f.required, w: 30 }),
+  date: (p, v, f) => edDate(p, v, { ...SF, req: f.required }),
+  sel: (p, v, o, f) => edSel(p, v, o, { ...SF, req: f.required, raw: true }),
+  bool: (p, v) => edBool(p, v, SF),
+  json: (p, v) => `<textarea class="ed" data-kind="json" data-sf="1" data-path="${pathAttr(p)}" spellcheck="false">${esc(v === undefined ? "" : JSON.stringify(v, null, 1))}</textarea>`,
+  btn: (op, label, args, title) => opBtn(op, label, args, title),
+};
+function schemaBlock(deal, path, summary) {
+  if (!forms) return "";
+  const f = fieldAt(forms.model, path);
+  if (!f) return "";
+  return `<details class="sf-block"><summary>${esc(summary)}</summary>${renderForm(f, getPath(deal, path), path, formHelpers)}</details>`;
+}
 
 function getPath(obj, path) { return path.reduce((o, k) => (o == null ? undefined : o[k]), obj); }
 function setPath(obj, path, value) {
@@ -550,10 +594,12 @@ function wireEditing() {
     const entry = activeEntry();
     if (!entry) return;
     const path = JSON.parse(el.dataset.path);
-    const r = readField(el);
+    const sf = el.dataset.sf && forms ? fieldAt(forms.model, path) : null;
+    const r = sf ? coerce(sf, sf.kind === "boolean" ? String(el.checked) : el.value) : readField(el);
     if (!r.ok) {
       flash(r.why);
       el.value = el.dataset.kind === "num" ? el.dataset.shown : el.defaultValue;
+      if (el.dataset.kind === "bool") el.checked = el.defaultChecked;
       return;
     }
     // let focus land on the next field (Tab) before the tabs are redrawn, then put it back
@@ -592,6 +638,7 @@ function runOp(entry, op, a) {
   if (op === "saveAs") return void saveAsEntry(entry);
   if (op === "excel") return void downloadExcel(entry);
   if (op === "rmLease" && !confirm("Remove this lease from the file?")) return;
+  if (op === "formRemove" && !confirm("Remove this item from the file?")) return;
   if (op === "rmExpense" && !confirm("Remove this expense item from the file?")) return;
   const taken = Object.keys(entry.deal?.marketAssumptions?.leasingProfiles ?? {});
   if (op === "addProfile" || op === "renameProfile") {
@@ -638,6 +685,19 @@ function runOp(entry, op, a) {
     } else if (op === "rmVacant") {
       rr.vacantSuites.splice(a.i, 1);
       if (!rr.vacantSuites.length) delete rr.vacantSuites;
+    } else if (op === "formAdd" || op === "formRemove") {
+      const f = forms && fieldAt(forms.model, a.path);
+      const list = getPath(d, a.path);
+      if (!f || f.kind !== "list" || !Array.isArray(list)) return;
+      if (op === "formRemove") { if (list.length > (f.minItems ?? 0)) list.splice(a.i, 1); else flash(`${f.label}: at least ${f.minItems} required.`); }
+      else {
+        const item = skeleton(f.item);
+        // a new item must not collide on its identifier; other required text starts as a visible placeholder
+        if (item && typeof item === "object") for (const x of f.item.fields ?? []) {
+          if (x.required && x.kind === "text" && item[x.name] === "") item[x.name] = /Id$/.test(x.name) ? uniqueId(list.map((y) => y[x.name]), "NEW-") : "New";
+        }
+        list.push(item);
+      }
     } else if (op === "addExpense") {
       const items = (d.expenses ??= { items: [] }).items;
       items.push({ expenseId: uniqueId(items.map((x) => x.expenseId), "E-"), name: "New expense", category: "other", amount: 0, amountUnit: "total_per_year", recoverable: true });
@@ -830,7 +890,8 @@ function renderExpenses(deal) {
   $("tab-expenses").innerHTML = `<h2>Operating expenses (annualized as of ${esc(deal.rentRoll.asOfDate)})</h2>
     <table><thead><tr><th>Item</th><th>Category</th><th class="num">Amount</th><th>Unit</th><th class="num">Annual</th><th class="num">$/SF/yr</th><th title="Recoverable from tenants">Recov.</th><th title="Below the line: excluded from NOI">Below NOI</th><th title="Growth rate for this item, if different from the general expense growth">Own growth</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p>${opBtn("addExpense", "+ Add expense item")}</p>
-    ${deal.expenses.notes ? `<p class="muted">${esc(deal.expenses.notes)}</p>` : ""}`;
+    ${deal.expenses.notes ? `<p class="muted">${esc(deal.expenses.notes)}</p>` : ""}
+    ${schemaBlock(deal, ["expenses"], "Every expenses field, generated from the schema")}`;
 }
 
 // The leases and vacant suites a profile prices, by the engine's matching rule,
@@ -1265,6 +1326,7 @@ $("pasteopen").onclick = (e) => {
   $("pastebox").hidden = true;
 };
 wireEditing();
+loadSchemas();
 $("file").onchange = async (e) => { for (const f of e.target.files) await loadFile(f); e.target.value = ""; };
 
 async function handleDrop(e) {
