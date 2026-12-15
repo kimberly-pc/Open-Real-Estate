@@ -64,6 +64,8 @@ function rewrite(href) {
   const from = pages.get(current).out;
   if (pages.has(target)) return rel(from, pages.get(target).out) + tail;
   if (isDir(target)) {
+    // a copied directory with its own index.html (the viewer) wins over its README
+    if (isStatic(target) && exists(`${target}/index.html`)) return rel(from, target + "/") + tail;
     const readme = `${target}/README.md`;
     if (pages.has(readme)) return rel(from, pages.get(readme).out) + tail;
     return ghUrl("tree", target) + tail;
