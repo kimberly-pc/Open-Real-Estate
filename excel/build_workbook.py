@@ -367,7 +367,8 @@ for k in range(MO):
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
-              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"), ("notes", "notes")]
+              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"), ("min", "minimumAnnual"),
+              ("capP", "recoveryCap.percent"), ("capOf", "recoveryCap.of"), ("notes", "notes")]
 
 PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term", "termMonths"),
                ("escType", "escalation.type"), ("escRate", "escalation.rate"),
@@ -514,7 +515,8 @@ def build_data(B):
     put(ws, f"A{r}", "Expense items (expenses.items) + derived flags + per-lease inclusion masks", F_SUB)
     r += 1
     derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
-               "ctlAbove", "below", "dcExcl", "ctlFlag"]
+               "ctlAbove", "below", "dcExcl", "ctlFlag",
+               "isAdj", "aEgr", "aRent", "aTot", "aRec", "aMin", "aCapOn", "aCapP", "aCapTot", "aOvrOn", "aOvr"]
     hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)]
     header_row(ws, r, 1, hdr)
     r += 1
@@ -538,9 +540,23 @@ def build_data(B):
         ws[f"{ecol['exists']}{r}"] = f'=IF({e("id")}<>"",1,0)'
         ws[f"{ecol['isPct']}{r}"] = f'=IF({e("unit")}="percent_of_egr",1,0)'
         # fee base of a percent item (percentOf): egr by default; *R flags the recoverable subset
-        ws[f"{ecol['pEgr']}{r}"] = f'=IF(AND({e("isPct")}=1,OR({e("pof")}="",{e("pof")}="egr")),1,0)'
-        ws[f"{ecol['pRent']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="scheduled_rent"),1,0)'
-        ws[f"{ecol['pTot']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="scheduled_total"),1,0)'
+        # the one adjusted fee (minimumAnnual or recoveryCap; the engine takes the first, lint allows one)
+        # is kept out of the three buckets and solved separately: a* columns
+        prior = f'SUM({ecol["isAdj"]}${efirst}:{ecol["isAdj"]}{r-1})' if r > efirst else "0"
+        ws[f"{ecol['isAdj']}{r}"] = f'=IF(AND({e("isPct")}=1,OR({e("min")}<>"",{e("capP")}<>""),{prior}=0),1,0)'
+        ws[f"{ecol['pEgr']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("isAdj")}=0,OR({e("pof")}="",{e("pof")}="egr")),1,0)'
+        ws[f"{ecol['pRent']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("isAdj")}=0,{e("pof")}="scheduled_rent"),1,0)'
+        ws[f"{ecol['pTot']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("isAdj")}=0,{e("pof")}="scheduled_total"),1,0)'
+        ws[f"{ecol['aEgr']}{r}"] = f'=IF(AND({e("isAdj")}=1,OR({e("pof")}="",{e("pof")}="egr")),1,0)'
+        ws[f"{ecol['aRent']}{r}"] = f'=IF(AND({e("isAdj")}=1,{e("pof")}="scheduled_rent"),1,0)'
+        ws[f"{ecol['aTot']}{r}"] = f'=IF(AND({e("isAdj")}=1,{e("pof")}="scheduled_total"),1,0)'
+        ws[f"{ecol['aRec']}{r}"] = f'=IF(AND({e("isAdj")}=1,{e("rec")}=TRUE),1,0)'
+        ws[f"{ecol['aMin']}{r}"] = f'=IF({e("isAdj")}=1,N({e("min")}),0)'
+        ws[f"{ecol['aCapOn']}{r}"] = f'=IF(AND({e("isAdj")}=1,{e("capP")}<>""),1,0)'
+        ws[f"{ecol['aCapP']}{r}"] = f'=IF({e("aCapOn")}=1,{e("capP")}/100,0)'
+        ws[f"{ecol['aCapTot']}{r}"] = f'=IF(AND({e("aCapOn")}=1,{e("capOf")}="scheduled_total"),1,0)'
+        ws[f"{ecol['aOvrOn']}{r}"] = f'=IF(AND({e("isAdj")}=1,{e("ovr")}<>""),1,0)'
+        ws[f"{ecol['aOvr']}{r}"] = f'=IF({e("aOvrOn")}=1,{e("ovr")},0)'
         for kk in ("pEgr", "pRent", "pTot"):
             ws[f"{ecol[kk + 'R']}{r}"] = f'=IF(AND({e(kk)}=1,{e("rec")}=TRUE),1,0)'
         ws[f"{ecol['annualCur']}{r}"] = f'=IF({e("exists")}=0,0,IF({e("unit")}="per_sf_per_year",{e("amt")}*{bsf},IF({e("isPct")}=1,0,{e("amt")})))'
@@ -1123,6 +1139,37 @@ def build_exp_calc(B):
         put(ws, f"A{r+1+j}", desc + " (as fraction)", F_BOLD)
         ws[f"C{r+1+j}"] = f'=SUMIF({B[flag]},1,{B["E_amt"]})/100'
         B.name(nm, "ExpCalc", "C", r + 1 + j)
+    # the adjusted fee (minimumAnnual / recoveryCap), solved apart from the buckets above
+    r = r + 8
+    for j, (nm, col, desc, div) in enumerate([
+            ("adjOn", "isAdj", "adjusted fee present (1/0)", ""),
+            ("adjP", "isAdj", "adjusted fee: percent (as fraction)", "amt"),
+            ("adjEgr", "aEgr", "adjusted fee charged on egr (1/0)", ""),
+            ("adjRent", "aRent", "adjusted fee charged on scheduled_rent (1/0)", ""),
+            ("adjTot", "aTot", "adjusted fee charged on scheduled_total (1/0)", ""),
+            ("adjRec", "aRec", "adjusted fee recoverable (1/0)", ""),
+            ("adjMinA", "aMin", "adjusted fee: minimumAnnual (USD per year)", ""),
+            ("adjCapOn", "aCapOn", "recoveryCap present (1/0)", ""),
+            ("adjCapP", "aCapP", "recoveryCap percent (as fraction)", ""),
+            ("adjCapTot", "aCapTot", "recoveryCap base is scheduled_total (else egr) (1/0)", ""),
+            ("adjOvrOn", "aOvrOn", "adjusted fee has growthOverridePercent (1/0)", ""),
+            ("adjOvr", "aOvr", "adjusted fee growthOverridePercent", "")]):
+        put(ws, f"A{r+j}", desc, F_BOLD)
+        if nm == "adjP":
+            ws[f"C{r+j}"] = f'=SUMIF({B["E_isAdj"]},1,{B["E_amt"]})/100'
+        elif nm == "adjOn":
+            ws[f"C{r+j}"] = f'=SUM({B["E_isAdj"]})'
+        else:
+            ws[f"C{r+j}"] = f'=SUM({B["E_" + col]})'
+        B.name(nm, "ExpCalc", "C", r + j)
+    r += 13
+    put(ws, f"A{r}", "adjusted fee: monthly minimum (grows on the item's expense curve)", F_BOLD)
+    B.n["EX_ADJMIN"] = r
+    for m in range(MAXM):
+        c = mcol(m)
+        ws[f"{c}{r}"] = f'={B["adjMinA"]}/12*IF({B["adjOvrOn"]}=1,(1+{B["adjOvr"]}/100)^INT({c}$2/12),MonthlyCF!{c}$5)'
+        ws[f"{c}{r}"].font = F_BASE
+        ws[f"{c}{r}"].number_format = NF_NUM2
     return ws
 
 
@@ -1215,7 +1262,21 @@ def build_monthly(B):
         def _rc(K, w, fe):
             den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
             num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
-            return f'{num}/IF({den}<=0,1,{den})'
+            # The adjusted fee (minimumAnnual, recoveryCap) adds to recoveries: the fixed point is
+            # MAX(P0, MIN(MAX(P1, P2), P3)); Pk solves the same linear system with the extra recovery
+            # al + be*Rc: P1 the percent fee's share, P2 the minimum's share, P3 the cap (absent: no P3).
+            # Bases as a + b*Rc: egr (A + Bw*Rc), scheduled_rent (SCHED), scheduled_total (SCHED + Rc).
+            sc, rf, adj = g("SCHED"), g("RFRAC"), B
+            A_ = f'((1-{cl})*({sc}-{K}))'
+            Bw = f'((1-{cl})*{w})'
+            fp = lambda al, be: f'(({num}+{al})/IF({den}-({be})<=0,1,{den}-({be})))'
+            ar = f'{rf}*{adj["adjRec"]}'
+            p1 = fp(f'{ar}*{adj["adjP"]}*({adj["adjEgr"]}*{A_}+({adj["adjRent"]}+{adj["adjTot"]})*{sc})',
+                    f'{ar}*{adj["adjP"]}*({adj["adjEgr"]}*{Bw}+{adj["adjTot"]})')
+            p2 = fp(f'{ar}*ExpCalc!{c}${B["EX_ADJMIN"]}', "0")
+            p3 = fp(f'{adj["adjCapP"]}*({adj["adjCapTot"]}*{sc}+(1-{adj["adjCapTot"]})*{A_})',
+                    f'{adj["adjCapP"]}*({adj["adjCapTot"]}+(1-{adj["adjCapTot"]})*{Bw})')
+            return f'MAX({fp("0", "0")},MIN(MAX({p1},{p2}),IF({adj["adjCapOn"]}=1,{p3},1E+99)))'
         W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
         W("RCB", _rc("0", "1", _fe))
         W("RCA0", _rc(g("KVAC"), f'(1-{gv})', "0"))
@@ -1228,7 +1289,8 @@ def build_monthly(B):
         W("GV", f'{inH}*MAX(0,{gv}*({g("POT")}+{g("RECOVERIES")})-{g("EXPVAC")})')
         W("CL", f'{cl}*MAX(0,{g("EGRG")}-{g("GV")})')
         W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
-        W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")})')
+        W("MGMT", (f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")}'
+                   f'+{B["adjOn"]}*MAX({B["adjP"]}*({B["adjEgr"]}*MAX(0,{g("EGR")})+{B["adjRent"]}*{g("SCHED")}+{B["adjTot"]}*{g("EGRG")}),ExpCalc!{c}${B["EX_ADJMIN"]}))'))
         W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
         W("CF", f'{g("NOI")}-{g("BELOW")}-{g("TI")}-{g("LC")}')
         W("HOLD", f'IF({mm}<{H},1,0)', "0")
@@ -1322,15 +1384,27 @@ def build_valuation(B):
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
 
-    def stab(mexpr):
+    def stab(mexpr, raw=False):
         rent = f'({B["blend0"]}*INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1))'
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI
         den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
-        egr = (f'(({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
-        fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
-        return f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
+        num = f'({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})'
+        # The adjusted fee (minimumAnnual, recoveryCap) adds to G: G = MAX(P0, MIN(MAX(P1, P2), P3)),
+        # Pk the same linear solve with extra recovery al + be*G (bases: egr (1-gvcl)*G, scheduled_rent, G).
+        k1 = f'(1-{gvcl})'
+        amin = f'INDEX(ExpCalc!$F${B["EX_ADJMIN"]}:${LASTC}${B["EX_ADJMIN"]},{mexpr}+1)'
+        fp = lambda al, be: f'(({num}+{al})/IF({den}-({be})<=0,1,{den}-({be})))'
+        ar = f'{B["stabNNN"]}*{B["adjRec"]}'
+        p1 = fp(f'{ar}*{B["adjP"]}*{B["adjRent"]}*{rent}', f'{ar}*{B["adjP"]}*({B["adjEgr"]}*{k1}+{B["adjTot"]})')
+        p2 = fp(f'{ar}*{amin}', "0")
+        p3 = fp("0", f'{B["adjCapP"]}*({B["adjCapTot"]}+(1-{B["adjCapTot"]})*{k1})')
+        egr = f'MAX({fp("0", "0")},MIN(MAX({p1},{p2}),IF({B["adjCapOn"]}=1,{p3},1E+99)))'
+        fee = (f'(({B["feeEgr"]}*{k1}+{B["feeTot"]})*G_+{B["feeRent"]}*{rent}'
+               f'+{B["adjOn"]}*MAX({B["adjP"]}*({B["adjEgr"]}*{k1}*G_+{B["adjRent"]}*{rent}+{B["adjTot"]}*G_),{amin}))')
+        body = f'(G_*{k1}-{abv}-{fee})*12'.replace("G_", "(" + egr + ")")
+        return body if raw else f'IF({B["nProf"]}=0,"",{body})'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
     line("stabH", "Stabilized-at-market NOI (annual, at exit month H)", stab(H))
@@ -1535,9 +1609,12 @@ def build_annual(B):
             c = CL(3 + y)
             b = f"MIN({H},{y}*12+12)"
             cost = f'({acq}+SUMPRODUCT(({M}<{b}),{rowrange("TI", B)})+SUMPRODUCT(({M}<{b}),{rowrange("LC", B)}))'
-            noi = (f'IF({c}{r+1}<12,"",{c}{B.n["AN_row"]["noi"]})' if key == "yieldOnCostPercent"
-                   else B.stab(f"{y}*12"))
-            f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IF({noi}="","",{noi}/{cost})))'
+            if key == "yieldOnCostPercent":
+                noi = f'IF({c}{r+1}<12,"",{c}{B.n["AN_row"]["noi"]})'
+                f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IF({noi}="","",{noi}/{cost})))'
+            else:  # the stabilized NOI formula is long: name it once
+                f = (f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",'
+                     f'IF({B["nProf"]}=0,"",{B.stab(f"{y}*12", raw=True)}/{cost})))')
             put(ws, f"{c}{rr}", f, F_BASE, NF_PCT)
         rr += 1
     yl = CL(3 + NYR - 1)

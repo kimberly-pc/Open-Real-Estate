@@ -211,4 +211,20 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Fee minimum and recovery cap (issue 87): one recoverable percent fee with a minimum that grows
+#    on its own curve and a cap on what tenants reimburse, with general vacancy, credit loss and a
+#    fully abated month (the percent fee is 0 there but the minimum is still paid).
+d = load("multi-tenant-infill")
+d["marketAssumptions"]["generalVacancyPercent"] = 5
+d["marketAssumptions"]["creditLossPercent"] = 1
+for i in [i for i in d["expenses"]["items"] if i["amountUnit"] == "percent_of_egr"]:
+    d["expenses"]["items"].remove(i)
+d["expenses"]["items"].append({
+    "expenseId": "E-MGMT", "name": "Management Fee", "category": "management_fee", "amount": 3,
+    "amountUnit": "percent_of_egr", "recoverable": True, "minimumAnnual": 60000, "growthOverridePercent": 2,
+    "recoveryCap": {"percent": 2.5, "of": "egr"},
+})
+d["rentRoll"]["leases"][0]["freeRent"] = [{"startDate": "2026-06-01", "endDate": "2026-06-30", "abatesReimbursements": False}]
+save("stress-fee-min-cap", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
