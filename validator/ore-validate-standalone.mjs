@@ -593,6 +593,25 @@ export function lint(deal) {
                     problems.push(lintIssue("warning", "load_factor_mismatch", `leases[${i}] usableSF x (1 + loadFactorPercent / 100) = ${Math.round(implied * 100) / 100} does not reconcile with leasedSF ${l.leasedSF}.`, jsonPointer(["rentRoll", "leases", i, "loadFactor"])));
                 }
             }
+            if (l.coTenancy && typeof l.coTenancy === "object") {
+                const ct = l.coTenancy;
+                if (Array.isArray(ct.anchorLeaseIds)) {
+                    ct.anchorLeaseIds.forEach((a, j) => {
+                        if (typeof a !== "string")
+                            return;
+                        const where = jsonPointer(["rentRoll", "leases", i, "coTenancy", "anchorLeaseIds", j]);
+                        if (a === l.leaseId) {
+                            problems.push(lintIssue("error", "co_tenancy_anchor_self", `leases[${i}] coTenancy names the lease itself ("${a}") as an anchor.`, where));
+                        }
+                        else if (!leases.some((o) => o != null && typeof o === "object" && o.leaseId === a)) {
+                            problems.push(lintIssue("warning", "co_tenancy_anchor_unknown", `leases[${i}] coTenancy anchor "${a}" is not a leaseId in this file; the engine does not evaluate it.`, where));
+                        }
+                    });
+                }
+                if (typeof ct.startDate === "string" && typeof ct.endDate === "string" && ct.startDate > ct.endDate) {
+                    problems.push(lintIssue("warning", "co_tenancy_dates_inverted", `leases[${i}] coTenancy startDate is after endDate; the clause never applies.`, jsonPointer(["rentRoll", "leases", i, "coTenancy", "startDate"])));
+                }
+            }
             if (typeof l.leaseId === "string") {
                 const path = jsonPointer(["rentRoll", "leases", i, "leaseId"]);
                 const first = seenLeaseIds.get(l.leaseId);
