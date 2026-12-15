@@ -4003,7 +4003,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <td>Clause wording or source.</td>
 </tr>
 </tbody></table>
-<p>The block must state a remedy: a rent percentage, a termination right, or both. The remedy applies from the anchor&#39;s expiration plus <code>cureMonths</code> to the end of the anchor&#39;s downtime, and never past this lease&#39;s own expiration, <code>endDate</code> or the hold; re-letting the anchor space ends it. It applies to the in-place lease only. Base rent given up is shown on its own <code>coTenancyRelief</code> line in the annual table (only for files with a rent remedy; <code>scheduledBaseRent</code> is already net of it) and the engine warns <code>co_tenancy_remedy_active</code> when it falls inside the hold. Under <code>fee_simple</code> the block is not modeled and the engine warns (<code>co_tenancy_fee_simple</code>). The direct cap <code>in_place</code> basis is not rebuilt without the clause (only percentage rent is left out), so a remedy active at the analysis start shows there.</p>
+<p>The block must state a remedy: a rent percentage, a termination right, or both. The remedy applies from the anchor&#39;s expiration plus <code>cureMonths</code> to the end of the anchor&#39;s downtime, and never past this lease&#39;s own expiration, <code>endDate</code> or the hold; re-letting the anchor space ends it. It applies to the in-place lease only. Base rent given up is shown on its own <code>coTenancyRelief</code> line in the annual table (only for files with a rent remedy; <code>scheduledBaseRent</code> is already net of it) and the engine warns <code>co_tenancy_remedy_active</code> when it falls inside the hold. Under <code>fee_simple</code> the block is not modeled and the engine warns (<code>co_tenancy_fee_simple</code>). With a natural percentage-rent breakpoint on the same lease the breakpoint follows the reduced rent, so overage rent appears while the remedy is active (the sales are unchanged) and it is not netted against <code>coTenancyRelief</code>; with an artificial breakpoint percentage rent is unchanged. A rent percentage outside 0 to 100 is held to that range and warned (<code>co_tenancy_percent_clamped</code>); a repeated anchor is evaluated once (<code>co_tenancy_anchor_duplicate</code>); a <code>startDate</code> after <code>endDate</code> never applies (<code>co_tenancy_dates_inverted</code>). Lint: <code>co_tenancy_anchor_self</code>, <code>co_tenancy_anchor_unknown</code>, <code>co_tenancy_dates_inverted</code>. The direct cap <code>in_place</code> basis is not rebuilt without the clause (only percentage rent is left out), so a remedy active at the analysis start shows there.</p>
 <h3><code>lease.reimbursement</code></h3>
 <table>
 <thead>
@@ -4857,6 +4857,21 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>lease_id_duplicate</code></td>
 <td>error</td>
 <td><code>leaseId</code> repeats an earlier lease. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>co_tenancy_anchor_self</code></td>
+<td>error</td>
+<td>A lease&#39;s <code>coTenancy.anchorLeaseIds</code> names that lease itself. The pointer is the anchor entry.</td>
+</tr>
+<tr>
+<td><code>co_tenancy_anchor_unknown</code></td>
+<td>warning</td>
+<td>A <code>coTenancy.anchorLeaseIds</code> entry is not the <code>leaseId</code> of another lease in the file; the engine does not evaluate it. The pointer is the anchor entry.</td>
+</tr>
+<tr>
+<td><code>co_tenancy_dates_inverted</code></td>
+<td>warning</td>
+<td><code>coTenancy.startDate</code> is after <code>coTenancy.endDate</code>, so the clause never applies. The pointer is <code>startDate</code>.</td>
 </tr>
 <tr>
 <td><code>expense_id_duplicate</code></td>
