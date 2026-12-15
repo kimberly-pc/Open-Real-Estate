@@ -108,4 +108,58 @@ const codes = (out) => out.warnings.map((w) => w.code);
   eq("late commencement: percentage rent starts with the lease", y1.percentageRent, 57500);
 }
 
+// ---- direct cap: year1 keeps percentage rent (a year-1 forecast); in_place is contractual rent only
+{
+  const cap = (basis, mutate) => {
+    const d = clone();
+    d.valuation.directCap = { capRatePercent: 5, noiBasis: basis, applyGeneralVacancy: true };
+    mutate?.(d);
+    return computeAll(d).directCap.basisNOI;
+  };
+  const strip = (d) => { for (const l of d.rentRoll.leases) delete l.percentageRent; };
+  eq("year1 basis with percentage rent", cap("year1"), 582500);
+  eq("year1 basis without percentage rent", cap("year1", strip), 475000);
+  // in_place: month 0 base rent 45,833.33 x 12 = 550,000 either way (B's expiry is not annualised away,
+  // but its percentage rent is never counted)
+  eq("in_place basis with percentage rent = without", cap("in_place"), 550000);
+  eq("in_place basis without percentage rent", cap("in_place", strip), 550000);
+  // allowances off the basis: 5% general vacancy, 1% credit loss, applyGeneralVacancy false adds the
+  // year-1 allowances back, from the model with no percentage rent:
+  // month 0 NOI 45,833.33 x 0.9405 x 12 = 517,275; allowances 23,750 + 4,512.50
+  const gvOff = (d) => {
+    d.marketAssumptions = { asOfDate: "2030-01-01", growth: { marketRent: 0, expenses: 0 }, generalVacancyPercent: 5, creditLossPercent: 1 };
+    d.valuation.directCap.applyGeneralVacancy = false;
+  };
+  const inPlaceGv = (mutate) => {
+    const d = clone();
+    d.valuation.directCap = { capRatePercent: 5, noiBasis: "in_place", applyGeneralVacancy: false };
+    gvOff(d);
+    mutate?.(d);
+    return computeAll(d).directCap.basisNOI;
+  };
+  eq("in_place with allowances added back, with percentage rent", inPlaceGv(), 545538);
+  eq("in_place with allowances added back, without percentage rent", inPlaceGv(strip), 545538);
+}
+
+// ---- fee simple drops the block, and says so
+{
+  const d = clone();
+  d.valuation.interestAppraised = "fee_simple";
+  eq("fee simple: warning", codes(computeAll(d)).includes("percentage_rent_fee_simple"), true);
+}
+
+// ---- a breakpoint that contradicts its type is not guessed at
+{
+  const d = clone();
+  delete d.rentRoll.leases[1].percentageRent.breakpoint.amountAnnual; // artificial with no amount
+  const out = computeAll(d);
+  eq("artificial with no amount: warning", codes(out).includes("percentage_rent_breakpoint_invalid"), true);
+  eq("artificial with no amount: no percentage rent for B (A only)", out.cashFlows.annual[0].percentageRent, 100000);
+  const n = clone();
+  n.rentRoll.leases[0].percentageRent.breakpoint.amountAnnual = 1; // natural with an amount: ignored
+  const o2 = computeAll(n);
+  eq("natural with an amount: warning", codes(o2).includes("percentage_rent_breakpoint_invalid"), true);
+  eq("natural with an amount: amount ignored", o2.cashFlows.annual[0].percentageRent, 107500);
+}
+
 process.exit(failures ? 1 : 0);

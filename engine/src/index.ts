@@ -577,7 +577,7 @@ export interface MonthlyModel {
 function percentageRentAt(lease: Lease, m: number, baseRent: number, ctx: EngineCtx): number {
   const pr = lease.percentageRent;
   const s = pr?.sales;
-  if (!pr || !s) return 0;
+  if (!pr || !s || pr.breakpoint.type === "artificial" && pr.breakpoint.amountAnnual == null) return 0;
   const annual = s.annualAmount ?? (s.perSFAnnual ?? 0) * lease.leasedSF;
   const sales = (annual / 12) * Math.pow(1 + (s.growthPercent ?? 0) / 100, Math.floor(m / 12));
   const rate = pr.ratePercent / 100;
@@ -620,14 +620,23 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const profile = profileFor(ctx, lease.spaceType);
     const memo: RolloverMemo = new Map();
     if (feeSimple) {
+      if (lease.percentageRent) {
+        warnings.add("percentage_rent_fee_simple", `Lease ${lease.leaseId}: percentageRent is not modeled under fee_simple; in-place leases are replaced with market terms.`, "prfs:" + lease.leaseId);
+      }
       if (profile) addInto(total, rolloverStreams(0, lease.leasedSF, profile, ctx, memo), 1, horizon);
       continue;
     }
     const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
     if (lease.percentageRent) {
-      if (!lease.percentageRent.sales) {
+      const bp = lease.percentageRent.breakpoint;
+      if (bp.type === "artificial" && bp.amountAnnual == null) {
+        warnings.add("percentage_rent_breakpoint_invalid", `Lease ${lease.leaseId}: an artificial breakpoint has no amountAnnual; no percentage rent modeled.`, "prbi:" + lease.leaseId);
+      } else if (!lease.percentageRent.sales) {
         warnings.add("percentage_rent_no_sales", `Lease ${lease.leaseId}: percentageRent has no sales; no percentage rent modeled (the engine does not invent tenant sales).`, "prns:" + lease.leaseId);
       } else {
+        if (bp.type === "natural" && bp.amountAnnual != null) {
+          warnings.add("percentage_rent_breakpoint_invalid", `Lease ${lease.leaseId}: a natural breakpoint ignores amountAnnual (it follows base rent).`, "prbn:" + lease.leaseId);
+        }
         if (expiry < horizon) {
           warnings.add("percentage_rent_ends_at_expiry", `Lease ${lease.leaseId}: percentage rent stops at lease expiration; rollover leases carry none.`, "pre:" + lease.leaseId);
         }
@@ -915,9 +924,17 @@ export function computeDirectCap(deal: OreFile, model: MonthlyModel, warnings: W
     if (basisNOI != null) basisNOI += excluded;
   }
 
+  // in_place is contractual rent only: percentage rent (a sales-based forecast) is left out,
+  // including from the vacancy add-back below; year1 keeps it.
+  let basisModel = model;
+  if (dc.noiBasis === "in_place" && model.hasPercentageRent) {
+    const bare = JSON.parse(JSON.stringify(deal)) as OreFile;
+    for (const l of bare.rentRoll.leases) delete l.percentageRent;
+    basisModel = buildModel(bare, model.noi.length, new Warnings());
+  }
   if (basisNOI == null) {
     if (dc.noiBasis === "year1") basisNOI = sum(model.noi, 0, 12);
-    else if (dc.noiBasis === "in_place") basisNOI = model.noi[0]! * 12;
+    else if (dc.noiBasis === "in_place") basisNOI = basisModel.noi[0]! * 12;
     else if (dc.noiBasis === "stabilized_at_market") basisNOI = stabilizedAnnualNOI(deal, 0, warnings);
     else if (dc.noiBasis === "custom" || dc.noiBasis === "trailing12") basisNOI = dc.customNOI ?? null;
   }
@@ -926,7 +943,7 @@ export function computeDirectCap(deal: OreFile, model: MonthlyModel, warnings: W
     return null;
   }
   if (dc.applyGeneralVacancy === false && dc.noiBasis !== "custom" && dc.noiBasis !== "trailing12") {
-    basisNOI += sum(model.generalVacancyLoss, 0, 12) + sum(model.creditLoss, 0, 12);
+    basisNOI += sum(basisModel.generalVacancyLoss, 0, 12) + sum(basisModel.creditLoss, 0, 12);
   }
   if (dc.deductBelowTheLineItems) basisNOI -= sum(model.belowLine, 0, 12);
 
