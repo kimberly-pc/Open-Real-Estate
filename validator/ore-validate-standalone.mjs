@@ -513,6 +513,14 @@ export function validateSchema(deal, rootSchemaName = "ore.schema.json") {
 // conformance contract in spec/validation.md, locked by engine/golden/invalid/.
 const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket"];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * A lease whose expirationDate is before the analysis start is vacant space. Both
+ * are ISO dates, so string order is date order; a lease expiring on the start date
+ * is still in place. Shared by buildModel, the metrics and lint().
+ */
+function expiredAtStart(expirationDate, start) {
+    return expirationDate < start;
+}
 function jsonPointer(segments) {
     const enc = (s) => s.replace(/~/g, "~0").replace(/\//g, "~1");
     return "/" + segments.map((s) => enc(String(s))).join("/");
@@ -563,9 +571,14 @@ export function lint(deal) {
         if (!d.rentRoll.asOfDate)
             problems.push(lintIssue("error", "missing", "rentRoll.asOfDate is required.", "/rentRoll/asOfDate"));
         const leases = Array.isArray(d.rentRoll.leases) ? d.rentRoll.leases : [];
+        const analysisStart = d.valuation?.analysisStartDate ?? d.rentRoll.asOfDate;
         leases.forEach((l, i) => {
             if (l == null || typeof l !== "object")
                 return;
+            if (typeof analysisStart === "string" && ISO_DATE.test(analysisStart) && typeof l.expirationDate === "string"
+                && ISO_DATE.test(l.expirationDate) && expiredAtStart(l.expirationDate, analysisStart)) {
+                problems.push(lintIssue("warning", "lease_expired_before_start", `leases[${i}] expirationDate ${l.expirationDate} is before the analysis start ${analysisStart}; the engine treats the space as vacant and leases it up like a vacant suite. If the tenant is still in place, set the date the lease now runs to.`, jsonPointer(["rentRoll", "leases", i, "expirationDate"])));
+            }
             for (const f of ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"]) {
                 if (l[f] == null)
                     problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));

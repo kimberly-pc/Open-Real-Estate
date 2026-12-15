@@ -526,7 +526,17 @@ export function buildModel(deal, horizon, warnings) {
     const mgRecov = new Array(horizon).fill(0);
     const contractVsMarket = new Array(horizon).fill(0);
     // --- in-place leases (or market terms throughout, if fee simple)
+    const expired = []; // vacant space: leased up with the vacant suites below
     for (const lease of deal.rentRoll.leases) {
+        if (expiredAtStart(lease.expirationDate, ctx.start)) {
+            expired.push(lease);
+            warnings.add("lease_expired_before_start", `Lease ${lease.leaseId}: expirationDate ${lease.expirationDate} is before the analysis start ${ctx.start}, so the space is treated as vacant: ` +
+                (profileFor(ctx, lease.spaceType)
+                    ? "it leases up from the analysis start like a vacant suite (downtime, then a new tenant with free rent, TI and LC)"
+                    : "no leasing profile prices it, so it is modeled as permanently vacant") +
+                ". The lease's rent, renewal options, free rent and unpaid TI and LC are not modeled. If the tenant is still in place, set expirationDate to the date the lease now runs to.", "expired:" + lease.leaseId);
+            continue;
+        }
         const profile = profileFor(ctx, lease.spaceType);
         const memo = new Map();
         if (feeSimple) {
@@ -646,10 +656,16 @@ export function buildModel(deal, horizon, warnings) {
         }
     }
     // --- vacant suites: new-tenant lease-up from month 0 (no renewal possibility at the first event)
-    for (const suite of deal.rentRoll.vacantSuites ?? []) {
+    // An expired lease's premises is a vacant suite too (warned about above).
+    const vacant = [
+        ...(deal.rentRoll.vacantSuites ?? []),
+        ...expired.map((l) => ({ suite: l.suite, sf: l.leasedSF, spaceType: l.spaceType, expiredLease: true })),
+    ];
+    for (const suite of vacant) {
         const profile = profileFor(ctx, suite.spaceType);
         if (!profile) {
-            warnings.add("vacant_no_profile", `Vacant suite ${suite.suite ?? "?"} has no leasing profile; modeled as permanently vacant.`, "vnp:" + (suite.suite ?? "?"));
+            if (!("expiredLease" in suite))
+                warnings.add("vacant_no_profile", `Vacant suite ${suite.suite ?? "?"} has no leasing profile; modeled as permanently vacant.`, "vnp:" + (suite.suite ?? "?"));
             continue;
         }
         const memo = new Map();
@@ -1138,9 +1154,13 @@ export function withYieldOnCost(deal, model, rows, warnings) {
         };
     });
 }
+/** The leases still running at the analysis start; an expired one is vacant space. */
+function leasesInPlace(deal, start) {
+    return deal.rentRoll.leases.filter((l) => !expiredAtStart(l.expirationDate, start));
+}
 function computeLeaseMetrics(deal, start, ctx0) {
     let remRent = 0, totRent = 0, remSF = 0, totSF = 0, rollRent = 0, rollSF = 0;
-    for (const lease of deal.rentRoll.leases) {
+    for (const lease of leasesInPlace(deal, start)) {
         const remMonths = Math.max(0, monthIndex(lease.expirationDate, start) + 1);
         const remYears = remMonths / 12;
         const rentAnnual = contractRate(lease, 0, ctx0) * 12;
@@ -1179,9 +1199,13 @@ export function computeAll(deal) {
     const model = buildModel(deal, horizon, warnings);
     // occupancy at asOf
     let occupiedSF = 0;
-    for (const l of deal.rentRoll.leases)
-        occupiedSF += l.leasedSF;
     let vacantSF = 0;
+    for (const l of deal.rentRoll.leases) {
+        if (expiredAtStart(l.expirationDate, start))
+            vacantSF += l.leasedSF;
+        else
+            occupiedSF += l.leasedSF;
+    }
     for (const v of deal.rentRoll.vacantSuites ?? [])
         vacantSF += v.sf;
     if (Math.abs(occupiedSF + vacantSF - sf) > sf * 0.005) {
@@ -1190,7 +1214,7 @@ export function computeAll(deal) {
     // in-place rent at month 0
     const ctx0 = { deal, start, buildingSF: sf, horizon: 1, warnings, cpiAnnualPercent: null };
     let inPlaceMonthly = 0;
-    for (const lease of deal.rentRoll.leases)
+    for (const lease of leasesInPlace(deal, start))
         inPlaceMonthly += contractRate(lease, 0, ctx0);
     const waInPlace = occupiedSF > 0 ? inPlaceMonthly / occupiedSF : null;
     const blended = blendedMarketMonthlyRent({ ...ctx0, horizon: 1 }, 0);
@@ -1391,7 +1415,7 @@ export function computePortfolio(entries) {
     const tenants = new Map();
     for (const p of per) {
         const start = p.deal.valuation?.analysisStartDate ?? p.deal.rentRoll.asOfDate;
-        for (const lease of p.deal.rentRoll.leases) {
+        for (const lease of leasesInPlace(p.deal, start)) {
             const expiryMonth = Math.max(0, monthIndex(lease.expirationDate, start));
             const ctx = { deal: p.deal, start, buildingSF: p.deal.property.physical.buildingSF, horizon: expiryMonth + 1, warnings: new Warnings(), cpiAnnualPercent: null };
             const expiringRent = contractRate(lease, expiryMonth, ctx) * 12;
@@ -1473,6 +1497,14 @@ export function computePortfolio(entries) {
 // conformance contract in spec/validation.md, locked by engine/golden/invalid/.
 const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket"];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * A lease whose expirationDate is before the analysis start is vacant space. Both
+ * are ISO dates, so string order is date order; a lease expiring on the start date
+ * is still in place. Shared by buildModel, the metrics and lint().
+ */
+function expiredAtStart(expirationDate, start) {
+    return expirationDate < start;
+}
 function jsonPointer(segments) {
     const enc = (s) => s.replace(/~/g, "~0").replace(/\//g, "~1");
     return "/" + segments.map((s) => enc(String(s))).join("/");
@@ -1523,9 +1555,14 @@ export function lint(deal) {
         if (!d.rentRoll.asOfDate)
             problems.push(lintIssue("error", "missing", "rentRoll.asOfDate is required.", "/rentRoll/asOfDate"));
         const leases = Array.isArray(d.rentRoll.leases) ? d.rentRoll.leases : [];
+        const analysisStart = d.valuation?.analysisStartDate ?? d.rentRoll.asOfDate;
         leases.forEach((l, i) => {
             if (l == null || typeof l !== "object")
                 return;
+            if (typeof analysisStart === "string" && ISO_DATE.test(analysisStart) && typeof l.expirationDate === "string"
+                && ISO_DATE.test(l.expirationDate) && expiredAtStart(l.expirationDate, analysisStart)) {
+                problems.push(lintIssue("warning", "lease_expired_before_start", `leases[${i}] expirationDate ${l.expirationDate} is before the analysis start ${analysisStart}; the engine treats the space as vacant and leases it up like a vacant suite. If the tenant is still in place, set the date the lease now runs to.`, jsonPointer(["rentRoll", "leases", i, "expirationDate"])));
+            }
             for (const f of ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"]) {
                 if (l[f] == null)
                     problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));
