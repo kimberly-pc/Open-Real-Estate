@@ -77,7 +77,8 @@ with that deal loaded, no macros and nothing to install. Or open
 `npm run cli -- excel examples/multi-tenant-infill.ore`. You get a
 printable deal summary, rent roll, cash flow and valuation, computed by native
 Excel formulas that reproduce the reference engine, with a Check sheet showing
-the two side by side. See [`excel/README.md`](excel/README.md).
+the two side by side. See [`excel/README.md`](excel/README.md); where macros
+are blocked, [`excel/NO-MACRO.md`](excel/NO-MACRO.md).
 
 ## What a `.ore` file carries
 

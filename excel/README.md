@@ -5,8 +5,8 @@ that reproduce the reference engine.
 
 | File | Use it when |
 |---|---|
-| [`ORE-Workbook.xlsm`](ORE-Workbook.xlsm) | You want an **Import .ore file** button. Macro-enabled. |
-| [`ORE-Workbook.xlsx`](ORE-Workbook.xlsx) | Macros are blocked where you work. Load deals with `ore excel` or by pasting a tape. |
+| [`ORE-Workbook.xlsx`](ORE-Workbook.xlsx) | The default. No macros, so nothing for a security policy to block. Load deals from the viewer, with `ore excel`, or by pasting a tape. See [`NO-MACRO.md`](NO-MACRO.md). |
+| [`ORE-Workbook.xlsm`](ORE-Workbook.xlsm) | You want an **Import .ore file** button and macros are allowed where you work. |
 
 Both are the same workbook; the `.xlsm` adds a small VBA module
 ([`vba/ORE.bas`](vba/ORE.bas)) that reads a file and writes the Tape. Neither
@@ -38,8 +38,11 @@ npm run cli -- excel examples/multi-tenant-infill.ore -o garvey.xlsx
 ```
 
 **Paste a tape.** `ore tape deal.ore --engine` prints the tape as tab-separated
-text. Paste it at `Tape!A1` (header row included) with *Paste Special > Text*, so
-dates and IDs stay text.
+text. Set `Tape!B2:B6001` to the General number format first (it ships as Text,
+which in LibreOffice kept numbers and `true`/`false` as text and failed the Check
+sheet; Microsoft Excel's behavior is not confirmed), then paste at `Tape!A1`,
+header row included. Steps, and what was and was not checked, are in
+[`NO-MACRO.md`](NO-MACRO.md).
 
 ## What is in the workbook
 
@@ -187,4 +190,7 @@ so `build_xlsm.py` has both modules in one interpreter.
 Verified by recalculation in LibreOffice, which evaluates every formula the
 workbook uses. Not yet opened in Microsoft Excel by the maintainers: the first
 open on Windows and on Mac (formulas recalculate, Import button runs, nothing
-repaired) is the open checklist item before calling this done.
+repaired) is the open checklist item before calling this done. The macro-free
+route, with what is verified and what is not, is in
+[`NO-MACRO.md`](NO-MACRO.md); the step-by-step check for a person with desktop
+Microsoft Excel is [`EXCEL-CHECKLIST.md`](EXCEL-CHECKLIST.md).
