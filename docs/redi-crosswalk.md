@@ -129,10 +129,10 @@ would be dropped by an exporter (or summarized into the rows above):
    as issue #25 proposes? It is linked from both the docs index and the
    data dictionary's standards section either way.
 3. `propertyType: life_science` already exists as an asset class, and REDI lists
-   Life Science under industrial. The new subtype lets a file say
+   Life Science under industrial. The `life_science` subtype lets a file say
    `propertyType: industrial` with `propertySubtype: life_science`. Is a
    producer meant to pick one, and should the dictionary say which wins for a
-   building that is both? This change documents both and does not rule.
+   building that is both? This page documents both and does not rule.
 4. Should `truck_terminal`, `industrial_outdoor_storage` and `other` all
    collapse to Specialized, or is there a finer REDI list value?
 5. Is `buildingSF` net rentable, gross, or either? G10 will split it; until then
