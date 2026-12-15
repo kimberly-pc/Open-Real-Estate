@@ -68,7 +68,7 @@ Warehouse, Flex/R&D, Cold Storage, Life Science, Specialized.
 | `warehouse_distribution` | Warehouse | close | ORE's name adds distribution; same bucket. |
 | `flex` | Flex/R&D | close | |
 | `cold_storage` | Cold Storage | exact | ORE carries no temperature spec (coverage.md). |
-| `life_science` (new in this change) | Life Science | exact | See the open question on `propertyType: life_science` below. |
+| `life_science` | Life Science | exact | See the open question on `propertyType: life_science` below. |
 | `truck_terminal` | Specialized (presumed) | partial | REDI has no finer value in the list recorded here; the mapping to Specialized is to be confirmed. |
 | `industrial_outdoor_storage` | Specialized (presumed) | partial | Same; to be confirmed. |
 | `other` | Specialized (presumed) | partial | To be confirmed. |
