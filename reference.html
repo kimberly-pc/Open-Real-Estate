@@ -46,11 +46,11 @@
 </header>
 <main>
 <section id="guide">
-<h1>ORE (Open Real Estate) — format reference for LLMs</h1>
+<h1 id="ore-open-real-estate--format-reference-for-llms">ORE (Open Real Estate) — format reference for LLMs</h1>
 <p>This is the complete definition of the ORE <code>.ore</code> file format, version 0.1.0,
 assembled as a single document you can read or author from. ORE is an open,
 JSON-based format for commercial real estate underwriting data, for any property type.</p>
-<h2>How to use this document</h2>
+<h2 id="how-to-use-this-document">How to use this document</h2>
 <ul>
 <li><strong>Reading a <code>.ore</code> file:</strong> it is standard JSON. Every field name spells out its
 units (<code>clearHeightFt</code>, <code>amountPerSF</code>, <code>...Percent</code>) and conventions are declared
@@ -67,7 +67,7 @@ is one script with the schemas and the validation rules inside. Where Node.js
 runs, save or paste it next to your file and run
 <code>node ore-validate-standalone.mjs deal.ore</code>.</li>
 </ul>
-<h2>Core rules</h2>
+<h2 id="core-rules">Core rules</h2>
 <ol>
 <li>A deal is a SINGLE self-contained <code>.ore</code> file. Modules are top-level keys of one
 JSON object, never separate files. Calculation assumptions travel WITH the data.</li>
@@ -88,7 +88,7 @@ profile prices the first lease generated for it; set <code>rolloverProfile</code
 profile to name the profile for every expiry after that (e.g. a 24-month
 <code>lease_up</code> profile rolling into a 9-month <code>general</code> one).</li>
 </ol>
-<h2>Calculation</h2>
+<h2 id="calculation">Calculation</h2>
 <p>ORE ships an open-source TypeScript reference engine that consumes a <code>.ore</code> file and
 produces NOI, monthly/annual cash flows, direct cap and DCF value, debt schedule,
 levered/unlevered IRR, and sensitivity — with a first-class <code>warnings</code> array naming
@@ -96,7 +96,7 @@ any simplification or estimate it applied. Conformance is defined by golden-file
 tests: a conforming implementation reproduces locked expected outputs exactly. When
 an LLM needs a number from a <code>.ore</code> file, call the engine (or the forthcoming
 <code>@ore-format/mcp</code> server) rather than computing it yourself.</p>
-<h2>Scope (v0.1)</h2>
+<h2 id="scope-v01">Scope (v0.1)</h2>
 <p>US property of any type: set <code>property.propertyType</code> to what the property is.
 NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
@@ -104,7 +104,7 @@ DCF and direct cap. The engine is deepest on industrial and names, in a
 <code>property_type_coverage</code> warning, what it has not modeled for other types. Not
 yet modeled: retail percentage rent, office load factors and gross-up, hotel
 operations, international conventions, debt waterfalls.</p>
-<h2>Property that is not industrial</h2>
+<h2 id="property-that-is-not-industrial">Property that is not industrial</h2>
 <ul>
 <li><strong>Office, retail, medical office:</strong> write leases exactly as for industrial. Omit
 physical fields that do not apply (clear height, dock doors). If the source has
@@ -125,7 +125,7 @@ unit at the average rent for its type and say so in <code>rentRoll.notes</code>.
 <li><strong>Outside the US:</strong> addresses must currently be US. Say so and stop; do not
 force a foreign address into US fields.</li>
 </ul>
-<h2>After you write a file: check your own work</h2>
+<h2 id="after-you-write-a-file-check-your-own-work">After you write a file: check your own work</h2>
 <p>A file can validate and still be wrong. Models extracting from an offering
 memorandum tend to drop the hard parts without saying so. Before you hand over a
 file you authored from a source document, do all four:</p>
@@ -146,7 +146,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 </section>
 <hr>
 <section id="fields">
-<h1>Every field</h1>
+<h1 id="every-field">Every field</h1>
 <p>Generated from the JSON Schemas: every path a file can carry. <code>[]</code> is an array item; <code>&lt;key&gt;</code> is a key you choose (a leasing profile name). <strong>Req.</strong> means required whenever its parent object is present. A field not in this table is an error, except keys starting with <code>x-</code> (see &quot;Unknown fields and extensions&quot; in the spec below). The JSON Schemas at the end are authoritative.</p>
 <table>
 <thead>
@@ -3051,8 +3051,8 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 </section>
 <hr>
 <section id="spec">
-<h1>Human specification</h1>
-<h1>ORE Specification</h1>
+<h1 id="human-specification">Human specification</h1>
+<h1 id="ore-specification">ORE Specification</h1>
 <p>ORE (Open Real Estate) is an open, JSON-based file format for property-level
 underwriting data. A <code>.ore</code> file is standard JSON — <code>cat deal.ore | jq</code> just works —
 validated against the published JSON Schema in <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/schema/"><code>schema/</code></a>, then against
@@ -3062,7 +3062,7 @@ the cross-field rules in <a href="https://github.com/graham1776/Open-Real-Estate
 <li>Schema dialect: JSON Schema draft 2020-12</li>
 <li>Scope: US commercial property of any type, DCF and direct capitalization. The reference engine is deepest on industrial; coverage for each property type is in <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/coverage.md"><code>coverage.md</code></a></li>
 </ul>
-<h2>Module status</h2>
+<h2 id="module-status">Module status</h2>
 <table>
 <thead>
 <tr>
@@ -3117,7 +3117,7 @@ the rest are optional so a file can carry exactly what its producer knows (e.g. 
 broker may omit <code>valuation</code> and let the buyer add their own assumptions). A deal is
 always a <strong>single self-contained <code>.ore</code> file</strong> — modules are sections of one JSON
 document, never separate files.</p>
-<h2>Conventions</h2>
+<h2 id="conventions">Conventions</h2>
 <ul>
 <li><strong>A <code>.ore</code> file is JSON.</strong> Any JSON parser reads it and any JSON tool works on
 it. The extension says which format the JSON follows; the content is plain
@@ -3143,7 +3143,7 @@ documented as decimals (e.g. <code>coverageRatio</code>).</li>
 <li>Calculation assumptions travel with the data so any conforming engine reproduces
 identical outputs from the same file.</li>
 </ul>
-<h2>Unknown fields and extensions</h2>
+<h2 id="unknown-fields-and-extensions">Unknown fields and extensions</h2>
 <p><strong>A field the schema does not define is an error.</strong> Every object in the schema
 is closed (<code>additionalProperties: false</code>), so a misspelled or invented field
 fails validation instead of being silently ignored. A reader can trust that
@@ -3168,7 +3168,7 @@ profile names, so an <code>x-</code> key there is rejected; put it inside a prof
 <li><strong>Not a way to change the math.</strong> If an extension would need to change how a
 number is computed, it is a format proposal: open an issue.</li>
 </ul>
-<h2>Documents</h2>
+<h2 id="documents">Documents</h2>
 <ul>
 <li><a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/data-dictionary.md"><code>data-dictionary.md</code></a> — every field defined, typed, and documented</li>
 <li><a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/validation.md"><code>validation.md</code></a> — cross-field rules (<code>lint()</code>): ids, severity, JSON Pointers</li>
@@ -3187,8 +3187,8 @@ Reporting Standards, REDI), the data dictionary notes the mapping.</p>
 </section>
 <hr>
 <section id="dictionary">
-<h1>Data dictionary</h1>
-<h1>ORE Data Dictionary — v0.1 (draft)</h1>
+<h1 id="data-dictionary">Data dictionary</h1>
+<h1 id="ore-data-dictionary--v01-draft">ORE Data Dictionary — v0.1 (draft)</h1>
 <p>Normative definitions live in the JSON Schema files under <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/schema/"><code>schema/</code></a>; this
 dictionary restates them for human readers and adds interpretation guidance. Fields
 are listed as JSON paths from the file root. <strong>(R)</strong> marks required fields.
@@ -3197,7 +3197,7 @@ Cross-field checks — references, unique ids, option fields — are in
 <p>A field not listed here is an error, except a key starting with <code>x-</code>, which any
 object other than a keyed map may carry and every reader ignores. See
 &quot;Unknown fields and extensions&quot; in the <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/README.md">spec README</a>.</p>
-<h2>Root</h2>
+<h2 id="root">Root</h2>
 <table>
 <thead>
 <tr>
@@ -3252,7 +3252,7 @@ object other than a keyed map may carry and every reader ignores. See
 <td>Provenance module — see below.</td>
 </tr>
 </tbody></table>
-<h2><code>property</code></h2>
+<h2 id="property"><code>property</code></h2>
 <table>
 <thead>
 <tr>
@@ -3292,7 +3292,7 @@ object other than a keyed map may carry and every reader ignores. See
 <td>Measurement conventions, entitlements, anything needed to interpret the module.</td>
 </tr>
 </tbody></table>
-<h3><code>property.address</code> <strong>(R)</strong></h3>
+<h3 id="propertyaddress-r"><code>property.address</code> <strong>(R)</strong></h3>
 <table>
 <thead>
 <tr>
@@ -3337,7 +3337,7 @@ object other than a keyed map may carry and every reader ignores. See
 <td>v0.1 is US-only.</td>
 </tr>
 </tbody></table>
-<h3><code>property.location</code></h3>
+<h3 id="propertylocation"><code>property.location</code></h3>
 <table>
 <thead>
 <tr>
@@ -3362,7 +3362,7 @@ object other than a keyed map may carry and every reader ignores. See
 <td>Submarket, e.g. &quot;San Gabriel Valley&quot;.</td>
 </tr>
 </tbody></table>
-<h3><code>property.parcels[]</code></h3>
+<h3 id="propertyparcels"><code>property.parcels[]</code></h3>
 <table>
 <thead>
 <tr>
@@ -3389,7 +3389,7 @@ object other than a keyed map may carry and every reader ignores. See
 </tbody></table>
 <p><code>property.siteAreaAcres</code> (number) is the total site area; when <code>parcels[].landAcres</code>
 are provided it should equal their sum.</p>
-<h3><code>property.physical</code> <strong>(R)</strong></h3>
+<h3 id="propertyphysical-r"><code>property.physical</code> <strong>(R)</strong></h3>
 <table>
 <thead>
 <tr>
@@ -3494,7 +3494,7 @@ are provided it should equal their sum.</p>
 <td>Usable yard area, acres, when a meaningful component of value.</td>
 </tr>
 </tbody></table>
-<h2><code>rentRoll</code></h2>
+<h2 id="rentroll"><code>rentRoll</code></h2>
 <table>
 <thead>
 <tr>
@@ -3524,7 +3524,7 @@ are provided it should equal their sum.</p>
 <td>Rent-roll-level notes (estoppel status, pending amendments).</td>
 </tr>
 </tbody></table>
-<h3><code>rentRoll.leases[]</code></h3>
+<h3 id="rentrollleases"><code>rentRoll.leases[]</code></h3>
 <table>
 <thead>
 <tr>
@@ -3619,7 +3619,7 @@ are provided it should equal their sum.</p>
 <td>Anything a re-underwriter must know that structured fields cannot carry.</td>
 </tr>
 </tbody></table>
-<h3><code>lease.baseRent</code></h3>
+<h3 id="leasebaserent"><code>lease.baseRent</code></h3>
 <p>Contractual base rent as a stepped schedule. Each step applies from its <code>startDate</code>
 until the next step&#39;s <code>startDate</code>, or until <code>expirationDate</code> for the last step.
 Steps are in ascending date order; steps before <code>asOfDate</code> may be omitted.</p>
@@ -3647,7 +3647,7 @@ Steps are in ascending date order; steps before <code>asOfDate</code> may be omi
 markets and per-SF-per-year in others. ORE never infers the convention — the file
 states it, so every engine computes the same cash flow.</p>
 </blockquote>
-<h3><code>lease.escalation</code></h3>
+<h3 id="leaseescalation"><code>lease.escalation</code></h3>
 <p>Rule for generating rent steps <strong>not</strong> enumerated in <code>baseRent.schedule</code>. If the
 schedule enumerates every step through expiration, omit this or use type <code>none</code>.
 When present, engines apply the rule starting one frequency-interval after the last
@@ -3697,7 +3697,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <td>CPI collar per interval (<code>cpi</code> only). Engines use the CPI growth assumption from <code>marketAssumptions</code>.</td>
 </tr>
 </tbody></table>
-<h3><code>lease.reimbursement</code></h3>
+<h3 id="leasereimbursement"><code>lease.reimbursement</code></h3>
 <table>
 <thead>
 <tr>
@@ -3747,7 +3747,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <td><code>expenseId</code>s this lease excludes from recovery, overriding expense-level flags.</td>
 </tr>
 </tbody></table>
-<h3><code>lease.options[]</code></h3>
+<h3 id="leaseoptions"><code>lease.options[]</code></h3>
 <p>The reference engine models <strong>renewal</strong> options: at the lease&#39;s expiry the renewal
 branch of rollover uses the option&#39;s stated rent (<code>fixed</code> or <code>percent_of_market</code>,
 capped at market — a rational tenant won&#39;t renew above market) and <code>renewalTermMonths</code>,
@@ -3819,7 +3819,7 @@ are rejected on any other option type, and <code>terminationFee</code> is reject
 <td>Terms structured fields cannot carry.</td>
 </tr>
 </tbody></table>
-<h2><code>expenses</code></h2>
+<h2 id="expenses"><code>expenses</code></h2>
 <p>Operating expense schedule. Amounts are annualized as of <code>rentRoll.asOfDate</code> and grow
 per <code>marketAssumptions.growth.expenses</code> unless an item carries its own override.</p>
 <table>
@@ -3841,7 +3841,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td>Schedule-level notes (source statements, normalization adjustments).</td>
 </tr>
 </tbody></table>
-<h3><code>expenses.items[]</code></h3>
+<h3 id="expensesitems"><code>expenses.items[]</code></h3>
 <table>
 <thead>
 <tr>
@@ -3901,7 +3901,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td>Item-specific annual growth, percent. No effect on <code>percent_of_egr</code> items, which float with revenue.</td>
 </tr>
 </tbody></table>
-<h2><code>marketAssumptions</code></h2>
+<h2 id="marketassumptions"><code>marketAssumptions</code></h2>
 <table>
 <thead>
 <tr>
@@ -3940,7 +3940,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <code>{ fromYear, annualPercent }</code> where <code>fromYear</code> is the 1-based analysis year and each
 entry applies until the next. The first entry must have <code>fromYear: 1</code>. Growth
 compounds annually on each anniversary of the analysis start.</p>
-<h3><code>marketAssumptions.leasingProfiles.&lt;spaceType&gt;</code></h3>
+<h3 id="marketassumptionsleasingprofiles"><code>marketAssumptions.leasingProfiles.&lt;spaceType&gt;</code></h3>
 <p>At each lease expiration, engines blend the renewal and new-tenant outcomes by
 <code>renewalProbabilityPercent</code>.</p>
 <p>A space&#39;s profile (its <code>spaceType</code>, or the first profile) prices the <strong>first
@@ -4012,7 +4012,7 @@ downtime at every later expiry too, and <code>general</code> would never be used
 <td>Key of the profile used at every rollover after the first lease this profile generates (see above). Must name another profile, and that profile must not set <code>rolloverProfile</code> itself: one step, no chains. Omitted: this profile applies at every rollover.</td>
 </tr>
 </tbody></table>
-<h2><code>valuation</code></h2>
+<h2 id="valuation"><code>valuation</code></h2>
 <p>Carries inputs for all four approaches: income (DCF and direct capitalization),
 sales comparison, and cost. Each method listed in <code>methods</code> requires its parameter
 object. Reference engine v0.1 computes DCF and direct cap; sales comparison and cost
@@ -4076,7 +4076,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Final conclusion across approaches — see below.</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.dcf</code></h3>
+<h3 id="valuationdcf"><code>valuation.dcf</code></h3>
 <table>
 <thead>
 <tr>
@@ -4116,7 +4116,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>How gross reversion value is computed — see below.</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.dcf.terminalValue</code></h3>
+<h3 id="valuationdcfterminalvalue"><code>valuation.dcf.terminalValue</code></h3>
 <table>
 <thead>
 <tr>
@@ -4161,7 +4161,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Deduct outstanding TI/LC and remaining free rent on leases extending past sale — the buyer-assumed-costs adjustment. Default false.</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.directCap</code></h3>
+<h3 id="valuationdirectcap"><code>valuation.directCap</code></h3>
 <table>
 <thead>
 <tr>
@@ -4216,7 +4216,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Explicit lump sums: <code>name</code> <strong>(R)</strong>, <code>type</code> <strong>(R)</strong> (<code>deduction</code>/<code>addition</code>), <code>amount</code> <strong>(R)</strong> (positive USD; type carries the sign), <code>category</code> (<code>deferred_maintenance</code>, <code>capital_costs</code>, <code>leasing_costs</code>, <code>excess_land</code>, <code>entitlements</code>, <code>other</code>).</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.salesComparison</code></h3>
+<h3 id="valuationsalescomparison"><code>valuation.salesComparison</code></h3>
 <table>
 <thead>
 <tr>
@@ -4246,7 +4246,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Concluded × subject units; stated so files are self-checking.</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.salesComparison.comparables[]</code></h3>
+<h3 id="valuationsalescomparisoncomparables"><code>valuation.salesComparison.comparables[]</code></h3>
 <table>
 <thead>
 <tr>
@@ -4306,7 +4306,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Verification source.</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.costApproach</code></h3>
+<h3 id="valuationcostapproach"><code>valuation.costApproach</code></h3>
 <table>
 <thead>
 <tr>
@@ -4336,7 +4336,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Land + depreciated improvements (+ profit); stated for self-checking.</td>
 </tr>
 </tbody></table>
-<h3><code>valuation.reconciliation</code></h3>
+<h3 id="valuationreconciliation"><code>valuation.reconciliation</code></h3>
 <table>
 <thead>
 <tr>
@@ -4366,7 +4366,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Appraisal context.</td>
 </tr>
 </tbody></table>
-<h2><code>debt</code> (optional)</h2>
+<h2 id="debt-optional"><code>debt</code> (optional)</h2>
 <p>Single fixed-rate loan; waterfalls and floating rates are out of scope for v0.1.
 Size by exactly one of <code>loanAmount</code> or <code>ltvPercent</code>.</p>
 <table>
@@ -4423,7 +4423,7 @@ Size by exactly one of <code>loanAmount</code> or <code>ltvPercent</code>.</p>
 <td>Defaults to <code>analysisStartDate</code>.</td>
 </tr>
 </tbody></table>
-<h2><code>provenance</code></h2>
+<h2 id="provenance"><code>provenance</code></h2>
 <table>
 <thead>
 <tr>
@@ -4463,15 +4463,15 @@ Size by exactly one of <code>loanAmount</code> or <code>ltvPercent</code>.</p>
 <td>Confidentiality statement or NDA reference.</td>
 </tr>
 </tbody></table>
-<h2>Standards mappings</h2>
+<h2 id="standards-mappings">Standards mappings</h2>
 <p>Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added
 field-by-field, anchored on <code>expenses.items[].category</code> and the valuation parameters,
 before v0.1.0 is tagged.</p>
 </section>
 <hr>
 <section id="validation">
-<h1>Validation rules</h1>
-<h1>Validation rules</h1>
+<h1 id="validation-rules">Validation rules</h1>
+<h1 id="validation-rules-1">Validation rules</h1>
 <p>JSON Schema checks the shape of one value. The rules below check relationships
 across fields. The reference engine implements them in <code>lint()</code>. Any conforming
 implementation — including a Python port — produces the same results.</p>
@@ -4522,7 +4522,7 @@ requires <code>rate</code> or <code>amount</code>, so a schema-only check reject
 <p>Omitting <code>spaceType</code> is not an error. A space with no <code>spaceType</code> uses the
 file&#39;s first leasing profile. Omitting <code>taxReassessment.expenseId</code> is not an
 error either: it defaults to the <code>real_estate_taxes</code> item.</p>
-<h2>Cross-field rules</h2>
+<h2 id="cross-field-rules">Cross-field rules</h2>
 <table>
 <thead>
 <tr>
@@ -4587,7 +4587,7 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>A <code>baseRent.schedule[]</code> step&#39;s <code>startDate</code> is not after the latest earlier step&#39;s <code>startDate</code> (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step&#39;s <code>startDate</code>. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items.</td>
 </tr>
 </tbody></table>
-<h2>Enum values</h2>
+<h2 id="enum-values">Enum values</h2>
 <table>
 <thead>
 <tr>
@@ -4634,7 +4634,7 @@ the schema.</p>
 <code>COMPUTED_ENUMS</code>, and the conformance harness fails if any list differs from
 the schema enum it mirrors. A field that is absent or <code>null</code> is not checked
 here; its default applies.</p>
-<h2>Structural checks</h2>
+<h2 id="structural-checks">Structural checks</h2>
 <p>These predate the cross-field rules. They stay in <code>lint()</code> so a file can be checked without a schema validator.</p>
 <table>
 <thead>
@@ -4668,7 +4668,7 @@ here; its default applies.</p>
 </section>
 <hr>
 <section id="examples">
-<h1>Examples</h1>
+<h1 id="examples-1">Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
@@ -4731,7 +4731,7 @@ structure comes from a buyer model the engine was benchmarked against; its
 location, sizes, rents, dates, costs, and tenants were all replaced before
 publication (see <code>docs/design/institutional-model-benchmark.md</code>). Each <code>.ore</code> file is a single
 self-contained JSON document — every module travels in the one file.</p>
-<h2>corporate-net-lease.ore</h2>
+<h2 id="corporate-net-leaseore">corporate-net-lease.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -4979,7 +4979,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>covered-land-play.ore</h2>
+<h2 id="covered-land-playore">covered-land-play.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -5244,7 +5244,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>estate-mark-to-market.ore</h2>
+<h2 id="estate-mark-to-marketore">estate-mark-to-market.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -6217,7 +6217,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>multi-tenant-infill.ore</h2>
+<h2 id="multi-tenant-infillore">multi-tenant-infill.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -6670,7 +6670,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>single-tenant-nnn.ore</h2>
+<h2 id="single-tenant-nnnore">single-tenant-nnn.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -6932,7 +6932,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>small-multifamily.ore</h2>
+<h2 id="small-multifamilyore">small-multifamily.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -7487,7 +7487,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>vacant-lease-up.ore</h2>
+<h2 id="vacant-lease-upore">vacant-lease-up.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -7730,7 +7730,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h2>value-add-rollover.ore</h2>
+<h2 id="value-add-rolloverore">value-add-rollover.ore</h2>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
   &quot;formatVersion&quot;: &quot;0.1.0&quot;,
@@ -8067,9 +8067,9 @@ self-contained JSON document — every module travels in the one file.</p>
 </section>
 <hr>
 <section id="schemas">
-<h1>Normative JSON Schemas (draft 2020-12)</h1>
+<h1 id="normative-json-schemas-draft-2020-12">Normative JSON Schemas (draft 2020-12)</h1>
 <p>These are authoritative; prose above is explanatory.</p>
-<h3>ore.schema.json</h3>
+<h3 id="oreschemajson">ore.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/ore.schema.json&quot;,
@@ -8100,7 +8100,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>debt.schema.json</h3>
+<h3 id="debtschemajson">debt.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/debt.schema.json&quot;,
@@ -8167,7 +8167,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>expenses.schema.json</h3>
+<h3 id="expensesschemajson">expenses.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/expenses.schema.json&quot;,
@@ -8260,7 +8260,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>marketAssumptions.schema.json</h3>
+<h3 id="marketassumptionsschemajson">marketAssumptions.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/marketAssumptions.schema.json&quot;,
@@ -8404,7 +8404,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>property.schema.json</h3>
+<h3 id="propertyschemajson">property.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/property.schema.json&quot;,
@@ -8606,7 +8606,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>provenance.schema.json</h3>
+<h3 id="provenanceschemajson">provenance.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/provenance.schema.json&quot;,
@@ -8705,7 +8705,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>rentRoll.schema.json</h3>
+<h3 id="rentrollschemajson">rentRoll.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/rentRoll.schema.json&quot;,
@@ -9085,7 +9085,7 @@ self-contained JSON document — every module travels in the one file.</p>
   }
 }
 </code></pre>
-<h3>valuation.schema.json</h3>
+<h3 id="valuationschemajson">valuation.schema.json</h3>
 <pre><code class="language-json">{
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/valuation.schema.json&quot;,
