@@ -4038,7 +4038,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>status</code></td>
 <td>enum</td>
-<td>What the row is: <code>occupied</code> (default), <code>vacant</code>, <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code>, <code>non_revenue</code>. <code>occupied</code> pays the rent written on the row. <code>vacant</code> is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a <code>vacantSuites[]</code> entry, so it counts as vacant. The other five are <strong>non-revenue</strong> units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in <code>buildingSF</code>. The row still needs its required fields; for a unit with no rent to state, write a <code>vacantSuites[]</code> entry with the same <code>status</code> instead. When any row in the rent roll has a <code>status</code>, <code>occupancy.units</code> is reported and each lease and vacant suite counts as one unit.</td>
+<td>What the row is: <code>occupied</code> (default), <code>vacant</code>, <code>manager</code>, <code>employee</code>, <code>model</code>, <code>down</code>, <code>non_revenue</code>. <code>occupied</code> pays the rent written on the row. <code>vacant</code> is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a <code>vacantSuites[]</code> entry, so it counts as vacant. The other five are <strong>non-revenue</strong> units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in <code>buildingSF</code>. The row still needs its required fields; for a unit with no rent to state, write a <code>vacantSuites[]</code> entry with the same <code>status</code> instead. When any row in the rent roll has a <code>status</code>, <code>occupancy.units</code> is reported and each lease and vacant suite counts as one unit. If no area can earn rent, occupancy percent and market rent per SF are null, not zero.</td>
 </tr>
 <tr>
 <td><code>tenant</code> <strong>(R)</strong></td>
@@ -5179,11 +5179,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 </thead>
 <tbody><tr>
 <td><code>observed_vacant_modeled_leased</code></td>
-<td>The observation is <code>vacant</code>, and a lease with that <code>suite</code>, in term on <code>observedOn</code>, has a base rent above zero.</td>
+<td>The observation is <code>vacant</code>, and a lease with that <code>suite</code>, in term on <code>observedOn</code>, has a base rent above zero and a <code>status</code> of <code>occupied</code> (the default). A lease row the engine does not pay (<code>vacant</code> or a non-revenue status) does not count.</td>
 </tr>
 <tr>
 <td><code>observed_occupied_modeled_vacant</code></td>
-<td>The observation is <code>occupied</code>, is dated on or after <code>rentRoll.asOfDate</code>, and the unit is a vacant suite with no lease in term on <code>observedOn</code>.</td>
+<td>The observation is <code>occupied</code>, is dated on or after <code>rentRoll.asOfDate</code>, and the unit is modeled as vacant (a <code>vacantSuites</code> entry whose <code>status</code> is <code>vacant</code>, the default, or a lease row with <code>status</code> <code>vacant</code>) with no paying lease in term on <code>observedOn</code>. A non-revenue <code>status</code> is not vacancy.</td>
 </tr>
 </tbody></table>
 <p>A file with none of these fields and no <code>expenses.items</code> gets the warning
@@ -5313,7 +5313,6 @@ here; its default applies.</p>
 <section id="examples">
 <h1>Examples</h1>
 <p>Every example deal in the repository, inline. All data is synthetic. Each validates against the schemas below and has locked engine outputs. Open any of them in the <a href="https://graham1776.github.io/Open-Real-Estate/demo/">viewer</a> to see the computed deal.</p>
-<h1>ORE Example Deal Files</h1>
 <p>Synthetic deal files validating against the v0.1 schema. Run
 <code>npm install &amp;&amp; npm run validate</code> from the repo root to check them.</p>
 <table>

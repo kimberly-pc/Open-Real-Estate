@@ -784,7 +784,7 @@ are provided it should equal their sum.
 | Field | Type | Definition |
 |---|---|---|
 | `leaseId` **(R)** | string | Stable identifier, unique within the file. |
-| `status` | enum | What the row is: `occupied` (default), `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue`. `occupied` pays the rent written on the row. `vacant` is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a `vacantSuites[]` entry, so it counts as vacant. The other five are **non-revenue** units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in `buildingSF`. The row still needs its required fields; for a unit with no rent to state, write a `vacantSuites[]` entry with the same `status` instead. When any row in the rent roll has a `status`, `occupancy.units` is reported and each lease and vacant suite counts as one unit. |
+| `status` | enum | What the row is: `occupied` (default), `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue`. `occupied` pays the rent written on the row. `vacant` is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a `vacantSuites[]` entry, so it counts as vacant. The other five are **non-revenue** units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in `buildingSF`. The row still needs its required fields; for a unit with no rent to state, write a `vacantSuites[]` entry with the same `status` instead. When any row in the rent roll has a `status`, `occupancy.units` is reported and each lease and vacant suite counts as one unit. If no area can earn rent, occupancy percent and market rent per SF are null, not zero. |
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
@@ -1181,8 +1181,8 @@ Two rules are warnings. Each reads a unit's latest observation, points at its
 
 | Code | Warns when |
 |---|---|
-| `observed_vacant_modeled_leased` | The observation is `vacant`, and a lease with that `suite`, in term on `observedOn`, has a base rent above zero. |
-| `observed_occupied_modeled_vacant` | The observation is `occupied`, is dated on or after `rentRoll.asOfDate`, and the unit is a vacant suite with no lease in term on `observedOn`. |
+| `observed_vacant_modeled_leased` | The observation is `vacant`, and a lease with that `suite`, in term on `observedOn`, has a base rent above zero and a `status` of `occupied` (the default). A lease row the engine does not pay (`vacant` or a non-revenue status) does not count. |
+| `observed_occupied_modeled_vacant` | The observation is `occupied`, is dated on or after `rentRoll.asOfDate`, and the unit is modeled as vacant (a `vacantSuites` entry whose `status` is `vacant`, the default, or a lease row with `status` `vacant`) with no paying lease in term on `observedOn`. A non-revenue `status` is not vacancy. |
 
 A file with none of these fields and no `expenses.items` gets the warning
 `expenses_missing`, reported last.
