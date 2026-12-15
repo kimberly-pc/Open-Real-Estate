@@ -15,6 +15,7 @@ suite already locks, so passing here means workbook == goldens.
 """
 
 import argparse
+import html
 import json
 import os
 import shutil
@@ -115,6 +116,19 @@ def read_check(doc):
     return status, passed, capacity, rows
 
 
+def max_formula_length(path):
+    """Longest formula in the workbook. LibreOffice does not enforce Excel's 8192-character limit, so check statically."""
+    import re
+    import zipfile
+    longest = 0
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"):
+                for m in re.finditer(r"<f[^>]*>(.*?)</f>", z.read(n).decode("utf8"), re.S):
+                    longest = max(longest, len(html.unescape(m.group(1))) + 1)  # +1 for the leading "="
+    return longest
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("filter", nargs="?", default="")
@@ -124,6 +138,11 @@ def main():
                     help="build each deal's workbook with `ore excel` and recalculate that file (slower; tests the shipped path)")
     ap.add_argument("--dump", action="append", default=[], help="print a range after recalculation, e.g. Valuation.B4:C60")
     a = ap.parse_args()
+    longest = max_formula_length(a.workbook)
+    if longest > 8192:
+        print(f"FAIL: {os.path.basename(a.workbook)} has a formula of {longest} characters; Excel allows 8192")
+        sys.exit(1)
+    print(f"longest formula in {os.path.basename(a.workbook)}: {longest} characters (Excel limit 8192)")
     dirs = [os.path.join(ROOT, "examples"), os.path.join(ROOT, "examples", "unit-mix"), os.path.join(HERE, "fixtures")]
     files = sorted((os.path.join(dd, f) for dd in dirs for f in os.listdir(dd) if f.endswith(".ore") and a.filter in f),
                    key=lambda p: (os.path.basename(os.path.dirname(p)) != "examples", os.path.basename(p)))

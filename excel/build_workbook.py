@@ -1645,7 +1645,7 @@ def build_annual(B):
             cost = f'({acq}+SUMPRODUCT(({M}<{b}),{rowrange("TI", B)})+SUMPRODUCT(({M}<{b}),{rowrange("LC", B)}))'
             noi = (f'IF({c}{r+1}<12,"",{c}{B.n["AN_row"]["noi"]})' if key == "yieldOnCostPercent"
                    else B.stab(f"{y}*12"))
-            f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IF({noi}="","",{noi}/{cost})))'
+            f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IFERROR({noi}/{cost},"")))'
             put(ws, f"{c}{rr}", f, F_BASE, NF_PCT)
         rr += 1
     yl = CL(3 + NYR - 1)
@@ -2356,6 +2356,24 @@ def build_start(B, macro):
     return ws
 
 
+MAX_FORMULA_CHARS = 8192  # Excel's hard limit per cell formula; LibreOffice does not enforce it
+
+
+def check_formula_lengths(wb):
+    """Fail the build if any formula is longer than Excel allows (LibreOffice would not notice)."""
+    bad = []
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if isinstance(v, str) and v.startswith("=") and len(v) > MAX_FORMULA_CHARS:
+                    bad.append((len(v), f"{ws.title}!{c.coordinate}"))
+    if bad:
+        bad.sort(reverse=True)
+        raise SystemExit(f"{len(bad)} formula(s) exceed Excel's {MAX_FORMULA_CHARS}-character limit; longest: "
+                         + ", ".join(f"{a} ({n} chars)" for n, a in bad[:5]))
+
+
 def build(path, macro=False):
     B = Book()
     build_tape(B)
@@ -2387,6 +2405,7 @@ def build(path, macro=False):
     B.wb.calculation.fullCalcOnLoad = True
     B.wb.properties.title = "ORE Workbook"
     B.wb.properties.creator = "ORE (Open Real Estate) project"
+    check_formula_lengths(B.wb)
     B.wb.save(path)
     return B
 
