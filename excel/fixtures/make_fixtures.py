@@ -211,4 +211,19 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Expired leases (issue 81): vacant space, leased up like a vacant suite. A mid-month
+#    analysis start: L-100 ended earlier in the start month, L-200 long before (its renewal
+#    option, free rent, unpaid TI and LC are not modeled), L-300 ends on the start date.
+d = load("multi-tenant-infill")
+d["valuation"]["analysisStartDate"] = "2026-06-15"
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["expirationDate"] = "2026-06-14"
+L200["expirationDate"] = "2025-09-30"
+L200["options"] = [{"type": "renewal", "rentBasis": "percent_of_market", "percentOfMarket": 80, "renewalTermMonths": 36}]
+L200["freeRent"] = [{"startDate": "2026-07-01", "endDate": "2026-08-31"}]
+L200["tenantImprovements"] = {"amountPerSF": 4, "fundingDate": "2026-08-01"}
+L200["leasingCommissions"] = {"percentOfTotalRent": 4}
+L300["expirationDate"] = "2026-06-15"
+save("stress-expired-lease", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

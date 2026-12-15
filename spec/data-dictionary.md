@@ -109,7 +109,7 @@ are provided it should equal their sum.
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
 | `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
-| `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
+| `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. A date before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`) means the lease has expired: engines treat the space as vacant and lease it up exactly like a `vacantSuites[]` entry of the same `sf` and `spaceType`, and model none of the lease's rent, options, free rent or unpaid TI and LC. A lease expiring on the start date is still in place. For a holdover or month-to-month tenant, state the date the lease is assumed to run to. |
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
 | `escalation` | object | Rule generating steps beyond the enumerated schedule — see below. |
 | `reimbursement` **(R)** | object | Expense recovery structure — see below. |

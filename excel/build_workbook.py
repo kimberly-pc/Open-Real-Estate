@@ -693,7 +693,7 @@ def build_space_params(B):
         return cols.index(key)
 
     keys = [
-        "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
+        "kind", "src", "exists", "expired", "live", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
         # profile: the space's own (first lease generated) and, suffixed _r, its rolloverProfile (every later rollover)
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
         "s0",
@@ -734,7 +734,10 @@ def build_space_params(B):
             put_("kind", "lease")
             put_("src", i + 1)
             put_("exists", f'=IF({L("id")}<>"",1,0)')
-            put_("isLease", 1)
+            # expiredAtStart(): expirationDate before the analysis start date -> the space is vacant
+            start_d = f'IF({B["anStart"]}<>"",{DATEV(B["anStart"])},{DATEV(B["asOf"])})'
+            put_("expired", f'=IF(OR({P("exists")}=0,{L("exp")}=""),0,IF({DATEV(L("exp"))}<{start_d},1,0))')
+            put_("isLease", f'=1-{P("expired")}')  # 0: leased up like a vacant suite
             put_("label", f'=IF({P("exists")}=1,{L("id")}&" "&{L("tenant")},"")')
             put_("sf", f'=IF({P("exists")}=1,{L("sf")},0)')
             put_("spaceType", f'={L("spaceType")}')
@@ -746,10 +749,12 @@ def build_space_params(B):
             put_("kind", "vacant")
             put_("src", v + 1)
             put_("exists", f'=IF({V("sf")}<>"",1,0)')
+            put_("expired", 0)
             put_("isLease", 0)
             put_("label", f'=IF({P("exists")}=1,"Vacant "&{V("suite")},"")')
             put_("sf", f'=IF({P("exists")}=1,{V("sf")},0)')
             put_("spaceType", f'={V("spaceType")}')
+        put_("live", f'={P("exists")}*{P("isLease")}')  # a lease in place at the analysis start
         # profileFor(): exact spaceType key; no spaceType -> the first profile. An
         # unmatched key is a lint error, so the IFERROR fallback only serves invalid files.
         put_("prof", f'=IF(OR({P("exists")}=0,{B["nProf"]}=0),0,IF({P("spaceType")}="",1,IFERROR(MATCH({P("spaceType")},{B["profKeys"]},0),1)))')
@@ -833,7 +838,7 @@ def build_space_params(B):
             put_("addM", f'=IF({L("escAmt")}="",0,{L("escAmt")})*{P("mult")}')
             put_("cf", f'=MAX(1,IF({L("escFreq")}="",12,{L("escFreq")}))')
             # in-place rent at month 0 for lease metrics (ctx0 has no CPI assumption -> 0%, clamped)
-            put_("cr0m", (f'=IF({P("exists")}=0,0,IF(AND({P("escMode")}>0,0>={P("ls")}),'
+            put_("cr0m", (f'=IF({P("live")}=0,0,IF(AND({P("escMode")}>0,0>={P("ls")}),'
                           f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT((0-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscRm")})^INT((0-{P("ls")})/{P("cf")})),'
                           f'IF(0<{P("fs")},{P("fa")},LOOKUP(0,{ss},{sa}))))'))
             for k in range(MF):
@@ -1614,11 +1619,11 @@ def build_summary(B):
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NL - 1
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
     vsf = f"SpaceParams!${sc['sf']}${sp0+NL}:${sc['sf']}${sp1+NV}"
-    B.n["occSF"] = f"SUMPRODUCT({spr('sf')},{spr('exists')})"
-    B.n["vacSF"] = f"SUM({vsf})"
+    B.n["occSF"] = f"SUMPRODUCT({spr('sf')},{spr('live')})"
+    B.n["vacSF"] = f"SUM({vsf})+SUMPRODUCT({spr('sf')},{spr('expired')})"
     right = [
         ("Rent roll as of", f'={DATEV(B["asOf"])}', NF_DATE),
-        ("Leases", f'=SUM({spr("exists")})', "0"),
+        ("Leases", f'=SUM({spr("live")})', "0"),
         ("Occupied SF", f'={B["occSF"]}', NF_NUM),
         ("Vacant SF", f'={B["vacSF"]}', NF_NUM),
         ("Occupancy", f'=IF(N({B["bsf"]})=0,"",{B["occSF"]}/{B["bsf"]})', NF_PCT1),
@@ -1704,7 +1709,8 @@ def build_rent_roll(B):
     V0, V1 = B["V_row0"], B["V_row0"] + NV - 1
     nL = f"SUM(SpaceParams!${sc['exists']}${S0}:${sc['exists']}${S1})"
     nV = f"SUM(SpaceParams!${sc['exists']}${S1+1}:${sc['exists']}${S1+NV})"
-    put(ws, "B3", (f'=IF({B["propName"]}="","",{nL}&" leases · "&TEXT(OCC_SF,"#,##0")&" SF leased · "&TEXT(VAC_SF,"#,##0")'
+    nLive = f"SUM(SpaceParams!${sc['live']}${S0}:${sc['live']}${S1})"
+    put(ws, "B3", (f'=IF({B["propName"]}="","",{nLive}&" leases · "&TEXT(OCC_SF,"#,##0")&" SF leased · "&TEXT(VAC_SF,"#,##0")'
                    f'&" SF vacant · in-place rent "&TEXT(RENT_IP_ANNUAL,"$#,##0")&"/yr · WALT "&TEXT(LM_WALT_RENT,"0.0")&" yrs by rent")'), F_BOLD)
     hdr = ["Lease", "Tenant", "Suite", "Space type", "SF", "% of bldg", "Commence", "Expire", "Rem. yrs",
            "Rent $/SF/mo (today)", "Annual rent (today)", "Escalation", "Reimb.", "Free rent", "Renewal option",
@@ -1735,7 +1741,7 @@ def build_rent_roll(B):
         bsf = B["bsf"]
         vals = [
             (L("id"), '"VACANT"', None),
-            (L("tenant"), '"—"', None),
+            (f'{L("tenant")}&IF({P("expired")}=1," (expired, modeled vacant)","")', '"—"', None),
             (L("suite"), V("suite"), None),
             (L("spaceType"), V("spaceType"), None),
             (L("sf"), V("sf"), NF_NUM),
@@ -1932,8 +1938,8 @@ def build_metrics(B, ws):
     sc = B["SP_col"]
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NL - 1
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
-    ex, sf, cr, ei = spr("exists"), spr("sf"), spr("cr0m"), spr("expIdx")
-    B.n["vacSF"] = f"SUM(SpaceParams!${sc['sf']}${sp1+1}:${sc['sf']}${sp1+NV})"
+    ex, sf, cr, ei = spr("live"), spr("sf"), spr("cr0m"), spr("expIdx")
+    B.n["vacSF"] = f"SUM(SpaceParams!${sc['sf']}${sp1+1}:${sc['sf']}${sp1+NV})+SUMPRODUCT({sf},{spr('expired')})"
     rem = f"(({ei}+1>0)*({ei}+1))/12"
     lines = [
         ("OCC_SF", "Occupied SF", f"=SUMPRODUCT({sf},{ex})", NF_NUM),

@@ -19,7 +19,7 @@ import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { lint, COMPUTED_ENUMS } from "../dist/index.js";
+import { lint, computeAll, COMPUTED_ENUMS } from "../dist/index.js";
 import { withExtensions } from "./extensions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -106,6 +106,20 @@ for (const rule of COMPUTED_ENUMS) {
     console.error(`FAIL  ${label}`);
     console.error(`      lint:   ${JSON.stringify(rule.values)}`);
     console.error(`      schema: ${JSON.stringify(node?.enum ?? null)} at ${rule.schema}`);
+  }
+}
+
+// The engine warns about the same lease lint() flags: the one that ended before
+// the analysis start, not the one that ends on it.
+{
+  const label = "engine warning lease_expired_before_start";
+  const deal = JSON.parse(readFileSync(join(invalidDir, "lease-expired-before-start.ore"), "utf8"));
+  const hits = computeAll(deal).warnings.filter((w) => w.code === "lease_expired_before_start");
+  if (hits.length === 1 && hits[0].message.includes("Lease L-1:") && hits[0].message.includes("treated as vacant")) {
+    console.log(`PASS  ${label}`);
+  } else {
+    failures++;
+    console.error(`FAIL  ${label}: ${JSON.stringify(hits)}`);
   }
 }
 
