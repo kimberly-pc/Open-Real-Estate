@@ -1049,6 +1049,7 @@ error either: it defaults to the `real_estate_taxes` item.
 |---|---|---|
 | `space_type_unknown` | error | A lease or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
+| `fee_simple_no_profile` | warning | `valuation.interestAppraised` is `fee_simple` and the file has leases but no leasing profiles (`marketAssumptions` omitted or `leasingProfiles` empty). Fee simple prices every space from a profile, so the leases produce no rent and the valuation is zero. The pointer is `/valuation/interestAppraised`. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |

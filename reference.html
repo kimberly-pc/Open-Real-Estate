@@ -4542,6 +4542,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>A lease or vacant-suite <code>spaceType</code> is present but the file has no leasing profiles (<code>marketAssumptions</code> omitted). Nothing is priced from it, so it is descriptive only; the file stays valid.</td>
 </tr>
 <tr>
+<td><code>fee_simple_no_profile</code></td>
+<td>warning</td>
+<td><code>valuation.interestAppraised</code> is <code>fee_simple</code> and the file has leases but no leasing profiles (<code>marketAssumptions</code> omitted or <code>leasingProfiles</code> empty). Fee simple prices every space from a profile, so the leases produce no rent and the valuation is zero. The pointer is <code>/valuation/interestAppraised</code>.</td>
+</tr>
+<tr>
 <td><code>expense_ref_unknown</code></td>
 <td>error</td>
 <td>A string in <code>reimbursement.excludedExpenses</code>, <code>valuation.directCap.excludeExpenseIds</code>, or <code>valuation.taxReassessment.expenseId</code> is not an <code>expenses.items[].expenseId</code>.</td>
