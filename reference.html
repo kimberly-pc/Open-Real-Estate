@@ -4533,7 +4533,7 @@ implementation — including a Python port — produces the same results.</p>
 <td>Human-readable detail. Wording is not part of the conformance contract.</td>
 </tr>
 </tbody></table>
-<p>Results follow the file: structural checks, then the country and currency codes, then each lease (required fields,
+<p>Results follow the file: structural checks, then the country code and currency code, then each lease (required fields,
 duplicate <code>leaseId</code>, <code>spaceType</code>, <code>excludedExpenses</code>, options, rent steps), then vacant
 suites, then duplicate <code>expenseId</code>s, then each leasing profile&#39;s
 <code>rolloverProfile</code> (in profile order), then <code>excludeExpenseIds</code>, then
@@ -4620,9 +4620,9 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>property.address.country</code> is two capital letters but not an assigned ISO 3166-1 alpha-2 code (for example <code>ZZ</code>). A malformed value is a schema error instead.</td>
 </tr>
 <tr>
-<td><code>currency_code_unknown</code></td>
-<td>error</td>
-<td><code>currency</code> is three capital letters but not an ISO 4217 code (for example <code>XYZ</code>). A malformed value is a schema error instead.</td>
+<td><code>currency_code_unrecognised</code></td>
+<td>warning</td>
+<td><code>currency</code> is three capital letters but not in the engine&#39;s ISO 4217 list (for example <code>XYZ</code>). It is a warning, not an error, because the list can lag newly issued codes; the value is carried as written. A malformed value is a schema error.</td>
 </tr>
 <tr>
 <td><code>area_unit_per_sf_unit</code></td>
