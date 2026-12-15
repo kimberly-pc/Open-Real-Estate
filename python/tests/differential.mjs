@@ -8,11 +8,12 @@
 //
 //   node python/tests/differential.mjs [--cases 600] [--seed 1] [--keep DIR]
 //
-// Tolerance: integers, strings, booleans, null, key sets, key order and array
-// lengths must match exactly (so warning lists match exactly); a number written
-// with a decimal point or exponent matches within 1e-6 relative (1e-9 absolute
-// near zero). In practice the two engines print identical text, and the run also
-// reports how many cases matched text for text.
+// Strict: a case passes only when the Python output text is identical to the
+// reference text, and the lint results (code, severity, path and message) are
+// identical. There is no numeric tolerance for passing, so a drift of any size
+// fails. When text differs, the diff is printed field by field (numbers within
+// 1e-6 relative are not shown as differences, to keep the output readable; text
+// that differs only that way still fails with the line count noted).
 //
 // Only schema-valid inputs are compared. A variation the reference engine
 // throws on is skipped, since there is no output to match. A mismatch is listed
@@ -120,7 +121,7 @@ const run = (label, kind, input, lintIt) => {
   } catch {
     return false;
   }
-  const issues = lintIt ? lint(clean).map((p) => [p.code, p.severity, p.path ?? null]) : null;
+  const issues = lintIt ? lint(clean).map((p) => [p.code, p.severity, p.path ?? null, p.message]) : null;
   cases.push({ label, kind, deal: clean, out, issues });
   return true;
 };
@@ -195,7 +196,7 @@ for n, case in enumerate(cases):
             issues = None
         else:
             got = to_json(compute_all(case["deal"]))
-            issues = [[p["code"], p["severity"], p.get("path")] for p in lint(case["deal"])]
+            issues = [[p["code"], p["severity"], p.get("path"), p.get("message")] for p in lint(case["deal"])]
     except Exception as error:
         bad.append((label, [("python raised", f"{type(error).__name__}: {error}", "no error")]))
         continue
@@ -206,6 +207,8 @@ for n, case in enumerate(cases):
         text_exact += 1
     else:
         diff(json.loads(got), json.loads(case["out"]), "", found)
+        if not found:
+            found.append(("text", "differs only within 1e-6", "reference text"))
     if found:
         if label in known:
             known_hit += 1
@@ -215,7 +218,7 @@ for label, found in bad[:15]:
     print(f"MISMATCH {label}")
     for path, a, b in found:
         print(f"    {path}: python {json.dumps(a)[:120]} | typescript {json.dumps(b)[:120]}")
-print(f"{len(cases) - len(bad)} of {len(cases)} comparisons match ({text_exact} text for text, {known_hit} known differences)")
+print(f"{text_exact} of {len(cases)} comparisons are text-exact; {known_hit} known differences (allowlisted, not counted); {len(bad)} failures")
 sys.exit(1 if bad else 0)
 `;
 const python = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");

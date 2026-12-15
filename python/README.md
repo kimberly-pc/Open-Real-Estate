@@ -21,6 +21,11 @@ print(out["noi"]["year1NOI"])
 print(to_json(out))   # the same text the reference engine writes
 ```
 
+`compute_all` assumes a schema-valid file. On an invalid one the engines can
+disagree: `engine/golden/invalid/enum-value-unknown.ore` gives `null` in
+TypeScript and `0` in Python for `noiBridgeYear1.generalVacancy` and
+`creditLoss`. The parity run skips files that fail the schema.
+
 `lint()` checks cross-field rules only. Validate shape against `spec/schema/`
 first: `compute_all` assumes a schema-valid file.
 
