@@ -107,7 +107,8 @@ are provided it should equal their sum.
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
-| `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
+| `leasedSF` **(R)** | number | Leased area, SF, as the lease states it (the contract area). Denominator for per-SF rent, per-SF escalations, in-place per-SF TI/LC and a per-SF expense stop. Also the pro-rata numerator and occupied SF unless `rolloverSF` is stated. |
+| `rolloverSF` | number | Market-lettable area, SF, when it differs from `leasedSF` (a lease written on a larger stated area than the space can be re-let at). Defaults to `leasedSF`. Used for market rent, TI, LC and downtime at rollover, `percent_of_market` renewal rent, mark-to-market, the default pro-rata share (`rolloverSF` / building area), occupied SF and every per-SF metric. Rent the lease actually pays, including a fixed per-SF renewal-option rent, stays on `leasedSF`. An alternative that works without this field: put the lettable area in `leasedSF` and carry contract rent as a `total_per_year` schedule. |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
 | `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
@@ -166,7 +167,7 @@ authoritative over generated ones.
 | Field | Type | Definition |
 |---|---|---|
 | `structure` **(R)** | enum | `nnn` — tenant reimburses pro-rata share of all recoverable expenses. `nn` — as `nnn`, except landlord retains roof/structure. `mg` — tenant reimburses increases over a base year or expense stop. `gross` — no reimbursement. |
-| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
+| `proRataSharePercent` | number | Tenant's share, percent. Defaults to the lease's area (`rolloverSF` when stated, else `leasedSF`) `/ property.physical.buildingSF × 100`. |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |

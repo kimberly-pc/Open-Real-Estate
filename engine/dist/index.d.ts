@@ -5,6 +5,15 @@ declare class Warnings {
     private seen;
     add(code: string, message: string, dedupeKey?: string): void;
 }
+/**
+ * The area a lease is re-let at and counted as occupying: `rolloverSF` when the file
+ * states a market-lettable area different from the contract area, otherwise `leasedSF`.
+ * Contract rent, per-SF in-place TI/LC and a per-SF expense stop stay on `leasedSF`.
+ */
+export declare function rolloverSFOf(lease: {
+    leasedSF: number;
+    rolloverSF?: number;
+}): number;
 export interface MonthlyModel {
     sched: number[];
     free: number[];

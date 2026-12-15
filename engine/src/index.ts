@@ -127,6 +127,16 @@ function addInto(dst: Streams, src: Streams, weight: number, h: number) {
   }
 }
 
+/**
+ * The area a lease is re-let at and counted as occupying: `rolloverSF` when the file
+ * states a market-lettable area different from the contract area, otherwise `leasedSF`.
+ * Contract rent, per-SF in-place TI/LC and a per-SF expense stop stay on `leasedSF`.
+ */
+export function rolloverSFOf(lease: { leasedSF: number; rolloverSF?: number }): number {
+  const r = lease.rolloverSF;
+  return typeof r === "number" && r > 0 ? r : lease.leasedSF;
+}
+
 interface EngineCtx {
   deal: OreFile;
   start: string;
@@ -245,7 +255,7 @@ function blendedMarketMonthlyRent(ctx: EngineCtx, m: number): number | null {
   if (keys.length === 0) return null;
   let num = 0, den = 0;
   const spaces: { sf: number; spaceType?: string }[] = [
-    ...ctx.deal.rentRoll.leases.map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
+    ...ctx.deal.rentRoll.leases.map((l) => ({ sf: rolloverSFOf(l), spaceType: l.spaceType })),
     ...(ctx.deal.rentRoll.vacantSuites ?? []).map((v) => ({ sf: v.sf, spaceType: v.spaceType })),
   ];
   for (const s of spaces) {
@@ -332,7 +342,7 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
   if (!opt) return null;
   const basis = opt.rentBasis ?? "market";
   if (basis === "market") return null;
-  const market = marketRate(profile, lease.leasedSF, expiry, ctx);
+  const market = marketRate(profile, rolloverSFOf(lease), expiry, ctx);
   let optRent: number;
   if (basis === "fixed") {
     if (opt.fixedRent == null) return null;
@@ -599,13 +609,16 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   for (const lease of deal.rentRoll.leases) {
     const profile = profileFor(ctx, lease.spaceType);
     const memo: RolloverMemo = new Map();
+    if (rolloverSFOf(lease) !== lease.leasedSF) {
+      warnings.add("dual_sf_basis", `Lease ${lease.leaseId}: contract area ${lease.leasedSF} SF differs from market-lettable area ${rolloverSFOf(lease)} SF. Rent paid uses the contract area; rollover rent, pro-rata share, occupancy and per-SF metrics use the lettable area.`, "dsf:" + lease.leaseId);
+    }
     if (feeSimple) {
-      if (profile) addInto(total, rolloverStreams(0, lease.leasedSF, profile, ctx, memo), 1, horizon);
+      if (profile) addInto(total, rolloverStreams(0, rolloverSFOf(lease), profile, ctx, memo), 1, horizon);
       continue;
     }
     const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
     const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
-    const share = (lease.reimbursement.proRataSharePercent ?? (lease.leasedSF / ctx.buildingSF) * 100) / 100;
+    const share = (lease.reimbursement.proRataSharePercent ?? (rolloverSFOf(lease) / ctx.buildingSF) * 100) / 100;
     const structure = lease.reimbursement.structure;
 
     // MG / expense-stop base
@@ -643,7 +656,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       const rate = contractRate(lease, m, ctx);
       const ab = abatement(lease, m, ctx);
       total.pot[m]! += rate;
-      total.occSF[m]! += lease.leasedSF;
+      total.occSF[m]! += rolloverSFOf(lease);
       total.sched[m]! += rate * ab.rentFactor;
       total.free[m]! += rate * (1 - ab.rentFactor);
       const reimbursing = !(ab.abatesReimb && ab.rentFactor < 1);
@@ -654,7 +667,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
         if (lease.reimbursement.excludedExpenses?.length) {
           mgRecov[m]! += share * leaseRecovBase(ctx, m, lease);
         } else {
-          total.recovNNN[m]! += lease.leasedSF * (share / (lease.leasedSF / ctx.buildingSF)); // normalized SF honoring stated share
+          total.recovNNN[m]! += rolloverSFOf(lease) * (share / (rolloverSFOf(lease) / ctx.buildingSF)); // normalized SF honoring stated share
         }
         // Admin/management-fee markup on recoverable expenses — additional income
         // the landlord adds on top, taken as direct dollars over the base.
@@ -674,7 +687,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       }
       // Gross: tenant pays gross rent, landlord absorbs operating expenses — no
       // reimbursement (an intentional $0 recovery, not a missing case).
-      if (profile) contractVsMarket[m]! += rate - marketRate(profile, lease.leasedSF, m, ctx);
+      if (profile) contractVsMarket[m]! += rate - marketRate(profile, rolloverSFOf(lease), m, ctx);
     }
 
     // unfunded in-place TI/LC obligations
@@ -701,8 +714,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       if (profile) {
         const ov = resolveRenewalOption(lease, profile, expiry, ctx);
         const streams = ov
-          ? rolloverWithRenewalOption(expiry, lease.leasedSF, profile, ctx, memo, ov)
-          : rolloverStreams(expiry, lease.leasedSF, profile, ctx, memo);
+          ? rolloverWithRenewalOption(expiry, rolloverSFOf(lease), profile, ctx, memo, ov)
+          : rolloverStreams(expiry, rolloverSFOf(lease), profile, ctx, memo);
         addInto(total, streams, 1, horizon);
       } else warnings.add("no_market_profile", "No marketAssumptions.leasingProfiles profile: expired space produces no rent after expiry.");
     }
@@ -1252,7 +1265,7 @@ function computeLeaseMetrics(deal: OreFile, start: string, ctx0: EngineCtx): Lea
     const remMonths = Math.max(0, monthIndex(lease.expirationDate, start) + 1);
     const remYears = remMonths / 12;
     const rentAnnual = contractRate(lease, 0, ctx0) * 12;
-    const sf = lease.leasedSF;
+    const sf = rolloverSFOf(lease);
     remRent += remYears * rentAnnual; totRent += rentAnnual;
     remSF += remYears * sf; totSF += sf;
     if (monthIndex(lease.expirationDate, start) < 12) { rollRent += rentAnnual; rollSF += sf; }
@@ -1285,7 +1298,7 @@ export function computeAll(deal: OreFile) {
 
   // occupancy at asOf
   let occupiedSF = 0;
-  for (const l of deal.rentRoll.leases) occupiedSF += l.leasedSF;
+  for (const l of deal.rentRoll.leases) occupiedSF += rolloverSFOf(l);
   let vacantSF = 0;
   for (const v of deal.rentRoll.vacantSuites ?? []) vacantSF += v.sf;
   if (Math.abs(occupiedSF + vacantSF - sf) > sf * 0.005) {
@@ -1509,13 +1522,13 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       const expiringRent = contractRate(lease, expiryMonth, ctx) * 12;
       const year = yearOf(lease.expirationDate);
       const e = expir.get(year) ?? { sf: 0, rent: 0 };
-      e.sf += lease.leasedSF;
+      e.sf += rolloverSFOf(lease);
       e.rent += expiringRent;
       expir.set(year, e);
 
       const inPlaceRent = contractRate(lease, 0, ctx) * 12;
       const t = tenants.get(lease.tenant.name) ?? { sf: 0, annualRent: 0, earliestExpiration: lease.expirationDate, deals: new Set<string>() };
-      t.sf += lease.leasedSF;
+      t.sf += rolloverSFOf(lease);
       t.annualRent += inPlaceRent;
       if (lease.expirationDate < t.earliestExpiration) t.earliestExpiration = lease.expirationDate;
       t.deals.add(p.label);
@@ -1651,6 +1664,9 @@ export function lint(deal: unknown): LintProblem[] {
         } else {
           seenLeaseIds.set(l.leaseId, path);
         }
+      }
+      if (typeof l.rolloverSF === "number" && typeof d.property?.physical?.buildingSF === "number" && l.rolloverSF > d.property.physical.buildingSF) {
+        problems.push(lintIssue("warning", "rollover_sf_exceeds_building", `leases[${i}].rolloverSF (${l.rolloverSF}) is larger than the building (${d.property.physical.buildingSF} SF); lettable space cannot exceed the building.`, jsonPointer(["rentRoll", "leases", i, "rolloverSF"])));
       }
       if (typeof l.spaceType === "string") {
         const issue = spaceTypeIssue(l.spaceType, profiles, jsonPointer(["rentRoll", "leases", i, "spaceType"]));

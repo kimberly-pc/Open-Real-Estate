@@ -1,0 +1,123 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic dual-SF-basis repro",
+    "propertyType": "industrial",
+    "tenancy": "single",
+    "description": "Fully synthetic: one lease written on a 12,500 SF contract area in a building that can be re-let at 10,000 SF. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "leases": [
+      {
+        "leaseId": "L-1",
+        "tenant": {
+          "name": "Example tenant"
+        },
+        "leasedSF": 12500,
+        "rolloverSF": 10000,
+        "commencementDate": "2025-01-01",
+        "expirationDate": "2026-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-01-01",
+              "amount": 12
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "notes": "Contract rent is $12/SF on the 12,500 SF contract area ($150,000/yr). The space re-lets at 10,000 SF."
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 20000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-01-01",
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "warehouse": {
+        "marketRent": {
+          "amount": 10,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100,
+        "renewalRentPercentOfMarket": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 1500000,
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": false
+    },
+    "dcf": {
+      "holdPeriodYears": 3,
+      "discountRatePercent": 8,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 1
+      }
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-12-15T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE conformance fixture",
+      "role": "other"
+    },
+    "notes": "Synthetic test input for the dual SF basis; not an example deal."
+  }
+}

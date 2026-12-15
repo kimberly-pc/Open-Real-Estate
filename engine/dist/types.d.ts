@@ -72,6 +72,7 @@ export interface Lease {
     suite?: string;
     spaceType?: string;
     leasedSF: number;
+    rolloverSF?: number;
     commencementDate: string;
     expirationDate: string;
     baseRent: {

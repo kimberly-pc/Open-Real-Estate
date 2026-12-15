@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "rollover_sf_exceeds_building",
+      "severity": "warning",
+      "path": "/rentRoll/leases/0/rolloverSF"
+    },
+    {
+      "code": "advice",
+      "severity": "warning",
+      "path": "/marketAssumptions"
+    }
+  ]
+}
