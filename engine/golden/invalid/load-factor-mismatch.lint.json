@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "load_factor_mismatch",
+      "severity": "warning",
+      "path": "/rentRoll/leases/0/loadFactor"
+    }
+  ]
+}

@@ -174,6 +174,19 @@ Retail percentage (overage) rent, paid on top of base rent. Computed monthly fro
 
 Each month: monthly sales `S` = annual sales ÷ 12 (grown on anniversaries), contractual monthly base rent `R` (before free rent). Natural: `max(0, rate × S − R)`. Artificial: `rate × max(0, S − amountAnnual ÷ 12)`. The result is scheduled revenue: it is in effective gross revenue and in fees charged on scheduled rent or EGR, is subject to the general-vacancy and credit-loss allowances like base rent, is not abated by free rent, and is not a recovery. Direct cap: the `year1` basis includes percentage rent (it is part of the year-1 forecast); the `in_place` basis is contractual rent only and leaves it out, including from the vacancy add-back; `stabilized_at_market` carries none. Under `fee_simple` the block is not modeled and the engine warns. An artificial breakpoint with no `amountAnnual` models no percentage rent and warns; a natural breakpoint ignores `amountAnnual` and warns (the schema rejects both). The annual table shows it on its own `percentageRent` line (only for files that have one); `scheduledBaseRent` stays base rent only.
 
+### `lease.loadFactor`
+
+Office usable versus rentable area. `leasedSF` stays the rentable area that rent, escalations, reimbursements and pro-rata shares use today; this block records the usable area and the load behind it and changes one thing in the engine: the space re-let at market after expiry. The engine never invents a load factor.
+
+| Field | Type | Definition |
+|---|---|---|
+| `usableSF` **(R)** | number | Usable area of the space, SF. |
+| `loadFactorPercent` **(R)** | number | Load on this lease in percent: rentable = `usableSF` × (1 + `loadFactorPercent` ÷ 100). `15` means rentable is 15% larger than usable (an add-on factor, not a loss factor). Lint `load_factor_mismatch` warns when this does not reconcile with `leasedSF` within 0.5%. |
+| `marketLoadFactorPercent` | number | Load the space carries when re-let at market. When stated, rollover and renewal-at-market rent, TI, LC and downtime, `percent_of_market` renewal rent, mark-to-market and the market-rent blend use `usableSF` × (1 + `marketLoadFactorPercent` ÷ 100) rentable SF instead of `leasedSF`, and the engine warns `load_factor_rollover_area`. Rent the lease actually pays (including a fixed per-SF renewal-option rent) stays on `leasedSF`. Omit when the load does not change. |
+| `notes` | string | Measurement standard and source of the load. |
+
+Market rent in a leasing profile is per rentable SF at the market load, so a lower market load re-lets the same usable space on fewer rentable SF. The block is independent of `property.physical` area fields and of any contract-versus-market-lettable area stated elsewhere; the building-level area basis and pro-rata shares are unchanged.
+
 ### `lease.reimbursement`
 
 | Field | Type | Definition |

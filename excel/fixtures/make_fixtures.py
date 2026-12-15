@@ -227,4 +227,15 @@ L200["percentageRent"] = {"ratePercent": 4, "breakpoint": {"type": "artificial",
 L300["percentageRent"] = {"ratePercent": 6, "breakpoint": {"type": "natural"}}
 save("stress-percentage-rent", d)
 
+# 10. Load factor (issue 49): the fee-basis deal (allowances and percent fees on) with a load
+#     factor block on two leases: one re-lets on a smaller area (market load below its own), one
+#     on a larger area (market load above it); the third has no block.
+d = copy.deepcopy(fee_basis_deal)
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["loadFactor"] = {"usableSF": round(L100["leasedSF"] / 1.2, 2), "loadFactorPercent": 20,
+                      "marketLoadFactorPercent": 12}
+L200["loadFactor"] = {"usableSF": round(L200["leasedSF"] / 1.1, 2), "loadFactorPercent": 10,
+                      "marketLoadFactorPercent": 25}
+save("stress-load-factor", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

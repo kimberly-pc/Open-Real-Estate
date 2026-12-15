@@ -94,11 +94,14 @@ operations, international conventions, debt waterfalls.
 
 - **Office, retail, medical office:** write leases exactly as for industrial. Omit
   physical fields that do not apply (clear height, dock doors). If the source has
-  parking income or a load factor, put it in the lease or property \`notes\`:
+  parking income, put it in the lease or property \`notes\`:
   there is no structured field yet, and you must not invent one. Percentage rent
   has one: \`lease.percentageRent\` (rate, natural or artificial breakpoint,
   and the tenant's reported sales). Never estimate sales the source does not
-  state; leave \`sales\` out and the engine models none and warns.
+  state; leave \`sales\` out and the engine models none and warns. A load factor
+  has one too: \`lease.loadFactor\` (usableSF, loadFactorPercent, and optionally
+  marketLoadFactorPercent); leasedSF stays the rentable area. Never estimate a
+  load the source does not state.
 - **Multifamily, student housing, self-storage, manufactured housing:** there is no
   unit mix in the format yet. Write ONE LEASE PER UNIT:
   \`baseRent.unit: "total_per_month"\` with the unit's monthly rent,

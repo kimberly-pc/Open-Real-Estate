@@ -125,7 +125,7 @@ model** (the IFC/buildingSMART path) once there is a working v1 and momentum.
   not yet model (`property_type_coverage`). Never describe ORE as an industrial
   format. Design: `docs/design/property-types.md`.
 - **Valuation methods:** DCF and direct capitalization. Sales comparison later.
-- **Not yet modeled:** office load factors and gross-up,
+- **Not yet modeled:** expense gross-up,
   hotel operations, a multifamily unit mix, international conventions, debt
   waterfalls (simple debt sizing only). Each is tracked as an issue. Also out of scope permanently: import from or export to
   any proprietary file format (see §0).

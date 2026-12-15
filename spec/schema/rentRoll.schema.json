@@ -79,6 +79,7 @@
         "escalation": { "$ref": "#/$defs/escalation" },
         "reimbursement": { "$ref": "#/$defs/reimbursement" },
         "percentageRent": { "$ref": "#/$defs/percentageRent" },
+        "loadFactor": { "$ref": "#/$defs/loadFactor" },
         "freeRent": {
           "type": "array",
           "description": "Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).",
@@ -231,6 +232,31 @@
           "then": { "required": ["amount"] }
         }
       ]
+    },
+    "loadFactor": {
+      "type": "object",
+      "required": ["usableSF", "loadFactorPercent"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Usable versus rentable area for this lease (an office load or add-on factor). The lease's leasedSF stays the rentable area rent is charged on; this block records the usable area and the load, which together should reconcile to leasedSF (a lint warning if not). When marketLoadFactorPercent is stated, the space is re-let after expiry on usableSF x (1 + marketLoadFactorPercent / 100) rentable SF instead of leasedSF. The engine never invents a load factor.",
+      "properties": {
+        "usableSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Usable area of the space in square feet (the area the tenant occupies, before any share of common areas)."
+        },
+        "loadFactorPercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The load on this lease, in percent: rentable area = usableSF x (1 + loadFactorPercent / 100). 15 means rentable is 15% larger than usable. This is the add-on factor; do not enter a loss factor (usable / rentable)."
+        },
+        "marketLoadFactorPercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The load the space would carry when re-let at market, in the same units. Only the re-let space is affected: rent that the lease actually pays stays on leasedSF. Omit when the load does not change at rollover."
+        },
+        "notes": { "type": "string", "description": "How the areas were measured and the source of the load, in prose." }
+      }
     },
     "percentageRent": {
       "type": "object",

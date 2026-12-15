@@ -355,6 +355,7 @@ LEASE_FIELDS = [
     ("prRate", "percentageRent.ratePercent"), ("prType", "percentageRent.breakpoint.type"),
     ("prBrk", "percentageRent.breakpoint.amountAnnual"), ("prAmt", "percentageRent.sales.annualAmount"),
     ("prPSF", "percentageRent.sales.perSFAnnual"), ("prG", "percentageRent.sales.growthPercent"),
+    ("lfUsable", "loadFactor.usableSF"), ("lfMkt", "loadFactor.marketLoadFactorPercent"),
 ]
 for k in range(MS):
     LEASE_FIELDS += [(f"st{k}", f"baseRent.schedule[{k}].startDate"), (f"amt{k}", f"baseRent.schedule[{k}].amount")]
@@ -701,7 +702,7 @@ def build_space_params(B):
         return cols.index(key)
 
     keys = [
-        "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
+        "kind", "src", "exists", "isLease", "label", "sf", "rsf", "spaceType", "prof", "hasProf", "prof_r",
         # profile: the space's own (first lease generated) and, suffixed _r, its rolloverProfile (every later rollover)
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
         "s0",
@@ -747,6 +748,8 @@ def build_space_params(B):
             put_("isLease", 1)
             put_("label", f'=IF({P("exists")}=1,{L("id")}&" "&{L("tenant")},"")')
             put_("sf", f'=IF({P("exists")}=1,{L("sf")},0)')
+            # re-let area (rolloverArea): usable x (1 + market load) when both are stated, else the lease's SF
+            put_("rsf", f'=IF({P("exists")}=1,IF(AND({L("lfUsable")}<>"",{L("lfMkt")}<>""),{L("lfUsable")}*(1+{L("lfMkt")}/100),{L("sf")}),0)')
             put_("spaceType", f'={L("spaceType")}')
         else:
             v = s - NL
@@ -759,6 +762,7 @@ def build_space_params(B):
             put_("isLease", 0)
             put_("label", f'=IF({P("exists")}=1,"Vacant "&{V("suite")},"")')
             put_("sf", f'=IF({P("exists")}=1,{V("sf")},0)')
+            put_("rsf", f'={P("sf")}')
             put_("spaceType", f'={V("spaceType")}')
         # profileFor(): exact spaceType key; no spaceType -> the first profile. An
         # unmatched key is a lint error, so the IFERROR fallback only serves invalid files.
@@ -773,7 +777,7 @@ def build_space_params(B):
             Q = lambda k: P(k + sfx)
             PF = lambda f: f'INDEX({B["P_" + f]},{P(pk)})'
             PFn = lambda f, d: f'IF({P("hasProf")}=0,{d},IF({PF(f)}="",{d},{PF(f)}))'
-            put_(K("mkt0"), f'=IF({P("hasProf")}=0,0,IF({PF("unit")}="per_sf_per_month",{PF("amt")}*{P("sf")},{PF("amt")}*{P("sf")}/12))')
+            put_(K("mkt0"), f'=IF({P("hasProf")}=0,0,IF({PF("unit")}="per_sf_per_month",{PF("amt")}*{P("rsf")},{PF("amt")}*{P("rsf")}/12))')
             put_(K("T"), f'=MAX(1,{PFn("term", 1)})')
             put_(K("D"), f'={PFn("down", 0)}')
             put_(K("p"), f'={PFn("renProb", 0)}/100')
@@ -1062,11 +1066,11 @@ def build_space_calc(B, sp_ws):
                       f'+({cell("DN0")}*{P("mkt0")}+{cell("DN")}*{P("mkt0_r")})*{GM(c)})'))
             W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
             W("FREE", f'{inH}*({cell("CR")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
-            W("OCC", f'{inH}*{P("sf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
-            W("RSF", f'{inH}*({rsf_ip}+{P("sf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
-            W("TI", (f'{inH}*({P("sf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
-                     f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)'
-                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("tiN")}*{P("sf")},0)'
+            W("OCC", f'{inH}*{P("rsf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
+            W("RSF", f'{inH}*({rsf_ip}+{P("rsf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
+            W("TI", (f'{inH}*({P("rsf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
+                     f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("rsf")},0)'
+                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("tiN")}*{P("rsf")},0)'
                      f'+IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")}),{P("tiAmt")},0))'))
             W("LC", (f'{inH}*({P("mkt0_r")}*{GM(c)}*{P("A_r")}*({P("lcR_r")}*{p}*{P("renPct_r")}*{cell("EL")}+{P("lcN_r")}*{cell("N")})'
                      f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)'
@@ -1355,7 +1359,7 @@ def build_valuation(B):
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
     line("mktSum0", "Market rent, all spaces at own profiles ($/mo, month 0)",
          f"SUMPRODUCT({spr('mkt0')},{spr('hasProf')})")
-    line("mktSF", "SF priced at market", f"SUMPRODUCT({spr('sf')},{spr('hasProf')})", NF_NUM)
+    line("mktSF", "SF priced at market", f"SUMPRODUCT({spr('rsf')},{spr('hasProf')})", NF_NUM)
     line("blend0", "Blended market rent, building ($/mo, month 0)",
          f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'

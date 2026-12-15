@@ -66,7 +66,7 @@ valuation schema carries inputs for all four approaches — DCF (with terminal v
 method options), direct capitalization (with stabilized/mark-to-market bases and
 near-term cost deductions), sales comparison, and cost — while the v0.1 reference
 engine computes DCF and direct cap; sales comparison and cost travel as structured
-disclosure until engine support lands. Not yet modeled: office load factors and gross-up, hotel operations, a multifamily unit mix,
+disclosure until engine support lands. Not yet modeled: expense gross-up, hotel operations, a multifamily unit mix,
 international conventions, debt waterfalls.
 
 **Field-level coverage and the v0.2 gap backlog** — what the format represents and
@@ -84,8 +84,8 @@ expenditures, and reserving the property→building→suite→lease hierarchy fi
 - Unit mix: a second income shape for multifamily, student and senior housing,
   self-storage and manufactured housing (issue 45). Until then, units are written
   one per lease, which works for small properties (`examples/small-multifamily.ore`)
-- Office and retail lease mechanics: load factors, gross-up, parking income,
-  co-tenancy (issue 49; percentage rent is built)
+- Office and retail lease mechanics: gross-up, parking income,
+  co-tenancy (issue 49; percentage rent and the load factor are built)
 - One synthetic example per major type, each with a locked golden
 - International files: country, currency, area units (issue 50)
 

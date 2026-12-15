@@ -60,12 +60,20 @@ export interface Lease {
   escalation?: Escalation;
   reimbursement: Reimbursement;
   percentageRent?: PercentageRent;
+  loadFactor?: LoadFactor;
   freeRent?: { startDate: string; endDate: string; percentAbated?: number; abatesReimbursements?: boolean }[];
   tenantImprovements?: { amountPerSF?: number; totalAmount?: number; fundingDate?: string };
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string };
   options?: { type: string; [k: string]: unknown }[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
+  notes?: string;
+}
+
+export interface LoadFactor {
+  usableSF: number;
+  loadFactorPercent: number;
+  marketLoadFactorPercent?: number;
   notes?: string;
 }
 

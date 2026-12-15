@@ -84,6 +84,7 @@ export interface Lease {
     escalation?: Escalation;
     reimbursement: Reimbursement;
     percentageRent?: PercentageRent;
+    loadFactor?: LoadFactor;
     freeRent?: {
         startDate: string;
         endDate: string;
@@ -110,6 +111,12 @@ export interface Lease {
         form?: string;
     };
     guarantor?: string;
+    notes?: string;
+}
+export interface LoadFactor {
+    usableSF: number;
+    loadFactorPercent: number;
+    marketLoadFactorPercent?: number;
     notes?: string;
 }
 export interface PercentageRent {

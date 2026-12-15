@@ -194,6 +194,16 @@ function marketRate(profile, sf, m, ctx) {
  * spaceType). With one profile — or no spaceType mapping — this reduces exactly
  * to the single profile's rate on the full building SF.
  */
+/**
+ * Area the space is re-let on at market (lease.loadFactor). Usable area times one plus the market load factor
+ * when the lease states both; otherwise the lease's rentable area (leasedSF). The engine never invents a load.
+ */
+function rolloverArea(lease) {
+    const lf = lease.loadFactor;
+    if (lf && lf.marketLoadFactorPercent != null && lf.usableSF != null)
+        return lf.usableSF * (1 + lf.marketLoadFactorPercent / 100);
+    return lease.leasedSF;
+}
 function blendedMarketMonthlyRent(ctx, m) {
     const profiles = ctx.deal.marketAssumptions?.leasingProfiles ?? {};
     const keys = Object.keys(profiles);
@@ -201,7 +211,7 @@ function blendedMarketMonthlyRent(ctx, m) {
         return null;
     let num = 0, den = 0;
     const spaces = [
-        ...ctx.deal.rentRoll.leases.map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
+        ...ctx.deal.rentRoll.leases.map((l) => ({ sf: rolloverArea(l), spaceType: l.spaceType })),
         ...(ctx.deal.rentRoll.vacantSuites ?? []).map((v) => ({ sf: v.sf, spaceType: v.spaceType })),
     ];
     for (const s of spaces) {
@@ -279,7 +289,7 @@ function resolveRenewalOption(lease, profile, expiry, ctx) {
     const basis = opt.rentBasis ?? "market";
     if (basis === "market")
         return null;
-    const market = marketRate(profile, lease.leasedSF, expiry, ctx);
+    const market = marketRate(profile, rolloverArea(lease), expiry, ctx);
     let optRent;
     if (basis === "fixed") {
         if (opt.fixedRent == null)
@@ -547,10 +557,13 @@ export function buildModel(deal, horizon, warnings) {
                 warnings.add("percentage_rent_fee_simple", `Lease ${lease.leaseId}: percentageRent is not modeled under fee_simple; in-place leases are replaced with market terms.`, "prfs:" + lease.leaseId);
             }
             if (profile)
-                addInto(total, rolloverStreams(0, lease.leasedSF, profile, ctx, memo), 1, horizon);
+                addInto(total, rolloverStreams(0, rolloverArea(lease), profile, ctx, memo), 1, horizon);
             continue;
         }
         const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
+        if (lease.loadFactor?.marketLoadFactorPercent != null && lease.loadFactor.usableSF != null && rolloverArea(lease) !== lease.leasedSF) {
+            warnings.add("load_factor_rollover_area", `Lease ${lease.leaseId}: after expiry the space is re-let on ${Math.round(rolloverArea(lease) * 100) / 100} rentable SF (usable ${lease.loadFactor.usableSF} x (1 + ${lease.loadFactor.marketLoadFactorPercent}% market load)), not the ${lease.leasedSF} SF of the expiring lease.`, "lfra:" + lease.leaseId);
+        }
         if (lease.percentageRent) {
             const bp = lease.percentageRent.breakpoint;
             if (bp.type === "artificial" && bp.amountAnnual == null) {
@@ -644,7 +657,7 @@ export function buildModel(deal, horizon, warnings) {
             // Gross: tenant pays gross rent, landlord absorbs operating expenses — no
             // reimbursement (an intentional $0 recovery, not a missing case).
             if (profile)
-                contractVsMarket[m] += rate - marketRate(profile, lease.leasedSF, m, ctx);
+                contractVsMarket[m] += rate - marketRate(profile, rolloverArea(lease), m, ctx);
         }
         // unfunded in-place TI/LC obligations
         const tiAmt = lease.tenantImprovements
@@ -672,8 +685,8 @@ export function buildModel(deal, horizon, warnings) {
             if (profile) {
                 const ov = resolveRenewalOption(lease, profile, expiry, ctx);
                 const streams = ov
-                    ? rolloverWithRenewalOption(expiry, lease.leasedSF, profile, ctx, memo, ov)
-                    : rolloverStreams(expiry, lease.leasedSF, profile, ctx, memo);
+                    ? rolloverWithRenewalOption(expiry, rolloverArea(lease), profile, ctx, memo, ov)
+                    : rolloverStreams(expiry, rolloverArea(lease), profile, ctx, memo);
                 addInto(total, streams, 1, horizon);
             }
             else
@@ -1577,6 +1590,12 @@ export function lint(deal) {
             for (const f of ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"]) {
                 if (l[f] == null)
                     problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));
+            }
+            if (l.loadFactor && typeof l.loadFactor === "object" && typeof l.leasedSF === "number" && typeof l.loadFactor.usableSF === "number" && typeof l.loadFactor.loadFactorPercent === "number") {
+                const implied = l.loadFactor.usableSF * (1 + l.loadFactor.loadFactorPercent / 100);
+                if (Math.abs(implied - l.leasedSF) > 0.005 * l.leasedSF) {
+                    problems.push(lintIssue("warning", "load_factor_mismatch", `leases[${i}] usableSF x (1 + loadFactorPercent / 100) = ${Math.round(implied * 100) / 100} does not reconcile with leasedSF ${l.leasedSF}.`, jsonPointer(["rentRoll", "leases", i, "loadFactor"])));
+                }
             }
             if (typeof l.leaseId === "string") {
                 const path = jsonPointer(["rentRoll", "leases", i, "leaseId"]);
