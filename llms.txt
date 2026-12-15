@@ -2852,7 +2852,7 @@ A complete, valid `.ore` file populating every module (synthetic data). This is 
         "name": "Management Fee",
         "category": "management_fee",
         "amount": 2.5,
-        "amountUnit": "percent_of_egr",
+        "amountUnit": "percent",
         "recoverable": true
       },
       {
