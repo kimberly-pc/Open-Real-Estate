@@ -66,11 +66,14 @@ operations, international conventions, debt waterfalls.
 
 - **Office, retail, medical office:** write leases exactly as for industrial. Omit
   physical fields that do not apply (clear height, dock doors). If the source has
-  parking income or a load factor, put it in the lease or property `notes`:
+  parking income, put it in the lease or property `notes`:
   there is no structured field yet, and you must not invent one. Percentage rent
   has one: `lease.percentageRent` (rate, natural or artificial breakpoint,
   and the tenant's reported sales). Never estimate sales the source does not
-  state; leave `sales` out and the engine models none and warns.
+  state; leave `sales` out and the engine models none and warns. A load factor
+  has one too: `lease.loadFactor` (usableSF, loadFactorPercent, and optionally
+  marketLoadFactorPercent); leasedSF stays the rentable area. Never estimate a
+  load the source does not state.
 - **Multifamily, student housing, self-storage, manufactured housing:** there is no
   unit mix in the format yet. Write ONE LEASE PER UNIT:
   `baseRent.unit: "total_per_month"` with the unit's monthly rent,
@@ -219,6 +222,11 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].percentageRent.sales.perSFAnnual` | number |  |  |  | Annual sales, USD per leased SF. |
 | `rentRoll.leases[].percentageRent.sales.growthPercent` | number |  |  | `0` | Annual sales growth in percent, applied on each anniversary of the analysis start. |
 | `rentRoll.leases[].percentageRent.notes` | string |  |  |  | Free text: how sales are reported, exclusions from gross sales, audit rights. |
+| `rentRoll.leases[].loadFactor` | object |  |  |  | Usable versus rentable area for this lease (an office load or add-on factor). The lease's leasedSF stays the rentable area rent is charged on; this block records the usable area and the load, which together should reconcile to leasedSF (a lint warning if not). When marketLoadFactorPercent is stated, the space is re-let after expiry on usableSF x (1 + marketLoadFactorPercent / 100) rentable SF instead of leasedSF. The engine never invents a load factor. |
+| `rentRoll.leases[].loadFactor.usableSF` | number | yes |  |  | Usable area of the space in square feet (the area the tenant occupies, before any share of common areas). |
+| `rentRoll.leases[].loadFactor.loadFactorPercent` | number | yes |  |  | The load on this lease, in percent: rentable area = usableSF x (1 + loadFactorPercent / 100). 15 means rentable is 15% larger than usable. This is the add-on factor; do not enter a loss factor (usable / rentable). |
+| `rentRoll.leases[].loadFactor.marketLoadFactorPercent` | number |  |  |  | The load the space would carry when re-let at market, in the same units. Only the re-let space is affected: rent that the lease actually pays stays on leasedSF. Omit when the load does not change at rollover. |
+| `rentRoll.leases[].loadFactor.notes` | string |  |  |  | How the areas were measured and the source of the load, in prose. |
 | `rentRoll.leases[].freeRent` | array |  |  |  | Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted). |
 | `rentRoll.leases[].freeRent[]` | object |  |  |  |  |
 | `rentRoll.leases[].freeRent[].startDate` | date | yes |  |  |  |
@@ -774,6 +782,19 @@ Retail percentage (overage) rent, paid on top of base rent. Computed monthly fro
 | `notes` | string | How sales are reported, exclusions from gross sales, audit rights. |
 
 Each month: monthly sales `S` = annual sales ÷ 12 (grown on anniversaries), contractual monthly base rent `R` (before free rent). Natural: `max(0, rate × S − R)`. Artificial: `rate × max(0, S − amountAnnual ÷ 12)`. The result is scheduled revenue: it is in effective gross revenue and in fees charged on scheduled rent or EGR, is subject to the general-vacancy and credit-loss allowances like base rent, is not abated by free rent, and is not a recovery. Direct cap: the `year1` basis includes percentage rent (it is part of the year-1 forecast); the `in_place` basis is contractual rent only and leaves it out, including from the vacancy add-back; `stabilized_at_market` carries none. Under `fee_simple` the block is not modeled and the engine warns. An artificial breakpoint with no `amountAnnual` models no percentage rent and warns; a natural breakpoint ignores `amountAnnual` and warns (the schema rejects both). The annual table shows it on its own `percentageRent` line (only for files that have one); `scheduledBaseRent` stays base rent only.
+
+### `lease.loadFactor`
+
+Office usable versus rentable area. `leasedSF` stays the rentable area that rent, escalations, reimbursements and pro-rata shares use today; this block records the usable area and the load behind it and changes one thing in the engine: the space re-let at market after expiry. The engine never invents a load factor.
+
+| Field | Type | Definition |
+|---|---|---|
+| `usableSF` **(R)** | number | Usable area of the space, SF. |
+| `loadFactorPercent` **(R)** | number | Load on this lease in percent: rentable = `usableSF` × (1 + `loadFactorPercent` ÷ 100). `15` means rentable is 15% larger than usable (an add-on factor, not a loss factor). Lint `load_factor_mismatch` warns when this does not reconcile with `leasedSF` within 0.5%. |
+| `marketLoadFactorPercent` | number | Load the space carries when re-let at market. When stated, rollover and renewal-at-market rent, TI, LC and downtime, `percent_of_market` renewal rent, mark-to-market and the market-rent blend use `usableSF` × (1 + `marketLoadFactorPercent` ÷ 100) rentable SF instead of `leasedSF`, and the engine warns `load_factor_rollover_area`. Rent the lease actually pays (including a fixed per-SF renewal-option rent) stays on `leasedSF`. Omit when the load does not change. |
+| `notes` | string | Measurement standard and source of the load. |
+
+Market rent in a leasing profile is per rentable SF at the market load, so a lower market load re-lets the same usable space on fewer rentable SF. The block is independent of `property.physical` area fields and of any contract-versus-market-lettable area stated elsewhere; the building-level area basis and pro-rata shares are unchanged.
 
 ### `lease.reimbursement`
 
@@ -1880,6 +1901,7 @@ These are authoritative; prose above is explanatory.
         "escalation": { "$ref": "#/$defs/escalation" },
         "reimbursement": { "$ref": "#/$defs/reimbursement" },
         "percentageRent": { "$ref": "#/$defs/percentageRent" },
+        "loadFactor": { "$ref": "#/$defs/loadFactor" },
         "freeRent": {
           "type": "array",
           "description": "Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).",
@@ -2032,6 +2054,31 @@ These are authoritative; prose above is explanatory.
           "then": { "required": ["amount"] }
         }
       ]
+    },
+    "loadFactor": {
+      "type": "object",
+      "required": ["usableSF", "loadFactorPercent"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Usable versus rentable area for this lease (an office load or add-on factor). The lease's leasedSF stays the rentable area rent is charged on; this block records the usable area and the load, which together should reconcile to leasedSF (a lint warning if not). When marketLoadFactorPercent is stated, the space is re-let after expiry on usableSF x (1 + marketLoadFactorPercent / 100) rentable SF instead of leasedSF. The engine never invents a load factor.",
+      "properties": {
+        "usableSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Usable area of the space in square feet (the area the tenant occupies, before any share of common areas)."
+        },
+        "loadFactorPercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The load on this lease, in percent: rentable area = usableSF x (1 + loadFactorPercent / 100). 15 means rentable is 15% larger than usable. This is the add-on factor; do not enter a loss factor (usable / rentable)."
+        },
+        "marketLoadFactorPercent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The load the space would carry when re-let at market, in the same units. Only the re-let space is affected: rent that the lease actually pays stays on leasedSF. Omit when the load does not change at rollover."
+        },
+        "notes": { "type": "string", "description": "How the areas were measured and the source of the load, in prose." }
+      }
     },
     "percentageRent": {
       "type": "object",
