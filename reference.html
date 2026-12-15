@@ -1469,7 +1469,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss).</td>
+<td>Credit loss allowance, a percent of the base named by creditLossBasis. By default that is revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss).</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.creditLossBasis</code></td>
@@ -8313,7 +8313,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;minimum&quot;: 0,
       &quot;maximum&quot;: 100,
       &quot;default&quot;: 0,
-      &quot;description&quot;: &quot;Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss).&quot;
+      &quot;description&quot;: &quot;Credit loss allowance, a percent of the base named by creditLossBasis. By default that is revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss).&quot;
     },
     &quot;creditLossBasis&quot;: {
       &quot;type&quot;: &quot;string&quot;,
