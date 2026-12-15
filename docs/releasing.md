@@ -48,7 +48,7 @@ npm pack --dry-run -w validator
 - Pre-releases (`v0.2.0-rc.1`) need the same number in all four places, and
   must be published by hand with `--tag next` rather than by the workflow.
 
-## What Graham must do (once)
+## What the maintainer must do (once)
 
 1. **Confirm the `@ore-format` scope on npm.** Sign in to the npm account that
    will own the project. Check that `@ore-format` is free
@@ -67,7 +67,7 @@ npm pack --dry-run -w validator
 5. **Land this change**, then pick the release commit on `main` with a green
    `test` run.
 
-## What Graham does for each release
+## What the maintainer does for each release
 
 1. Confirm the four version places (above) match the version you want and that
    `npm test` passes on `main`.
@@ -87,7 +87,7 @@ npm pack --dry-run -w validator
    cause and publish the CLI by hand; never re-publish the same version (npm
    forbids it), bump the patch instead.
 5. Update the install lines in the README files when you are ready to announce
-   (they already describe the published usage).
+   (the README install lines say "once published").
 
 The workflow does not run on pull requests, only on tags shaped like `v1.2.3`.
 
