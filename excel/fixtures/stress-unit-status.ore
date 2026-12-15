@@ -2,13 +2,13 @@
   "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "formatVersion": "0.1.0",
   "property": {
-    "name": "Garvey Industrial Park (unit status stress)",
+    "name": "Example Industrial Park (unit status stress)",
     "propertyType": "industrial",
     "propertySubtype": "warehouse_distribution",
     "tenancy": "multi",
     "description": "Synthetic example: four-suite multi-tenant infill park with one vacancy and a mix of NNN and modified gross leases. All data in this file is fictional.",
     "address": {
-      "street1": "11800 Garvey Ave",
+      "street1": "200 Example Street",
       "city": "El Monte",
       "state": "CA",
       "postalCode": "91732",
@@ -48,7 +48,7 @@
       {
         "leaseId": "L-100",
         "tenant": {
-          "name": "Hermanos Produce Distribution Inc.",
+          "name": "Example Tenant 12",
           "industry": "food distribution",
           "creditNotes": "Family-owned distributor, 12 years at the property across two leases."
         },
@@ -113,7 +113,7 @@
       {
         "leaseId": "L-200",
         "tenant": {
-          "name": "Brightline Cabinet Works LLC",
+          "name": "Example Tenant 11",
           "industry": "millwork manufacturing"
         },
         "suite": "200",
@@ -146,8 +146,8 @@
       {
         "leaseId": "L-300",
         "tenant": {
-          "name": "Sunpath Logistics Corp",
-          "dba": "Sunpath Same-Day",
+          "name": "Example Tenant 13",
+          "dba": "Example Tenant 13 Express",
           "industry": "courier / last-mile delivery"
         },
         "suite": "300",
@@ -464,7 +464,7 @@
       "unitBasis": "building_sf",
       "comparables": [
         {
-          "name": "Comp 1 — 9600 Rush St",
+          "name": "Comp 1 — 301 Example Road",
           "address": {
             "city": "South El Monte",
             "state": "CA"
@@ -500,7 +500,7 @@
           "notes": "Fully synthetic comparable."
         },
         {
-          "name": "Comp 2 — 4421 Temple City Blvd",
+          "name": "Comp 2 — 302 Example Road",
           "address": {
             "city": "El Monte",
             "state": "CA"
@@ -529,7 +529,7 @@
           "notes": "Fully synthetic comparable."
         },
         {
-          "name": "Comp 3 — 2800 Durfee Ave",
+          "name": "Comp 3 — 303 Example Road",
           "address": {
             "city": "El Monte",
             "state": "CA"

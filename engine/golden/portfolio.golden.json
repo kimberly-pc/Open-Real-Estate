@@ -82,7 +82,7 @@
     },
     {
       "label": "unit-status-multifamily",
-      "name": "Birch Court Apartments",
+      "name": "Example Court Apartments",
       "cityState": "Concord, NH",
       "buildingSF": 12000,
       "occupancyPercent": 80,
