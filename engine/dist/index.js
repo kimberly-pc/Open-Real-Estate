@@ -1768,7 +1768,7 @@ function otherIncomeIssues(d) {
                 ? `otherIncome[${i}] amount ${line.amount} is negative. Income is stated as a positive amount; put a cost in expenses.`
                 : `otherIncome[${i}] amount is zero, so the line adds nothing. Remove it or state the amount.`, jsonPointer(["rentRoll", "otherIncome", i, "amount"])));
         }
-        if (typeof line.endsOn === "string" && ISO_DATE.test(line.endsOn) && typeof start === "string" && ISO_DATE.test(start) && monthIndex(line.endsOn, start) < 0) {
+        if (typeof line.endsOn === "string" && ISO_DATE.test(line.endsOn) && typeof start === "string" && ISO_DATE.test(start) && line.endsOn.slice(0, 7) < start.slice(0, 7)) {
             out.push(lintIssue("warning", "other_income_ended", `otherIncome[${i}] endsOn ${line.endsOn} is before the analysis start ${start}, so the line contributes nothing. Remove it or correct the date.`, jsonPointer(["rentRoll", "otherIncome", i, "endsOn"])));
         }
     });
