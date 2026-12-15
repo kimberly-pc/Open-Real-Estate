@@ -1962,9 +1962,9 @@ export function lintPortfolio(container: unknown): LintProblem[] {
       if (unsafeMemberPath(m.path)) {
         problems.push(lintIssue("error", "portfolio_member_path_unsafe", `Member path "${m.path}" must be a relative path with forward slashes that stays inside the container's directory.`, `/portfolio/members/${i}/path`));
       }
-      const key = m.path.replace(/^\.\//, "");
+      const key = m.path.replace(/^\.\//, "").toLowerCase();
       const first = paths.get(key);
-      if (first !== undefined) problems.push(lintIssue("error", "portfolio_member_path_duplicate", `Member path "${m.path}" is listed twice (also at /portfolio/members/${first}/path); a property would be counted twice in the roll-up.`, `/portfolio/members/${i}/path`));
+      if (first !== undefined) problems.push(lintIssue("error", "portfolio_member_path_duplicate", `Member path "${m.path}" is listed twice, ignoring letter case (also at /portfolio/members/${first}/path); a property would be counted twice in the roll-up.`, `/portfolio/members/${i}/path`));
       else paths.set(key, i);
     }
     if (typeof m.allocatedPurchasePrice === "number") {

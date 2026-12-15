@@ -3,9 +3,10 @@
 // are lintPortfolio() in the engine; this file adds the checks that need a file
 // system. Nothing here computes a number: roll-ups come from computePortfolio().
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, realpathSync } from "node:fs";
+import { isPortfolioContainer } from "../engine/dist/index.js";
 import { createHash } from "node:crypto";
-import { dirname, join, resolve, relative, isAbsolute } from "node:path";
+import { dirname, join, resolve, relative, isAbsolute, sep } from "node:path";
 
 // SHA-256 of the file with CRLF read as LF, so a checkout that converts line
 // endings still matches the hash the producer wrote.
@@ -28,9 +29,25 @@ export function openMembers(container, containerPath, checkFile, isBlocked) {
     if (typeof m?.path !== "string") return;
     const full = resolve(join(base, m.path));
     const rel = relative(base, full);
-    if (rel.startsWith("..") || isAbsolute(rel)) return; // already reported by lintPortfolio
+    const outside = (r) => r === ".." || r.startsWith(".." + sep) || r.startsWith("../") || isAbsolute(r);
+    if (outside(rel)) {
+      problems.push(issue("error", "portfolio_member_path_unsafe", `Member "${m.id}" path "${m.path}" resolves outside the container's directory.`, `${at}/path`));
+      return;
+    }
     if (!existsSync(full)) {
       problems.push(issue("error", "portfolio_member_missing", `Member "${m.id}" file not found: ${m.path}`, `${at}/path`));
+      return;
+    }
+    // A symlink must not lead outside the container's directory either.
+    if (outside(relative(realpathSync(base), realpathSync(full)))) {
+      problems.push(issue("error", "portfolio_member_path_unsafe", `Member "${m.id}" path "${m.path}" is a link that leads outside the container's directory.`, `${at}/path`));
+      return;
+    }
+    // A container is never a member: refuse it before opening it (no recursion, no cycles).
+    let raw = null;
+    try { raw = JSON.parse(readFileSync(full, "utf8")); } catch { /* reported by the member check below */ }
+    if (/\.portfolio\.ore\.json$/i.test(m.path) || isPortfolioContainer(raw)) {
+      problems.push(issue("error", "portfolio_member_invalid", `Member "${m.id}" (${m.path}) is a portfolio container, not a deal file; containers cannot nest.`, `${at}/path`));
       return;
     }
     if (typeof m.sha256 === "string") {

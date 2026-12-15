@@ -423,7 +423,7 @@ The container is told apart by its root: a `portfolio` key and no `property` key
 | `portfolio.members[].id` **(R)** | string | Unique label (`A-Z a-z 0-9 _ -`). The roll-up reports the member under this label. |
 | `portfolio.members[].path` **(R)** | string | Relative path to the member `.ore`, forward slashes, resolved from the container's directory and staying inside it. |
 | `portfolio.members[].sha256` | string | Lowercase hex SHA-256 of the member's UTF-8 text with CRLF read as LF. A reader that opens the member compares it. |
-| `portfolio.members[].allocatedPurchasePrice` | number (USD) | This member's share of the total price. Must equal the member file's own `valuation.purchasePrice`, because the roll-up reads prices from the member files. All members or none. |
+| `portfolio.members[].allocatedPurchasePrice` | number (USD) | This member's share of the total price. Must equal (within $1) the member file's own `valuation.purchasePrice`, because the roll-up reads prices from the member files. All members or none. |
 | `portfolio.members[].notes` | string | Free text. |
 | `portfolio.purchasePrice` | number (USD) | Total price for all members. The allocations sum to it (within $1). |
 | `portfolio.allOrNothing` | boolean | Members can only be bought together. Descriptive: no number changes. |

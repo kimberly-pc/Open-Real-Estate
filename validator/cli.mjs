@@ -49,7 +49,18 @@ function buildSchemaValidator() {
 
 // Expand args to a flat list of .ore files (directories are scanned one level).
 // .ore.json is accepted too, for tools that refuse unknown extensions.
-function collectFiles(args) {
+function isContainerFile(path) {
+  try {
+    return isPortfolioContainer(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return false;
+  }
+}
+
+// skipContainers: directory expansion leaves portfolio containers out (with a note)
+// for commands that take deal files. A container named explicitly is kept, so the
+// command can refuse it with a clear message.
+function collectFiles(args, skipContainers = false) {
   const files = [];
   for (const a of args) {
     let st;
@@ -61,7 +72,14 @@ function collectFiles(args) {
     if (st.isDirectory()) {
       const found = readdirSync(a).filter((f) => f.endsWith(".ore") || f.endsWith(".ore.json")).sort();
       if (found.length === 0) fail(`No .ore files in directory: ${a}`);
-      files.push(...found.map((f) => join(a, f)));
+      for (const f of found) {
+        const full = join(a, f);
+        if (skipContainers && isContainerFile(full)) {
+          console.error(`note: skipping portfolio container ${f} (use \`portfolio\` for it)`);
+        } else {
+          files.push(full);
+        }
+      }
     } else {
       files.push(a);
     }
@@ -214,7 +232,7 @@ function summarizeOne(path, out) {
 function cmdSummarize(paths, asJson) {
   const validateSchema = buildSchemaValidator();
   const results = [];
-  for (const path of collectFiles(paths)) {
+  for (const path of collectFiles(paths, true)) {
     const r = checkFile(path, validateSchema);
     if (isBlocked(r)) {
       console.error(`error: ${basename(path)} fails validation — run \`validate\` for detail.`);
@@ -341,9 +359,10 @@ Usage:
                                         Key metrics per deal: occupancy, WALT,
                                         rents, NOI, value, returns.
   ore compute <file.ore>                Full reference-engine output as JSON
-  ore portfolio <name.portfolio.ore.json> [--json]
-                                        Roll up the member files a portfolio container names
                                         (pipe to jq).
+  ore portfolio <name.portfolio.ore.json> [--json]
+                                        Roll up the member files a portfolio
+                                        container names.
   ore tape <file.ore> [--engine] [--json]
                                         The file as a two-column data tape
                                         (path, value), tab-separated; --engine

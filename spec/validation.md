@@ -64,8 +64,8 @@ recognised by a `portfolio` root key with no `property` key.
 | Id | Severity | Where | Rule |
 |---|---|---|---|
 | `portfolio_member_id_duplicate` | error | `lintPortfolio` | A member `id` repeats an earlier one. |
-| `portfolio_member_path_duplicate` | error | `lintPortfolio` | Two members name the same file; the property would be counted twice. |
-| `portfolio_member_path_unsafe` | error | `lintPortfolio` | A member `path` is absolute, has a drive letter, URL scheme, backslash or `..` segment. |
+| `portfolio_member_path_duplicate` | error | `lintPortfolio` | Two members name the same file (compared ignoring letter case); the property would be counted twice. |
+| `portfolio_member_path_unsafe` | error | `lintPortfolio` | A member `path` is absolute, has a drive letter, URL scheme, backslash or `..` segment (the CLI also rejects a path that resolves outside the container's directory, through a link or otherwise). |
 | `portfolio_allocation_partial` | error | `lintPortfolio` | Some members carry `allocatedPurchasePrice` and others do not. |
 | `portfolio_allocation_sum` | error | `lintPortfolio` | The allocations do not sum to `portfolio.purchasePrice` (more than $1 apart). |
 | `portfolio_allocation_without_price` | warning | `lintPortfolio` | Every member has an allocation but there is no `portfolio.purchasePrice` to check them against. |

@@ -158,3 +158,74 @@ test("standalone validator agrees on the container (and does not open members)",
   assert.equal(r.valid, false);
   assert.deepEqual(r.errors.map((p) => p.code), ["portfolio_allocation_sum"]);
 });
+
+test("a container naming itself, or two naming each other, is refused without crashing", () => {
+  const s = scratch((c, dir) => {
+    c.portfolio.members[2] = { id: "self", path: "c.portfolio.ore.json", allocatedPurchasePrice: c.portfolio.members[2].allocatedPurchasePrice };
+    c.portfolio.sharedDebt.memberIds = ["single-tenant-nnn"];
+  });
+  try {
+    const r = run(["validate", s.path]);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /portfolio_member_invalid/);
+    assert.doesNotMatch(r.stderr, /RangeError/);
+  } finally {
+    s.cleanup();
+  }
+  // mutual: a.json names b, b names a (neither with the conventional suffix)
+  const m = scratch((c, dir) => {
+    const third = c.portfolio.members[2];
+    c.portfolio.members[2] = { id: "other", path: "b.json", allocatedPurchasePrice: third.allocatedPurchasePrice };
+    c.portfolio.sharedDebt.memberIds = ["single-tenant-nnn"];
+    const b = JSON.parse(JSON.stringify(c));
+    b.portfolio.members[2] = { id: "back", path: "c.portfolio.ore.json", allocatedPurchasePrice: third.allocatedPurchasePrice };
+    writeFileSync(join(dir, "b.json"), JSON.stringify(b));
+  });
+  try {
+    const r = run(["validate", m.path]);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stderr, /RangeError/);
+  } finally {
+    m.cleanup();
+  }
+});
+
+test("a path that merely starts with two dots is not dropped, and escapes are errors", () => {
+  const s = scratch((c, dir) => {
+    const m = c.portfolio.members[0];
+    mkdirSync(join(dir, "..sub"));
+    cpSync(join(dir, m.path), join(dir, "..sub", "v.ore"));
+    m.path = "..sub/v.ore";
+  });
+  try {
+    const r = run(["portfolio", s.path]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /3 properties/);
+  } finally {
+    s.cleanup();
+  }
+  const e = scratch((c) => { c.portfolio.members[0].path = "../outside.ore"; });
+  try {
+    const r = run(["validate", e.path]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /portfolio_member_path_unsafe/);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test("directory mode: summarize skips containers with a note, validate still checks them", () => {
+  const r = run(["summarize", "examples"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /skipping portfolio container/);
+  assert.doesNotMatch(r.stdout, /Three-property/);
+  const v = run(["validate", "examples"]);
+  assert.equal(v.status, 0);
+  assert.match(v.stdout, /three-property-portfolio/);
+});
+
+test("duplicate member paths are caught ignoring letter case", () => {
+  const c = readJson(examplePath);
+  c.portfolio.members[1].path = c.portfolio.members[0].path.toUpperCase();
+  assert.ok(lintPortfolio(c).some((p) => p.code === "portfolio_member_path_duplicate"));
+});
