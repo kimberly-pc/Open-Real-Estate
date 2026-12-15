@@ -104,16 +104,6 @@ function restrictedRentGap(unitMix) {
             gap += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
     return gap;
 }
-/** Message when general vacancy does not cover the units vacant at asOfDate; null when it does. */
-function unitVacancyUncovered(totalUnits, occupiedUnits, gvPercent) {
-    const vacant = totalUnits - occupiedUnits;
-    if (vacant <= 0)
-        return null;
-    const physical = (vacant / totalUnits) * 100;
-    if (gvPercent >= physical - 1e-9)
-        return null;
-    return `${vacant} of ${totalUnits} units are vacant (physical vacancy ${round2(physical)}%), but marketAssumptions.generalVacancyPercent is ${round2(gvPercent)}%. Vacant units are not leased up in the model: they are assumed to earn rent, and only generalVacancyPercent deducts vacancy.`;
-}
 function emptyStreams(h) {
     const z = () => new Array(h).fill(0);
     return { sched: z(), free: z(), pot: z(), occSF: z(), recovNNN: z(), recovMG: z(), ti: z(), lc: z() };
@@ -123,22 +113,6 @@ function addInto(dst, src, weight, h) {
         for (let m = 0; m < h; m++)
             dst[k][m] += weight * src[k][m];
     }
-}
-/** Effective unit count: property.physical.unitCount if positive, else sum of rentRoll.unitMix[].unitCount. */
-function effectiveUnitCount(deal) {
-    const phys = deal.property?.physical?.unitCount;
-    if (typeof phys === "number" && phys > 0)
-        return phys;
-    const um = deal.rentRoll?.unitMix;
-    if (Array.isArray(um) && um.length > 0) {
-        let s = 0;
-        for (const u of um)
-            if (typeof u?.unitCount === "number")
-                s += u.unitCount;
-        if (s > 0)
-            return s;
-    }
-    return null;
 }
 /** Resolve property-tax reassessment config, or null if disabled/inapplicable. */
 function resolveTaxReassessment(deal) {
@@ -1733,6 +1707,32 @@ function unitMixIssues(d, unitMix) {
     if (vacancy)
         out.push(lintIssue("warning", "unit_mix_vacancy_uncovered", vacancy, "/rentRoll/unitMix"));
     return out;
+}
+/** Effective unit count: property.physical.unitCount if positive, else sum of rentRoll.unitMix[].unitCount. */
+function effectiveUnitCount(deal) {
+    const phys = deal.property?.physical?.unitCount;
+    if (typeof phys === "number" && phys > 0)
+        return phys;
+    const um = deal.rentRoll?.unitMix;
+    if (Array.isArray(um) && um.length > 0) {
+        let s = 0;
+        for (const u of um)
+            if (typeof u?.unitCount === "number")
+                s += u.unitCount;
+        if (s > 0)
+            return s;
+    }
+    return null;
+}
+/** Message when general vacancy does not cover the units vacant at asOfDate; null when it does. */
+function unitVacancyUncovered(totalUnits, occupiedUnits, gvPercent) {
+    const vacant = totalUnits - occupiedUnits;
+    if (vacant <= 0)
+        return null;
+    const physical = (vacant / totalUnits) * 100;
+    if (gvPercent >= physical - 1e-9)
+        return null;
+    return `${vacant} of ${totalUnits} units are vacant (physical vacancy ${Math.round(physical * 100) / 100}%), but marketAssumptions.generalVacancyPercent is ${Math.round(gvPercent * 100) / 100}%. Vacant units are not leased up in the model: they are assumed to earn rent, and only generalVacancyPercent deducts vacancy.`;
 }
 function leasingProfilesOf(deal) {
     const profiles = deal.marketAssumptions?.leasingProfiles;
