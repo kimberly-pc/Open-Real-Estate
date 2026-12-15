@@ -4512,7 +4512,7 @@ The container is told apart by its root: a <code>portfolio</code> key and no <co
 <tr>
 <td><code>portfolio.members[].allocatedPurchasePrice</code></td>
 <td>number (USD)</td>
-<td>This member&#39;s share of the total price. Must equal the member file&#39;s own <code>valuation.purchasePrice</code>, because the roll-up reads prices from the member files. All members or none.</td>
+<td>This member&#39;s share of the total price. Must equal (within $1) the member file&#39;s own <code>valuation.purchasePrice</code>, because the roll-up reads prices from the member files. All members or none.</td>
 </tr>
 <tr>
 <td><code>portfolio.members[].notes</code></td>
@@ -4694,13 +4694,13 @@ recognised by a <code>portfolio</code> root key with no <code>property</code> ke
 <td><code>portfolio_member_path_duplicate</code></td>
 <td>error</td>
 <td><code>lintPortfolio</code></td>
-<td>Two members name the same file; the property would be counted twice.</td>
+<td>Two members name the same file (compared ignoring letter case); the property would be counted twice.</td>
 </tr>
 <tr>
 <td><code>portfolio_member_path_unsafe</code></td>
 <td>error</td>
 <td><code>lintPortfolio</code></td>
-<td>A member <code>path</code> is absolute, has a drive letter, URL scheme, backslash or <code>..</code> segment.</td>
+<td>A member <code>path</code> is absolute, has a drive letter, URL scheme, backslash or <code>..</code> segment (the CLI also rejects a path that resolves outside the container&#39;s directory, through a link or otherwise).</td>
 </tr>
 <tr>
 <td><code>portfolio_allocation_partial</code></td>

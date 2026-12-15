@@ -1011,7 +1011,7 @@ The container is told apart by its root: a `portfolio` key and no `property` key
 | `portfolio.members[].id` **(R)** | string | Unique label (`A-Z a-z 0-9 _ -`). The roll-up reports the member under this label. |
 | `portfolio.members[].path` **(R)** | string | Relative path to the member `.ore`, forward slashes, resolved from the container's directory and staying inside it. |
 | `portfolio.members[].sha256` | string | Lowercase hex SHA-256 of the member's UTF-8 text with CRLF read as LF. A reader that opens the member compares it. |
-| `portfolio.members[].allocatedPurchasePrice` | number (USD) | This member's share of the total price. Must equal the member file's own `valuation.purchasePrice`, because the roll-up reads prices from the member files. All members or none. |
+| `portfolio.members[].allocatedPurchasePrice` | number (USD) | This member's share of the total price. Must equal (within $1) the member file's own `valuation.purchasePrice`, because the roll-up reads prices from the member files. All members or none. |
 | `portfolio.members[].notes` | string | Free text. |
 | `portfolio.purchasePrice` | number (USD) | Total price for all members. The allocations sum to it (within $1). |
 | `portfolio.allOrNothing` | boolean | Members can only be bought together. Descriptive: no number changes. |
@@ -1097,8 +1097,8 @@ recognised by a `portfolio` root key with no `property` key.
 | Id | Severity | Where | Rule |
 |---|---|---|---|
 | `portfolio_member_id_duplicate` | error | `lintPortfolio` | A member `id` repeats an earlier one. |
-| `portfolio_member_path_duplicate` | error | `lintPortfolio` | Two members name the same file; the property would be counted twice. |
-| `portfolio_member_path_unsafe` | error | `lintPortfolio` | A member `path` is absolute, has a drive letter, URL scheme, backslash or `..` segment. |
+| `portfolio_member_path_duplicate` | error | `lintPortfolio` | Two members name the same file (compared ignoring letter case); the property would be counted twice. |
+| `portfolio_member_path_unsafe` | error | `lintPortfolio` | A member `path` is absolute, has a drive letter, URL scheme, backslash or `..` segment (the CLI also rejects a path that resolves outside the container's directory, through a link or otherwise). |
 | `portfolio_allocation_partial` | error | `lintPortfolio` | Some members carry `allocatedPurchasePrice` and others do not. |
 | `portfolio_allocation_sum` | error | `lintPortfolio` | The allocations do not sum to `portfolio.purchasePrice` (more than $1 apart). |
 | `portfolio_allocation_without_price` | warning | `lintPortfolio` | Every member has an allocation but there is no `portfolio.purchasePrice` to check them against. |
