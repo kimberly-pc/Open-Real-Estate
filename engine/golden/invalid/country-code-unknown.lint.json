@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "country_code_unknown",
+      "severity": "error",
+      "path": "/property/address/country"
+    }
+  ]
+}

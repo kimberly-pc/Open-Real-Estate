@@ -89,7 +89,7 @@ note [`docs/design/property-types.md`](../docs/design/property-types.md).
 | **Gross area vs net rentable area / load factor** | ✗ | — | v0.2 | REDI splits *Gross Area* and *Net Rentable Area*; ORE's single `buildingSF` conflates them. BOMA/SIOR; pro-rata share & $/SF both depend on it |
 | **Measurement standard declaration (BOMA/SIOR/gross)** | ✗ | — | v0.2 | BOMA 2017; today only free-text in `notes` |
 | Cross-dock configuration; number of leasable units | ✗ | — | v0.x | REDI *Cross Dock* (bool), *Number of Units* |
-| Area unit (SF vs m²) | ✗ | — | scope | REDI *Area/Size Unit of Measurement*; ORE is SF-only by US charter |
+| Area unit (SF vs m²) | ✅ | — | | REDI *Area/Size Unit of Measurement*; root `areaUnit` (`sf` or `sqm`) is declared and echoed in the engine output, never converted; SF-named fields mean per declared unit (issue 50) |
 | **Remeasurement (event or restated RBA)** | ✗ | — | v0.x | changes $/SF rent and shares mid-hold |
 | `sf_mismatch` tolerance vs loaded buildings | ✅ | ◐ | v0.2 | engine warns at >0.5%; false-positives on any load-factored multi-tenant building |
 | Column spacing, floor load, HVAC / cold-storage spec, roof age, condition / PCA | ✗ | — | v0.x | `cold_storage` subtype exists with no temp spec |
@@ -190,7 +190,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 |---|---|---|---|---|
 | Producer identity & role, source documents, contacts, confidentiality | ✅ | — | | |
 | Data-as-of dates (`asOfDate`, `analysisStartDate`) | ✅ | ✅ | | |
-| Currency declaration | ✗ | — | v0.x | USD implicit; fine for US-only v0.1 |
+| Currency declaration | ✅ | — | | root `currency` (ISO 4217, default USD) is declared and echoed in the engine output, never converted (issue 50) |
 
 ## 9a. Engine output metrics & REDI asset-reporting alignment
 

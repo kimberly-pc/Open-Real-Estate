@@ -79,6 +79,15 @@ const PROPERTY_TYPE_GAPS = {
     mixed_use: "conventions specific to each component (unit mix, percentage rent, load factors) are not modeled yet.",
     other: "this property type has no engine conventions of its own.",
 };
+// What the engine computes with US conventions regardless of the file's
+// declared country. The file's own country, currency and area unit are
+// declarative: carried and echoed, never converted. A non-US file gets
+// this list in its own warnings so its numbers are not read as local-market
+// results.
+const US_CONVENTIONS_NOT_MODELLED = "the engine models US conventions only: property-tax reassessment on sale (`taxReassessment`) follows the US assessment-roll pattern; transfer taxes and stamp duties are not modelled; " +
+    "rent is quoted per area per month or per year with US-style escalation (fixed percent, fixed amount, CPI collar) and no rent-review, indexation or break-clause conventions; " +
+    "NNN, NN, modified gross and gross reimbursement structures follow US lease practice; day-count and rent-payment timing are monthly in arrears or advance as US leases do. " +
+    "Amounts and areas are computed exactly as written, with no currency or area-unit conversion.";
 class Warnings {
     list = [];
     seen = new Set();
@@ -1170,6 +1179,10 @@ export function computeAll(deal) {
     if (dcfIn?.discountTiming === "annual") {
         warnings.add("annual_timing", "discountTiming \"annual\": cash flows aggregated by year and discounted annually, per the file.");
     }
+    const country = deal.property.address?.country;
+    if (country && country !== "US") {
+        warnings.add("country_conventions_not_modelled", `country "${country}": ${US_CONVENTIONS_NOT_MODELLED}`);
+    }
     const coverageGap = PROPERTY_TYPE_GAPS[deal.property.propertyType];
     if (coverageGap) {
         warnings.add("property_type_coverage", `propertyType "${deal.property.propertyType}": ${coverageGap} Every lease in the file is computed as written.`);
@@ -1215,9 +1228,16 @@ export function computeAll(deal) {
     const annual = withYieldOnCost(deal, model, annualTable(model, H), warnings);
     return {
         engineVersion: ENGINE_VERSION,
+        // Labels the file declared, echoed so a result is never read in the wrong
+        // currency or area unit. Present only when the file declares a currency, an
+        // area unit or a non-US country, so a default (US dollar, square foot) file
+        // has the same output as before. The engine never converts.
+        ...(deal.currency != null || deal.areaUnit != null || (country != null && country !== "US")
+            ? { units: { country: country ?? "US", currency: deal.currency ?? "USD", areaUnit: deal.areaUnit ?? "sf" } }
+            : {}),
         property: {
             name: deal.property.name,
-            cityState: `${deal.property.address.city}, ${deal.property.address.state}`,
+            cityState: [deal.property.address.city, deal.property.address.state].filter(Boolean).join(", "),
             market: deal.property.location?.market ?? null,
             submarket: deal.property.location?.submarket ?? null,
             buildingSF: sf,
@@ -1266,6 +1286,11 @@ export function computePortfolio(entries) {
         for (const w of p.out.warnings) {
             warnings.add(w.code, `[${p.label}] ${w.message}`, p.label + "|" + w.code + "|" + w.message);
         }
+    }
+    const currencies = new Set(per.map((p) => p.deal.currency ?? "USD"));
+    const areaUnits = new Set(per.map((p) => p.deal.areaUnit ?? "sf"));
+    if (currencies.size > 1 || areaUnits.size > 1) {
+        warnings.add("portfolio_units_differ", `Deals declare different currencies (${[...currencies].join(", ")}) or area units (${[...areaUnits].join(", ")}); the roll-up adds amounts and areas exactly as written, with no conversion, so its totals mix units and should not be read as one figure.`);
     }
     const starts = new Set(per.map((p) => p.deal.valuation?.analysisStartDate ?? p.deal.rentRoll.asOfDate));
     if (starts.size > 1) {
@@ -1499,6 +1524,29 @@ function expenseIdsOf(deal) {
     }
     return ids;
 }
+// Reference lists for the code checks. Kept inline so this section stays
+// self-contained for validator/build-standalone.mjs.
+const ISO_3166_ALPHA2 = new Set(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
+    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR " +
+    "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP " +
+    "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ " +
+    "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW " +
+    "SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ " +
+    "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" "));
+const ISO_4217 = new Set(("AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK " +
+    "DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY " +
+    "KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN " +
+    "NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL " +
+    "THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL").split(" "));
+function usesPerSfUnitToken(d) {
+    const isSf = (u) => typeof u === "string" && u.startsWith("per_sf_");
+    if ((d.rentRoll?.leases ?? []).some((l) => isSf(l?.baseRent?.unit)))
+        return true;
+    if ((d.expenses?.items ?? []).some((e) => isSf(e?.amountUnit)))
+        return true;
+    const profiles = leasingProfilesOf(d);
+    return profiles != null && Object.values(profiles).some((p) => isSf(p?.marketRent?.unit));
+}
 export function lint(deal) {
     const problems = [];
     if (typeof deal !== "object" || deal == null || Array.isArray(deal)) {
@@ -1513,6 +1561,13 @@ export function lint(deal) {
         problems.push(lintIssue("error", "missing", "property module is required.", "/property"));
     else if (!d.property.physical?.buildingSF)
         problems.push(lintIssue("error", "missing", "property.physical.buildingSF is required.", "/property/physical/buildingSF"));
+    const country = d.property?.address?.country;
+    if (typeof country === "string" && /^[A-Z]{2}$/.test(country) && !ISO_3166_ALPHA2.has(country)) {
+        problems.push(lintIssue("error", "country_code_unknown", `property.address.country "${country}" is not an assigned ISO 3166-1 alpha-2 code.`, "/property/address/country"));
+    }
+    if (typeof d.currency === "string" && /^[A-Z]{3}$/.test(d.currency) && !ISO_4217.has(d.currency)) {
+        problems.push(lintIssue("error", "currency_code_unknown", `currency "${d.currency}" is not an ISO 4217 code.`, "/currency"));
+    }
     const profiles = leasingProfilesOf(d);
     const expenseIds = expenseIdsOf(d);
     const seenLeaseIds = new Map();
@@ -1637,6 +1692,9 @@ export function lint(deal) {
     }
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
+    if (d.areaUnit === "sqm" && usesPerSfUnitToken(d)) {
+        problems.push(lintIssue("warning", "area_unit_per_sf_unit", "areaUnit is \"sqm\" but a rent or expense unit is named per_sf_*. The name is historical: every per_sf_* unit means per square metre in this file. Use total_per_month or total_per_year where that would be unclear to a reader.", "/areaUnit"));
+    }
     if (!d.marketAssumptions)
         problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));
     if (!d.valuation)

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "title": "ORE Deal File",
-  "description": "Root schema for an ORE (Open Real Estate) deal file. A .ore file is a single, self-contained JSON document conforming to this schema — all deal data and calculation assumptions travel together in one file. v0.1 scope: US property of any type (deepest engine coverage is industrial), DCF and direct capitalization.",
+  "description": "Root schema for an ORE (Open Real Estate) deal file. A .ore file is a single, self-contained JSON document conforming to this schema — all deal data and calculation assumptions travel together in one file. v0.1 scope: property of any type (deepest engine coverage is industrial), DCF and direct capitalization. Files declare their country, one currency and one area unit; the engine models US conventions only and warns on any other country.",
   "type": "object",
   "required": ["formatVersion", "property", "rentRoll"],
   "additionalProperties": false,
@@ -17,6 +17,18 @@
       "type": "string",
       "pattern": "^0\\.1\\.\\d+$",
       "description": "ORE format version this file conforms to (semver). This schema validates 0.1.x files."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "default": "USD",
+      "description": "ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. \"USD\", \"GBP\", \"EUR\". Default \"USD\". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code."
+    },
+    "areaUnit": {
+      "type": "string",
+      "enum": ["sf", "sqm"],
+      "default": "sf",
+      "description": "Unit of every area in the file: `sf` (square feet) or `sqm` (square metres). Default `sf`. Field and unit names that say SF (`buildingSF`, `leasedSF`, `per_sf_per_month`, `tiPerSF`) keep their names and mean 'per declared area unit'. Declarative: the engine does no unit conversion and echoes the declared unit in its output. Acres, feet and inches (`landAcres`, `clearHeightFt`) are not area-unit fields and stay as named."
     },
     "property": { "$ref": "property.schema.json" },
     "rentRoll": { "$ref": "rentRoll.schema.json" },

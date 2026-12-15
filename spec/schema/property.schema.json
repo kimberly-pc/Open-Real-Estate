@@ -70,29 +70,42 @@
     },
     "address": {
       "type": "object",
-      "required": ["street1", "city", "state", "postalCode"],
+      "required": ["street1", "city"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Situs address. US addresses only for now (see the international issue in the tracker).",
+      "description": "Situs address. `country` defaults to \"US\". For a US address `state` (USPS code) and `postalCode` (ZIP) are required and checked; for any other country both are optional free text in the local convention.",
+      "allOf": [
+        {
+          "if": { "properties": { "country": { "const": "US" } } },
+          "then": {
+            "required": ["state", "postalCode"],
+            "properties": {
+              "state": { "type": "string", "pattern": "^[A-Z]{2}$" },
+              "postalCode": { "type": "string", "pattern": "^\\d{5}(-\\d{4})?$" }
+            }
+          }
+        }
+      ],
       "properties": {
         "street1": { "type": "string", "minLength": 1, "description": "Primary street address line." },
         "street2": { "type": "string", "description": "Secondary address line (suite, building, etc.)." },
         "city": { "type": "string", "minLength": 1 },
         "state": {
           "type": "string",
-          "pattern": "^[A-Z]{2}$",
-          "description": "Two-letter USPS state code, e.g. \"CA\"."
+          "minLength": 1,
+          "description": "US: two-letter USPS state code, e.g. \"CA\". Other countries: region, province or county as locally written; optional."
         },
         "postalCode": {
           "type": "string",
-          "pattern": "^\\d{5}(-\\d{4})?$",
-          "description": "5-digit ZIP or ZIP+4."
+          "minLength": 1,
+          "description": "US: 5-digit ZIP or ZIP+4. Other countries: the local postal code, optional."
         },
         "county": { "type": "string", "description": "County name, without the word \"County\"." },
         "country": {
-          "const": "US",
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
           "default": "US",
-          "description": "ISO 3166-1 alpha-2. v0.1 is US-only."
+          "description": "ISO 3166-1 alpha-2 country code of the property, e.g. \"US\", \"GB\", \"DE\". Default \"US\". The engine models US conventions only and warns (`country_conventions_not_modelled`) for any other country; lint rejects a well-formed code that is not an assigned ISO 3166-1 code."
         }
       }
     },

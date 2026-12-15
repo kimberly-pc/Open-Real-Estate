@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "area_unit_per_sf_unit",
+      "severity": "warning",
+      "path": "/areaUnit"
+    }
+  ]
+}

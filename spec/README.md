@@ -7,7 +7,7 @@ the cross-field rules in [`validation.md`](validation.md).
 
 - Current format version: **0.1.0** (pre-release, unstable until tagged)
 - Schema dialect: JSON Schema draft 2020-12
-- Scope: US commercial property of any type, DCF and direct capitalization. The reference engine is deepest on industrial; coverage for each property type is in [`coverage.md`](coverage.md)
+- Scope: commercial property of any type (country, currency and area unit are declared; the engine models US conventions), DCF and direct capitalization. The reference engine is deepest on industrial; coverage for each property type is in [`coverage.md`](coverage.md)
 
 ## Module status
 

@@ -16,6 +16,8 @@ object other than a keyed map may carry and every reader ignores. See
 |---|---|---|
 | `$schema` | uri | Optional URL of the published ORE JSON Schema the file conforms to. Carrying it lets any reader — editor, validator, or LLM — resolve field definitions from the file alone. |
 | `formatVersion` **(R)** | string | ORE format version (semver). `0.1.x` files validate against the 0.1.0 schema. |
+| `currency` | string | ISO 4217 code of the one currency every amount in the file is stated in. Default `USD`. Declarative: the engine does not convert and echoes the declared code in its output (`units.currency`). |
+| `areaUnit` | enum | `sf` (default) or `sqm`. The unit of every area in the file. Names that say SF (`buildingSF`, `leasedSF`, `vacantSuites[].sf`, `per_sf_per_month`, `tiPerSF`) are historical and mean per declared area unit; they are not renamed. Declarative: the engine does not convert and echoes the unit (`units.areaUnit`). Acres and feet are separate units and stay as named. |
 | `property` **(R)** | object | Property module — see below. |
 | `rentRoll` **(R)** | object | Rent roll module — see below. |
 | `expenses` | object | Expenses module — see below. |
@@ -42,10 +44,10 @@ object other than a keyed map may carry and every reader ignores. See
 | `street1` **(R)** | string | Primary street address line. |
 | `street2` | string | Secondary line (suite, building). |
 | `city` **(R)** | string | City. |
-| `state` **(R)** | string | Two-letter USPS code, e.g. `CA`. |
-| `postalCode` **(R)** | string | 5-digit ZIP or ZIP+4. |
+| `state` **(R in US)** | string | US: two-letter USPS code, e.g. `CA`. Other countries: optional region as locally written. |
+| `postalCode` **(R in US)** | string | US: 5-digit ZIP or ZIP+4. Other countries: the local postal code, optional. |
 | `county` | string | County name, without the word "County". |
-| `country` | `"US"` | v0.1 is US-only. |
+| `country` | string | ISO 3166-1 alpha-2 code. Default `US`. Any other country is carried as declared, and the engine warns `country_conventions_not_modelled`: it models US conventions only. |
 
 ### `property.location`
 

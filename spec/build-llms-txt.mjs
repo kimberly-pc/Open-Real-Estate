@@ -82,7 +82,10 @@ an LLM needs a number from a \`.ore\` file, call the engine (or the forthcoming
 
 ## Scope (v0.1)
 
-US property of any type: set \`property.propertyType\` to what the property is.
+Property of any type: set \`property.propertyType\` to what the property is. The
+engine models US conventions; a file may declare another country, a currency and an
+area unit (see "Outside the US"), and the engine carries and echoes them without
+converting.
 NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
@@ -108,8 +111,12 @@ operations, international conventions, debt waterfalls.
   fees) in \`rentRoll.notes\` until the format has a field for it. If the source
   gives only a unit-mix summary and no unit-level rent roll, write one lease per
   unit at the average rent for its type and say so in \`rentRoll.notes\`.
-- **Outside the US:** addresses must currently be US. Say so and stop; do not
-  force a foreign address into US fields.
+- **Outside the US:** set \`property.address.country\` to the ISO 3166-1 code and
+  write the address in the local convention (\`state\` and \`postalCode\` are optional
+  outside the US). Declare \`currency\` (ISO 4217) and \`areaUnit\` (\`sf\` or \`sqm\`)
+  at the file root. Names that say SF mean "per declared area unit". Do not convert
+  amounts or areas yourself: state them in the source's currency and unit. Tell the
+  user the engine warns \`country_conventions_not_modelled\` for a non-US file.
 
 ## After you write a file: check your own work
 

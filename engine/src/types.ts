@@ -8,6 +8,8 @@ export type GrowthCurve = number | { fromYear: number; annualPercent: number }[]
 export interface OreFile {
   $schema?: string;
   formatVersion: string;
+  currency?: string;
+  areaUnit?: "sf" | "sqm";
   property: Property;
   rentRoll: RentRoll;
   expenses?: Expenses;
@@ -23,7 +25,7 @@ export interface Property {
   propertySubtype?: string;
   tenancy?: "single" | "multi";
   description?: string;
-  address: { street1: string; city: string; state: string; postalCode: string; county?: string; country?: string };
+  address: { street1: string; city: string; state?: string; postalCode?: string; county?: string; country?: string };
   location?: { latitude?: number; longitude?: number; market?: string; submarket?: string };
   parcels?: { apn: string; landAcres?: number; zoning?: string }[];
   siteAreaAcres?: number;

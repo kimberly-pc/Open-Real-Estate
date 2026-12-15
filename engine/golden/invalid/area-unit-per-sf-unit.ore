@@ -1,0 +1,232 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "currency": "GBP",
+  "areaUnit": "sqm",
+  "property": {
+    "name": "Unit 7 Fictional Way",
+    "propertyType": "industrial",
+    "propertySubtype": "warehouse_distribution",
+    "tenancy": "single",
+    "description": "Synthetic example: single-let distribution warehouse stated in square metres and pounds sterling, to exercise the declared country, currency and area unit. All data in this file is fictional.",
+    "address": {
+      "street1": "Unit 7, Fictional Way",
+      "city": "Fictionton",
+      "postalCode": "ZZ99 9ZZ",
+      "county": "Fictionshire",
+      "country": "GB"
+    },
+    "location": {
+      "market": "Fictional Midlands",
+      "submarket": "Fictional Way Estate"
+    },
+    "physical": {
+      "buildingSF": 4192,
+      "officeSF": 353,
+      "clearHeightFt": 24,
+      "dockHighDoors": 6,
+      "gradeLevelDoors": 2,
+      "railServed": false,
+      "yearBuilt": 1988,
+      "yearRenovated": 2019,
+      "stories": 1,
+      "construction": "tilt_up",
+      "sprinkler": "wet",
+      "powerAmps": 400,
+      "truckCourtDepthFt": 30,
+      "autoParkingStalls": 42,
+      "fencedYard": true
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-001",
+        "tenant": {
+          "name": "Fictional Fulfilment Ltd",
+          "industry": "third-party logistics",
+          "creditNotes": "Synthetic tenant. No real entity is described."
+        },
+        "leasedSF": 4192,
+        "commencementDate": "2021-09-01",
+        "expirationDate": "2028-08-31",
+        "baseRent": {
+          "unit": "total_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-09-01",
+              "amount": 461120
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "proRataSharePercent": 100
+        },
+        "securityDeposit": {
+          "amount": 115000,
+          "form": "cash"
+        },
+        "notes": "Synthetic. Rent is a total per year in pounds sterling; the area is in square metres."
+      }
+    ],
+    "vacantSuites": [],
+    "notes": "Synthetic single-let example in GBP and square metres. Declarative: the engine computes the numbers as written."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Property Tax",
+        "category": "real_estate_taxes",
+        "amount": 21000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "growthOverridePercent": 2
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 2100,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-CAM",
+        "name": "Repairs and Maintenance",
+        "category": "cam",
+        "amount": 3400,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 2.5,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Capital Reserves",
+        "category": "reserves",
+        "amount": 1000,
+        "amountUnit": "total_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": [
+        {
+          "fromYear": 1,
+          "annualPercent": 4
+        },
+        {
+          "fromYear": 3,
+          "annualPercent": 3
+        }
+      ],
+      "expenses": 3,
+      "cpi": 2.5
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0.5,
+    "leasingProfiles": {
+      "warehouse": {
+        "marketRent": {
+          "amount": 115,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.5,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 4,
+        "renewalProbabilityPercent": 70,
+        "newTenant": {
+          "tiPerSF": 30,
+          "lcPercentOfRent": 5,
+          "freeRentMonths": 1
+        },
+        "renewal": {
+          "tiPerSF": 5,
+          "lcPercentOfRent": 2.5
+        },
+        "renewalRentPercentOfMarket": 95
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 5200000,
+    "acquisitionCostsPercent": 0.5,
+    "dcf": {
+      "holdPeriodYears": 10,
+      "discountRatePercent": 6.75,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 5.75,
+        "noiBasis": "forward_year",
+        "deductBelowTheLineItems": false,
+        "sellingCostsPercent": 1.5
+      }
+    },
+    "directCap": {
+      "capRatePercent": 5.45,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "debt": {
+    "ltvPercent": 55,
+    "interestRatePercent": 5.85,
+    "rateType": "fixed",
+    "termMonths": 120,
+    "amortizationMonths": 360,
+    "interestOnlyMonths": 24,
+    "originationFeePercent": 1,
+    "fundingDate": "2026-06-01"
+  },
+  "provenance": {
+    "generatedAt": "2026-06-10T17:00:00Z",
+    "generatedBy": {
+      "name": "ORE Project Examples",
+      "organization": "ORE (Open Real Estate)",
+      "role": "other",
+      "email": "examples@oreformat.org"
+    },
+    "sourceDocuments": [
+      {
+        "name": "Synthetic Lease Agreement",
+        "type": "lease",
+        "date": "2021-08-15"
+      }
+    ],
+    "confidentiality": "None — fully synthetic example data published with the ORE specification.",
+    "notes": "All parties, documents, and figures are fictional."
+  }
+}

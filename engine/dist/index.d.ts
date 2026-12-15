@@ -112,7 +112,6 @@ export interface LeaseMetrics {
     rollNext12BySFPercent: number;
 }
 export declare function computeAll(deal: OreFile): {
-    engineVersion: string;
     property: {
         name: string;
         cityState: string;
@@ -180,6 +179,12 @@ export declare function computeAll(deal: OreFile): {
         source: string | null;
     };
     warnings: Warning[];
+    units?: {
+        country: string;
+        currency: string;
+        areaUnit: "sf" | "sqm";
+    } | undefined;
+    engineVersion: string;
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {

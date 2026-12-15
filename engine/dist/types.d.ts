@@ -7,6 +7,8 @@ export type GrowthCurve = number | {
 export interface OreFile {
     $schema?: string;
     formatVersion: string;
+    currency?: string;
+    areaUnit?: "sf" | "sqm";
     property: Property;
     rentRoll: RentRoll;
     expenses?: Expenses;
@@ -24,8 +26,8 @@ export interface Property {
     address: {
         street1: string;
         city: string;
-        state: string;
-        postalCode: string;
+        state?: string;
+        postalCode?: string;
         county?: string;
         country?: string;
     };
