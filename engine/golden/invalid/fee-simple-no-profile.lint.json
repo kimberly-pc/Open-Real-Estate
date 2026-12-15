@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "fee_simple_no_profile",
+      "severity": "warning",
+      "path": "/valuation/interestAppraised"
+    },
+    {
+      "code": "advice",
+      "severity": "warning",
+      "path": "/marketAssumptions"
+    }
+  ]
+}

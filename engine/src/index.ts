@@ -1783,6 +1783,7 @@ export function lint(deal: unknown): LintProblem[] {
 
   problems.push(...enumIssues(d));
   problems.push(...unusedProfileIssues(d, profiles));
+  problems.push(...feeSimpleNoProfileIssues(d, profiles));
 
   if (!d.marketAssumptions) problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));
   if (!d.valuation) problems.push(lintIssue("warning", "advice", "No valuation module: engine reports operating metrics only.", "/valuation"));
@@ -1907,6 +1908,23 @@ function unusedProfileIssues(d: OreFile, profiles: Record<string, unknown> | nul
     `Leasing profile "${k}" is not used: no lease or vacant suite has spaceType "${k}", and no profile in use names it as its rolloverProfile.`,
     jsonPointer(["marketAssumptions", "leasingProfiles", k]),
   ));
+}
+
+// interestAppraised fee_simple replaces every in-place lease with the market
+// terms of a leasing profile (the engine warns fee_simple_basis). With no
+// profile to price from, every lease contributes nothing and the file values
+// at zero with no further message, so say so up front.
+function feeSimpleNoProfileIssues(d: OreFile, profiles: Record<string, unknown> | null): LintProblem[] {
+  if (d.valuation?.interestAppraised !== "fee_simple") return [];
+  if (profiles != null && Object.keys(profiles).length > 0) return [];
+  const leases = d.rentRoll?.leases;
+  if (!Array.isArray(leases) || leases.length === 0) return [];
+  return [lintIssue(
+    "warning",
+    "fee_simple_no_profile",
+    "interestAppraised is fee_simple, which prices every space from marketAssumptions.leasingProfiles, but the file has none: the leases produce no rent and the valuation will be zero. Add a leasing profile or use leased_fee.",
+    "/valuation/interestAppraised",
+  )];
 }
 
 function spaceTypeIssue(spaceType: string, profiles: Record<string, unknown> | null, path: string): LintProblem | null {
