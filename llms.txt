@@ -993,6 +993,34 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `contacts[]` | array | `name` **(R)**, `organization`, `role` (free text), `email`, `phone`. |
 | `confidentiality` | string | Confidentiality statement or NDA reference. |
 
+## Portfolio container (separate file)
+
+A multi-property transaction is described by a small sidecar file, conventionally
+named `<name>.portfolio.ore.json`, validated by
+[`schema/portfolio.schema.json`](https://github.com/graham1776/Open-Real-Estate/blob/main/spec/schema/portfolio.schema.json). It lists the member
+`.ore` files and carries what belongs to no single property. It holds no property
+data and no calculation inputs: every member stays a complete, valid `.ore` file
+and the roll-up reads the member files exactly as `computePortfolio` always has.
+The container is told apart by its root: a `portfolio` key and no `property` key.
+
+| Field | Type | Definition |
+|---|---|---|
+| `formatVersion` **(R)** | string | `0.1.x`, as for a deal file. |
+| `portfolio.name` **(R)** | string | Transaction or portfolio name. |
+| `portfolio.members` **(R)** | array | Two or more members (a single property is just a `.ore` file). |
+| `portfolio.members[].id` **(R)** | string | Unique label (`A-Z a-z 0-9 _ -`). The roll-up reports the member under this label. |
+| `portfolio.members[].path` **(R)** | string | Relative path to the member `.ore`, forward slashes, resolved from the container's directory and staying inside it. |
+| `portfolio.members[].sha256` | string | Lowercase hex SHA-256 of the member's UTF-8 text with CRLF read as LF. A reader that opens the member compares it. |
+| `portfolio.members[].allocatedPurchasePrice` | number (USD) | This member's share of the total price. Must equal the member file's own `valuation.purchasePrice`, because the roll-up reads prices from the member files. All members or none. |
+| `portfolio.members[].notes` | string | Free text. |
+| `portfolio.purchasePrice` | number (USD) | Total price for all members. The allocations sum to it (within $1). |
+| `portfolio.allOrNothing` | boolean | Members can only be bought together. Descriptive: no number changes. |
+| `portfolio.sharedDebt` | object | A reference, not a model: `memberIds` (ids of covered members) and `notes`. Each member's own `debt` module still drives the levered roll-up. |
+| `portfolio.notes` | string | Free text. |
+| `provenance` | object | The provenance module, for the transaction as a whole. |
+
+Checks are listed under "Portfolio container rules" in [`validation.md`](https://github.com/graham1776/Open-Real-Estate/blob/main/spec/validation.md).
+
 ## Standards mappings
 
 Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added
@@ -1058,6 +1086,30 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
+
+## Portfolio container rules
+
+Rules for a portfolio container file (see the data dictionary). The container-only
+rules are `lintPortfolio()` in the engine and need no file access; the member rules
+need the member files and run in the CLI (`ore validate`). A container file is
+recognised by a `portfolio` root key with no `property` key.
+
+| Id | Severity | Where | Rule |
+|---|---|---|---|
+| `portfolio_member_id_duplicate` | error | `lintPortfolio` | A member `id` repeats an earlier one. |
+| `portfolio_member_path_duplicate` | error | `lintPortfolio` | Two members name the same file; the property would be counted twice. |
+| `portfolio_member_path_unsafe` | error | `lintPortfolio` | A member `path` is absolute, has a drive letter, URL scheme, backslash or `..` segment. |
+| `portfolio_allocation_partial` | error | `lintPortfolio` | Some members carry `allocatedPurchasePrice` and others do not. |
+| `portfolio_allocation_sum` | error | `lintPortfolio` | The allocations do not sum to `portfolio.purchasePrice` (more than $1 apart). |
+| `portfolio_allocation_without_price` | warning | `lintPortfolio` | Every member has an allocation but there is no `portfolio.purchasePrice` to check them against. |
+| `portfolio_shared_debt_unknown_member` | error | `lintPortfolio` | `sharedDebt.memberIds` names an id that is not a member. |
+| `portfolio_member_missing` | error | CLI | A member file does not exist. |
+| `portfolio_member_hash_mismatch` | error | CLI | A member's `sha256` does not match its file. |
+| `portfolio_member_invalid` | error | CLI | A member fails schema or lint, or is not a deal file (for example another container). |
+| `portfolio_allocation_member_price` | error | CLI | A member's `allocatedPurchasePrice` differs from that file's `valuation.purchasePrice` by more than $1. |
+| `portfolio_price_vs_members` | warning | CLI | No allocations are given and `portfolio.purchasePrice` differs from the member files' prices summed. |
+
+The standalone validator checks the container-only rules and does not open members.
 
 ## Enum values
 
@@ -1459,6 +1511,105 @@ These are authoritative; prose above is explanatory.
         "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
       }
     }
+  }
+}
+```
+
+### portfolio.schema.json
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oreformat.org/schema/0.1.0/portfolio.schema.json",
+  "title": "ORE Portfolio Container",
+  "description": "A small sidecar file that says which .ore deal files are one multi-property transaction, and carries the transaction-level facts that belong to no single property: the total price, its allocation across members, all-or-nothing terms, a shared-debt reference and provenance. It holds no property data and no calculation inputs; every member stays a complete, valid .ore file. Conventionally named <name>.portfolio.ore.json.",
+  "type": "object",
+  "required": ["formatVersion", "portfolio"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": true },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri",
+      "description": "Optional URL of the published portfolio JSON Schema this file conforms to."
+    },
+    "formatVersion": {
+      "type": "string",
+      "pattern": "^0\\.1\\.\\d+$",
+      "description": "ORE format version this file conforms to (semver). This schema validates 0.1.x files."
+    },
+    "portfolio": {
+      "type": "object",
+      "required": ["name", "members"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "The transaction: its members and transaction-level terms.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Transaction or portfolio name." },
+        "purchasePrice": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Total price for all members together, USD. When members carry allocatedPurchasePrice, those sum to this value."
+        },
+        "allOrNothing": {
+          "type": "boolean",
+          "description": "True when the members can only be bought together (single agreement, no cherry-picking). Descriptive: engines do not change any number because of it."
+        },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "description": "The member deal files. Two or more: a single property is just a .ore file.",
+          "items": {
+            "type": "object",
+            "required": ["id", "path"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+                "description": "Unique label for the member within this container. The roll-up reports the member under this label."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Relative path of the member .ore file, forward slashes, resolved from the directory holding the container. Must stay inside that directory tree: no absolute path, drive letter, URL, backslash or '..' segment."
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "Optional lowercase hex SHA-256 of the member file's UTF-8 text with CRLF line endings read as LF (so a checkout that converts line endings still matches). When present, a reader that opens the member compares it and reports a mismatch."
+              },
+              "allocatedPurchasePrice": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "This member's share of the total price, USD. Must equal the member file's own valuation.purchasePrice, because the roll-up reads prices from the member files."
+              },
+              "notes": { "type": "string" }
+            }
+          }
+        },
+        "sharedDebt": {
+          "type": "object",
+          "required": ["memberIds"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "A reference, not a model: says one financing covers several members. Engines still read each member's own debt module; this field changes no number.",
+          "properties": {
+            "memberIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string" },
+              "description": "ids of the members the financing covers."
+            },
+            "notes": { "type": "string", "description": "Plain-language terms, e.g. cross-collateralized, single loan." }
+          }
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "provenance": { "$ref": "provenance.schema.json" }
   }
 }
 ```
