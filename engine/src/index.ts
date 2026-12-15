@@ -1916,7 +1916,7 @@ function otherIncomeIssues(d: OreFile): LintProblem[] {
         jsonPointer(["rentRoll", "otherIncome", i, "amount"]),
       ));
     }
-    if (typeof line.endsOn === "string" && ISO_DATE.test(line.endsOn) && typeof start === "string" && ISO_DATE.test(start) && monthIndex(line.endsOn, start) < 0) {
+    if (typeof line.endsOn === "string" && ISO_DATE.test(line.endsOn) && typeof start === "string" && ISO_DATE.test(start) && line.endsOn.slice(0, 7) < start.slice(0, 7)) {
       out.push(lintIssue(
         "warning",
         "other_income_ended",
