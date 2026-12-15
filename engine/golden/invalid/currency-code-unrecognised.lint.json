@@ -2,8 +2,8 @@
   "schemaValid": true,
   "issues": [
     {
-      "code": "currency_code_unknown",
-      "severity": "error",
+      "code": "currency_code_unrecognised",
+      "severity": "warning",
       "path": "/currency"
     }
   ]

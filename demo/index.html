@@ -719,7 +719,7 @@ function renderSummary(deal, out) {
   const units = ph.unitCount;
   const value = out?.dcf?.indicatedValue ?? out?.directCap?.indicatedValue;
   $("tab-summary").innerHTML = `
-    <h2>${edText(["property", "name"], p.name, { req: true, w: Math.max(18, p.name.length + 2) })} <span class="muted">— ${esc(p.address.city)}, ${esc(p.address.state)}</span></h2>
+    <h2>${edText(["property", "name"], p.name, { req: true, w: Math.max(18, p.name.length + 2) })} <span class="muted">— ${esc([p.address.city, p.address.state].filter(Boolean).join(", "))}</span></h2>
     <div class="cards">
       ${card("Building SF", edNum(["property", "physical", "buildingSF"], ph.buildingSF, { req: true, d: 0 }))}
       ${units ? card("Units", edNum(["property", "physical", "unitCount"], units, { d: 0 }), value ? `${usd(value / units)} per unit` : "") : ""}
@@ -734,7 +734,7 @@ function renderSummary(deal, out) {
     </div>
     <table class="form"><tbody>
       <tr><td>Property type</td><td>${edSel(["property", "propertyType"], p.propertyType, ENUMS.propertyType, { req: true })} ${edText(["property", "propertySubtype"], p.propertySubtype, { ph: "subtype" })} ${edSel(["property", "tenancy"], p.tenancy, ENUMS.tenancy)}-tenant</td></tr>
-      <tr><td>Address</td><td>${edText(["property", "address", "street1"], p.address.street1, { req: true })}, ${edText(["property", "address", "city"], p.address.city, { req: true })}, ${edText(["property", "address", "state"], p.address.state, { req: true, w: 4 })} ${edText(["property", "address", "postalCode"], p.address.postalCode, { req: true, w: 8 })}</td></tr>
+      <tr><td>Address</td><td>${edText(["property", "address", "street1"], p.address.street1, { req: true })}, ${edText(["property", "address", "city"], p.address.city, { req: true })}, ${edText(["property", "address", "state"], p.address.state, { req: (p.address.country ?? "US") === "US", w: 4 })} ${edText(["property", "address", "postalCode"], p.address.postalCode, { req: (p.address.country ?? "US") === "US", w: 8 })}</td></tr>
       <tr><td>Market / submarket</td><td>${edText(["property", "location", "market"], p.location?.market, { ph: "market" })} / ${edText(["property", "location", "submarket"], p.location?.submarket, { ph: "submarket" })}</td></tr>
       <tr><td>Year built / renovated</td><td>${edNum(["property", "physical", "yearBuilt"], ph.yearBuilt, { w: 6, plain: true })} / ${edNum(["property", "physical", "yearRenovated"], ph.yearRenovated, { w: 6, plain: true })}</td></tr>
       <tr><td>Site area</td><td>${edNum(["property", "siteAreaAcres"], p.siteAreaAcres, { post: " acres" })}</td></tr>
