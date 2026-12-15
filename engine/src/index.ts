@@ -500,6 +500,35 @@ interface FeePct { egr: number; rent: number; total: number }
 // never), but tenants do not reimburse a fee on it, so a recoverable fee is solved
 // on lease revenue alone.
 
+// ------------------------------------------------------------ ground rent
+//
+// property.groundLease: the ground-rent stream, signed (a lessee pays, so it is
+// negative; a lessor receives, so it is positive). It is added to NOI after the
+// management fee and sits in no fee base, recovery solve, vacancy or credit
+// loss. The payment is the stated amount, stepped by the escalation counted from
+// the analysis start; a reset replaces the amount from its month and restarts the
+// count. A lessor's rent stops after the month containing termEndsOn. A lessee's
+// term end does not change any number: the engine warns when it falls inside the
+// analysis, because the leasehold would revert.
+
+function groundRentAt(deal: OreFile, start: string, warnings: Warnings, m: number): number {
+  const g = deal.property.groundLease;
+  if (!g) return 0;
+  if (g.position === "lessor" && g.termEndsOn != null && m > monthIndex(g.termEndsOn, start)) return 0;
+  const monthly = (a: number, u: string) => (u === "total_per_month" ? a : a / 12);
+  let anchor = 0, level = monthly(g.amount, g.amountUnit);
+  for (const r of g.resets ?? []) {
+    const idx = monthIndex(r.effectiveDate, start);
+    if (idx <= m && idx > anchor) { anchor = idx; level = monthly(r.amount, r.amountUnit); }
+  }
+  const ctx: EngineCtx = {
+    deal, start, buildingSF: 0, horizon: 0, warnings,
+    cpiAnnualPercent: deal.marketAssumptions?.growth.cpi != null ? rateForYear(deal.marketAssumptions.growth.cpi, 1) : null,
+  };
+  const v = level * escalationFactor(g.escalation, m - anchor, ctx);
+  return g.position === "lessee" ? -v : v;
+}
+
 function otherIncomeAt(deal: OreFile, start: string, m: number): { subject: number; exempt: number } {
   const out = { subject: 0, exempt: 0 };
   for (const line of deal.rentRoll.otherIncome ?? []) {
@@ -584,7 +613,7 @@ function capCeilingsAnnual(ctx: EngineCtx, lease: Lease, years: number): number[
 
 export interface MonthlyModel {
   sched: number[]; free: number[]; pot: number[]; occSF: number[];
-  recoveries: number[]; otherIncome: number[]; generalVacancyLoss: number[]; creditLoss: number[];
+  recoveries: number[]; otherIncome: number[]; groundRent: number[]; hasGroundRent?: boolean; generalVacancyLoss: number[]; creditLoss: number[];
   egr: number[]; opexFixed: number[]; mgmtFee: number[]; noi: number[];
   belowLine: number[]; ti: number[]; lc: number[]; cashFlow: number[];
   contractVsMarket: number[];
@@ -609,6 +638,19 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   }
   if (deal.marketAssumptions?.growth.cpi != null && typeof deal.marketAssumptions.growth.cpi !== "number") {
     warnings.add("cpi_curve_flattened", "CPI growth curve provided; engine v0.1 applies the year-1 CPI rate to CPI lease escalations across all years.");
+  }
+  const gl = deal.property.groundLease;
+  if (gl?.termEndsOn != null) {
+    const termIdx = monthIndex(gl.termEndsOn, start);
+    const dcf0 = deal.valuation?.dcf;
+    const holdM = dcf0 ? (dcf0.holdPeriodMonths ?? dcf0.holdPeriodYears! * 12) : 12;
+    if (gl.position === "lessor") {
+      warnings.add("ground_lease_reversion_not_modeled", `The ground rent stops after ${gl.termEndsOn}. The reversion of the land and improvements to the ground lessor is not modeled; value it separately.`);
+    } else if (termIdx < holdM) {
+      warnings.add("ground_lease_term_ends_in_hold", `The ground lease ends ${gl.termEndsOn}, inside the ${holdM}-month analysis. The leasehold would revert and its cash flows stop, but the engine keeps paying ground rent and counting income. Treat the result as invalid past that date.`);
+    } else if (dcf0) {
+      warnings.add("ground_lease_remaining_term", `The ground lease runs to ${gl.termEndsOn}, ${termIdx - holdM + 1} months after the sale. The terminal cap rate capitalizes NOI as a perpetuity; consider an exit price that reflects the remaining term.`);
+    }
   }
   const feeSimple = deal.valuation?.interestAppraised === "fee_simple";
   if (feeSimple) {
@@ -761,7 +803,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
   const model: MonthlyModel = {
     sched: total.sched, free: total.free, pot: total.pot, occSF: total.occSF,
-    recoveries: new Array(horizon).fill(0), otherIncome: new Array(horizon).fill(0), generalVacancyLoss: new Array(horizon).fill(0),
+    recoveries: new Array(horizon).fill(0), otherIncome: new Array(horizon).fill(0), groundRent: new Array(horizon).fill(0), hasGroundRent: deal.property.groundLease != null, generalVacancyLoss: new Array(horizon).fill(0),
     creditLoss: new Array(horizon).fill(0), egr: new Array(horizon).fill(0),
     opexFixed: new Array(horizon).fill(0), mgmtFee: new Array(horizon).fill(0),
     noi: new Array(horizon).fill(0), belowLine: new Array(horizon).fill(0),
@@ -816,10 +858,12 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const clLoss = clPct * Math.max(0, egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
     const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
-    const noi = egrNet - e.aboveFixed - mgmt;
+    const gr = groundRentAt(deal, start, warnings, m);
+    const noi = egrNet - e.aboveFixed - mgmt + gr;
 
     model.recoveries[m] = recoveries;
     model.otherIncome[m] = oi.subject + oi.exempt;
+    model.groundRent[m] = gr;
     model.generalVacancyLoss[m] = gvLoss;
     model.creditLoss[m] = clLoss;
     model.egr[m] = egrNet;
@@ -870,7 +914,7 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   const egr = egrLease + oi.subject + oi.exempt;
   const netRev = (egrLease + oi.subject) * (1 - gv) + oi.exempt * (1 - clPct);
   const fee = e.pct.egr * netRev + e.pct.rent * rentM + e.pct.total * egr;
-  return (netRev - e.aboveFixed - fee) * 12;
+  return (netRev - e.aboveFixed - fee + groundRentAt(deal, ctx.start, warnings, atMonth)) * 12;
 }
 
 function pvOf(cf: number[], from: number, to: number, annualRatePct: number, timing: "monthly" | "annual", convention: "end" | "mid"): number {
@@ -1215,7 +1259,7 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
 export interface AnnualRow {
   year: number; months: number;
   scheduledBaseRent: number; freeRent: number; absorptionVacancy: number;
-  expenseRecoveries: number; otherIncome: number; generalVacancy: number; creditLoss: number;
+  expenseRecoveries: number; otherIncome: number; groundRent?: number; generalVacancy: number; creditLoss: number;
   effectiveGrossRevenue: number; operatingExpenses: number; managementFee: number;
   noi: number; belowTheLine: number; tiCosts: number; lcCosts: number; cashFlow: number;
 }
@@ -1236,6 +1280,7 @@ export function annualTable(model: MonthlyModel, H: number): AnnualRow[] {
       effectiveGrossRevenue: round0(sum(model.egr, a, b)),
       operatingExpenses: round0(-sum(model.opexFixed, a, b)),
       managementFee: round0(-sum(model.mgmtFee, a, b)),
+      ...(model.hasGroundRent ? { groundRent: round0(sum(model.groundRent, a, b)) } : {}),
       noi: round0(sum(model.noi, a, b)),
       belowTheLine: round0(-sum(model.belowLine, a, b)),
       tiCosts: round0(-sum(model.ti, a, b)),
@@ -1475,10 +1520,11 @@ export function computePortfolio(entries: PortfolioEntry[]) {
     p.deal.valuation?.dcf ? (p.deal.valuation.dcf.holdPeriodMonths ?? p.deal.valuation.dcf.holdPeriodYears! * 12) : 12);
   const maxH = Math.max(...dealHs);
   const modelKeys = [
-    "sched", "free", "pot", "occSF", "recoveries", "otherIncome", "generalVacancyLoss", "creditLoss",
+    "sched", "free", "pot", "occSF", "recoveries", "otherIncome", "groundRent", "generalVacancyLoss", "creditLoss",
     "egr", "opexFixed", "mgmtFee", "noi", "belowLine", "ti", "lc", "cashFlow", "contractVsMarket",
   ] as const;
   const combined = Object.fromEntries(modelKeys.map((k) => [k, new Array<number>(maxH).fill(0)])) as unknown as MonthlyModel;
+  combined.hasGroundRent = per.some((p) => p.deal.property.groundLease != null);
 
   // ---- portfolio returns (deals with purchasePrice + computable DCF)
   const cfU = new Array<number>(maxH + 1).fill(0);
@@ -1820,6 +1866,7 @@ export function lint(deal: unknown): LintProblem[] {
   }
 
   problems.push(...otherIncomeIssues(d));
+  problems.push(...groundLeaseIssues(d));
   problems.push(...enumIssues(d));
   problems.push(...unusedProfileIssues(d, profiles));
 
@@ -1842,6 +1889,9 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
   { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
+  { path: ["property", "groundLease", "position"], values: ["lessee", "lessor"], schema: "property.schema.json#/properties/groundLease/properties/position" },
+  { path: ["property", "groundLease", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "property.schema.json#/properties/groundLease/properties/amountUnit" },
+  { path: ["property", "groundLease", "escalation", "type"], values: ["fixed_percent", "cpi", "none"], schema: "property.schema.json#/properties/groundLease/properties/escalation/properties/type" },
   { path: ["rentRoll", "otherIncome", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "other"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/category" },
   { path: ["rentRoll", "otherIncome", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/amountUnit" },
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
@@ -1899,6 +1949,36 @@ function enumIssues(d: OreFile): LintProblem[] {
 // A profile's rolloverProfile must name another profile that does not itself
 // name one: the step from first-generation to general rollover terms is one
 // step, so a reader never has to follow a chain (and a cycle cannot exist).
+function groundLeaseIssues(d: OreFile): LintProblem[] {
+  const out: LintProblem[] = [];
+  const g = d.property?.groundLease;
+  if (g == null || typeof g !== "object") return out;
+  const start = d.valuation?.analysisStartDate ?? d.rentRoll?.asOfDate;
+  const okStart = typeof start === "string" && ISO_DATE.test(start);
+  const bad = (a: unknown, path: (string | number)[], label: string) => {
+    if (typeof a === "number" && a <= 0) {
+      out.push(lintIssue("error", "ground_rent_amount", `${label} ${a} is not positive. The position states the direction; state the amount as a positive number.`, jsonPointer(path)));
+    }
+  };
+  bad(g.amount, ["property", "groundLease", "amount"], "groundLease amount");
+  const resets = Array.isArray(g.resets) ? g.resets : [];
+  resets.forEach((r, i) => {
+    if (r == null || typeof r !== "object") return;
+    bad(r.amount, ["property", "groundLease", "resets", i, "amount"], `groundLease resets[${i}] amount`);
+    const prev = resets[i - 1];
+    if (i > 0 && prev != null && typeof r.effectiveDate === "string" && typeof prev.effectiveDate === "string" && r.effectiveDate <= prev.effectiveDate) {
+      out.push(lintIssue("error", "ground_rent_resets_unordered", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after resets[${i - 1}] (${prev.effectiveDate}). List resets in ascending date order.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
+    }
+    if (okStart && typeof r.effectiveDate === "string" && ISO_DATE.test(r.effectiveDate) && r.effectiveDate.slice(0, 7) <= start.slice(0, 7)) {
+      out.push(lintIssue("warning", "ground_rent_reset_out_of_range", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after the analysis start ${start}, so it replaces the stated amount. State that amount in groundLease.amount and remove the reset.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
+    }
+  });
+  if (okStart && typeof g.termEndsOn === "string" && ISO_DATE.test(g.termEndsOn) && g.termEndsOn.slice(0, 7) < start.slice(0, 7)) {
+    out.push(lintIssue("warning", "ground_lease_ended", `groundLease termEndsOn ${g.termEndsOn} is before the analysis start ${start}. Correct the date or remove the ground lease.`, jsonPointer(["property", "groundLease", "termEndsOn"])));
+  }
+  return out;
+}
+
 function otherIncomeIssues(d: OreFile): LintProblem[] {
   const out: LintProblem[] = [];
   const lines = d.rentRoll?.otherIncome;

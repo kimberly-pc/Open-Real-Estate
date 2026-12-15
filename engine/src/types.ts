@@ -25,6 +25,7 @@ export interface Property {
   description?: string;
   address: { street1: string; city: string; state: string; postalCode: string; county?: string; country?: string };
   location?: { latitude?: number; longitude?: number; market?: string; submarket?: string };
+  groundLease?: GroundLease;
   parcels?: { apn: string; landAcres?: number; zoning?: string }[];
   siteAreaAcres?: number;
   physical: {
@@ -38,6 +39,16 @@ export interface Property {
     coverageRatio?: number;
     [k: string]: unknown;
   };
+  notes?: string;
+}
+
+export interface GroundLease {
+  position: "lessee" | "lessor";
+  amount: number;
+  amountUnit: "total_per_year" | "total_per_month";
+  escalation?: { type: "fixed_percent" | "cpi" | "none"; rate?: number; frequencyMonths?: number; cpiFloorPercent?: number; cpiCapPercent?: number };
+  resets?: { effectiveDate: string; amount: number; amountUnit: "total_per_year" | "total_per_month" }[];
+  termEndsOn?: string;
   notes?: string;
 }
 

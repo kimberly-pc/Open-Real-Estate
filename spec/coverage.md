@@ -73,7 +73,7 @@ note [`docs/design/property-types.md`](../docs/design/property-types.md).
 | Asset type / subtype (all property types; industrial subtype list) | ✅ | ✅ | v0.x | crosswalk to REDI *Industrial – {Manufacturing, Warehouse, Flex/R&D, Cold Storage, Life Science, Specialized}*; ORE adds IOS & truck-terminal granularity but **lacks `life_science`** — add it |
 | Owner / title-holding entity (SPE) | ✗ | — | v0.2 | provenance names the *producer*, not the owner |
 | Ownership share / JV partner / investment structure | ✗ | — | v0.x | REDI *Legal Ownership Share*, *JV Partner*, *Investment Structure* — needed when an ORE file backs a partial-interest valuation |
-| Ground-lease vs fee; ground-rent payment stream | ◐ | ⚠️ | v0.2 | `interestAppraised: leasehold` flag exists; no ground-rent outflow modeled. REDI *Ownership Type* = Freehold/Leasehold |
+| Ground-lease vs fee; ground-rent payment stream | ✅ | ✅ | done (G9, payment side) | `property.groundLease` (position, amount, escalation, resets, term end); lessee and lessor. Reversion of a lessor's land and a lessee's expiry are not modeled. REDI *Ownership Type* = Freehold/Leasehold |
 | Multi-building campus / business park as one asset | ✗ | — | v0.2 | see [§10 hierarchy decision](#10-structural-open-decisions) |
 | Legal description, easements, encroachments | ✗ | — | v0.x | notes only |
 | Flood zone / environmental (Phase I, contamination) | ✗ | — | v0.x | notes only |
@@ -149,7 +149,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Property-tax reassessment on sale (CA Prop 13) | ✅ | ✅ | done (G4) | `valuation.taxReassessment`; going-in resets tax to price × rate, reversion loads the exit cap by the rate |
 | **One-time / dated capital expenditures (roof in yr 2)** | ✗ | — | **v0.2** | only a recurring `reserves` line today |
 | Tax appeal / PILOT / abatement / special assessment | ✗ | — | v0.x | |
-| Ground rent (as an expense) | ✗ | — | v0.2 | pairs with the ground-lease row in §1 |
+| Ground rent (as an expense) | ✅ | ✅ | done (G9) | its own `groundRent` line, not an expense category |
 
 ## 6. Market & underwriting assumptions
 
@@ -268,7 +268,7 @@ one PR.
 | **G6** | One-time / dated capital expenditures in the DCF | only a recurring reserve today |
 | ~~**G7**~~ | ~~Fix silent `gross` recoveries + apply `adminFeePercent`~~ | **done** — `adminFeePercent` now adds a markup on recoverable expenses (kept on the aggregate path so the lease still recovers its management fee); `gross` handled explicitly as $0 |
 | **G8** | Reserve the hierarchy field names (§10) | the one item with a clock |
-| **G9** | ~~Parking / IOS other-income line~~ **done** (`rentRoll.otherIncome[]`); ground-lease payment stream still open | missing outflow stream |
+| **G9** | ~~Parking / IOS other-income line~~ **done** (`rentRoll.otherIncome[]`); ~~ground-lease payment stream~~ **done** (`property.groundLease`) | missing outflow stream |
 | **G10** | Gross area vs net rentable area + load factor (REDI naming) | pro-rata share & $/SF depend on it |
 | ~~**G11**~~ | ~~Emit WALT + 12-month lease-roll % (engine output)~~ | **done** — `leaseMetrics` (WALT and 12-mo roll, rent- and SF-weighted) on deal and portfolio outputs; REDI Operations alignment |
 | **G12** | Add `life_science` subtype; write the ORE→REDI field crosswalk | REDI-surfaced; small, additive |

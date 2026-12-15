@@ -33,6 +33,7 @@ object other than a keyed map may carry and every reader ignores. See
 | `propertySubtype` | string | Lowercase snake_case. For `industrial`, one of `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other`. Open text for other asset classes until their lists are settled (e.g. `garden`, `mid_rise`, `grocery_anchored`). |
 | `tenancy` | enum | `single` or `multi`, as currently operated. |
 | `description` | string | Free-text narrative. |
+| `groundLease` | object | Ground-rent payment stream when the land is leased — see below. |
 | `notes` | string | Measurement conventions, entitlements, anything needed to interpret the module. |
 
 ### `property.address` **(R)**
@@ -65,6 +66,19 @@ object other than a keyed map may carry and every reader ignores. See
 
 `property.siteAreaAcres` (number) is the total site area; when `parcels[].landAcres`
 are provided it should equal their sum.
+
+### `property.groundLease`
+
+Optional. Present when the property sits on leased land. The payment is its own line (`groundRent`, negative when paid, positive when received) in the NOI bridge and annual cash flows, after the management fee. It is not recoverable, not in any fee base, and not subject to vacancy or credit loss.
+
+| Field | Type | Definition |
+|---|---|---|
+| `position` **(R)** | enum | `lessee` (the owner is the ground tenant and pays) or `lessor` (the owner is the ground landlord and receives). |
+| `amount` **(R)** | number | Payment in effect at the analysis start, USD, positive for either position. |
+| `amountUnit` **(R)** | enum | `total_per_year` (spread over twelve months) or `total_per_month`. |
+| `escalation` | object | `type` **(R)** (`fixed_percent`, `cpi`, `none`), `rate`, `frequencyMonths` (default 12), `cpiFloorPercent`, `cpiCapPercent`. Steps count from the analysis start, and restart at each reset. |
+| `resets[]` | array | Reappraisal overrides: `effectiveDate`, `amount`, `amountUnit`, all **(R)**. From the month of `effectiveDate` the payment is the stated amount. Ascending, each after the analysis start month. |
+| `termEndsOn` | date | Last day of the ground lease. A lessor receives nothing after the month containing it (the reversion is not modeled). A lessee's term should cover the analysis; the engine warns when it does not. |
 
 ### `property.physical` **(R)**
 

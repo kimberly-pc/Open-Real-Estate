@@ -1,0 +1,10 @@
+{
+  "schemaValid": false,
+  "issues": [
+    {
+      "code": "ground_rent_amount",
+      "severity": "error",
+      "path": "/property/groundLease/amount"
+    }
+  ]
+}

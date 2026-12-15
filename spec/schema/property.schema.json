@@ -192,6 +192,50 @@
         "yardAcres": { "type": "number", "minimum": 0, "description": "Usable yard area in acres, if a meaningful component of value (IOS or excess land)." }
       }
     },
+    "groundLease": {
+      "type": "object",
+      "required": ["position", "amount", "amountUnit"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "The ground-rent payment stream when the property sits on leased land. Its own line in the NOI bridge (negative when paid, positive when received); not an expense, not other income, not in any fee base, and not subject to vacancy or credit loss.",
+      "properties": {
+        "position": { "type": "string", "enum": ["lessee", "lessor"], "description": "lessee: the owner is the ground tenant and pays. lessor: the owner is the ground landlord and receives." },
+        "amount": { "type": "number", "exclusiveMinimum": 0, "description": "The payment in effect at the analysis start, USD, as a positive number whichever the position." },
+        "amountUnit": { "type": "string", "enum": ["total_per_year", "total_per_month"], "description": "total_per_year is spread evenly over twelve months." },
+        "escalation": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "How the payment steps up. The count of steps restarts at each reset.",
+          "properties": {
+            "type": { "type": "string", "enum": ["fixed_percent", "cpi", "none"] },
+            "rate": { "type": "number", "description": "Percent per interval. Required when type is fixed_percent." },
+            "frequencyMonths": { "type": "integer", "exclusiveMinimum": 0, "default": 12, "description": "Months between steps." },
+            "cpiFloorPercent": { "type": "number", "description": "Minimum CPI step in percent per interval." },
+            "cpiCapPercent": { "type": "number", "description": "Maximum CPI step in percent per interval." }
+          },
+          "allOf": [ { "if": { "properties": { "type": { "const": "fixed_percent" } } }, "then": { "required": ["rate"] } } ]
+        },
+        "resets": {
+          "type": "array",
+          "description": "Dated overrides (a reappraisal). From the month of effectiveDate the payment is the stated amount, and escalation counts from that date. Ascending dates, each after the analysis start month.",
+          "items": {
+            "type": "object",
+            "required": ["effectiveDate", "amount", "amountUnit"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "effectiveDate": { "type": "string", "format": "date" },
+              "amount": { "type": "number", "exclusiveMinimum": 0 },
+              "amountUnit": { "type": "string", "enum": ["total_per_year", "total_per_month"] }
+            }
+          }
+        },
+        "termEndsOn": { "type": "string", "format": "date", "description": "Last day of the ground lease. Omit for a term beyond the analysis. For a lessor the rent stops after the month containing this date." },
+        "notes": { "type": "string" }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly."

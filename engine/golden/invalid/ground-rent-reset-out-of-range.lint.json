@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "ground_rent_reset_out_of_range",
+      "severity": "warning",
+      "path": "/property/groundLease/resets/0/effectiveDate"
+    }
+  ]
+}

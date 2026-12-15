@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "ground_lease_ended",
+      "severity": "warning",
+      "path": "/property/groundLease/termEndsOn"
+    }
+  ]
+}
