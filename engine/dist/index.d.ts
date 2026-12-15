@@ -1,10 +1,24 @@
-import type { OreFile, Warning, LintProblem } from "./types.js";
+import type { OreFile, Lease, VacantSuite, Warning, LintProblem } from "./types.js";
 export declare const ENGINE_VERSION = "0.1.0";
 declare class Warnings {
     list: Warning[];
     private seen;
     add(code: string, message: string, dedupeKey?: string): void;
 }
+export interface NonRevenueUnit {
+    suite?: string;
+    sf: number;
+    status: string;
+}
+export interface RentRollView {
+    leases: Lease[];
+    vacant: VacantSuite[];
+    nonRevenue: NonRevenueUnit[];
+    /** True when any row carries a `status`: rows are then counted as units. */
+    hasStatus: boolean;
+}
+/** The rent roll sorted by status. With no `status` anywhere it is exactly the leases and vacantSuites as written. */
+export declare function rentRollView(deal: OreFile): RentRollView;
 export interface MonthlyModel {
     sched: number[];
     free: number[];
@@ -123,10 +137,18 @@ export declare function computeAll(deal: OreFile): {
         clearHeightFt: number | null;
     };
     occupancy: {
+        units?: {
+            total: number;
+            occupied: number;
+            vacant: number;
+            nonRevenue: number;
+            occupancyPercent: number | null;
+        } | undefined;
+        occupancyPercent: number;
+        nonRevenueSF?: number | undefined;
         buildingSF: number;
         occupiedSF: number;
         vacantSF: number;
-        occupancyPercent: number;
     };
     leaseMetrics: LeaseMetrics;
     rent: {
@@ -203,9 +225,6 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
         unleveredIRRPercent: number | null;
     }[];
     totals: {
-        buildingSF: number;
-        occupiedSF: number;
-        vacantSF: number;
         occupancyPercent: number | null;
         inPlaceAnnualBaseRent: number;
         inPlaceWARentPerSFPerMonth: number | null;
@@ -216,6 +235,10 @@ export declare function computePortfolio(entries: PortfolioEntry[]): {
         purchasePrice: number | null;
         concludedValue: number | null;
         concludedValuePerSF: number | null;
+        nonRevenueSF?: number | undefined;
+        buildingSF: number;
+        occupiedSF: number;
+        vacantSF: number;
     };
     leaseMetrics: LeaseMetrics;
     cashFlows: {

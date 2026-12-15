@@ -58,7 +58,10 @@ underwritten by unit type, which needs a unit mix the format does not have yet.
 Until the unit mix lands, a unit-based property is written **one unit per lease**:
 `baseRent.unit: "total_per_month"`, `reimbursement.structure: "gross"`, one leasing
 profile per unit type with a 12-month term. The engine computes that correctly.
-It is practical for a small property and verbose for a large one. See
+It is practical for a small property and verbose for a large one. Each unit can carry a
+`status` (`occupied`, `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue`), so a vacant
+unit is leased up rather than counted as occupied and a manager's unit stays out of occupancy
+and the stabilized view (#72). See
 [`examples/small-multifamily.ore`](../examples/small-multifamily.ore) and the design
 note [`docs/design/property-types.md`](../docs/design/property-types.md).
 

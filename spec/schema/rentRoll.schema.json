@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/rentRoll.schema.json",
   "title": "ORE Rent Roll Module",
-  "description": "The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.",
+  "description": "The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed.",
   "type": "object",
   "required": ["asOfDate", "leases"],
   "additionalProperties": false,
@@ -27,6 +27,12 @@
         "additionalProperties": false,
         "patternProperties": { "^x-": true },
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["vacant", "manager", "employee", "model", "down", "non_revenue"],
+            "default": "vacant",
+            "description": "What this space is. `vacant` (the default) is space available for lease-up. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent and are not leased up; see the `status` row on leases."
+          },
           "suite": { "type": "string", "description": "Suite or unit identifier." },
           "sf": { "type": "number", "exclusiveMinimum": 0, "description": "Vacant area in square feet." },
           "spaceType": { "type": "string", "description": "Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property." },
@@ -50,6 +56,12 @@
           "type": "string",
           "minLength": 1,
           "description": "Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["occupied", "vacant", "manager", "employee", "model", "down", "non_revenue"],
+          "default": "occupied",
+          "description": "What this row is. `occupied` (the default) pays the rent written here. `vacant` is a vacant unit that a source listed with an asking rent: the engine ignores the rent and dates and leases the space up exactly as a `vacantSuites[]` entry, so it counts as vacant, not occupied. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent: the engine ignores the rent, never leases the space up, leaves its area out of the occupancy denominator, and does not price it at market in the stabilized view. The area still counts in `buildingSF`. For a unit with nothing to say about rent, prefer a `vacantSuites[]` entry with one of these statuses."
         },
         "tenant": { "$ref": "#/$defs/tenant" },
         "suite": {

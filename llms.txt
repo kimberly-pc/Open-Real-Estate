@@ -163,11 +163,12 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.physical.fencedYard` | boolean |  |  |  | Whether the property has a secured/fenced yard area. |
 | `property.physical.yardAcres` | number |  |  |  | Usable yard area in acres, if a meaningful component of value (IOS or excess land). |
 | `property.notes` | string |  |  |  | Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly. |
-| `rentRoll` | object | yes |  |  | The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed. |
+| `rentRoll` | object | yes |  |  | The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed. |
 | `rentRoll.asOfDate` | date | yes |  |  | Date the rent roll was struck (ISO 8601, YYYY-MM-DD). All leases and vacancies reflect this date. |
 | `rentRoll.leases` | array | yes |  |  | All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites). |
 | `rentRoll.leases[]` | object |  |  |  |  |
 | `rentRoll.leases[].leaseId` | string | yes |  |  | Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules. |
+| `rentRoll.leases[].status` | string |  | `occupied`, `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue` | `occupied` | What this row is. `occupied` (the default) pays the rent written here. `vacant` is a vacant unit that a source listed with an asking rent: the engine ignores the rent and dates and leases the space up exactly as a `vacantSuites[]` entry, so it counts as vacant, not occupied. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent: the engine ignores the rent, never leases the space up, leaves its area out of the occupancy denominator, and does not price it at market in the stabilized view. The area still counts in `buildingSF`. For a unit with nothing to say about rent, prefer a `vacantSuites[]` entry with one of these statuses. |
 | `rentRoll.leases[].tenant` | object | yes |  |  |  |
 | `rentRoll.leases[].tenant.name` | string | yes |  |  | Legal name of the tenant entity on the lease. |
 | `rentRoll.leases[].tenant.dba` | string |  |  |  | Trade name, if different from the legal name. |
@@ -240,6 +241,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].notes` | string |  |  |  | Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry. |
 | `rentRoll.vacantSuites` | array |  |  |  | Suites vacant as of asOfDate, available for lease-up at market assumptions. |
 | `rentRoll.vacantSuites[]` | object |  |  |  |  |
+| `rentRoll.vacantSuites[].status` | string |  | `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue` | `vacant` | What this space is. `vacant` (the default) is space available for lease-up. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent and are not leased up; see the `status` row on leases. |
 | `rentRoll.vacantSuites[].suite` | string |  |  |  | Suite or unit identifier. |
 | `rentRoll.vacantSuites[].sf` | number | yes |  |  | Vacant area in square feet. |
 | `rentRoll.vacantSuites[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property. |
@@ -684,7 +686,7 @@ are provided it should equal their sum.
 |---|---|---|
 | `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
 | `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
-| `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `status`, `notes`. A `status` other than `vacant` makes the entry a non-revenue unit (see `leases[].status`). |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
 
 ### `rentRoll.leases[]`
@@ -692,6 +694,7 @@ are provided it should equal their sum.
 | Field | Type | Definition |
 |---|---|---|
 | `leaseId` **(R)** | string | Stable identifier, unique within the file. |
+| `status` | enum | What the row is: `occupied` (default), `vacant`, `manager`, `employee`, `model`, `down`, `non_revenue`. `occupied` pays the rent written on the row. `vacant` is a vacant unit a source listed at its asking rent: the rent and dates are ignored and the space leases up exactly like a `vacantSuites[]` entry, so it counts as vacant. The other five are **non-revenue** units: no rent, no lease-up, area left out of the occupancy denominator and out of the stabilized-at-market view (not priced at market, pays no recoveries), area still counted in `buildingSF`. The row still needs its required fields; for a unit with no rent to state, write a `vacantSuites[]` entry with the same `status` instead. When any row in the rent roll has a `status`, `occupancy.units` is reported and each lease and vacant suite counts as one unit. |
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
@@ -1057,6 +1060,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `non_revenue_unit_has_rent` | warning | A lease whose `status` is `manager`, `employee`, `model`, `down` or `non_revenue` has a `baseRent.schedule[]` amount above zero. The engine ignores the rent; the unit produces none. The pointer is the lease's `status`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1076,23 +1080,24 @@ the schema.
 Fields checked, in result order:
 
 1. `property.propertyType`
-2. `rentRoll.leases[].baseRent.unit`
-3. `rentRoll.leases[].escalation.type`
-4. `rentRoll.leases[].reimbursement.structure`
-5. `rentRoll.leases[].reimbursement.expenseCap.basis`
-6. `rentRoll.leases[].options[].type`
-7. `rentRoll.leases[].options[].rentBasis`
-8. `expenses.items[].category`
-9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+2. `rentRoll.leases[].status` and `rentRoll.vacantSuites[].status` (the two lists differ: `occupied` is a lease status only)
+3. `rentRoll.leases[].baseRent.unit`
+4. `rentRoll.leases[].escalation.type`
+5. `rentRoll.leases[].reimbursement.structure`
+6. `rentRoll.leases[].reimbursement.expenseCap.basis`
+7. `rentRoll.leases[].options[].type`
+8. `rentRoll.leases[].options[].rentBasis`
+9. `expenses.items[].category`
+10. `expenses.items[].amountUnit`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -1777,7 +1782,7 @@ These are authoritative; prose above is explanatory.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/rentRoll.schema.json",
   "title": "ORE Rent Roll Module",
-  "description": "The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.",
+  "description": "The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today, each with a `status`; a compact unit mix is proposed.",
   "type": "object",
   "required": ["asOfDate", "leases"],
   "additionalProperties": false,
@@ -1802,6 +1807,12 @@ These are authoritative; prose above is explanatory.
         "additionalProperties": false,
         "patternProperties": { "^x-": true },
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["vacant", "manager", "employee", "model", "down", "non_revenue"],
+            "default": "vacant",
+            "description": "What this space is. `vacant` (the default) is space available for lease-up. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent and are not leased up; see the `status` row on leases."
+          },
           "suite": { "type": "string", "description": "Suite or unit identifier." },
           "sf": { "type": "number", "exclusiveMinimum": 0, "description": "Vacant area in square feet." },
           "spaceType": { "type": "string", "description": "Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property." },
@@ -1825,6 +1836,12 @@ These are authoritative; prose above is explanatory.
           "type": "string",
           "minLength": 1,
           "description": "Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["occupied", "vacant", "manager", "employee", "model", "down", "non_revenue"],
+          "default": "occupied",
+          "description": "What this row is. `occupied` (the default) pays the rent written here. `vacant` is a vacant unit that a source listed with an asking rent: the engine ignores the rent and dates and leases the space up exactly as a `vacantSuites[]` entry, so it counts as vacant, not occupied. `manager`, `employee`, `model`, `down` and `non_revenue` are units that produce no rent: the engine ignores the rent, never leases the space up, leaves its area out of the occupancy denominator, and does not price it at market in the stabilized view. The area still counts in `buildingSF`. For a unit with nothing to say about rent, prefer a `vacantSuites[]` entry with one of these statuses."
         },
         "tenant": { "$ref": "#/$defs/tenant" },
         "suite": {

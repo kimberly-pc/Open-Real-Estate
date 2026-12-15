@@ -1,0 +1,451 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Birch Court Apartments (lint fixture)",
+    "propertyType": "multifamily",
+    "propertySubtype": "garden",
+    "tenancy": "multi",
+    "description": "Synthetic example: a 12-unit apartment building where every unit has a status. Eight units are occupied, two are vacant (the source listed them at asking rent), one is the manager's unit and one is a model. All data in this file is fictional. It shows that a vacant unit written as a lease is leased up rather than counted as occupied, and that a non-revenue unit stays out of the occupancy denominator and the stabilized view.",
+    "address": {
+      "street1": "210 Birch Ct",
+      "city": "Concord",
+      "state": "NH",
+      "postalCode": "03301",
+      "county": "Merrimack",
+      "country": "US"
+    },
+    "location": {
+      "market": "Central New Hampshire",
+      "submarket": "Concord"
+    },
+    "physical": {
+      "buildingSF": 12000,
+      "unitCount": 12,
+      "yearBuilt": 1985,
+      "stories": 2,
+      "construction": "wood_frame",
+      "sprinkler": "none",
+      "autoParkingStalls": 18
+    },
+    "notes": "Twelve units of 1,000 SF each. Residents are identified by unit number only."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "U-101",
+        "tenant": {
+          "name": "Unit 101 resident"
+        },
+        "suite": "101",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2025-10-01",
+        "expirationDate": "2026-09-30",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2025-10-01",
+              "amount": 1800
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-102",
+        "tenant": {
+          "name": "Unit 102 resident"
+        },
+        "suite": "102",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2025-10-01",
+        "expirationDate": "2026-09-30",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2025-10-01",
+              "amount": 1800
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-103",
+        "tenant": {
+          "name": "Unit 103 resident"
+        },
+        "suite": "103",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2025-10-01",
+        "expirationDate": "2026-09-30",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2025-10-01",
+              "amount": 1800
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-104",
+        "tenant": {
+          "name": "Unit 104 resident"
+        },
+        "suite": "104",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2025-10-01",
+        "expirationDate": "2026-09-30",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2025-10-01",
+              "amount": 1800
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-201",
+        "tenant": {
+          "name": "Unit 201 resident"
+        },
+        "suite": "201",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2026-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1825
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-202",
+        "tenant": {
+          "name": "Unit 202 resident"
+        },
+        "suite": "202",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2026-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1825
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-203",
+        "tenant": {
+          "name": "Unit 203 resident"
+        },
+        "suite": "203",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2026-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1825
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-204",
+        "tenant": {
+          "name": "Unit 204 resident"
+        },
+        "suite": "204",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2026-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 1825
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-105",
+        "status": "vacant",
+        "tenant": {
+          "name": "Unit 105"
+        },
+        "suite": "105",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-06-01",
+        "expirationDate": "2027-05-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-06-01",
+              "amount": 2000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-205",
+        "status": "vacant",
+        "tenant": {
+          "name": "Unit 205"
+        },
+        "suite": "205",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-06-01",
+        "expirationDate": "2027-05-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-06-01",
+              "amount": 2000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "U-206",
+        "status": "model",
+        "tenant": {
+          "name": "Model unit"
+        },
+        "suite": "206",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2026-06-01",
+        "expirationDate": "2027-05-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2026-06-01",
+              "amount": 1500
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ],
+    "vacantSuites": [
+      {
+        "status": "manager",
+        "suite": "106",
+        "sf": 1000,
+        "spaceType": "unit",
+        "notes": "On-site manager's unit; no rent is charged."
+      }
+    ],
+    "notes": "Units 105 and 205 are vacant. The source rent roll listed them at their asking rent of $2,000, so they are written as leases with status vacant: the engine ignores that rent and leases them up on the unit profile. Unit 206 is the model and 106 is the manager's unit; neither pays rent, neither is leased up, and neither counts in occupancy."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 30000,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 9000,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-UTIL",
+        "name": "Utilities",
+        "category": "utilities",
+        "amount": 12000,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-RM",
+        "name": "Repairs and Maintenance",
+        "category": "repairs_maintenance",
+        "amount": 9000,
+        "amountUnit": "total_per_year",
+        "recoverable": false,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 5,
+        "amountUnit": "percent_of_egr",
+        "recoverable": false
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": 3.0,
+      "expenses": 3.0
+    },
+    "generalVacancyPercent": 5.0,
+    "creditLossPercent": 0.0,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 2.0,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 1,
+        "renewalProbabilityPercent": 55,
+        "newTenant": {
+          "tiPerSF": 1.0,
+          "lcPercentOfRent": 0,
+          "freeRentMonths": 0
+        },
+        "renewal": {
+          "tiPerSF": 0,
+          "lcPercentOfRent": 0
+        },
+        "renewalRentPercentOfMarket": 100,
+        "notes": "Market rent $2,000 per 1,000 SF unit per month."
+      }
+    },
+    "notes": "Twelve-month leases, one month of downtime on a turn."
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 2100000,
+    "directCap": {
+      "capRatePercent": 6.0,
+      "noiBasis": "stabilized_at_market",
+      "applyGeneralVacancy": true
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-12-09T12:00:00Z",
+    "generatedBy": {
+      "name": "ORE Project Examples",
+      "organization": "ORE (Open Real Estate)",
+      "role": "other",
+      "email": "examples@oreformat.org"
+    },
+    "sourceDocuments": [
+      {
+        "name": "Synthetic Rent Roll June 2026",
+        "type": "rent_roll",
+        "date": "2026-06-01"
+      }
+    ],
+    "confidentiality": "None — fully synthetic example data published with the ORE specification.",
+    "notes": "All parties, documents, and figures are fictional."
+  }
+}

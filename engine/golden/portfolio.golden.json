@@ -1,6 +1,6 @@
 {
   "engineVersion": "0.1.0",
-  "dealCount": 8,
+  "dealCount": 9,
   "deals": [
     {
       "label": "corporate-net-lease",
@@ -81,6 +81,19 @@
       "unleveredIRRPercent": 9.39
     },
     {
+      "label": "unit-status-multifamily",
+      "name": "Birch Court Apartments",
+      "cityState": "Concord, NH",
+      "buildingSF": 12000,
+      "occupancyPercent": 80,
+      "inPlaceWARentPerSFPerMonth": 1.81,
+      "inPlaceVsMarketPercent": -9.37,
+      "year1NOI": 141395,
+      "concludedValue": 2610000,
+      "valuePerSF": 217.5,
+      "unleveredIRRPercent": null
+    },
+    {
       "label": "vacant-lease-up",
       "name": "Mesa Ridge Logistics Center",
       "cityState": "Perris, CA",
@@ -108,45 +121,46 @@
     }
   ],
   "totals": {
-    "buildingSF": 2329780,
-    "occupiedSF": 1812680,
-    "vacantSF": 517100,
-    "occupancyPercent": 77.8,
-    "inPlaceAnnualBaseRent": 26162839,
-    "inPlaceWARentPerSFPerMonth": 1.2,
+    "buildingSF": 2341780,
+    "occupiedSF": 1820680,
+    "vacantSF": 519100,
+    "nonRevenueSF": 2000,
+    "occupancyPercent": 77.81,
+    "inPlaceAnnualBaseRent": 26336839,
+    "inPlaceWARentPerSFPerMonth": 1.21,
     "marketWARentPerSFPerMonth": 1.3,
-    "inPlaceVsMarketPercent": -7.41,
-    "year1NOI": 24429749,
-    "stabilizedAtMarketNOI": 35479869,
-    "purchasePrice": 650250000,
-    "concludedValue": 664066561,
-    "concludedValuePerSF": 285.03
+    "inPlaceVsMarketPercent": -7.42,
+    "year1NOI": 24571144,
+    "stabilizedAtMarketNOI": 35636469,
+    "purchasePrice": 652350000,
+    "concludedValue": 666676561,
+    "concludedValuePerSF": 284.69
   },
   "leaseMetrics": {
-    "waltYearsByRent": 5.8,
-    "waltYearsBySF": 5.33,
-    "rollNext12ByRentPercent": 4.85,
-    "rollNext12BySFPercent": 5.6
+    "waltYearsByRent": 5.77,
+    "waltYearsBySF": 5.31,
+    "rollNext12ByRentPercent": 5.48,
+    "rollNext12BySFPercent": 6.01
   },
   "cashFlows": {
     "annual": [
       {
         "year": 1,
         "months": 12,
-        "scheduledBaseRent": 26485477,
+        "scheduledBaseRent": 26706177,
         "freeRent": -284193,
-        "absorptionVacancy": -6884111,
+        "absorptionVacancy": -6895311,
         "expenseRecoveries": 5327230,
-        "generalVacancy": -224114,
+        "generalVacancy": -232819,
         "creditLoss": -23316,
-        "effectiveGrossRevenue": 31565278,
-        "operatingExpenses": -6510556,
-        "managementFee": -624974,
-        "noi": 24429748,
+        "effectiveGrossRevenue": 31777273,
+        "operatingExpenses": -6570556,
+        "managementFee": -635573,
+        "noi": 24571143,
         "belowTheLine": -102272,
-        "tiCosts": -376412,
+        "tiCosts": -382012,
         "lcCosts": -461470,
-        "cashFlow": 23489593
+        "cashFlow": 23625388
       },
       {
         "year": 2,
@@ -335,67 +349,69 @@
       "vacant-lease-up",
       "value-add-rollover"
     ],
-    "excludedDeals": []
+    "excludedDeals": [
+      "unit-status-multifamily"
+    ]
   },
   "leaseExpirations": [
     {
       "year": 2026,
-      "sf": 63730,
-      "percentOfPortfolioSF": 2.74,
-      "expiringAnnualRent": 799856
+      "sf": 71730,
+      "percentOfPortfolioSF": 3.06,
+      "expiringAnnualRent": 973856
     },
     {
       "year": 2027,
       "sf": 136840,
-      "percentOfPortfolioSF": 5.87,
+      "percentOfPortfolioSF": 5.84,
       "expiringAnnualRent": 1657592
     },
     {
       "year": 2028,
       "sf": 338580,
-      "percentOfPortfolioSF": 14.53,
+      "percentOfPortfolioSF": 14.46,
       "expiringAnnualRent": 4729296
     },
     {
       "year": 2029,
       "sf": 26530,
-      "percentOfPortfolioSF": 1.14,
+      "percentOfPortfolioSF": 1.13,
       "expiringAnnualRent": 549788
     },
     {
       "year": 2030,
       "sf": 236810,
-      "percentOfPortfolioSF": 10.16,
+      "percentOfPortfolioSF": 10.11,
       "expiringAnnualRent": 3384402
     },
     {
       "year": 2031,
       "sf": 60490,
-      "percentOfPortfolioSF": 2.6,
+      "percentOfPortfolioSF": 2.58,
       "expiringAnnualRent": 1210184
     },
     {
       "year": 2032,
       "sf": 368850,
-      "percentOfPortfolioSF": 15.83,
+      "percentOfPortfolioSF": 15.75,
       "expiringAnnualRent": 5708959
     },
     {
       "year": 2033,
       "sf": 58440,
-      "percentOfPortfolioSF": 2.51,
+      "percentOfPortfolioSF": 2.5,
       "expiringAnnualRent": 1079796
     },
     {
       "year": 2034,
       "sf": 125910,
-      "percentOfPortfolioSF": 5.4,
+      "percentOfPortfolioSF": 5.38,
       "expiringAnnualRent": 1702829
     },
     {
       "year": 2036,
       "sf": 396500,
-      "percentOfPortfolioSF": 17.02,
+      "percentOfPortfolioSF": 16.93,
       "expiringAnnualRent": 10195612
     }
   ],
@@ -404,7 +420,7 @@
       "name": "Harbor Parcel Express, Inc.",
       "sf": 396500,
       "annualRent": 7814087,
-      "percentOfPortfolioRent": 29.87,
+      "percentOfPortfolioRent": 29.67,
       "earliestExpiration": "2036-04-30",
       "deals": [
         "covered-land-play"
@@ -414,7 +430,7 @@
       "name": "Meridian Compute Systems, Inc.",
       "sf": 298400,
       "annualRent": 4567585,
-      "percentOfPortfolioRent": 17.46,
+      "percentOfPortfolioRent": 17.34,
       "earliestExpiration": "2032-02-29",
       "deals": [
         "corporate-net-lease"
@@ -424,7 +440,7 @@
       "name": "Kestrel Appliance Parts",
       "sf": 125910,
       "annualRent": 1197404,
-      "percentOfPortfolioRent": 4.58,
+      "percentOfPortfolioRent": 4.55,
       "earliestExpiration": "2034-01-31",
       "deals": [
         "estate-mark-to-market"
@@ -434,7 +450,7 @@
       "name": "Palo Verde Medical Supply",
       "sf": 83380,
       "annualRent": 791276,
-      "percentOfPortfolioRent": 3.02,
+      "percentOfPortfolioRent": 3,
       "earliestExpiration": "2030-03-31",
       "deals": [
         "estate-mark-to-market"
@@ -444,7 +460,7 @@
       "name": "Mesa Print & Pack",
       "sf": 55240,
       "annualRent": 778884,
-      "percentOfPortfolioRent": 2.98,
+      "percentOfPortfolioRent": 2.96,
       "earliestExpiration": "2028-04-30",
       "deals": [
         "estate-mark-to-market"
@@ -454,7 +470,7 @@
       "name": "Pacific Coast Fulfillment LLC",
       "sf": 45120,
       "annualRent": 768845,
-      "percentOfPortfolioRent": 2.94,
+      "percentOfPortfolioRent": 2.92,
       "earliestExpiration": "2028-08-31",
       "deals": [
         "single-tenant-nnn"
@@ -464,7 +480,7 @@
       "name": "Bluewater Pool Supply",
       "sf": 66190,
       "annualRent": 740203,
-      "percentOfPortfolioRent": 2.83,
+      "percentOfPortfolioRent": 2.81,
       "earliestExpiration": "2028-09-30",
       "deals": [
         "estate-mark-to-market"
@@ -474,7 +490,7 @@
       "name": "Meridian Plastics Manufacturing Co.",
       "sf": 62000,
       "annualRent": 632400,
-      "percentOfPortfolioRent": 2.42,
+      "percentOfPortfolioRent": 2.4,
       "earliestExpiration": "2027-08-31",
       "deals": [
         "value-add-rollover"
@@ -484,7 +500,7 @@
       "name": "Bright Circuit Electric Supply",
       "sf": 31920,
       "annualRent": 593393,
-      "percentOfPortfolioRent": 2.27,
+      "percentOfPortfolioRent": 2.25,
       "earliestExpiration": "2030-10-31",
       "deals": [
         "estate-mark-to-market"
@@ -494,7 +510,7 @@
       "name": "Canyon Home Furnishings",
       "sf": 52120,
       "annualRent": 512340,
-      "percentOfPortfolioRent": 1.96,
+      "percentOfPortfolioRent": 1.95,
       "earliestExpiration": "2030-07-31",
       "deals": [
         "estate-mark-to-market"
@@ -519,6 +535,10 @@
       "message": "[small-multifamily] propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
     },
     {
+      "code": "property_type_coverage",
+      "message": "[unit-status-multifamily] propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+    },
+    {
       "code": "tax_reassessment_reversion",
       "message": "[vacant-lease-up] Terminal cap loaded by the 1.15% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style)."
     },
@@ -533,6 +553,10 @@
     {
       "code": "start_dates_differ",
       "message": "Deals have different analysis start dates; combined cash flows are aligned by analysis year index, not calendar year."
+    },
+    {
+      "code": "returns_partial",
+      "message": "Portfolio returns include 8 of 9 deals; excluded (no purchase price or DCF): unit-status-multifamily."
     }
   ]
 }

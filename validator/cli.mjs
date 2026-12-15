@@ -166,7 +166,7 @@ function summarizeOne(path, out) {
   if (p.yearBuilt != null) phys.push(`built ${p.yearBuilt}`);
   if (p.clearHeightFt != null) phys.push(`${p.clearHeightFt} ft clear`);
   lines.push(`  Building       ${phys.join(" · ")}`);
-  lines.push(`  Occupancy      ${pct(o.occupancyPercent)} (${num(o.occupiedSF)} SF occupied, ${num(o.vacantSF)} SF vacant)`);
+  lines.push(`  Occupancy      ${pct(o.occupancyPercent)} (${num(o.occupiedSF)} SF occupied, ${num(o.vacantSF)} SF vacant${o.nonRevenueSF ? `, ${num(o.nonRevenueSF)} SF non-revenue` : ""})`);
   if (lm.waltYearsByRent != null) {
     lines.push(`  WALT           ${lm.waltYearsByRent.toFixed(1)} yrs by rent · roll next 12 mo: ${pct(lm.rollNext12ByRentPercent)} of rent`);
   }
