@@ -3948,12 +3948,12 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>leaseUp</code></td>
 <td>object</td>
-<td>A dated lease-up, only as stated. <code>startDate</code> <strong>(R)</strong> (YYYY-MM or YYYY-MM-DD; only the month counts), <code>unitsPerMonth</code> <strong>(R)</strong> (integer, min 1), <code>stabilizedOccupancyPercent</code> (0 to 100, default 100), <code>concessionMonths</code> (integer, default 0; free rent for each unit from the month it is leased). Units not yet leased pay no rent; general vacancy and the percent allowances are charged only on the rent that remains. <code>occupiedUnits</code> must be 0. The rest above the stabilized share stays vacant, covered by <code>generalVacancyPercent</code>. Not valid with <code>renovation</code> or on a rent restricted type.</td>
+<td>A dated lease-up, only as stated. <code>startDate</code> <strong>(R)</strong> (YYYY-MM or YYYY-MM-DD; only the month counts), <code>unitsPerMonth</code> <strong>(R)</strong> (integer, min 1), <code>stabilizedOccupancyPercent</code> (above 0, at most 100, default 100), <code>concessionMonths</code> (integer, default 0; free rent for each unit from the month it is leased). Units not yet leased pay no rent; general vacancy and the percent allowances are charged only on the rent that remains. <code>occupiedUnits</code> must be 0. The rest above the stabilized share stays vacant, covered by <code>generalVacancyPercent</code>. Not valid with <code>renovation</code> or on a rent restricted type.</td>
 </tr>
 <tr>
 <td><code>renovation</code></td>
 <td>object</td>
-<td>A dated renovation program for part of the type, only as stated. <code>startDate</code> <strong>(R)</strong>, <code>unitsPerMonth</code> <strong>(R)</strong> (integer), <code>totalUnits</code> <strong>(R)</strong> (integer, at most <code>unitCount</code>), <code>downtimeMonths</code> <strong>(R)</strong> (integer, 0 or more), <code>rentPremiumPercent</code> (default 0), <code>costPerUnit</code> (USD, default 0). Each month <code>unitsPerMonth</code> units go offline (no rent) for <code>downtimeMonths</code>, then return at market rent plus the premium. The cost is spent in the month a unit goes offline and is reported with the TI costs (route it through dated capital items when the file has them). Loss to lease on a renovated unit is not removed; it is priced from market rent. Not valid with <code>leaseUp</code> or on a rent restricted type.</td>
+<td>A dated renovation program for part of the type, only as stated. <code>startDate</code> <strong>(R)</strong>, <code>unitsPerMonth</code> <strong>(R)</strong> (integer), <code>totalUnits</code> <strong>(R)</strong> (integer, at most <code>unitCount</code>; a larger value is capped at <code>unitCount</code> with the <code>unit_mix_renovation_capped</code> warning), <code>downtimeMonths</code> <strong>(R)</strong> (integer, 0 or more), <code>rentPremiumPercent</code> (default 0), <code>costPerUnit</code> (USD, default 0). Each month <code>unitsPerMonth</code> units go offline (no rent) for <code>downtimeMonths</code>, then return at market rent plus the premium. The cost is spent in the month a unit goes offline and is reported with the TI costs (route it through dated capital items when the file has them). Loss to lease on a renovated unit is not removed; it is priced from market rent. Not valid with <code>leaseUp</code> or on a rent restricted type.</td>
 </tr>
 <tr>
 <td><code>notes</code></td>
@@ -5185,7 +5185,7 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <tr>
 <td><code>unit_mix_schedule</code></td>
 <td>error</td>
-<td>A <code>leaseUp</code> or <code>renovation</code> schedule is not usable: both on one type, on a rent restricted type, a start date that is not YYYY-MM or YYYY-MM-DD, <code>totalUnits</code> above <code>unitCount</code>, a stabilized occupancy outside 0 to 100, or <code>occupiedUnits</code> above 0 on a type in lease-up.</td>
+<td>A <code>leaseUp</code> or <code>renovation</code> schedule is not usable: both on one type, on a rent restricted type, a start date that is not a real YYYY-MM or YYYY-MM-DD month, <code>totalUnits</code> above <code>unitCount</code>, a stabilized occupancy of 0 or below, or above 100, or <code>occupiedUnits</code> above 0 on a type in lease-up.</td>
 </tr>
 <tr>
 <td><code>other_income_unit_basis</code></td>
@@ -10797,7 +10797,7 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;properties&quot;: {
             &quot;startDate&quot;: {
               &quot;type&quot;: &quot;string&quot;,
-              &quot;pattern&quot;: &quot;^\\d{4}-\\d{2}(-\\d{2})?$&quot;,
+              &quot;pattern&quot;: &quot;^\\d{4}-(0[1-9]|1[0-2])(-\\d{2})?$&quot;,
               &quot;description&quot;: &quot;Month in which the first units are leased (YYYY-MM or YYYY-MM-DD, only the month counts).&quot;
             },
             &quot;unitsPerMonth&quot;: {
@@ -10807,7 +10807,7 @@ self-contained JSON document — every module travels in the one file.</p>
             },
             &quot;stabilizedOccupancyPercent&quot;: {
               &quot;type&quot;: &quot;number&quot;,
-              &quot;minimum&quot;: 0,
+              &quot;exclusiveMinimum&quot;: 0,
               &quot;maximum&quot;: 100,
               &quot;default&quot;: 100,
               &quot;description&quot;: &quot;Share of unitCount that is leased when the lease-up ends. The rest stays vacant and is covered by marketAssumptions.generalVacancyPercent, so the two should not both state the same vacancy.&quot;
@@ -10829,7 +10829,7 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;properties&quot;: {
             &quot;startDate&quot;: {
               &quot;type&quot;: &quot;string&quot;,
-              &quot;pattern&quot;: &quot;^\\d{4}-\\d{2}(-\\d{2})?$&quot;,
+              &quot;pattern&quot;: &quot;^\\d{4}-(0[1-9]|1[0-2])(-\\d{2})?$&quot;,
               &quot;description&quot;: &quot;Month in which the first units are taken offline (YYYY-MM or YYYY-MM-DD, only the month counts).&quot;
             },
             &quot;unitsPerMonth&quot;: {
