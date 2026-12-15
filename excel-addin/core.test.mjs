@@ -10,6 +10,16 @@ const examples = readdirSync(join(root, "examples")).filter((f) => f.endsWith(".
 
 test("examples are present", () => assert.ok(examples.length >= 8));
 
+// A worksheet cell holds at most 32,767 characters, and the functions take the
+// whole file from one cell. Report how close the largest example is.
+test("largest example fits in one cell (reported)", (t) => {
+  const sizes = examples.map((f) => [f, readFileSync(join(root, "examples", f), "utf8").length]);
+  const [name, size] = sizes.sort((a, b) => b[1] - a[1])[0];
+  t.diagnostic(`largest example: ${name}, ${size} characters of 32767`);
+  console.log(`largest example: ${name}, ${size} characters of 32767`);
+  assert.ok(size <= 32767, `${name} is ${size} chars, over the one-cell limit`);
+});
+
 for (const f of examples) {
   test(`core matches golden: ${f}`, () => {
     const text = readFileSync(join(root, "examples", f), "utf8");

@@ -1,9 +1,16 @@
 // DOM glue for taskpane.html. NOT exercised in desktop Excel or any browser.
-import { runOnSelection, runOnText } from "./pane.mjs";
+import { runOnSelectionSafe, runOnTextSafe } from "./pane.mjs";
 
 const $ = (id) => document.getElementById(id);
 
-function render(s) {
+function render(r) {
+  if (!r.ok) {
+    $("verdict").textContent = "Error";
+    $("messages").textContent = r.error;
+    $("summary").textContent = "";
+    return;
+  }
+  const s = r.summary;
   $("verdict").textContent = s.valid ? "Valid" : `Not valid (${s.errorCount} errors)`;
   $("messages").textContent = s.messages.map((m) => `${m.severity}: ${m.text}`).join("\n");
   $("summary").textContent = s.valid
@@ -14,9 +21,9 @@ function render(s) {
 const sheetOpt = () => ({ sheetName: $("sheet").value.trim() || undefined });
 
 Office.onReady(() => {
-  $("run").onclick = async () => render(await runOnSelection(Excel, sheetOpt()));
+  $("run").onclick = async () => render(await runOnSelectionSafe(Excel, sheetOpt()));
   $("file").onchange = async (e) => {
     const f = e.target.files[0];
-    if (f) render(await runOnText(Excel, await f.text(), sheetOpt()));
+    if (f) render(await runOnTextSafe(Excel, await f.text(), sheetOpt()));
   };
 });

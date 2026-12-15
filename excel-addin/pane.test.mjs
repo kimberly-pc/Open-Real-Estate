@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runOnSelection, runOnText, textFromValues } from "./pane.mjs";
+import { runOnSelection, runOnText, textFromValues, runOnSelectionSafe } from "./pane.mjs";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
@@ -32,8 +32,24 @@ function stubExcel(selectionValues) {
   return excel;
 }
 
-test("textFromValues drops empties and joins by line", () => {
-  assert.equal(textFromValues([["a", ""], [null, 3]]), "a\n3");
+test("textFromValues drops empties and joins with no separator", () => {
+  assert.equal(textFromValues([["a", ""], [null, 3]]), "a3");
+});
+
+test("JSON split across cells, even inside a string, is rebuilt", () => {
+  const json = JSON.stringify({ k: "hello world", n: [1, 2] });
+  const chunks = [json.slice(0, 9), json.slice(9, 15), json.slice(15)].map((c) => [c]);
+  assert.equal(textFromValues(chunks), json);
+});
+
+test("a missing sheet is reported, not thrown", async () => {
+  const text = readFileSync(join(root, "examples", "single-tenant-nnn.ore"), "utf8");
+  const excel = stubExcel([[text]]);
+  const orig = excel.run;
+  excel.run = (fn) => orig((ctx) => fn({ ...ctx, workbook: { ...ctx.workbook, worksheets: { getItem: () => { throw new Error("The requested resource doesn't exist"); } } } }));
+  const r = await runOnSelectionSafe(excel, { sheetName: "Nope" });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Could not run/);
 });
 
 test("selection holding a real example is read, run and written to a sheet", async () => {

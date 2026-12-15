@@ -8,10 +8,10 @@
 </head>
 <body>
   <h3>ORE (scaffold)</h3>
-  <p>Select the cells holding a .ore file's text (one chunk per cell), or pick a file.</p>
+  <p>Select the cells holding a .ore file's text (chunks are joined with no separator), or pick a file.</p>
   <button id="run">Validate and run selection</button>
   <p><input type="file" id="file" accept=".ore,.json"></p>
-  <p>Write results to sheet (name, optional): <input id="sheet" size="14"></p>
+  <p>Write results to sheet (name of an existing sheet, optional): <input id="sheet" size="14"></p>
   <h4 id="verdict"></h4>
   <pre id="summary"></pre>
   <pre id="messages"></pre>

@@ -1,6 +1,10 @@
 # ORE Excel add-in (scaffold)
 
-**Status: scaffold. Nothing here has been loaded in desktop Excel.** It is the
+**Status: scaffold. Nothing here has been loaded in desktop Excel.** The custom
+functions (`ORE.NOI`, `ORE.VALUE`, `ORE.IRR`) are implemented and metadata
+exists, but they are **not yet registered**: `manifest.xml` has no
+custom-functions section (no `VersionOverrides` or runtime), so Excel cannot
+see them today. Only the task pane is wired in the manifest. It is the
 starting point for issue #33: an Office.js task pane and custom functions over
 the reference engine. Scope is **validate and run only**; open/edit/save in
 place and the ORE Excel Layout round trip are not built.
@@ -19,11 +23,21 @@ No dependencies and no bundler: plain ES modules that import
 | `pane.mjs` | Task-pane logic with the Excel namespace injected (read selection, run, write summary and messages to a sheet) |
 | `taskpane.html`, `taskpane.js` | The pane UI and DOM glue |
 | `manifest.xml` | Hand-written task-pane manifest (placeholder Id, `https://localhost:3000`) |
-| `serve.mjs` | Tiny static server for the repo root (`npm run serve`) |
+| `serve.mjs`, `serve-paths.mjs` | Tiny dev server (`npm run serve`), bound to 127.0.0.1, serving only the add-in files, `engine/dist` and the standalone validator (not `.git` or the rest of the repo) |
 
-The custom functions take the `.ore` text held in a cell (for example pasted
-as one cell, or the pane's chunks joined). Invalid files raise an error with
+The custom functions take the `.ore` text held in a cell. Invalid files raise an error with
 the first validation message instead of returning numbers.
+
+## Known limit: one cell holds 32,767 characters
+
+A worksheet cell is capped at 32,767 characters and the functions take the
+whole file from one cell. The largest example in `examples/` is about 27,600
+characters (the core test prints the exact figure and fails above the cap), so
+real deals will exceed one cell. The task pane joins a selected range's cells
+with no separator, so a file split across cells in a column works there; the
+custom functions do not do this yet. Open question: accept a range of chunks
+(joined without a separator), or a file path or URL, or a named range the pane
+maintains.
 
 ## Verified here (`npm test` in this folder, also in the root `npm test`)
 
@@ -69,5 +83,5 @@ picker use inside the pane, error display for a throwing custom function.
 - **Signing and distribution**: store submission versus shared-folder or
   admin-deployed manifest.
 - **Bundling**: keep plain modules, or a bundle once the engine is published.
-- **Input convention** for the `ore` argument (cell text versus a named range
-  the pane maintains).
+- **Input convention** for the `ore` argument: one cell (capped, see above),
+  a range of chunks, a file or URL, or a named range the pane maintains.
