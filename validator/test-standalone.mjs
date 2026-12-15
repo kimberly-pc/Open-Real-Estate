@@ -172,7 +172,9 @@ test("isolated standalone validator agrees 100% with ore validate across all val
     const dirRun = runNode(isolatedScript, [join(root, "examples"), "--json"], isolatedDir);
     assert.equal(dirRun.status, 0, "Directory validation of examples should exit 0");
     const dirResults = JSON.parse(dirRun.stdout);
-    assert.equal(dirResults.length, exampleFiles.length, "Directory --json should include all examples");
+    // directory mode also picks up *.ore.json: the portfolio container example
+    const containerFiles = readdirSync(join(root, "examples")).filter((f) => f.endsWith(".ore.json"));
+    assert.equal(dirResults.length, exampleFiles.length + containerFiles.length, "Directory --json should include all examples and containers");
 
     const badJsonPath = join(isolatedDir, "broken.ore");
     writeFileSync(badJsonPath, "{ not valid json,", "utf8");
