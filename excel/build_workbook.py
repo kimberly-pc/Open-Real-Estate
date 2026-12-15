@@ -54,6 +54,7 @@ MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
 NE = 25      # expense line items
 NO = 12      # other-income lines
+NR = 4       # ground-rent reset slots
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
 NDX = 10     # direct-cap excluded expense ids
@@ -267,6 +268,17 @@ SCALARS = [
     ("maNotes", "marketAssumptions.notes", "t"),
     ("expNotes", "expenses.notes", "t"),
     ("anStart", "valuation.analysisStartDate", "d"),
+    ("glPos", "property.groundLease.position", "t"),
+    ("glAmt", "property.groundLease.amount", "n"),
+    ("glUnit", "property.groundLease.amountUnit", "t"),
+    ("glEscT", "property.groundLease.escalation.type", "t"),
+    ("glEscRate", "property.groundLease.escalation.rate", "n"),
+    ("glEscFreq", "property.groundLease.escalation.frequencyMonths", "n"),
+    ("glCpiFloor", "property.groundLease.escalation.cpiFloorPercent", "n"),
+    ("glCpiCap", "property.groundLease.escalation.cpiCapPercent", "n"),
+    ("glTerm", "property.groundLease.termEndsOn", "d"),
+] + [(f"glR{f}{k}", f"property.groundLease.resets[{k}].{p}", t) for k in range(NR) for f, p, t in
+     (("d", "effectiveDate", "d"), ("a", "amount", "n"), ("u", "amountUnit", "t"))] + [
     ("valueDate", "valuation.valueDate", "d"),
     ("interest", "valuation.interestAppraised", "t"),
     ("premise", "valuation.valuePremise", "t"),
@@ -1186,6 +1198,46 @@ def build_exp_calc(B):
             ws[f"{c}{rr}"] = f'=SUMPRODUCT({c}${o0}:{c}${o0+NO-1},{B["O_" + flag]})'
             ws[f"{c}{rr}"].font = F_BASE
             ws[f"{c}{rr}"].number_format = NF_NUM2
+    # ground rent (groundRentAt): signed monthly payment (lessee negative, lessor positive). A reset replaces
+    # the amount from its month and restarts the escalation count; a lessor's rent stops after termEndsOn.
+    g0 = o0 + NO + 4
+    put(ws, f"A{g0}", "ground rent: stated, monthly", F_BOLD)
+    ws[f"C{g0}"] = f'=IF(AND({B["glAmt"]}<>"",{B["glPos"]}<>"",{B["glUnit"]}<>""),IF({B["glUnit"]}="total_per_month",{B["glAmt"]},{B["glAmt"]}/12),"")'
+    B.n["gl_on"] = f"ExpCalc!$C${g0}"
+    put(ws, f"A{g0+1}", "ground rent: lessor term end (month index)", F_BOLD)
+    ws[f"C{g0+1}"] = f'=IF({B["glTerm"]}="",{BIG},{B["glTermK"]}-{B["startK"]})'
+    B.n["gl_term"] = f"ExpCalc!$C${g0+1}"
+    for k in range(NR):
+        rr = g0 + 2 + k
+        put(ws, f"A{rr}", f"ground rent: reset {k+1} (month index, monthly amount)", F_BOLD)
+        ws[f"C{rr}"] = f'=IF(OR({B[f"glRd{k}"]}="",{B[f"glRa{k}"]}="",{B[f"glRu{k}"]}=""),{BIG},{B[f"glRd{k}K"]}-{B["startK"]})'
+        ws[f"D{rr}"] = f'=IF(C{rr}={BIG},0,IF({B[f"glRu{k}"]}="total_per_month",{B[f"glRa{k}"]},{B[f"glRa{k}"]}/12))'
+    ra = g0 + 2 + NR   # anchor month per column
+    rg = ra + 1        # signed ground rent per column
+    put(ws, f"A{ra}", "ground rent: anchor month (latest reset at or before the month, else 0)", F_BOLD)
+    put(ws, f"A{rg}", "ground rent: signed monthly payment", F_BOLD)
+    put(ws, f"B{rg}", "GR", F_BOLD)
+    B.n["EX_GR"] = rg
+    rs = lambda k: f"$C${g0+2+k}"
+    for m in range(MAXM):
+        c = mcol(m)
+        mm = f"{c}$2"
+        anc = "MAX(0," + ",".join(f"IF(AND({rs(k)}<={mm},{rs(k)}>0),{rs(k)},0)" for k in range(NR)) + ")"
+        ws[f"{c}{ra}"] = "=" + anc
+        a = f"{c}{ra}"
+        lvl = f"$C${g0}"
+        for k in reversed(range(NR)):
+            lvl = f"IF({rs(k)}={a},$D${g0+2+k},{lvl})"
+        lvl = f"IF({a}=0,$C${g0},{lvl})"
+        freq = f'IF({B["glEscFreq"]}="",12,{B["glEscFreq"]})'
+        cpi = (f'MIN(IF({B["glCpiCap"]}="",1E+300,{B["glCpiCap"]}),MAX(IF({B["glCpiFloor"]}="",-1E+300,{B["glCpiFloor"]}),{B["cpiModel"]}))')
+        fac = (f'IF({B["glEscT"]}="fixed_percent",(1+N({B["glEscRate"]})/100)^INT(({mm}-{a})/{freq}),'
+               f'IF({B["glEscT"]}="cpi",(1+{cpi}/100)^INT(({mm}-{a})/{freq}),1))')
+        sign = f'IF({B["glPos"]}="lessee",-1,1)'
+        ws[f"{c}{rg}"] = (f'=IF($C${g0}="",0,IF(AND({B["glPos"]}="lessor",{mm}>$C${g0+1}),0,{sign}*({lvl})*{fac}))')
+        for rr in (ra, rg):
+            ws[f"{c}{rr}"].font = F_BASE
+            ws[f"{c}{rr}"].number_format = NF_NUM2
     return ws
 
 
@@ -1204,7 +1256,7 @@ CF_ROWS = [
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
     ("RCB0", "Recoveries, no vacancy allowance, egr fee not recovered"), ("EGRG", "Gross revenue before vacancy"),
     ("RECOVERIES", "Expense recoveries"), ("OI", "Other income"),
-    ("OIS", "Other income subject to general vacancy"), ("EXPVAC", "Explicit vacancy (downtime)"),
+    ("OIS", "Other income subject to general vacancy"), ("GR", "Ground rent (signed)"), ("EXPVAC", "Explicit vacancy (downtime)"),
     ("GV", "General vacancy loss"), ("CL", "Credit loss"), ("EGR", "Effective gross revenue"),
     ("MGMT", "Management fee"), ("NOI", "Net operating income"), ("CF", "Cash flow before debt"),
     (None, None),
@@ -1292,11 +1344,12 @@ def build_monthly(B):
         # other income sits outside the recovery solve above (tenants do not reimburse a fee on it)
         W("OIS", f'{inH}*ExpCalc!{c}${B["EX_OISUBJ"]}')
         W("OI", f'{g("OIS")}+{inH}*ExpCalc!{c}${B["EX_OIEXEMPT"]}')
+        W("GR", f'{inH}*ExpCalc!{c}${B["EX_GR"]}')
         W("GV", f'{inH}*MAX(0,{gv}*({g("POT")}+{g("RECOVERIES")}+{g("OIS")})-{g("EXPVAC")})')
         W("CL", f'{cl}*MAX(0,{g("EGRG")}+{g("OI")}-{g("GV")})')
         W("EGR", f'{g("EGRG")}+{g("OI")}-{g("GV")}-{g("CL")}')
         W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*({g("EGRG")}+{g("OI")}))')
-        W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
+        W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}+{g("GR")}')
         W("CF", f'{g("NOI")}-{g("BELOW")}-{g("TI")}-{g("LC")}')
         W("HOLD", f'IF({mm}<{H},1,0)', "0")
         W("TPV", f'IF({timing_annual},INT({mm}/12)+IF({mid},0.5,1),({mm}+IF({mid},0.5,1))/12)', "0.000")
@@ -1402,7 +1455,8 @@ def build_valuation(B):
         clc = f'(1-IF({B["clPct"]}="",0,{B["clPct"]})/100)'
         net = f'(({egr}+{oiS})*(1-{gvcl})+{oiE}*{clc})'
         fee = f'({B["feeEgr"]}*{net}+{B["feeRent"]}*{rent}+{B["feeTot"]}*({egr}+{oiS}+{oiE}))'
-        return f'IF({B["nProf"]}=0,"",({net}-{abv}-{fee})*12)'
+        gr = f'INDEX(ExpCalc!$F${B["EX_GR"]}:${LASTC}${B["EX_GR"]},{mexpr}+1)'
+        return f'IF({B["nProf"]}=0,"",({net}-{abv}-{fee}+{gr})*12)'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
     line("stabH", "Stabilized-at-market NOI (annual, at exit month H)", stab(H))
@@ -1562,6 +1616,7 @@ ANNUAL = [
     ("effectiveGrossRevenue", "Effective gross revenue", "EGR", 1),
     ("operatingExpenses", "Operating expenses", "ABOVE", -1),
     ("managementFee", "Management fee", "MGMT", -1),
+    ("groundRent", "Ground rent", "GR", 1),
     ("noi", "Net operating income", "NOI", 1),
     ("belowTheLine", "Below-the-line items (reserves)", "BELOW", -1),
     ("tiCosts", "Tenant improvements", "TI", -1),
@@ -2084,12 +2139,13 @@ def build_check(B):
     add("Management fee % of EGR", f'IF({B["mgmtPct"]}=0,"",{B["mgmtPct"]}*100)', "expenses.managementFeePercentOfEGR", 2)
     add("Year-1 NOI", f"'Annual CF'!$C${br['noi']}", "noi.year1NOI")
     add("Stabilized NOI at market", B["stab0"], "noi.stabilizedAtMarketNOI")
+    glw = lambda cell, key: f'IF({B["gl_on"]}="","",{cell})' if key == "groundRent" else cell  # engine omits the key without a ground lease
     for key, lab, _, _ in ANNUAL:
-        add(f"NOI bridge Y1: {lab}", f"'Annual CF'!$C${br[key]}", f"noiBridgeYear1.{key}")
+        add(f"NOI bridge Y1: {lab}", glw(f"'Annual CF'!$C${br[key]}", key), f"noiBridgeYear1.{key}")
     for y in range(NYR):
         c = CL(3 + y)
         for key, lab, _, _ in ANNUAL:
-            add(f"Year {y+1}: {lab}", f"'Annual CF'!${c}${an[key]}", f"cashFlows.annual[{y}].{key}")
+            add(f"Year {y+1}: {lab}", glw(f"'Annual CF'!${c}${an[key]}", key), f"cashFlows.annual[{y}].{key}")
         for key, lab in (("yieldOnCostPercent", "Yield on cost %"), ("marketYieldOnCostPercent", "Market yield on cost %")):
             cell = f"'Annual CF'!${c}${an[key]}"
             add(f"Year {y+1}: {lab}", f'IF({cell}="","",{cell}*100)', f"cashFlows.annual[{y}].{key}", 2)
@@ -2179,7 +2235,7 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.otherIncome[{NO}].amount",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.otherIncome[{NO}].amount",TapeP,0)),ISNUMBER(MATCH("property.groundLease.resets[{NR}].amount",TapeP,0)),{B["nProf"]}>{NP}),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2276,7 +2332,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Other income lines", NO), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Other income lines", NO), ("Ground-rent resets", NR), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)

@@ -274,4 +274,24 @@ d["rentRoll"]["otherIncome"] = [
 ]
 save("stress-fee-other-income", d)
 
+# 11. Ground rent (issue 23): a lessee on a CPI-escalated ground lease with a dated reset, and a lessor
+# whose lease ends inside the hold (rent stops after the term).
+d = load("single-tenant-nnn")
+d["property"]["groundLease"] = {
+    "position": "lessee", "amount": 240000, "amountUnit": "total_per_year",
+    "escalation": {"type": "cpi", "frequencyMonths": 24, "cpiFloorPercent": 2.0, "cpiCapPercent": 4.0},
+    "resets": [{"effectiveDate": "2029-06-01", "amount": 27500, "amountUnit": "total_per_month"},
+               {"effectiveDate": "2033-06-01", "amount": 420000, "amountUnit": "total_per_year"}],
+}
+save("stress-ground-rent-lessee", d)
+
+d = load("small-multifamily")
+d["property"]["groundLease"] = {
+    "position": "lessor", "amount": 3000, "amountUnit": "total_per_month",
+    "escalation": {"type": "fixed_percent", "rate": 5.0, "frequencyMonths": 12},
+    "resets": [{"effectiveDate": "2028-01-01", "amount": 54000, "amountUnit": "total_per_year"}],
+    "termEndsOn": "2029-09-30",
+}
+save("stress-ground-rent-lessor", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

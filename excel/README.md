@@ -155,7 +155,7 @@ this workbook once and every deal loads into the same addresses:
 ## Capacity
 
 40 leases, 8 vacant suites, 12 rent steps / 4 free-rent periods / 8 expense
-exclusions / 4 options per lease, 25 expense items, 12 other income lines, 8 leasing profiles, 240 months
+exclusions / 4 options per lease, 25 expense items, 12 other income lines, 4 ground-rent resets, 8 leasing profiles, 240 months
 (hold + 36, so holds up to 17 years), 6,000 tape rows. Start Here and Check flag a
 file that exceeds any of these. Capacities are constants at the top of
 `build_workbook.py`; raising them and rebuilding is all it takes.
