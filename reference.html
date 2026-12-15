@@ -188,7 +188,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>USD</code></td>
-<td>ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. &quot;USD&quot;, &quot;GBP&quot;, &quot;EUR&quot;. Default &quot;USD&quot;. Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code.</td>
+<td>ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. &quot;USD&quot;, &quot;GBP&quot;, &quot;EUR&quot;. Default &quot;USD&quot;. Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint warns (<code>currency_code_unrecognised</code>) on a well-formed code it does not recognise; the value is carried as written.</td>
 </tr>
 <tr>
 <td><code>areaUnit</code></td>
@@ -8142,7 +8142,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;type&quot;: &quot;string&quot;,
       &quot;pattern&quot;: &quot;^[A-Z]{3}$&quot;,
       &quot;default&quot;: &quot;USD&quot;,
-      &quot;description&quot;: &quot;ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. \&quot;USD\&quot;, \&quot;GBP\&quot;, \&quot;EUR\&quot;. Default \&quot;USD\&quot;. Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code.&quot;
+      &quot;description&quot;: &quot;ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. \&quot;USD\&quot;, \&quot;GBP\&quot;, \&quot;EUR\&quot;. Default \&quot;USD\&quot;. Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint warns (`currency_code_unrecognised`) on a well-formed code it does not recognise; the value is carried as written.&quot;
     },
     &quot;areaUnit&quot;: {
       &quot;type&quot;: &quot;string&quot;,

@@ -122,7 +122,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 |---|---|---|---|---|---|
 | `$schema` | uri |  |  |  | Optional URL of the published ORE JSON Schema this file conforms to, e.g. https://oreformat.org/schema/0.1.0/ore.schema.json. Carrying it lets any reader — editor, validator, or LLM — resolve field definitions from the file alone. |
 | `formatVersion` | string | yes |  |  | ORE format version this file conforms to (semver). This schema validates 0.1.x files. |
-| `currency` | string |  |  | `USD` | ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. "USD", "GBP", "EUR". Default "USD". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code. |
+| `currency` | string |  |  | `USD` | ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. "USD", "GBP", "EUR". Default "USD". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint warns (`currency_code_unrecognised`) on a well-formed code it does not recognise; the value is carried as written. |
 | `areaUnit` | string |  | `sf`, `sqm` | `sf` | Unit of every area in the file: `sf` (square feet) or `sqm` (square metres). Default `sf`. Field and unit names that say SF (`buildingSF`, `leasedSF`, `per_sf_per_month`, `tiPerSF`) keep their names and mean 'per declared area unit'. Declarative: the engine does no unit conversion and echoes the declared unit in its output. Acres, feet and inches (`landAcres`, `clearHeightFt`) are not area-unit fields and stay as named. |
 | `property` | object | yes |  |  | Identity, location, and physical characteristics of the property. Any commercial property type; the examples and the reference engine's deepest coverage are industrial (see spec/coverage.md for coverage by type). |
 | `property.name` | string | yes |  |  | Display name of the property, e.g. "4250 Valley Blvd" or "Gateway Logistics Center". |
@@ -1157,7 +1157,7 @@ These are authoritative; prose above is explanatory.
       "type": "string",
       "pattern": "^[A-Z]{3}$",
       "default": "USD",
-      "description": "ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. \"USD\", \"GBP\", \"EUR\". Default \"USD\". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code."
+      "description": "ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. \"USD\", \"GBP\", \"EUR\". Default \"USD\". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint warns (`currency_code_unrecognised`) on a well-formed code it does not recognise; the value is carried as written."
     },
     "areaUnit": {
       "type": "string",
