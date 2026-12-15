@@ -205,10 +205,23 @@ lease["freeRent"] = [
     {"startDate": "2026-08-01", "endDate": "2026-09-30"},
 ]
 save("stress-fee-floor", d)
-
 # 8. A 0% amortizing loan (issue 78): the level payment is principal / months.
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+
+# 9. Every unit non-revenue (issue 72): no rentable area, so occupancy and market
+#    rent are blank, not a division by zero. NNN profile with recoverable expenses and
+#    a DCF, to show nothing is recovered or leased up.
+d = load("unit-status-multifamily")
+for i, l in enumerate(d["rentRoll"]["leases"]):
+    l["status"] = ["down", "model", "employee", "non_revenue"][i % 4]
+d["marketAssumptions"]["leasingProfiles"]["unit"]["reimbursementStructure"] = "nnn"
+for i in d["expenses"]["items"]:
+    i["recoverable"] = True
+d["valuation"]["methods"] = ["direct_cap", "dcf"]
+d["valuation"]["dcf"] = {"holdPeriodMonths": 36, "discountRatePercent": 8,
+                         "terminalValue": {"method": "direct_cap", "capRatePercent": 6.5}}
+save("stress-all-non-revenue", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
