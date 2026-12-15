@@ -123,8 +123,10 @@ behaviour that is not a convention and may change.
   (`commencementDate > analysisStartDate`) produce no rent, occupancy, or
   recoveries in the monthly cash flows until their commencement month. The
   headline `occupancy` and `rent.inPlace...` outputs do count them.
-  How a lease that already expired before the analysis start should be treated
-  is not settled (issue 81), so this document states no rule for it.
+  **Known issue (#81):** a lease that expired before the analysis start rolls over
+  as of its past expiration date, so downtime and costs dated before month `0`
+  drop out, with no warning. An agreed change, not yet in this version, treats
+  that space as vacant.
 - **Partial final years:** when `dcf.holdPeriodMonths` is not a multiple of 12,
   the final row of `cashFlows.annual[]` sums only the remaining `months` and
   reports `yieldOnCostPercent: null`.
@@ -257,8 +259,8 @@ behaviour that is not a convention and may change.
   `generalVacancyLoss = max(0, gv% × (potentialBaseRent + recoveries) - explicitVacancy)`.
   General vacancy never double-counts explicit modeled downtime.
   **Known issue (#84):** in a month with free rent the allowance can exceed that
-  month's revenue, which leaves negative EGR and NOI. This part of the rule may
-  change.
+  month's revenue, which leaves negative EGR and NOI. A change that counts
+  abated rent together with downtime here is agreed and not yet in this version.
 - **Credit loss:** `creditLoss = cl% × max(0, egr - generalVacancyLoss)`,
   where `egr` is revenue before both allowances; applied after general vacancy.
 - **Direct cap `noiBasis`** (`valuation.directCap.noiBasis`):
