@@ -101,7 +101,10 @@ operations, international conventions, debt waterfalls.
   state; leave \`sales\` out and the engine models none and warns. A load factor
   has one too: \`lease.loadFactor\` (usableSF, loadFactorPercent, and optionally
   marketLoadFactorPercent); leasedSF stays the rentable area. Never estimate a
-  load the source does not state.
+  load the source does not state. A co-tenancy clause has one: \`lease.coTenancy\`
+  (anchorLeaseIds, and a rent percentage and/or a termination right). Name only
+  anchors the source names; the engine fires it when an anchor's in-place lease
+  expires and its leasing profile has renewal probability 0.
 - **Multifamily, student housing, self-storage, manufactured housing:** there is no
   unit mix in the format yet. Write ONE LEASE PER UNIT:
   \`baseRent.unit: "total_per_month"\` with the unit's monthly rent,

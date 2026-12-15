@@ -85,7 +85,7 @@ expenditures, and reserving the property→building→suite→lease hierarchy fi
   self-storage and manufactured housing (issue 45). Until then, units are written
   one per lease, which works for small properties (`examples/small-multifamily.ore`)
 - Office and retail lease mechanics: gross-up, parking income,
-  co-tenancy (issue 49; percentage rent and the load factor are built)
+  co-tenancy beyond the anchor-expiration trigger (issue 49; percentage rent, the load factor and the co-tenancy rent remedy are built)
 - One synthetic example per major type, each with a locked golden
 - International files: country, currency, area units (issue 50)
 

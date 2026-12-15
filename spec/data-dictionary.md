@@ -187,6 +187,21 @@ Office usable versus rentable area. `leasedSF` stays the rentable area that rent
 
 Market rent in a leasing profile is per rentable SF at the market load, so a lower market load re-lets the same usable space on fewer rentable SF. The block is independent of `property.physical` area fields and of any contract-versus-market-lettable area stated elsewhere; the building-level area basis and pro-rata shares are unchanged.
 
+### `lease.coTenancy`
+
+A co-tenancy clause: a remedy for this tenant when a named anchor tenant in the same file goes dark. The engine evaluates only what the file says and never invents a trigger. An anchor is another lease in the file; it is dark from its in-place expiration for its leasing profile's `downtimeMonths`, and only when that profile's `renewalProbabilityPercent` is 0 (or unstated). At 100 it never goes dark; anywhere between the outcome is a blend the engine cannot call, so the clause is not evaluated for that anchor and the engine warns (`co_tenancy_anchor_uncertain`). An anchor that is not in the file, or whose space type has no leasing profile, is not evaluated and warns (`co_tenancy_anchor_unknown`, `co_tenancy_anchor_no_profile`).
+
+| Field | Type | Definition |
+|---|---|---|
+| `anchorLeaseIds` **(R)** | string[] | `leaseId` of each anchor lease in this file (1 to 4). The clause is triggered when any one of them is dark. |
+| `cureMonths` | integer | Months the anchor must be dark before the remedy starts. Default 0. |
+| `alternativeRentPercentOfBaseRent` | number | While the remedy is active this lease pays this percent of its contract base rent (`50` = half rent), 0 to 100. Free rent and potential rent scale with it, as does the natural percentage-rent breakpoint; reimbursements are unchanged. |
+| `terminationRight` | boolean | The tenant gains a right to terminate when the clause is triggered. A flag only: the engine warns (`co_tenancy_termination_right`) and the cash flow assumes the lease continues. |
+| `startDate`, `endDate` | date | First and last day the clause applies; omit for the whole term. |
+| `notes` | string | Clause wording or source. |
+
+The block must state a remedy: a rent percentage, a termination right, or both. The remedy applies from the anchor's expiration plus `cureMonths` to the end of the anchor's downtime, and never past this lease's own expiration, `endDate` or the hold; re-letting the anchor space ends it. It applies to the in-place lease only. Base rent given up is shown on its own `coTenancyRelief` line in the annual table (only for files with a rent remedy; `scheduledBaseRent` is already net of it) and the engine warns `co_tenancy_remedy_active` when it falls inside the hold. Under `fee_simple` the block is not modeled and the engine warns (`co_tenancy_fee_simple`). The direct cap `in_place` basis is not rebuilt without the clause (only percentage rent is left out), so a remedy active at the analysis start shows there.
+
 ### `lease.reimbursement`
 
 | Field | Type | Definition |

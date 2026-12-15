@@ -47,7 +47,7 @@ underwritten by unit type, which needs a unit mix the format does not have yet.
 |---|---|---|---|---|---|
 | Industrial | lease | ✅ | ✅ | see the sections below | |
 | Office, medical office, life science | lease | ✅ | ◐ | expense gross-up, parking income (load factor: `lease.loadFactor`, re-let area only) | #49, #24, #20, #23 |
-| Retail | lease | ◐ | ◐ | recovery pools with anchor exclusions, co-tenancy (percentage rent: `lease.percentageRent`) | #49 |
+| Retail | lease | ◐ | ◐ | recovery pools with anchor exclusions, co-tenancy (`lease.coTenancy`: rent remedy and termination flag; percentage rent: `lease.percentageRent`) | #49 |
 | Data center | lease | ◐ | ◐ | rent per kW, utility pass-throughs | |
 | Multifamily, student, senior housing | unit | ◐ | ◐ | unit mix, loss to lease, concessions, other income, per-unit metrics | #45, #23 |
 | Self-storage, manufactured housing | unit | ◐ | ◐ | same as multifamily | #45 |
@@ -128,7 +128,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Security deposit / LOC (`form`) | ✅ | — | | informational; no value effect |
 | **Lease amendments / blend-and-extend as structured history** | ✗ | — | v0.x | only the current effective schedule + notes |
 | Estoppel / SNDA status, bankruptcy / arrears, subleases | ✗ | — | v0.x | notes |
-| Percentage / overage rent | ✅ | — | | `lease.percentageRent`: natural or artificial breakpoint, rate, reported sales and growth; computed monthly from commencement to expiration, never invents sales; co-tenancy is a separate piece of #49 |
+| Percentage / overage rent | ✅ | — | | `lease.percentageRent`: natural or artificial breakpoint, rate, reported sales and growth; computed monthly from commencement to expiration, never invents sales; co-tenancy rent relief is `lease.coTenancy` |
 
 ## 4. Other income (everything that isn't base rent)
 
@@ -274,7 +274,7 @@ one PR.
 
 ## Deliberately out of scope (v0.1 charter)
 
-Listed so deferral is a decision, not an oversight: co-tenancy (retail); floating-rate / mezzanine / defeasance debt; JV promotes and
+Listed so deferral is a decision, not an oversight: co-tenancy triggers other than an anchor's expiration (retail); floating-rate / mezzanine / defeasance debt; JV promotes and
 waterfalls; transaction mechanics (closing prorations, earnouts, 1031); non-US
 conventions and multi-currency; office / multifamily / hotel structures.
 
