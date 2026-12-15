@@ -115,7 +115,10 @@ and the tenant&#39;s reported sales). Never estimate sales the source does not
 state; leave <code>sales</code> out and the engine models none and warns. A load factor
 has one too: <code>lease.loadFactor</code> (usableSF, loadFactorPercent, and optionally
 marketLoadFactorPercent); leasedSF stays the rentable area. Never estimate a
-load the source does not state.</li>
+load the source does not state. A co-tenancy clause has one: <code>lease.coTenancy</code>
+(anchorLeaseIds, and a rent percentage and/or a termination right). Name only
+anchors the source names; the engine fires it when an anchor&#39;s in-place lease
+expires and its leasing profile has renewal probability 0.</li>
 <li><strong>Multifamily, student housing, self-storage, manufactured housing:</strong> there is no
 unit mix in the format yet. Write ONE LEASE PER UNIT:
 <code>baseRent.unit: &quot;total_per_month&quot;</code> with the unit&#39;s monthly rent,
@@ -1028,6 +1031,78 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>How the areas were measured and the source of the load, in prose.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>A co-tenancy clause: a remedy for this tenant when a named anchor tenant in the same file goes dark. The engine evaluates only what the file says: an anchor is dark from its in-place lease expiration for its leasing profile&#39;s downtimeMonths when its renewal probability is 0 (or unstated); at 100 it never goes dark; between the two nothing is evaluated and the engine warns. The remedy applies to the in-place lease only. At least one remedy (alternativeRentPercentOfBaseRent or terminationRight) is required.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.anchorLeaseIds</code></td>
+<td>array</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>leaseId of each anchor lease in this file. The clause is triggered when any one of them goes dark.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.anchorLeaseIds[]</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.cureMonths</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Months the anchor must be dark before the remedy starts. Default 0.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.alternativeRentPercentOfBaseRent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>While the remedy is active this lease pays this percent of its contract base rent (50 = half rent). Free rent, potential rent and a natural percentage-rent breakpoint scale with it; reimbursements are unchanged.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.terminationRight</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td></td>
+<td>The tenant gains a right to terminate when the clause is triggered. A flag only: the engine warns and the cash flow is unchanged.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.startDate</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>First day the clause applies. Omit when it applies from the start of the lease.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.endDate</code></td>
+<td>date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Last day the clause applies. Omit when it applies for the whole term.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].coTenancy.notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Clause wording or source, in prose.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].freeRent</code></td>
@@ -3887,6 +3962,48 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 </tr>
 </tbody></table>
 <p>Market rent in a leasing profile is per rentable SF at the market load, so a lower market load re-lets the same usable space on fewer rentable SF. The block is independent of <code>property.physical</code> area fields and of any contract-versus-market-lettable area stated elsewhere; the building-level area basis and pro-rata shares are unchanged.</p>
+<h3><code>lease.coTenancy</code></h3>
+<p>A co-tenancy clause: a remedy for this tenant when a named anchor tenant in the same file goes dark. The engine evaluates only what the file says and never invents a trigger. An anchor is another lease in the file; it is dark from its in-place expiration for its leasing profile&#39;s <code>downtimeMonths</code>, and only when that profile&#39;s <code>renewalProbabilityPercent</code> is 0 (or unstated). At 100 it never goes dark; anywhere between the outcome is a blend the engine cannot call, so the clause is not evaluated for that anchor and the engine warns (<code>co_tenancy_anchor_uncertain</code>). An anchor that is not in the file, or whose space type has no leasing profile, is not evaluated and warns (<code>co_tenancy_anchor_unknown</code>, <code>co_tenancy_anchor_no_profile</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>anchorLeaseIds</code> <strong>(R)</strong></td>
+<td>string[]</td>
+<td><code>leaseId</code> of each anchor lease in this file (1 to 4). The clause is triggered when any one of them is dark.</td>
+</tr>
+<tr>
+<td><code>cureMonths</code></td>
+<td>integer</td>
+<td>Months the anchor must be dark before the remedy starts. Default 0.</td>
+</tr>
+<tr>
+<td><code>alternativeRentPercentOfBaseRent</code></td>
+<td>number</td>
+<td>While the remedy is active this lease pays this percent of its contract base rent (<code>50</code> = half rent), 0 to 100. Free rent and potential rent scale with it, as does the natural percentage-rent breakpoint; reimbursements are unchanged.</td>
+</tr>
+<tr>
+<td><code>terminationRight</code></td>
+<td>boolean</td>
+<td>The tenant gains a right to terminate when the clause is triggered. A flag only: the engine warns (<code>co_tenancy_termination_right</code>) and the cash flow assumes the lease continues.</td>
+</tr>
+<tr>
+<td><code>startDate</code>, <code>endDate</code></td>
+<td>date</td>
+<td>First and last day the clause applies; omit for the whole term.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Clause wording or source.</td>
+</tr>
+</tbody></table>
+<p>The block must state a remedy: a rent percentage, a termination right, or both. The remedy applies from the anchor&#39;s expiration plus <code>cureMonths</code> to the end of the anchor&#39;s downtime, and never past this lease&#39;s own expiration, <code>endDate</code> or the hold; re-letting the anchor space ends it. It applies to the in-place lease only. Base rent given up is shown on its own <code>coTenancyRelief</code> line in the annual table (only for files with a rent remedy; <code>scheduledBaseRent</code> is already net of it) and the engine warns <code>co_tenancy_remedy_active</code> when it falls inside the hold. Under <code>fee_simple</code> the block is not modeled and the engine warns (<code>co_tenancy_fee_simple</code>). The direct cap <code>in_place</code> basis is not rebuilt without the clause (only percentage rent is left out), so a remedy active at the analysis start shows there.</p>
 <h3><code>lease.reimbursement</code></h3>
 <table>
 <thead>
@@ -8988,6 +9105,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;reimbursement&quot;: { &quot;$ref&quot;: &quot;#/$defs/reimbursement&quot; },
         &quot;percentageRent&quot;: { &quot;$ref&quot;: &quot;#/$defs/percentageRent&quot; },
         &quot;loadFactor&quot;: { &quot;$ref&quot;: &quot;#/$defs/loadFactor&quot; },
+        &quot;coTenancy&quot;: { &quot;$ref&quot;: &quot;#/$defs/coTenancy&quot; },
         &quot;freeRent&quot;: {
           &quot;type&quot;: &quot;array&quot;,
           &quot;description&quot;: &quot;Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).&quot;,
@@ -9165,6 +9283,45 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;How the areas were measured and the source of the load, in prose.&quot; }
       }
+    },
+    &quot;coTenancy&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [&quot;anchorLeaseIds&quot;],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;A co-tenancy clause: a remedy for this tenant when a named anchor tenant in the same file goes dark. The engine evaluates only what the file says: an anchor is dark from its in-place lease expiration for its leasing profile&#39;s downtimeMonths when its renewal probability is 0 (or unstated); at 100 it never goes dark; between the two nothing is evaluated and the engine warns. The remedy applies to the in-place lease only. At least one remedy (alternativeRentPercentOfBaseRent or terminationRight) is required.&quot;,
+      &quot;properties&quot;: {
+        &quot;anchorLeaseIds&quot;: {
+          &quot;type&quot;: &quot;array&quot;,
+          &quot;minItems&quot;: 1,
+          &quot;maxItems&quot;: 4,
+          &quot;uniqueItems&quot;: true,
+          &quot;items&quot;: { &quot;type&quot;: &quot;string&quot; },
+          &quot;description&quot;: &quot;leaseId of each anchor lease in this file. The clause is triggered when any one of them goes dark.&quot;
+        },
+        &quot;cureMonths&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Months the anchor must be dark before the remedy starts. Default 0.&quot;
+        },
+        &quot;alternativeRentPercentOfBaseRent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;maximum&quot;: 100,
+          &quot;description&quot;: &quot;While the remedy is active this lease pays this percent of its contract base rent (50 = half rent). Free rent, potential rent and a natural percentage-rent breakpoint scale with it; reimbursements are unchanged.&quot;
+        },
+        &quot;terminationRight&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;description&quot;: &quot;The tenant gains a right to terminate when the clause is triggered. A flag only: the engine warns and the cash flow is unchanged.&quot;
+        },
+        &quot;startDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;First day the clause applies. Omit when it applies from the start of the lease.&quot; },
+        &quot;endDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Last day the clause applies. Omit when it applies for the whole term.&quot; },
+        &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Clause wording or source, in prose.&quot; }
+      },
+      &quot;anyOf&quot;: [
+        { &quot;required&quot;: [&quot;alternativeRentPercentOfBaseRent&quot;] },
+        { &quot;required&quot;: [&quot;terminationRight&quot;], &quot;properties&quot;: { &quot;terminationRight&quot;: { &quot;const&quot;: true } } }
+      ]
     },
     &quot;percentageRent&quot;: {
       &quot;type&quot;: &quot;object&quot;,
