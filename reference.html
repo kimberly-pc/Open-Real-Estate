@@ -3306,8 +3306,10 @@ before <code>analysisStartDate</code>, trend the amounts yourself and say so in 
 (<code>commencementDate &gt; analysisStartDate</code>) produce no rent, occupancy, or
 recoveries in the monthly cash flows until their commencement month. The
 headline <code>occupancy</code> and <code>rent.inPlace...</code> outputs do count them.
-How a lease that already expired before the analysis start should be treated
-is not settled (issue 81), so this document states no rule for it.</li>
+<strong>Known issue (#81):</strong> a lease that expired before the analysis start rolls over
+as of its past expiration date, so downtime and costs dated before month <code>0</code>
+drop out, with no warning. An agreed change, not yet in this version, treats
+that space as vacant.</li>
 <li><strong>Partial final years:</strong> when <code>dcf.holdPeriodMonths</code> is not a multiple of 12,
 the final row of <code>cashFlows.annual[]</code> sums only the remaining <code>months</code> and
 reports <code>yieldOnCostPercent: null</code>.</li>
@@ -3469,8 +3471,8 @@ stated amount below Year-1 expenses <strong>does</strong> bite in Year 1.</li>
 <code>generalVacancyLoss = max(0, gv% × (potentialBaseRent + recoveries) - explicitVacancy)</code>.
 General vacancy never double-counts explicit modeled downtime.
 <strong>Known issue (#84):</strong> in a month with free rent the allowance can exceed that
-month&#39;s revenue, which leaves negative EGR and NOI. This part of the rule may
-change.</li>
+month&#39;s revenue, which leaves negative EGR and NOI. A change that counts
+abated rent together with downtime here is agreed and not yet in this version.</li>
 <li><strong>Credit loss:</strong> <code>creditLoss = cl% × max(0, egr - generalVacancyLoss)</code>,
 where <code>egr</code> is revenue before both allowances; applied after general vacancy.</li>
 <li><strong>Direct cap <code>noiBasis</code></strong> (<code>valuation.directCap.noiBasis</code>):<ul>
