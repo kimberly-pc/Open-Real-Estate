@@ -115,6 +115,26 @@ def read_check(doc):
     return status, passed, capacity, rows
 
 
+FORMULA_LIMIT = 8000  # Excel rejects a formula over 8192 characters; LibreOffice does not, so check the files
+
+
+def formula_length_violations(path):
+    """Every formula in a built .xlsx/.xlsm longer than FORMULA_LIMIT characters, as (length, sheet part, cell)."""
+    import html
+    import re
+    import zipfile
+    bad = []
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if name.startswith("xl/worksheets/sheet") and name.endswith(".xml"):
+                xml = z.read(name).decode("utf-8")
+                for m in re.finditer(r'<c r="([A-Z]+[0-9]+)"[^>]*>\s*<f[^>]*>(.*?)</f>', xml, re.S):
+                    n = len(html.unescape(m.group(2)))
+                    if n > FORMULA_LIMIT:
+                        bad.append((n, name, m.group(1)))
+    return sorted(bad, reverse=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("filter", nargs="?", default="")
@@ -124,6 +144,15 @@ def main():
                     help="build each deal's workbook with `ore excel` and recalculate that file (slower; tests the shipped path)")
     ap.add_argument("--dump", action="append", default=[], help="print a range after recalculation, e.g. Valuation.B4:C60")
     a = ap.parse_args()
+    too_long = []
+    for wbp in (a.workbook, os.path.splitext(a.workbook)[0] + ".xlsm"):
+        if os.path.exists(wbp):
+            too_long += [(wbp,) + v for v in formula_length_violations(wbp)]
+    if too_long:
+        for wbp, n, part, cell in too_long[:20]:
+            print(f"FAIL  formula over {FORMULA_LIMIT} characters ({n}) in {os.path.basename(wbp)} {part} {cell}")
+        sys.exit(1)
+    print(f"PASS  no workbook formula over {FORMULA_LIMIT} characters")
     dirs = [os.path.join(ROOT, "examples"), os.path.join(HERE, "fixtures")]
     files = sorted((os.path.join(dd, f) for dd in dirs for f in os.listdir(dd) if f.endswith(".ore") and a.filter in f),
                    key=lambda p: (os.path.basename(os.path.dirname(p)) != "examples", os.path.basename(p)))

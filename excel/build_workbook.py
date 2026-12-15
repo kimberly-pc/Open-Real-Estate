@@ -1183,7 +1183,11 @@ CF_ROWS = [
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
-    ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
+    ("KVAC", "Fee solve: general vacancy constant K"),
+    ("NA", "Fee solve helper: numerator (RCA)"), ("DA", "Fee solve helper: denominator (RCA)"),
+    ("NB", "Fee solve helper: numerator (RCB)"), ("DB", "Fee solve helper: denominator (RCB)"),
+    ("NA0", "Fee solve helper: numerator (RCA0)"), ("DA0", "Fee solve helper: denominator (RCA0)"),
+    ("NB0", "Fee solve helper: numerator (RCB0)"), ("DB0", "Fee solve helper: denominator (RCB0)"), ("RCA", "Recoveries, vacancy allowance active"),
     ("RCB", "Recoveries, no vacancy allowance"),
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
     ("RCB0", "Recoveries, no vacancy allowance, egr fee not recovered"), ("EGRG", "Gross revenue before vacancy"),
@@ -1259,9 +1263,14 @@ def build_monthly(B):
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}')
         W("KVAC", f'{gv}*{g("POT")}-{g("EXPVAC")}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
-        def _rc(K, w, fe):
+        def _rc(tag, K, w, fe):
+            # numerator and denominator of the base linear solve sit in their own rows (N<tag>, D<tag>)
+            # so no single formula nears Excel's 8192-character limit
             den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
             num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
+            W("N" + tag, num)
+            W("D" + tag, den)
+            num, den = g("N" + tag), g("D" + tag)
             # The adjusted fee (minimumAnnual, recoveryCap) adds to recoveries: the fixed point is
             # MAX(P0, MIN(MAX(P1, P2), P3)); Pk solves the same linear system with the extra recovery
             # al + be*Rc: P1 the percent fee's share, P2 the minimum's share, P3 the cap (absent: no P3).
@@ -1277,10 +1286,10 @@ def build_monthly(B):
             p3 = fp(f'{adj["adjCapP"]}*({adj["adjCapTot"]}*{sc}+(1-{adj["adjCapTot"]})*{A_})',
                     f'{adj["adjCapP"]}*({adj["adjCapTot"]}+(1-{adj["adjCapTot"]})*{Bw})')
             return f'MAX({fp("0", "0")},MIN(MAX({p1},{p2}),IF({adj["adjCapOn"]}=1,{p3},1E+99)))'
-        W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
-        W("RCB", _rc("0", "1", _fe))
-        W("RCA0", _rc(g("KVAC"), f'(1-{gv})', "0"))
-        W("RCB0", _rc("0", "1", "0"))
+        W("RCA", _rc("A", g("KVAC"), f'(1-{gv})', _fe))
+        W("RCB", _rc("B", "0", "1", _fe))
+        W("RCA0", _rc("A0", g("KVAC"), f'(1-{gv})', "0"))
+        W("RCB0", _rc("B0", "0", "1", "0"))
         # the egr fee is charged on MAX(0, EGR), so recoveries are the larger of the two solves
         # (with and without the recovered egr fee); see the engine's buildModel comment
         _pick = lambda a, b: f'IF({gv}*({g("POT")}+{g(a)})-{g("EXPVAC")}<0,{g(b)},{g(a)})'
@@ -1384,7 +1393,7 @@ def build_valuation(B):
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
 
-    def stab(mexpr, raw=False):
+    def stab(mexpr, raw=False, G=None):
         rent = f'({B["blend0"]}*INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1))'
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
@@ -1403,11 +1412,16 @@ def build_valuation(B):
         egr = f'MAX({fp("0", "0")},MIN(MAX({p1},{p2}),IF({B["adjCapOn"]}=1,{p3},1E+99)))'
         fee = (f'(({B["feeEgr"]}*{k1}+{B["feeTot"]})*G_+{B["feeRent"]}*{rent}'
                f'+{B["adjOn"]}*MAX({B["adjP"]}*({B["adjEgr"]}*{k1}*G_+{B["adjRent"]}*{rent}+{B["adjTot"]}*G_),{amin}))')
-        body = f'(G_*{k1}-{abv}-{fee})*12'.replace("G_", "(" + egr + ")")
+        # G is solved in its own cell (stabG) so no formula nears Excel's 8192-character limit
+        if G == "solve":
+            return egr
+        body = f'(G_*{k1}-{abv}-{fee})*12'.replace("G_", "(" + G + ")")
         return body if raw else f'IF({B["nProf"]}=0,"",{body})'
     B.stab = stab  # reused by the annual market yield-on-cost row
-    line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
-    line("stabH", "Stabilized-at-market NOI (annual, at exit month H)", stab(H))
+    line("stab0G", "Stabilized gross revenue before allowances, today (helper)", f'IF({B["nProf"]}=0,"",{stab("0", G="solve")})')
+    line("stabHG", "Stabilized gross revenue before allowances, at exit month H (helper)", f'IF({B["nProf"]}=0,"",{stab(H, G="solve")})')
+    line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0", G=B["stab0G"]), bold=True)
+    line("stabH", "Stabilized-at-market NOI (annual, at exit month H)", stab(H, G=B["stabHG"]))
 
     # ---------- direct cap (computeDirectCap)
     sec("Direct capitalization")
@@ -1602,6 +1616,15 @@ def build_annual(B):
         rr += 1
     # yield on cost (withYieldOnCost): NOI ÷ (price × (1 + acq %) + TI + LC through year end)
     acq = f'{B["price"]}*(1+IF({B["acqPct"]}="",0,{B["acqPct"]})/100)'
+    # helper row: stabilized gross revenue per year (the closed-form fee solve), kept out of the yield formula
+    put(ws, f"B{rr}", "Stabilized gross revenue before allowances (helper)", F_NOTE)
+    stabg_row = rr
+    for y in range(NYR):
+        c = CL(3 + y)
+        ws[f"{c}{rr}"] = f'=IF(OR({y}*12>={H},N({B["price"]})=0,{B["nProf"]}=0),"",{B.stab(f"{y}*12", G="solve")})'
+        ws[f"{c}{rr}"].font = F_NOTE
+        ws[f"{c}{rr}"].number_format = NF_NUM
+    rr += 1
     for key, lab in (("yieldOnCostPercent", "Yield on cost"), ("marketYieldOnCostPercent", "Yield on cost, all space at market")):
         put(ws, f"B{rr}", lab, F_BASE)
         B.n["AN_row"][key] = rr
@@ -1614,7 +1637,7 @@ def build_annual(B):
                 f = f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",IF({noi}="","",{noi}/{cost})))'
             else:  # the stabilized NOI formula is long: name it once
                 f = (f'=IF(OR({y}*12>={H},N({B["price"]})=0),"",IF({cost}<=0,"",'
-                     f'IF({B["nProf"]}=0,"",{B.stab(f"{y}*12", raw=True)}/{cost})))')
+                     f'IF({B["nProf"]}=0,"",{B.stab(f"{y}*12", raw=True, G=c + str(stabg_row))}/{cost})))')
             put(ws, f"{c}{rr}", f, F_BASE, NF_PCT)
         rr += 1
     yl = CL(3 + NYR - 1)
