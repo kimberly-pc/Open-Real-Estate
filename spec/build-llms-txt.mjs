@@ -87,15 +87,18 @@ NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
 \`property_type_coverage\` warning, what it has not modeled for other types. Not
-yet modeled: retail percentage rent, office load factors and gross-up, hotel
+yet modeled: office load factors and gross-up, hotel
 operations, international conventions, debt waterfalls.
 
 ## Property that is not industrial
 
 - **Office, retail, medical office:** write leases exactly as for industrial. Omit
   physical fields that do not apply (clear height, dock doors). If the source has
-  percentage rent, parking income, or a load factor, put it in the lease or
-  property \`notes\`: there is no structured field yet, and you must not invent one.
+  parking income or a load factor, put it in the lease or property \`notes\`:
+  there is no structured field yet, and you must not invent one. Percentage rent
+  has one: \`lease.percentageRent\` (rate, natural or artificial breakpoint,
+  and the tenant's reported sales). Never estimate sales the source does not
+  state; leave \`sales\` out and the engine models none and warns.
 - **Multifamily, student housing, self-storage, manufactured housing:** there is no
   unit mix in the format yet. Write ONE LEASE PER UNIT:
   \`baseRent.unit: "total_per_month"\` with the unit's monthly rent,
