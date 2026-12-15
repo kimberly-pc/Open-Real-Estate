@@ -115,7 +115,12 @@ housing:</strong> summarize the rent roll by unit type in <code>rentRoll.unitMix
 count, occupied units, average unit SF, average in-place rent and market rent per
 unit per month. No leases, tenant names or leasing profiles are needed. Always
 give <code>averageUnitSF</code> if the source has it; without it no per-SF rent is reported.
-Put loss-to-lease burn-off, concessions, non-revenue units and turnover in
+A new or delivered type can state a dated lease-up in <code>leaseUp</code>
+(<code>startDate</code>, <code>unitsPerMonth</code>, optional <code>stabilizedOccupancyPercent</code> and
+<code>concessionMonths</code>; <code>occupiedUnits</code> is 0), and a value-add program in
+<code>renovation</code> (<code>startDate</code>, <code>unitsPerMonth</code>, <code>totalUnits</code>, whole-month
+<code>downtimeMonths</code>, <code>rentPremiumPercent</code>, <code>costPerUnit</code>). Month counts are whole
+numbers, and nothing is assumed beyond what the file states. Put loss-to-lease burn-off, concessions, non-revenue units and turnover in
 <code>marketAssumptions.unitMixAssumptions</code>. <strong>Vacancy:</strong> the engine does not lease
 up vacant units. They are assumed to earn rent, so set
 <code>marketAssumptions.generalVacancyPercent</code> to at least the physical vacancy
@@ -1264,6 +1269,102 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>market</code>, <code>affordable</code>, <code>rent_controlled</code>, <code>other</code></td>
 <td></td>
 <td>Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].leaseUp</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>A dated lease-up of this unit type, as stated by the file. Units not yet leased pay no rent. The engine never assumes an absorption pace. Use for new or delivered units (occupiedUnits must be 0); not valid on rent restricted types or together with renovation.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].leaseUp.startDate</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Month in which the first units are leased (YYYY-MM or YYYY-MM-DD, only the month counts).</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].leaseUp.unitsPerMonth</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Units leased each month from startDate until the stabilized occupancy is reached.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].leaseUp.stabilizedOccupancyPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>100</code></td>
+<td>Share of unitCount that is leased when the lease-up ends. The rest stays vacant and is covered by marketAssumptions.generalVacancyPercent, so the two should not both state the same vacancy.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].leaseUp.concessionMonths</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Whole months of free rent for each unit from the month it is leased.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>A dated renovation (value-add) program for part of this unit type, as stated by the file. Each month unitsPerMonth units are taken offline (no rent) for downtimeMonths, then return at the type&#39;s market rent plus the premium. Renovation cost is a capital outflow reported with the TI costs; route it through dated capital items when the file has them. Not valid on rent restricted types or together with leaseUp.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation.startDate</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Month in which the first units are taken offline (YYYY-MM or YYYY-MM-DD, only the month counts).</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation.unitsPerMonth</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Units taken offline each month until totalUnits have started.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation.totalUnits</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Units in the program; must not exceed unitCount.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation.downtimeMonths</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Whole months each unit is offline; a fraction is not modeled. 0 means no lost rent.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation.rentPremiumPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Premium over the unit type&#39;s market rent (marketRentPerUnitPerMonth, grown on the market rent curve) earned by a renovated unit once it is back in service.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].renovation.costPerUnit</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Renovation cost per unit (USD), spent in the month the unit is taken offline. Not grown.</td>
 </tr>
 <tr>
 <td><code>rentRoll.unitMix[].notes</code></td>
@@ -3845,11 +3946,22 @@ are provided it should equal their sum.</p>
 <td><code>market</code>, <code>affordable</code>, <code>rent_controlled</code>, <code>other</code> (disclosure).</td>
 </tr>
 <tr>
+<td><code>leaseUp</code></td>
+<td>object</td>
+<td>A dated lease-up, only as stated. <code>startDate</code> <strong>(R)</strong> (YYYY-MM or YYYY-MM-DD; only the month counts), <code>unitsPerMonth</code> <strong>(R)</strong> (integer, min 1), <code>stabilizedOccupancyPercent</code> (0 to 100, default 100), <code>concessionMonths</code> (integer, default 0; free rent for each unit from the month it is leased). Units not yet leased pay no rent; general vacancy and the percent allowances are charged only on the rent that remains. <code>occupiedUnits</code> must be 0. The rest above the stabilized share stays vacant, covered by <code>generalVacancyPercent</code>. Not valid with <code>renovation</code> or on a rent restricted type.</td>
+</tr>
+<tr>
+<td><code>renovation</code></td>
+<td>object</td>
+<td>A dated renovation program for part of the type, only as stated. <code>startDate</code> <strong>(R)</strong>, <code>unitsPerMonth</code> <strong>(R)</strong> (integer), <code>totalUnits</code> <strong>(R)</strong> (integer, at most <code>unitCount</code>), <code>downtimeMonths</code> <strong>(R)</strong> (integer, 0 or more), <code>rentPremiumPercent</code> (default 0), <code>costPerUnit</code> (USD, default 0). Each month <code>unitsPerMonth</code> units go offline (no rent) for <code>downtimeMonths</code>, then return at market rent plus the premium. The cost is spent in the month a unit goes offline and is reported with the TI costs (route it through dated capital items when the file has them). Loss to lease on a renovated unit is not removed; it is priced from market rent. Not valid with <code>leaseUp</code> or on a rent restricted type.</td>
+</tr>
+<tr>
 <td><code>notes</code></td>
 <td>string</td>
 <td>Free-text notes on this unit type.</td>
 </tr>
 </tbody></table>
+<p>A stabilized or terminal view ignores lease-up months, free months and offline time, and counts the premium only on renovated units back in service.</p>
 <h3><code>rentRoll.otherIncome[]</code></h3>
 <p>Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: the fee is charged on it, but tenants do not reimburse that part of the fee.</p>
 <table>
@@ -5064,6 +5176,16 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>leasing_profile_unused</code></td>
 <td>warning</td>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
+</tr>
+<tr>
+<td><code>unit_mix_month_count</code></td>
+<td>error</td>
+<td>A <code>leaseUp</code> or <code>renovation</code> count is not a whole number: <code>unitsPerMonth</code>, <code>totalUnits</code> (at least 1), <code>concessionMonths</code>, <code>downtimeMonths</code> (0 or more).</td>
+</tr>
+<tr>
+<td><code>unit_mix_schedule</code></td>
+<td>error</td>
+<td>A <code>leaseUp</code> or <code>renovation</code> schedule is not usable: both on one type, on a rent restricted type, a start date that is not YYYY-MM or YYYY-MM-DD, <code>totalUnits</code> above <code>unitCount</code>, a stabilized occupancy outside 0 to 100, or <code>occupiedUnits</code> above 0 on a type in lease-up.</td>
 </tr>
 <tr>
 <td><code>other_income_unit_basis</code></td>
@@ -10665,6 +10787,79 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;type&quot;: &quot;string&quot;,
           &quot;enum&quot;: [&quot;market&quot;, &quot;affordable&quot;, &quot;rent_controlled&quot;, &quot;other&quot;],
           &quot;description&quot;: &quot;Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally.&quot;
+        },
+        &quot;leaseUp&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;required&quot;: [&quot;startDate&quot;, &quot;unitsPerMonth&quot;],
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;A dated lease-up of this unit type, as stated by the file. Units not yet leased pay no rent. The engine never assumes an absorption pace. Use for new or delivered units (occupiedUnits must be 0); not valid on rent restricted types or together with renovation.&quot;,
+          &quot;properties&quot;: {
+            &quot;startDate&quot;: {
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;pattern&quot;: &quot;^\\d{4}-\\d{2}(-\\d{2})?$&quot;,
+              &quot;description&quot;: &quot;Month in which the first units are leased (YYYY-MM or YYYY-MM-DD, only the month counts).&quot;
+            },
+            &quot;unitsPerMonth&quot;: {
+              &quot;type&quot;: &quot;integer&quot;,
+              &quot;minimum&quot;: 1,
+              &quot;description&quot;: &quot;Units leased each month from startDate until the stabilized occupancy is reached.&quot;
+            },
+            &quot;stabilizedOccupancyPercent&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;maximum&quot;: 100,
+              &quot;default&quot;: 100,
+              &quot;description&quot;: &quot;Share of unitCount that is leased when the lease-up ends. The rest stays vacant and is covered by marketAssumptions.generalVacancyPercent, so the two should not both state the same vacancy.&quot;
+            },
+            &quot;concessionMonths&quot;: {
+              &quot;type&quot;: &quot;integer&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;default&quot;: 0,
+              &quot;description&quot;: &quot;Whole months of free rent for each unit from the month it is leased.&quot;
+            }
+          }
+        },
+        &quot;renovation&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;required&quot;: [&quot;startDate&quot;, &quot;unitsPerMonth&quot;, &quot;totalUnits&quot;, &quot;downtimeMonths&quot;],
+          &quot;additionalProperties&quot;: false,
+          &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+          &quot;description&quot;: &quot;A dated renovation (value-add) program for part of this unit type, as stated by the file. Each month unitsPerMonth units are taken offline (no rent) for downtimeMonths, then return at the type&#39;s market rent plus the premium. Renovation cost is a capital outflow reported with the TI costs; route it through dated capital items when the file has them. Not valid on rent restricted types or together with leaseUp.&quot;,
+          &quot;properties&quot;: {
+            &quot;startDate&quot;: {
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;pattern&quot;: &quot;^\\d{4}-\\d{2}(-\\d{2})?$&quot;,
+              &quot;description&quot;: &quot;Month in which the first units are taken offline (YYYY-MM or YYYY-MM-DD, only the month counts).&quot;
+            },
+            &quot;unitsPerMonth&quot;: {
+              &quot;type&quot;: &quot;integer&quot;,
+              &quot;minimum&quot;: 1,
+              &quot;description&quot;: &quot;Units taken offline each month until totalUnits have started.&quot;
+            },
+            &quot;totalUnits&quot;: {
+              &quot;type&quot;: &quot;integer&quot;,
+              &quot;minimum&quot;: 1,
+              &quot;description&quot;: &quot;Units in the program; must not exceed unitCount.&quot;
+            },
+            &quot;downtimeMonths&quot;: {
+              &quot;type&quot;: &quot;integer&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;description&quot;: &quot;Whole months each unit is offline; a fraction is not modeled. 0 means no lost rent.&quot;
+            },
+            &quot;rentPremiumPercent&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;default&quot;: 0,
+              &quot;description&quot;: &quot;Premium over the unit type&#39;s market rent (marketRentPerUnitPerMonth, grown on the market rent curve) earned by a renovated unit once it is back in service.&quot;
+            },
+            &quot;costPerUnit&quot;: {
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;minimum&quot;: 0,
+              &quot;default&quot;: 0,
+              &quot;description&quot;: &quot;Renovation cost per unit (USD), spent in the month the unit is taken offline. Not grown.&quot;
+            }
+          }
         },
         &quot;notes&quot;: {
           &quot;type&quot;: &quot;string&quot;,
