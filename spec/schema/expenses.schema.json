@@ -65,6 +65,21 @@
           "enum": ["egr", "scheduled_rent", "scheduled_total"],
           "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr."
         },
+        "minimumAnnual": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Minimum fee, USD per year, on a percent_of_egr item: each month the fee is the larger of the percent fee and minimumAnnual / 12, so a month with downtime or free rent still pays at least the minimum. The minimum grows on the item's expense growth curve (growthOverridePercent, else marketAssumptions.growth.expenses), like any dollar expense. A recoverable fee is recovered from tenants including the part the minimum adds. Only valid with amountUnit percent_of_egr; at most one item per file may set minimumAnnual or recoveryCap."
+        },
+        "recoveryCap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["percent", "of"],
+          "description": "Cap on what tenants reimburse of this fee, on a percent_of_egr item: the recovered fee is the smaller of the recoverable share of the fee and percent of the base named by of. The fee the owner pays is unchanged; the part not recovered stays an owner expense. Only matters on a recoverable item. Only valid with amountUnit percent_of_egr; at most one item per file may set minimumAnnual or recoveryCap.",
+          "properties": {
+            "percent": { "type": "number", "minimum": 0, "description": "Cap as a percent of the base, e.g. 3." },
+            "of": { "type": "string", "enum": ["egr", "scheduled_total"], "description": "Base the cap is measured on, meaning what percentOf means for the same value: egr is effective gross revenue after general vacancy and credit loss; scheduled_total is scheduled base rent plus expense recoveries, before vacancy and credit loss." }
+          }
+        },
         "recoverable": {
           "type": "boolean",
           "description": "Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions."
@@ -85,7 +100,7 @@
         "notes": { "type": "string" }
       },
       "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },
-      "else": { "properties": { "percentOf": false } }
+      "else": { "properties": { "percentOf": false, "minimumAnnual": false, "recoveryCap": false } }
     }
   }
 }

@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "fee_adjustment_multiple",
+      "severity": "error",
+      "path": "/expenses/items/2/expenseId"
+    }
+  ]
+}

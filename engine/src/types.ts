@@ -115,6 +115,10 @@ export interface ExpenseItem {
   amountUnit: "total_per_year" | "per_sf_per_year" | "percent_of_egr";
   /** Fee base for a percent item; default "egr". Only valid with amountUnit "percent_of_egr". */
   percentOf?: "egr" | "scheduled_rent" | "scheduled_total";
+  /** Minimum fee, USD per year, on a percent item (grows on the item's expense curve). */
+  minimumAnnual?: number;
+  /** Cap on the recovered part of a percent fee, as a percent of a base. */
+  recoveryCap?: { percent: number; of: "egr" | "scheduled_total" };
   recoverable: boolean;
   controllable?: boolean;
   belowTheLine?: boolean;

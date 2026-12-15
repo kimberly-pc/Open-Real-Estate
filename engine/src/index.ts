@@ -1757,6 +1757,22 @@ export function lint(deal: unknown): LintProblem[] {
     });
   }
 
+  if (Array.isArray(items)) {
+    let adjustedFirst = false;
+    items.forEach((item, i) => {
+      if (item == null || typeof item !== "object") return;
+      const adjusted = item.minimumAnnual != null || item.recoveryCap != null;
+      if (!adjusted) return;
+      if (adjustedFirst) {
+        problems.push(lintIssue("error", "fee_adjustment_multiple", "More than one expense item sets minimumAnnual or recoveryCap; the engine solves one adjusted fee per file.", jsonPointer(["expenses", "items", i, "expenseId"])));
+      }
+      adjustedFirst = true;
+      if (item.recoveryCap != null && item.recoverable !== true) {
+        problems.push(lintIssue("warning", "recovery_cap_not_recoverable", `Expense "${item.expenseId}" sets recoveryCap but is not recoverable, so the cap changes nothing.`, jsonPointer(["expenses", "items", i, "recoveryCap"])));
+      }
+    });
+  }
+
   problems.push(...rolloverProfileIssues(profiles));
 
   const excludeExpenseIds = d.valuation?.directCap?.excludeExpenseIds;
@@ -1806,6 +1822,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
+  { path: ["expenses", "items", "*", "recoveryCap", "of"], values: ["egr", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/recoveryCap/properties/of" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },

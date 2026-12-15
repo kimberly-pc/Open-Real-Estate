@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "recovery_cap_not_recoverable",
+      "severity": "warning",
+      "path": "/expenses/items/1/recoveryCap"
+    }
+  ]
+}
