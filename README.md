@@ -43,6 +43,8 @@ can consume it, and no one owns it.
   recording actual income and expenses and updating forecasts.
 - **Outside ORE.** Listing data and portfolio and fund reporting have their
   own formats. ORE aims to map deal data to those formats.
+  [Where ORE stops](docs/adjacent-models.md) lists each neighbouring layer and the
+  hand-off to it.
 
 ## See it in 30 seconds
 
