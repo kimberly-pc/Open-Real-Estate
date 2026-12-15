@@ -234,6 +234,8 @@ def build_tape(B):
 SCALARS = [
     # key, path, kind  (kind: n number, t text, d date, b boolean)
     ("formatVersion", "formatVersion", "t"),
+    ("declCurrency", "currency", "t"),
+    ("declAreaUnit", "areaUnit", "t"),
     ("propName", "property.name", "t"),
     ("propType", "property.propertyType", "t"),
     ("propSubtype", "property.propertySubtype", "t"),
@@ -1668,6 +1670,7 @@ def build_summary(B):
         ("Software", f'={B["swName"]}&IF({B["swVer"]}="",""," "&{B["swVer"]})'),
         ("Confidentiality", f'={B["confid"]}'),
         ("Format version", f'={B["formatVersion"]}'),
+        ("Declared units", f'=IF({B["declCurrency"]}="","USD",{B["declCurrency"]})&" · "&IF({B["declAreaUnit"]}="","sf",{B["declAreaUnit"]})&IF(OR(AND({B["declCurrency"]}<>"",{B["declCurrency"]}<>"USD"),{B["declAreaUnit"]}="sqm")," (captions in this workbook say $ and SF; figures are as written, not converted)","")'),
     ]
     for lab, f in prov:
         kv(ws, r, lab, f)
