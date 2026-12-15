@@ -78,6 +78,10 @@ export declare function computeReturns(deal: OreFile, model: MonthlyModel, dcfRe
 export interface SensitivityResult {
     discountRatesPercent: number[];
     exitCapRatesPercent: number[] | null;
+    /** Present only when the exit cap is loaded by the reassessment tax rate: that rate, in percent. */
+    exitCapTaxLoadPercent?: number;
+    /** Present only with exitCapTaxLoadPercent: the cap each column actually applies (stated cap + load). */
+    appliedExitCapRatesPercent?: number[];
     values: number[][];
 }
 export declare function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings: Warnings): SensitivityResult | null;

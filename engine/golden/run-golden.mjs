@@ -22,6 +22,22 @@ let failures = 0;
 for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()) {
   const deal = JSON.parse(readFileSync(join(examplesDir, f), "utf8"));
   const actual = computeAll(deal);
+  // Invariant, independent of the locked values: the sensitivity cell at the base
+  // discount rate and base exit cap is the headline DCF value, and an exit cap loaded
+  // for tax reassessment is labelled in the grid.
+  if (actual.dcf && actual.sensitivity) {
+    const sens = actual.sensitivity;
+    const centre = sens.values[2][sens.exitCapRatesPercent ? 2 : 0];
+    if (centre !== actual.dcf.indicatedValue) {
+      failures++;
+      console.error(`FAIL  ${f} — sensitivity centre cell ${centre} != DCF indicated value ${actual.dcf.indicatedValue}`);
+    }
+    const loaded = (actual.warnings ?? []).some((w) => w.code === "tax_reassessment_reversion");
+    if (sens.exitCapRatesPercent && loaded !== (sens.exitCapTaxLoadPercent != null)) {
+      failures++;
+      console.error(`FAIL  ${f} — sensitivity grid does not label the tax-loaded exit cap`);
+    }
+  }
   const goldenPath = join(here, basename(f, ".ore") + ".golden.json");
   if (update) {
     writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");

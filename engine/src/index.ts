@@ -951,6 +951,22 @@ export interface DcfResult {
   unfundedObligationsDeducted: number | null;
 }
 
+/**
+ * Reassessment load on the exit cap: the seller's terminal-year property tax and the
+ * effective tax rate added to the cap. Null when reassessment at reversion is off.
+ * Shared by the DCF and the sensitivity grid so both price the exit identically.
+ */
+function terminalTaxLoad(deal: OreFile, basis: string, H: number): { sellerTax: number; ratePct: number } | null {
+  const rx = resolveTaxReassessment(deal);
+  if (!rx?.reassessRev) return null;
+  const from = basis === "trailing_year" ? H - 12 : H;
+  const effBase = rx.reassessAcq ? rx.baseAnnual : rx.currentAnnual;
+  const curve = itemGrowthCurve(deal, rx.expenseId);
+  let sellerTax = 0;
+  for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m);
+  return { sellerTax, ratePct: rx.ratePct };
+}
+
 export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warnings): DcfResult | null {
   const dcf: Dcf | undefined = deal.valuation?.dcf;
   if (!dcf) return null;
@@ -969,17 +985,12 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
     else tNOI = stabilizedAnnualNOI(deal, H, warnings);
     if (tNOI == null) { warnings.add("terminal_incomputable", "Terminal NOI basis could not be computed; DCF skipped."); return null; }
     if (tv.deductBelowTheLineItems) tNOI -= sum(model.belowLine, H, H + 12);
-    const rx = resolveTaxReassessment(deal);
-    if (rx?.reassessRev) {
+    const load = terminalTaxLoad(deal, basis, H);
+    if (load) {
       // Load the exit cap by the tax rate so the buyer's taxes reset to the sale
       // price: V = (terminal NOI + seller's terminal property tax) / (cap + rate).
-      const from = basis === "trailing_year" ? H - 12 : H;
-      const effBase = rx.reassessAcq ? rx.baseAnnual : rx.currentAnnual;
-      const curve = itemGrowthCurve(deal, rx.expenseId);
-      let sellerTax = 0;
-      for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m);
-      terminalGross = (tNOI + sellerTax) / (tv.capRatePercent! / 100 + rx.ratePct / 100);
-      warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(rx.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
+      terminalGross = (tNOI + load.sellerTax) / (tv.capRatePercent! / 100 + load.ratePct / 100);
+      warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(load.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
     } else {
       terminalGross = tNOI / (tv.capRatePercent! / 100);
     }
@@ -1126,6 +1137,10 @@ export function computeReturns(deal: OreFile, model: MonthlyModel, dcfRes: DcfRe
 export interface SensitivityResult {
   discountRatesPercent: number[];
   exitCapRatesPercent: number[] | null;
+  /** Present only when the exit cap is loaded by the reassessment tax rate: that rate, in percent. */
+  exitCapTaxLoadPercent?: number;
+  /** Present only with exitCapTaxLoadPercent: the cap each column actually applies (stated cap + load). */
+  appliedExitCapRatesPercent?: number[];
   values: number[][]; // rows: discount rates; cols: exit caps (or single col)
 }
 
@@ -1150,6 +1165,7 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
     ? [-0.5, -0.25, 0, 0.25, 0.5].map((d) => round2(tv.capRatePercent! + d))
     : null;
 
+  const load = caps ? terminalTaxLoad(deal, tv.noiBasis ?? "forward_year", H) : null;
   const unfunded = tv.deductUnfundedObligations ? sum(model.free, H, model.free.length) : 0;
   const fixedGross = tv.method === "exit_price_psf" ? tv.exitPricePerSF! * deal.property.physical.buildingSF
     : tv.method === "fixed_value" ? tv.fixedValue!
@@ -1163,14 +1179,21 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
     const rRev = (dcf.reversionDiscountRatePercent ?? dcf.discountRatePercent) + (dr - dcf.discountRatePercent);
     const row: number[] = [];
     for (const cap of caps ?? [null]) {
-      const gross = cap != null ? tNOI! / (cap / 100) : fixedGross;
+      const gross = cap != null
+        ? (load ? (tNOI! + load.sellerTax) / (cap / 100 + load.ratePct / 100) : tNOI! / (cap / 100))
+        : fixedGross;
       if (gross == null) return null;
       const net = (gross - unfunded) * (1 - (tv.sellingCostsPercent ?? 0) / 100);
       row.push(round0(pvOp + net / Math.pow(1 + rRev / 100, H / 12)));
     }
     values.push(row);
   }
-  return { discountRatesPercent: discounts, exitCapRatesPercent: caps, values };
+  const res: SensitivityResult = { discountRatesPercent: discounts, exitCapRatesPercent: caps, values };
+  if (load && caps) {
+    res.exitCapTaxLoadPercent = round2(load.ratePct);
+    res.appliedExitCapRatesPercent = caps.map((c) => round2(c + load.ratePct));
+  }
+  return res;
 }
 
 // -------------------------------------------------------- annual rollup

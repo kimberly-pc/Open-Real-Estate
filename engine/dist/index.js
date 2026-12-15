@@ -872,6 +872,23 @@ export function computeDirectCap(deal, model, warnings) {
         indicatedValue: round0(value), perSF: round2(value / sf),
     };
 }
+/**
+ * Reassessment load on the exit cap: the seller's terminal-year property tax and the
+ * effective tax rate added to the cap. Null when reassessment at reversion is off.
+ * Shared by the DCF and the sensitivity grid so both price the exit identically.
+ */
+function terminalTaxLoad(deal, basis, H) {
+    const rx = resolveTaxReassessment(deal);
+    if (!rx?.reassessRev)
+        return null;
+    const from = basis === "trailing_year" ? H - 12 : H;
+    const effBase = rx.reassessAcq ? rx.baseAnnual : rx.currentAnnual;
+    const curve = itemGrowthCurve(deal, rx.expenseId);
+    let sellerTax = 0;
+    for (let m = from; m < from + 12; m++)
+        sellerTax += (effBase / 12) * growthFactor(curve, m);
+    return { sellerTax, ratePct: rx.ratePct };
+}
 export function computeDCF(deal, model, warnings) {
     const dcf = deal.valuation?.dcf;
     if (!dcf)
@@ -897,18 +914,12 @@ export function computeDCF(deal, model, warnings) {
         }
         if (tv.deductBelowTheLineItems)
             tNOI -= sum(model.belowLine, H, H + 12);
-        const rx = resolveTaxReassessment(deal);
-        if (rx?.reassessRev) {
+        const load = terminalTaxLoad(deal, basis, H);
+        if (load) {
             // Load the exit cap by the tax rate so the buyer's taxes reset to the sale
             // price: V = (terminal NOI + seller's terminal property tax) / (cap + rate).
-            const from = basis === "trailing_year" ? H - 12 : H;
-            const effBase = rx.reassessAcq ? rx.baseAnnual : rx.currentAnnual;
-            const curve = itemGrowthCurve(deal, rx.expenseId);
-            let sellerTax = 0;
-            for (let m = from; m < from + 12; m++)
-                sellerTax += (effBase / 12) * growthFactor(curve, m);
-            terminalGross = (tNOI + sellerTax) / (tv.capRatePercent / 100 + rx.ratePct / 100);
-            warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(rx.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
+            terminalGross = (tNOI + load.sellerTax) / (tv.capRatePercent / 100 + load.ratePct / 100);
+            warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(load.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
         }
         else {
             terminalGross = tNOI / (tv.capRatePercent / 100);
@@ -1075,6 +1086,7 @@ export function computeSensitivity(deal, model, warnings) {
     const caps = tv.method === "direct_cap" && tNOI != null
         ? [-0.5, -0.25, 0, 0.25, 0.5].map((d) => round2(tv.capRatePercent + d))
         : null;
+    const load = caps ? terminalTaxLoad(deal, tv.noiBasis ?? "forward_year", H) : null;
     const unfunded = tv.deductUnfundedObligations ? sum(model.free, H, model.free.length) : 0;
     const fixedGross = tv.method === "exit_price_psf" ? tv.exitPricePerSF * deal.property.physical.buildingSF
         : tv.method === "fixed_value" ? tv.fixedValue
@@ -1087,7 +1099,9 @@ export function computeSensitivity(deal, model, warnings) {
         const rRev = (dcf.reversionDiscountRatePercent ?? dcf.discountRatePercent) + (dr - dcf.discountRatePercent);
         const row = [];
         for (const cap of caps ?? [null]) {
-            const gross = cap != null ? tNOI / (cap / 100) : fixedGross;
+            const gross = cap != null
+                ? (load ? (tNOI + load.sellerTax) / (cap / 100 + load.ratePct / 100) : tNOI / (cap / 100))
+                : fixedGross;
             if (gross == null)
                 return null;
             const net = (gross - unfunded) * (1 - (tv.sellingCostsPercent ?? 0) / 100);
@@ -1095,7 +1109,12 @@ export function computeSensitivity(deal, model, warnings) {
         }
         values.push(row);
     }
-    return { discountRatesPercent: discounts, exitCapRatesPercent: caps, values };
+    const res = { discountRatesPercent: discounts, exitCapRatesPercent: caps, values };
+    if (load && caps) {
+        res.exitCapTaxLoadPercent = round2(load.ratePct);
+        res.appliedExitCapRatesPercent = caps.map((c) => round2(c + load.ratePct));
+    }
+    return res;
 }
 export function annualTable(model, H) {
     const rows = [];

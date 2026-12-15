@@ -1466,12 +1466,18 @@ def build_valuation(B):
         for j in range(5):
             c = CL(3 + j)
             capc = f"{c}${r_hdr}"
-            gross = f'IF({caps_on},{B["tNOI"]}/{capc},{fixed})'
+            gross = f'IF({caps_on},({B["tNOI"]}+{B["sellerTax"]})/({capc}+IF(TR_REV=1,{B["TR_RATE"]}/100,0)),{fixed})'
             f = (f'=IF({B["dcfOK"]}=0,"",IF(AND(NOT({caps_on}),{j}<>0),"",IF({gross}="","",'
                  f'{pvop}+({gross}-{sens_unf})*(1-{sell})/(1+{rrev})^({H}/12))))')
             put(ws, f"{c}{r}", f, F_BASE, NF_USD)
         r += 1
     B.n["sensRow0"] = r_hdr + 1
+    # Applied cap: the stated cap plus the reassessment tax load the DCF prices the exit at.
+    put(ws, f"B{r}", "Applied exit cap (stated + tax load)", F_BOLD)
+    for j in range(5):
+        c = CL(3 + j)
+        put(ws, f"{c}{r}", f'=IF(AND({caps_on},TR_REV=1),{c}${r_hdr}+{B["TR_RATE"]}/100,"")', F_BASE, NF_PCT)
+    r += 1
     ws.freeze_panes = "A4"
     return ws
 

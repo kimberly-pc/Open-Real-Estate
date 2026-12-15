@@ -993,8 +993,8 @@ function renderOutputs(deal, out, err) {
       ${out.returns.yieldOnCost?.year1Percent != null ? card("Yield on cost, year 1", pct(out.returns.yieldOnCost.year1Percent), `${pct(out.returns.yieldOnCost.year1MarketPercent)} with all space at market`) : ""}
     </div>` : ""}
     ${out.cashFlows?.annual?.length ? annualCfTable(out.cashFlows.annual) : ""}
-    ${out.sensitivity ? `<h2>Sensitivity <span class="muted">(DCF value: discount rate × ${out.sensitivity.exitCapRatesPercent ? "exit cap rate" : "—"})</span></h2>
-    <table><thead><tr><th>Discount \\ Exit cap</th>${(out.sensitivity.exitCapRatesPercent ?? ["value"]).map((c2) => `<th class="num">${typeof c2 === "number" ? c2 + "%" : c2}</th>`).join("")}</tr></thead><tbody>
+    ${out.sensitivity ? `<h2>Sensitivity <span class="muted">(DCF value: discount rate × ${out.sensitivity.exitCapRatesPercent ? "exit cap rate" : "—"}${out.sensitivity.exitCapTaxLoadPercent != null ? `; each cap carries a ${out.sensitivity.exitCapTaxLoadPercent}% tax-reassessment load, so the value is priced at the applied cap shown` : ""})</span></h2>
+    <table><thead><tr><th>Discount \\ Exit cap</th>${(out.sensitivity.exitCapRatesPercent ?? ["value"]).map((c2) => `<th class="num">${typeof c2 === "number" ? c2 + "%" : c2}</th>`).join("")}</tr>${out.sensitivity.appliedExitCapRatesPercent ? `<tr><th>Applied cap (stated + load)</th>${out.sensitivity.appliedExitCapRatesPercent.map((c2) => `<th class="num">${c2}%</th>`).join("")}</tr>` : ""}</thead><tbody>
       ${out.sensitivity.values.map((row, i) => `<tr><td>${out.sensitivity.discountRatesPercent[i]}%</td>${row.map((v) => `<td class="num">${usd(v)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>` : ""}`;
 }
