@@ -8,3 +8,12 @@ export function isServable(pathname) {
     p === "/validator/ore-validate-standalone.mjs"
   );
 }
+
+/** Decoded pathname of a request URL, or null when it is malformed (caller answers 400). Never throws. */
+export function requestPath(url) {
+  try {
+    return decodeURIComponent(new URL(url, "http://x").pathname);
+  } catch {
+    return null;
+  }
+}
