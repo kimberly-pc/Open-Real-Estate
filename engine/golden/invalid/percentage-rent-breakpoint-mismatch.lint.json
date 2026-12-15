@@ -1,0 +1,10 @@
+{
+  "schemaValid": false,
+  "issues": [
+    {
+      "code": "advice",
+      "severity": "warning",
+      "path": "/marketAssumptions"
+    }
+  ]
+}

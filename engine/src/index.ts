@@ -77,7 +77,7 @@ const PROPERTY_TYPE_GAPS: Record<string, string> = {
   office: OFFICE_GAP,
   medical_office: OFFICE_GAP,
   life_science: OFFICE_GAP,
-  retail: "percentage rent and recovery pools with anchor exclusions are not modeled yet.",
+  retail: "recovery pools with anchor exclusions and co-tenancy clauses are not modeled yet.",
   multifamily: UNIT_BASED_GAP,
   student_housing: UNIT_BASED_GAP,
   senior_housing: UNIT_BASED_GAP,
@@ -85,7 +85,7 @@ const PROPERTY_TYPE_GAPS: Record<string, string> = {
   self_storage: UNIT_BASED_GAP,
   data_center: "power-based rent (per kW) and utility pass-throughs are not modeled yet.",
   hospitality: "operating revenue (room rate and occupancy) is not modeled; only leases are computed.",
-  mixed_use: "conventions specific to each component (unit mix, percentage rent, load factors) are not modeled yet.",
+  mixed_use: "conventions specific to each component (unit mix, load factors) are not modeled yet.",
   other: "this property type has no engine conventions of its own.",
 };
 
@@ -110,15 +110,18 @@ class Warnings {
 //   recovNNN— expected SF recovering pro-rata (NNN/NN structures)
 //   recovMG — direct recovery dollars (MG base-year / expense-stop leases)
 //   ti, lc  — leasing costs (split)
+//   pct     — percentage (overage) rent, in-place leases only; kept apart from
+//             sched/pot so base-rent outputs do not move, and added to both
+//             (as rent) wherever revenue, vacancy allowances and fees are built
 
 interface Streams {
   sched: number[]; free: number[]; pot: number[]; occSF: number[];
-  recovNNN: number[]; recovMG: number[]; ti: number[]; lc: number[];
+  recovNNN: number[]; recovMG: number[]; ti: number[]; lc: number[]; pct: number[];
 }
 
 function emptyStreams(h: number): Streams {
   const z = () => new Array<number>(h).fill(0);
-  return { sched: z(), free: z(), pot: z(), occSF: z(), recovNNN: z(), recovMG: z(), ti: z(), lc: z() };
+  return { sched: z(), free: z(), pot: z(), occSF: z(), recovNNN: z(), recovMG: z(), ti: z(), lc: z(), pct: z() };
 }
 
 function addInto(dst: Streams, src: Streams, weight: number, h: number) {
@@ -564,6 +567,23 @@ export interface MonthlyModel {
   egr: number[]; opexFixed: number[]; mgmtFee: number[]; noi: number[];
   belowLine: number[]; ti: number[]; lc: number[]; cashFlow: number[];
   contractVsMarket: number[];
+  /** Percentage (overage) rent by month; already inside egr and noi, shown apart from `sched`. */
+  pctRent: number[];
+  /** True when any in-place lease carries a percentageRent block (the annual table then shows the line). */
+  hasPercentageRent: boolean;
+}
+
+/** Monthly percentage rent for one lease month (see lease.percentageRent in the spec). */
+function percentageRentAt(lease: Lease, m: number, baseRent: number, ctx: EngineCtx): number {
+  const pr = lease.percentageRent;
+  const s = pr?.sales;
+  if (!pr || !s) return 0;
+  const annual = s.annualAmount ?? (s.perSFAnnual ?? 0) * lease.leasedSF;
+  const sales = (annual / 12) * Math.pow(1 + (s.growthPercent ?? 0) / 100, Math.floor(m / 12));
+  const rate = pr.ratePercent / 100;
+  return pr.breakpoint.type === "natural"
+    ? Math.max(0, rate * sales - baseRent)
+    : rate * Math.max(0, sales - (pr.breakpoint.amountAnnual ?? 0) / 12);
 }
 
 export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): MonthlyModel {
@@ -604,6 +624,16 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       continue;
     }
     const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
+    if (lease.percentageRent) {
+      if (!lease.percentageRent.sales) {
+        warnings.add("percentage_rent_no_sales", `Lease ${lease.leaseId}: percentageRent has no sales; no percentage rent modeled (the engine does not invent tenant sales).`, "prns:" + lease.leaseId);
+      } else {
+        if (expiry < horizon) {
+          warnings.add("percentage_rent_ends_at_expiry", `Lease ${lease.leaseId}: percentage rent stops at lease expiration; rollover leases carry none.`, "pre:" + lease.leaseId);
+        }
+        warnings.add("percentage_rent_applied", `Lease ${lease.leaseId}: percentage rent computed monthly from the sales stated in the file (${lease.percentageRent.breakpoint.type} breakpoint); it is not reduced by free rent and is subject to the general-vacancy and credit-loss allowances like base rent.`, "prap:" + lease.leaseId);
+      }
+    }
     const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
     const share = (lease.reimbursement.proRataSharePercent ?? (lease.leasedSF / ctx.buildingSF) * 100) / 100;
     const structure = lease.reimbursement.structure;
@@ -646,6 +676,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       total.occSF[m]! += lease.leasedSF;
       total.sched[m]! += rate * ab.rentFactor;
       total.free[m]! += rate * (1 - ab.rentFactor);
+      total.pct[m]! += percentageRentAt(lease, m, rate, ctx);
       const reimbursing = !(ab.abatesReimb && ab.rentFactor < 1);
       if ((structure === "nnn" || structure === "nn") && reimbursing) {
         // Base recovery: an exclusion list forces the direct-dollar path (the
@@ -743,6 +774,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     noi: new Array(horizon).fill(0), belowLine: new Array(horizon).fill(0),
     ti: total.ti, lc: total.lc, cashFlow: new Array(horizon).fill(0),
     contractVsMarket,
+    pctRent: total.pct,
+    hasPercentageRent: !feeSimple && deal.rentRoll.leases.some((l) => l.percentageRent != null),
   };
 
   for (let m = 0; m < horizon; m++) {
@@ -750,6 +783,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const recovFrac = Math.min(1, total.recovNNN[m]! / ctx.buildingSF);
     // Percent fees are charged on a stated base, and a recoverable fee is itself recovered
     // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
+    //   (R and POT include percentage rent; with none, they are base rent alone.)
     //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
     //   g, c = general-vacancy and credit-loss rates, ev = explicit vacancy (downtime),
     //   gvLoss = g*(POT + Rc) - ev  (active branch; else 0),   cl = c*(G - gvLoss)
@@ -767,9 +801,10 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // The recovered fee then carries pEr*max(0, N), so Rc is the fixed point of max(f1, f2),
     // f1 with pEr and f2 without; both are increasing with slope < 1, so that fixed point is
     // the larger of their two fixed points.
-    const rentCollected = total.sched[m]!;
+    const rentCollected = total.sched[m]! + total.pct[m]!;
+    const potentialRent = total.pot[m]! + total.pct[m]!;
     const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m]!;
-    const explicitVacancy = total.pot[m]! - total.sched[m]! - total.free[m]!;
+    const explicitVacancy = potentialRent - rentCollected - total.free[m]!;
     const solveRc = (K: number, w: number, pEr: number): number => {
       const a = (1 - clPct) * (rentCollected - K);
       const b = (1 - clPct) * w;
@@ -778,13 +813,13 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       return num / (den <= 0 ? 1 : den);
     };
     const solveBranches = (pEr: number): number => {
-      const rc = solveRc(gvPct * total.pot[m]! - explicitVacancy, 1 - gvPct, pEr);
-      return gvPct * (total.pot[m]! + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
+      const rc = solveRc(gvPct * potentialRent - explicitVacancy, 1 - gvPct, pEr);
+      return gvPct * (potentialRent + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
     };
     const recoveries = Math.max(solveBranches(e.pctRec.egr), solveBranches(0));
     const egr = rentCollected + recoveries;
     // general vacancy de-duplicated: allowance = max(0, gv% * potential gross − explicit vacancy already modeled)
-    const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries) - explicitVacancy);
+    const gvLoss = Math.max(0, gvPct * (potentialRent + recoveries) - explicitVacancy);
     const clLoss = clPct * Math.max(0, egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
     const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
@@ -1177,7 +1212,10 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
 
 export interface AnnualRow {
   year: number; months: number;
-  scheduledBaseRent: number; freeRent: number; absorptionVacancy: number;
+  scheduledBaseRent: number;
+  /** Present only for a file with in-place percentage rent; included in effectiveGrossRevenue. */
+  percentageRent?: number;
+  freeRent: number; absorptionVacancy: number;
   expenseRecoveries: number; generalVacancy: number; creditLoss: number;
   effectiveGrossRevenue: number; operatingExpenses: number; managementFee: number;
   noi: number; belowTheLine: number; tiCosts: number; lcCosts: number; cashFlow: number;
@@ -1190,6 +1228,7 @@ export function annualTable(model: MonthlyModel, H: number): AnnualRow[] {
     rows.push({
       year: y + 1, months: b - a,
       scheduledBaseRent: round0(sum(model.sched, a, b)),
+      ...(model.hasPercentageRent ? { percentageRent: round0(sum(model.pctRent, a, b)) } : {}),
       freeRent: round0(-sum(model.free, a, b)),
       absorptionVacancy: round0(-(sum(model.pot, a, b) - sum(model.sched, a, b) - sum(model.free, a, b))),
       expenseRecoveries: round0(sum(model.recoveries, a, b)),

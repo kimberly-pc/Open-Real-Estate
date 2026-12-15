@@ -1,0 +1,188 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic percentage-rent repro",
+    "propertyType": "retail",
+    "tenancy": "multi",
+    "description": "Fully synthetic: four shops, gross leases, no expenses, no growth in rent. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 20000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "A",
+        "tenant": {
+          "name": "Shop A"
+        },
+        "suite": "A",
+        "leasedSF": 8000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 25
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "percentageRent": {
+          "ratePercent": 6,
+          "breakpoint": {
+            "type": "natural"
+          },
+          "sales": {
+            "perSFAnnual": 625,
+            "growthPercent": 4
+          }
+        }
+      },
+      {
+        "leaseId": "B",
+        "tenant": {
+          "name": "Shop B"
+        },
+        "suite": "B",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2030-06-30",
+        "baseRent": {
+          "unit": "total_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 150000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "percentageRent": {
+          "ratePercent": 5,
+          "breakpoint": {
+            "type": "artificial",
+            "amountAnnual": 1800000
+          },
+          "sales": {
+            "annualAmount": 2100000
+          }
+        }
+      },
+      {
+        "leaseId": "C",
+        "tenant": {
+          "name": "Shop C"
+        },
+        "suite": "C",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 100000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "percentageRent": {
+          "ratePercent": 6,
+          "breakpoint": {
+            "type": "natural"
+          }
+        }
+      },
+      {
+        "leaseId": "D",
+        "tenant": {
+          "name": "Shop D"
+        },
+        "suite": "D",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 100000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "percentageRent": {
+          "ratePercent": 6,
+          "breakpoint": {
+            "type": "natural"
+          },
+          "sales": {
+            "perSFAnnual": 300
+          }
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management fee",
+        "category": "management_fee",
+        "amount": 0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": false
+      }
+    ]
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf"
+    ],
+    "dcf": {
+      "holdPeriodYears": 3,
+      "discountRatePercent": 8,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 7,
+        "noiBasis": "forward_year"
+      }
+    }
+  }
+}

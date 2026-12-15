@@ -83,6 +83,7 @@ export interface Lease {
     };
     escalation?: Escalation;
     reimbursement: Reimbursement;
+    percentageRent?: PercentageRent;
     freeRent?: {
         startDate: string;
         endDate: string;
@@ -109,6 +110,19 @@ export interface Lease {
         form?: string;
     };
     guarantor?: string;
+    notes?: string;
+}
+export interface PercentageRent {
+    ratePercent: number;
+    breakpoint: {
+        type: "natural" | "artificial";
+        amountAnnual?: number;
+    };
+    sales?: {
+        annualAmount?: number;
+        perSFAnnual?: number;
+        growthPercent?: number;
+    };
     notes?: string;
 }
 export interface Escalation {

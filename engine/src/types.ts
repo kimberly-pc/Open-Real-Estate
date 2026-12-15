@@ -59,12 +59,20 @@ export interface Lease {
   baseRent: { unit: RentUnit; schedule: { startDate: string; amount: number }[] };
   escalation?: Escalation;
   reimbursement: Reimbursement;
+  percentageRent?: PercentageRent;
   freeRent?: { startDate: string; endDate: string; percentAbated?: number; abatesReimbursements?: boolean }[];
   tenantImprovements?: { amountPerSF?: number; totalAmount?: number; fundingDate?: string };
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string };
   options?: { type: string; [k: string]: unknown }[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
+  notes?: string;
+}
+
+export interface PercentageRent {
+  ratePercent: number;
+  breakpoint: { type: "natural" | "artificial"; amountAnnual?: number };
+  sales?: { annualAmount?: number; perSFAnnual?: number; growthPercent?: number };
   notes?: string;
 }
 

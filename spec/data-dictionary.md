@@ -161,6 +161,19 @@ authoritative over generated ones.
 | `frequencyMonths` | integer | Months between escalations, default 12. |
 | `cpiFloorPercent` / `cpiCapPercent` | number | CPI collar per interval (`cpi` only). Engines use the CPI growth assumption from `marketAssumptions`. |
 
+### `lease.percentageRent`
+
+Retail percentage (overage) rent, paid on top of base rent. Computed monthly from commencement through the expiration month; rollover and renewal leases carry none. The engine never invents sales: with no `sales` it models no percentage rent for the lease and warns (`percentage_rent_no_sales`).
+
+| Field | Type | Definition |
+|---|---|---|
+| `ratePercent` **(R)** | number | Percent of sales above the breakpoint (`6` = 6%). |
+| `breakpoint` **(R)** | object | `type` **(R)**: `natural` (annual base rent ÷ rate; follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales) or `artificial` (the stated `amountAnnual`, USD per year, required for artificial and not allowed for natural; constant over the lease). |
+| `sales` | object | Annual sales at the analysis start: exactly one of `annualAmount` (total USD) or `perSFAnnual` (USD per leased SF), plus optional `growthPercent` (annual, applied on each anniversary of the analysis start, default 0). |
+| `notes` | string | How sales are reported, exclusions from gross sales, audit rights. |
+
+Each month: monthly sales `S` = annual sales ÷ 12 (grown on anniversaries), contractual monthly base rent `R` (before free rent). Natural: `max(0, rate × S − R)`. Artificial: `rate × max(0, S − amountAnnual ÷ 12)`. The result is scheduled revenue: it is in effective gross revenue and in fees charged on scheduled rent or EGR, is subject to the general-vacancy and credit-loss allowances like base rent, is not abated by free rent, and is not a recovery. The annual table shows it on its own `percentageRent` line (only for files that have one); `scheduledBaseRent` stays base rent only.
+
 ### `lease.reimbursement`
 
 | Field | Type | Definition |

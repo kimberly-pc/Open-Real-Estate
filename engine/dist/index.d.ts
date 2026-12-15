@@ -22,6 +22,10 @@ export interface MonthlyModel {
     lc: number[];
     cashFlow: number[];
     contractVsMarket: number[];
+    /** Percentage (overage) rent by month; already inside egr and noi, shown apart from `sched`. */
+    pctRent: number[];
+    /** True when any in-place lease carries a percentageRent block (the annual table then shows the line). */
+    hasPercentageRent: boolean;
 }
 export declare function buildModel(deal: OreFile, horizon: number, warnings: Warnings): MonthlyModel;
 export interface DirectCapResult {
@@ -85,6 +89,8 @@ export interface AnnualRow {
     year: number;
     months: number;
     scheduledBaseRent: number;
+    /** Present only for a file with in-place percentage rent; included in effectiveGrossRevenue. */
+    percentageRent?: number;
     freeRent: number;
     absorptionVacancy: number;
     expenseRecoveries: number;

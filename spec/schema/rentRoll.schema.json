@@ -78,6 +78,7 @@
         "baseRent": { "$ref": "#/$defs/baseRent" },
         "escalation": { "$ref": "#/$defs/escalation" },
         "reimbursement": { "$ref": "#/$defs/reimbursement" },
+        "percentageRent": { "$ref": "#/$defs/percentageRent" },
         "freeRent": {
           "type": "array",
           "description": "Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).",
@@ -230,6 +231,72 @@
           "then": { "required": ["amount"] }
         }
       ]
+    },
+    "percentageRent": {
+      "type": "object",
+      "required": ["ratePercent", "breakpoint"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Retail percentage (overage) rent: a percent of the tenant's sales above a breakpoint, paid on top of base rent. Computed monthly from the commencement date through the expiration month; rollover leases carry none. Free rent abates base rent only. The engine never invents sales: without `sales` no percentage rent is modeled and a warning is raised.",
+      "properties": {
+        "ratePercent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "Percent of sales above the breakpoint, e.g. 6 for 6%."
+        },
+        "breakpoint": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "Sales level above which percentage rent is owed.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["natural", "artificial"],
+              "description": "natural: the sales level at which ratePercent of sales equals base rent (annual base rent divided by the rate); it follows the base rent schedule, so total rent is the greater of base rent and the percentage of sales. artificial: the stated amountAnnual."
+            },
+            "amountAnnual": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Annual sales breakpoint in USD. Required for artificial; not allowed for natural."
+            }
+          },
+          "allOf": [
+            { "if": { "properties": { "type": { "const": "artificial" } }, "required": ["type"] }, "then": { "required": ["amountAnnual"] } },
+            { "if": { "properties": { "type": { "const": "natural" } }, "required": ["type"] }, "then": { "not": { "required": ["amountAnnual"] } } }
+          ]
+        },
+        "sales": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "The tenant's gross sales as an annual level at the analysis start (reported trailing sales are the usual source). Provide exactly one of annualAmount or perSFAnnual.",
+          "oneOf": [
+            { "required": ["annualAmount"] },
+            { "required": ["perSFAnnual"] }
+          ],
+          "properties": {
+            "annualAmount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Annual sales, total USD."
+            },
+            "perSFAnnual": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Annual sales, USD per leased SF."
+            },
+            "growthPercent": {
+              "type": "number",
+              "default": 0,
+              "description": "Annual sales growth in percent, applied on each anniversary of the analysis start."
+            }
+          }
+        },
+        "notes": { "type": "string", "description": "Free text: how sales are reported, exclusions from gross sales, audit rights." }
+      }
     },
     "reimbursement": {
       "type": "object",
