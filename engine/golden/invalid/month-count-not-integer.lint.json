@@ -1,0 +1,20 @@
+{
+  "schemaValid": false,
+  "issues": [
+    {
+      "code": "month_count_not_integer",
+      "severity": "error",
+      "path": "/marketAssumptions/leasingProfiles/lease_up/downtimeMonths"
+    },
+    {
+      "code": "month_count_not_integer",
+      "severity": "error",
+      "path": "/marketAssumptions/leasingProfiles/general/newTenant/freeRentMonths"
+    },
+    {
+      "code": "month_count_not_integer",
+      "severity": "error",
+      "path": "/marketAssumptions/leasingProfiles/general/renewal/freeRentMonths"
+    }
+  ]
+}

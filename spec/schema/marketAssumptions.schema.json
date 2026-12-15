@@ -102,9 +102,9 @@
           "description": "Reimbursement structure for market leases. MG market leases use the first calendar year of the new lease as the base year."
         },
         "downtimeMonths": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0,
-          "description": "Vacant months before a new-tenant lease commences (after expiration, or from analysis start for vacant suites). Not applied to renewals."
+          "description": "Whole vacant months before a new-tenant lease commences (after expiration, or from analysis start for vacant suites). Not applied to renewals. Must be an integer, like termMonths: the engine builds each rollover on a monthly grid."
         },
         "renewalProbabilityPercent": {
           "type": "number",
@@ -135,7 +135,7 @@
       "properties": {
         "tiPerSF": { "type": "number", "minimum": 0, "default": 0, "description": "Tenant improvement allowance, USD per SF." },
         "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term." },
-        "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
+        "freeRentMonths": { "type": "integer", "minimum": 0, "default": 0, "description": "Whole months of full base rent abatement at lease start. Must be an integer." }
       }
     }
   }

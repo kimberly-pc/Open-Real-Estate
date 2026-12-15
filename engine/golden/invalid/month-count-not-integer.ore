@@ -1,0 +1,104 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Lint fixture: fractional month counts",
+    "propertyType": "industrial",
+    "address": {
+      "street1": "1 Fixture St",
+      "city": "Santa Fe Springs",
+      "state": "CA",
+      "postalCode": "90670"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "leases": [
+      {
+        "leaseId": "L-2",
+        "tenant": {
+          "name": "Untyped Tenant"
+        },
+        "leasedSF": 6000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2031-01-01",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 12
+            }
+          ]
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "spaceType": "general"
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "V-1",
+        "sf": 4000,
+        "spaceType": "lease_up"
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "amount": 10000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 3,
+      "expenses": 3
+    },
+    "leasingProfiles": {
+      "lease_up": {
+        "marketRent": {
+          "amount": 12,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "downtimeMonths": 1.5,
+        "renewalProbabilityPercent": 0
+      },
+      "general": {
+        "marketRent": {
+          "amount": 12,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "downtimeMonths": 9,
+        "renewalProbabilityPercent": 75,
+        "newTenant": {
+          "freeRentMonths": 2.5
+        },
+        "renewal": {
+          "freeRentMonths": 0.5
+        }
+      }
+    },
+    "notes": "Month counts are whole months: 1.5 months of downtime is not valid."
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "methods": [
+      "direct_cap"
+    ],
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1"
+    }
+  }
+}

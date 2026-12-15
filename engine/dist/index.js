@@ -1623,6 +1623,7 @@ export function lint(deal) {
         });
     }
     problems.push(...rolloverProfileIssues(profiles));
+    problems.push(...monthCountIssues(profiles));
     const excludeExpenseIds = d.valuation?.directCap?.excludeExpenseIds;
     if (Array.isArray(excludeExpenseIds)) {
         excludeExpenseIds.forEach((id, i) => {
@@ -1727,6 +1728,31 @@ function rolloverProfileIssues(profiles) {
         const onward = profiles[target]?.rolloverProfile;
         if (typeof onward === "string") {
             out.push(lintIssue("error", "rollover_profile_chain", `rolloverProfile "${target}" itself names a rolloverProfile ("${onward}"). The rollover profile must be one that applies to every later rollover; remove rolloverProfile from "${target}".`, path));
+        }
+    }
+    return out;
+}
+// downtimeMonths and freeRentMonths count whole months on the engine's monthly
+// grid (termMonths is already an integer in the schema). A fractional value
+// used to drop the new-tenant lease silently, so it is an error here too, for
+// callers that lint without running the schema.
+function monthCountIssues(profiles) {
+    const out = [];
+    if (profiles == null)
+        return out;
+    for (const [key, prof] of Object.entries(profiles)) {
+        if (prof == null || typeof prof !== "object")
+            continue;
+        const p = prof;
+        const fields = [
+            [["downtimeMonths"], p.downtimeMonths],
+            [["newTenant", "freeRentMonths"], p.newTenant?.freeRentMonths],
+            [["renewal", "freeRentMonths"], p.renewal?.freeRentMonths],
+        ];
+        for (const [path, v] of fields) {
+            if (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)) {
+                out.push(lintIssue("error", "month_count_not_integer", `${path.join(".")} is ${v}; use a whole number of months.`, jsonPointer(["marketAssumptions", "leasingProfiles", key, ...path])));
+            }
         }
     }
     return out;
