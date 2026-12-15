@@ -1625,11 +1625,11 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.newTenant.freeRentMonths</code></td>
-<td>number</td>
+<td>integer</td>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Months of full base rent abatement at lease start.</td>
+<td>Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.renewal</code></td>
@@ -1657,11 +1657,11 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.renewal.freeRentMonths</code></td>
-<td>number</td>
+<td>integer</td>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>Months of full base rent abatement at lease start.</td>
+<td>Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;.renewalRentPercentOfMarket</code></td>
@@ -3999,7 +3999,7 @@ downtime at every later expiry too, and <code>general</code> would never be used
 <tr>
 <td><code>newTenant</code> / <code>renewal</code></td>
 <td>object</td>
-<td>Leasing costs per outcome: <code>tiPerSF</code>, <code>lcPercentOfRent</code>, <code>freeRentMonths</code> — all default 0.</td>
+<td>Leasing costs per outcome: <code>tiPerSF</code>, <code>lcPercentOfRent</code>, <code>freeRentMonths</code> — all default 0. <code>freeRentMonths</code> is a whole number of months (a fractional value is a validation error).</td>
 </tr>
 <tr>
 <td><code>renewalRentPercentOfMarket</code></td>
@@ -4580,6 +4580,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>leasing_profile_unused</code></td>
 <td>warning</td>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
+</tr>
+<tr>
+<td><code>free_rent_not_whole_months</code></td>
+<td>error</td>
+<td>A leasing profile&#39;s <code>renewal.freeRentMonths</code> or <code>newTenant.freeRentMonths</code> is not a whole number. The engine abates whole months from the start of a lease, so 1.5 would abate two full months; the file must say 1 or 2. The pointer is the field.</td>
 </tr>
 <tr>
 <td><code>rent_steps_unordered</code></td>
@@ -8398,7 +8403,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;properties&quot;: {
         &quot;tiPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Tenant improvement allowance, USD per SF.&quot; },
         &quot;lcPercentOfRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;default&quot;: 0, &quot;description&quot;: &quot;Leasing commission as a percent of total scheduled base rent over the lease term.&quot; },
-        &quot;freeRentMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Months of full base rent abatement at lease start.&quot; }
+        &quot;freeRentMonths&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only.&quot; }
       }
     }
   }

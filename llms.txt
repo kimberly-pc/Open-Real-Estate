@@ -296,11 +296,11 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `marketAssumptions.leasingProfiles.<key>.newTenant` | object |  |  |  | Leasing costs for the new-tenant outcome. Omitted fields default to 0. |
 | `marketAssumptions.leasingProfiles.<key>.newTenant.tiPerSF` | number |  |  | `0` | Tenant improvement allowance, USD per SF. |
 | `marketAssumptions.leasingProfiles.<key>.newTenant.lcPercentOfRent` | number |  |  | `0` | Leasing commission as a percent of total scheduled base rent over the lease term. |
-| `marketAssumptions.leasingProfiles.<key>.newTenant.freeRentMonths` | number |  |  | `0` | Months of full base rent abatement at lease start. |
+| `marketAssumptions.leasingProfiles.<key>.newTenant.freeRentMonths` | integer |  |  | `0` | Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only. |
 | `marketAssumptions.leasingProfiles.<key>.renewal` | object |  |  |  | Leasing costs for the renewal outcome. Omitted fields default to 0. Renewal rent is market rent unless renewalRentPercentOfMarket is set. |
 | `marketAssumptions.leasingProfiles.<key>.renewal.tiPerSF` | number |  |  | `0` | Tenant improvement allowance, USD per SF. |
 | `marketAssumptions.leasingProfiles.<key>.renewal.lcPercentOfRent` | number |  |  | `0` | Leasing commission as a percent of total scheduled base rent over the lease term. |
-| `marketAssumptions.leasingProfiles.<key>.renewal.freeRentMonths` | number |  |  | `0` | Months of full base rent abatement at lease start. |
+| `marketAssumptions.leasingProfiles.<key>.renewal.freeRentMonths` | integer |  |  | `0` | Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only. |
 | `marketAssumptions.leasingProfiles.<key>.renewalRentPercentOfMarket` | number |  |  | `100` | Renewal rent as a percent of market rent, e.g. 95. |
 | `marketAssumptions.leasingProfiles.<key>.rolloverProfile` | string |  |  |  | Key of the leasing profile that applies at every rollover after the first lease this profile generates. This profile's own terms price that first lease: the lease-up of a vacant suite, or the first rollover of an in-place lease. From that lease's expiry on, every renewal and new-tenant outcome uses the named profile. Typical use: a lease-up profile with long downtime and first-generation TI and LC, rolling into a general profile. The named profile must exist and must not itself set rolloverProfile. Omitted: this profile applies at every rollover. |
 | `marketAssumptions.leasingProfiles.<key>.notes` | string |  |  |  |  |
@@ -862,7 +862,7 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 | `reimbursementStructure` | enum | `nnn` (default), `nn`, `mg`, `gross`. MG market leases use the first calendar year of the new lease as base year. |
 | `downtimeMonths` **(R)** | number | Vacant months before a new-tenant lease commences. Not applied to renewals. |
 | `renewalProbabilityPercent` **(R)** | number | 0–100. 100 disables new-tenant outcomes; 0 disables renewals. |
-| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent`, `freeRentMonths` — all default 0. |
+| `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent`, `freeRentMonths` — all default 0. `freeRentMonths` is a whole number of months (a fractional value is a validation error). |
 | `renewalRentPercentOfMarket` | number | Renewal rent as percent of market, default 100. |
 | `rolloverProfile` | string | Key of the profile used at every rollover after the first lease this profile generates (see above). Must name another profile, and that profile must not set `rolloverProfile` itself: one step, no chains. Omitted: this profile applies at every rollover. |
 
@@ -1057,6 +1057,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `free_rent_not_whole_months` | error | A leasing profile's `renewal.freeRentMonths` or `newTenant.freeRentMonths` is not a whole number. The engine abates whole months from the start of a lease, so 1.5 would abate two full months; the file must say 1 or 2. The pointer is the field. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1456,7 +1457,7 @@ These are authoritative; prose above is explanatory.
       "properties": {
         "tiPerSF": { "type": "number", "minimum": 0, "default": 0, "description": "Tenant improvement allowance, USD per SF." },
         "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term." },
-        "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
+        "freeRentMonths": { "type": "integer", "minimum": 0, "default": 0, "description": "Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only." }
       }
     }
   }
