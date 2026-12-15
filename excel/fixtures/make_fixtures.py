@@ -253,6 +253,12 @@ L200["spaceType"] = "anchor"
 L100["coTenancy"] = {"anchorLeaseIds": ["L-200", "L-300"], "cureMonths": 2, "alternativeRentPercentOfBaseRent": 50}
 L300["coTenancy"] = {"anchorLeaseIds": ["L-200"], "alternativeRentPercentOfBaseRent": 75,
                      "startDate": "2027-03-01", "endDate": "2027-04-30", "terminationRight": True}
+# a natural breakpoint follows the reduced rent (overage appears while the remedy is active);
+# an artificial breakpoint does not move
+L100["percentageRent"] = {"ratePercent": 5, "breakpoint": {"type": "natural"},
+                          "sales": {"perSFAnnual": 340, "growthPercent": 3}}
+L300["percentageRent"] = {"ratePercent": 4, "breakpoint": {"type": "artificial", "amountAnnual": 5000000},
+                          "sales": {"annualAmount": 5600000}}
 save("stress-co-tenancy", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

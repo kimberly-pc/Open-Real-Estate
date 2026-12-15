@@ -895,7 +895,7 @@ def build_space_params(B):
             put_("prSales", f'=IF({P("prOK")}=0,0,IF({L("prAmt")}<>"",{L("prAmt")},{L("prPSF")}*{P("sf")}))')
             put_("prG", f'=IF({L("prG")}<>"",{L("prG")}/100,0)')
             put_("coOn", f'=IF(AND({P("isIP")}=1,{L("coAlt")}<>""),1,0)')
-            put_("coAlt", f'=IF({P("coOn")}=1,{L("coAlt")}/100,1)')
+            put_("coAlt", f'=IF({P("coOn")}=1,MIN(100,MAX(0,{L("coAlt")}))/100,1)')
             idr = f"{D}!${lc['id']}${B['L_row0']}:${lc['id']}${B['L_row0'] + NL - 1}"
             spr0, spr1 = B["SP_row0"], B["SP_row0"] + NL - 1
             sprng = lambda k: f"${col[k]}${spr0}:${col[k]}${spr1}"

@@ -85,6 +85,16 @@
           ],
           "cureMonths": 2,
           "alternativeRentPercentOfBaseRent": 50
+        },
+        "percentageRent": {
+          "ratePercent": 5,
+          "breakpoint": {
+            "type": "natural"
+          },
+          "sales": {
+            "perSFAnnual": 340,
+            "growthPercent": 3
+          }
         }
       },
       {
@@ -183,6 +193,16 @@
           "startDate": "2027-03-01",
           "endDate": "2027-04-30",
           "terminationRight": true
+        },
+        "percentageRent": {
+          "ratePercent": 4,
+          "breakpoint": {
+            "type": "artificial",
+            "amountAnnual": 5000000
+          },
+          "sales": {
+            "annualAmount": 5600000
+          }
         }
       }
     ],

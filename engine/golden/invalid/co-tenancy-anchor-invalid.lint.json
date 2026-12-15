@@ -1,0 +1,8 @@
+{
+  "schemaValid": true,
+  "issues": [
+    { "code": "co_tenancy_anchor_self", "severity": "error", "path": "/rentRoll/leases/1/coTenancy/anchorLeaseIds/0" },
+    { "code": "co_tenancy_anchor_unknown", "severity": "warning", "path": "/rentRoll/leases/1/coTenancy/anchorLeaseIds/1" },
+    { "code": "co_tenancy_dates_inverted", "severity": "warning", "path": "/rentRoll/leases/3/coTenancy/startDate" }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic co-tenancy lint repro",
+    "propertyType": "retail",
+    "tenancy": "multi",
+    "description": "Fully synthetic: an anchor and four inline shops, gross leases, no expenses, no growth. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 34000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "ANCH",
+        "tenant": {
+          "name": "Anchor"
+        },
+        "suite": "ANCH",
+        "spaceType": "anchor",
+        "leasedSF": 20000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2030-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 10
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      },
+      {
+        "leaseId": "S1",
+        "tenant": {
+          "name": "Shop 1"
+        },
+        "suite": "S1",
+        "spaceType": "inline",
+        "leasedSF": 5000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2040-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 30
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "coTenancy": {
+          "anchorLeaseIds": [
+            "S1",
+            "NOPE"
+          ],
+          "cureMonths": 3,
+          "alternativeRentPercentOfBaseRent": 50
+        }
+      },
+      {
+        "leaseId": "S2",
+        "tenant": {
+          "name": "Shop 2"
+        },
+        "suite": "S2",
+        "spaceType": "inline",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2040-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 25
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "coTenancy": {
+          "anchorLeaseIds": [
+            "ANCH"
+          ],
+          "terminationRight": true
+        }
+      },
+      {
+        "leaseId": "S3",
+        "tenant": {
+          "name": "Shop 3"
+        },
+        "suite": "S3",
+        "spaceType": "inline",
+        "leasedSF": 3000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2040-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 40
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "coTenancy": {
+          "anchorLeaseIds": [
+            "ANCH"
+          ],
+          "alternativeRentPercentOfBaseRent": 80,
+          "endDate": "2031-12-31",
+          "startDate": "2032-01-01"
+        }
+      },
+      {
+        "leaseId": "S4",
+        "tenant": {
+          "name": "Shop 4"
+        },
+        "suite": "S4",
+        "spaceType": "inline",
+        "leasedSF": 2000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2040-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 30
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2030-01-01",
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "anchor": {
+        "marketRent": {
+          "amount": 10,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 18,
+        "renewalProbabilityPercent": 0,
+        "newTenant": {
+          "tiPerSF": 0,
+          "lcPercentOfRent": 0,
+          "freeRentMonths": 0
+        },
+        "renewal": {
+          "tiPerSF": 0,
+          "lcPercentOfRent": 0
+        },
+        "renewalRentPercentOfMarket": 100
+      },
+      "inline": {
+        "marketRent": {
+          "amount": 30,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100,
+        "newTenant": {
+          "tiPerSF": 0,
+          "lcPercentOfRent": 0,
+          "freeRentMonths": 0
+        },
+        "renewal": {
+          "tiPerSF": 0,
+          "lcPercentOfRent": 0
+        },
+        "renewalRentPercentOfMarket": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf"
+    ],
+    "dcf": {
+      "holdPeriodYears": 3,
+      "discountRatePercent": 8,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 7,
+        "noiBasis": "forward_year"
+      }
+    }
+  }
+}

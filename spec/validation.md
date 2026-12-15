@@ -46,6 +46,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
+| `co_tenancy_anchor_self` | error | A lease's `coTenancy.anchorLeaseIds` names that lease itself. The pointer is the anchor entry. |
+| `co_tenancy_anchor_unknown` | warning | A `coTenancy.anchorLeaseIds` entry is not the `leaseId` of another lease in the file; the engine does not evaluate it. The pointer is the anchor entry. |
+| `co_tenancy_dates_inverted` | warning | `coTenancy.startDate` is after `coTenancy.endDate`, so the clause never applies. The pointer is `startDate`. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |

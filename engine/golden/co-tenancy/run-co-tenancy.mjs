@@ -103,6 +103,42 @@ const has = (out, code, text) => out.warnings.some((w) => w.code === code && (!t
   eq("S4 (renews, expires 2040) does not trigger; ANCH still does", out.cashFlows.annual[1].scheduledBaseRent, 349750);
 }
 
+// Percentage rent on S1 (5,000 SF, 12,500 a month base rent, remedy months 15 to 29 at 6,250).
+// Natural breakpoint, 10% of 1,500,000 annual sales = 12,500 a month: no overage at full rent;
+// while the remedy is active the breakpoint follows the reduced rent, so overage is
+// 12,500 - 6,250 = 6,250 a month: year 2 has 9 such months (56,250), year 3 has 6 (37,500).
+// Base rent and relief do not change (relief does not net the overage).
+// Artificial breakpoint 1,500,000: overage 10% x (2,000,000 - 1,500,000) / 12 = 4,166.67 a month,
+// 50,000 a year in every year, remedy or not.
+{
+  const d = clone();
+  d.rentRoll.leases[1].percentageRent = { ratePercent: 10, breakpoint: { type: "natural" }, sales: { annualAmount: 1500000 } };
+  const out = computeAll(d);
+  const [y1, y2, y3] = out.cashFlows.annual;
+  eq("natural: Y1 percentage rent 0", y1.percentageRent, 0);
+  eq("natural: Y2 percentage rent 56,250", y2.percentageRent, 56250);
+  eq("natural: Y3 percentage rent 37,500", y3.percentageRent, 37500);
+  eq("natural: base rent and relief unchanged (Y2)", y2.scheduledBaseRent === 349750 && y2.coTenancyRelief === 80250, true);
+  const a = clone();
+  a.rentRoll.leases[1].percentageRent = { ratePercent: 10, breakpoint: { type: "artificial", amountAnnual: 1500000 }, sales: { annualAmount: 2000000 } };
+  const outA = computeAll(a);
+  eq("artificial: percentage rent 50,000 in every year", outA.cashFlows.annual.map((x) => x.percentageRent).join(","), "50000,50000,50000");
+}
+
+// Out-of-range percent is held to 0..100 with a warning; a repeated anchor counts once; inverted dates never apply.
+{
+  const d = clone();
+  d.rentRoll.leases[1].coTenancy.alternativeRentPercentOfBaseRent = 150;
+  d.rentRoll.leases[2].coTenancy.startDate = "2032-01-01";
+  d.rentRoll.leases[2].coTenancy.endDate = "2031-12-31";
+  d.rentRoll.leases[3].coTenancy.anchorLeaseIds = ["ANCH", "ANCH"];
+  const out = computeAll(d);
+  eq("percent above 100 is held to 100 (S1 gives up nothing; S3 unchanged): Y2 relief 24,000", out.cashFlows.annual[1].coTenancyRelief, 24000);
+  eq("clamp warning", has(out, "co_tenancy_percent_clamped", "Lease S1"), true);
+  eq("inverted dates warn", has(out, "co_tenancy_dates_inverted", "Lease S2"), true);
+  eq("duplicate anchor warns", has(out, "co_tenancy_anchor_duplicate", "Lease S3"), true);
+}
+
 // A file with no clause carries no coTenancyRelief line and no warning.
 {
   const d = clone();

@@ -538,7 +538,15 @@ function coTenancyWindows(lease, expiry, c0, ctx) {
     const effFrom = ct.startDate ? monthIndex(ct.startDate, ctx.start) : 0;
     const effTo = ct.endDate ? monthIndex(ct.endDate, ctx.start) + 1 : Infinity;
     const out = [];
-    for (const id of ct.anchorLeaseIds) {
+    if (ct.startDate && ct.endDate && ct.startDate > ct.endDate) {
+        ctx.warnings.add("co_tenancy_dates_inverted", `Lease ${lease.leaseId}: coTenancy startDate ${ct.startDate} is after endDate ${ct.endDate}; the clause never applies.`, "ctdi:" + lease.leaseId);
+        return out;
+    }
+    const ids = [...new Set(ct.anchorLeaseIds)];
+    if (ids.length < ct.anchorLeaseIds.length) {
+        ctx.warnings.add("co_tenancy_anchor_duplicate", `Lease ${lease.leaseId}: coTenancy names the same anchor more than once; each anchor is evaluated once.`, "ctad:" + lease.leaseId);
+    }
+    for (const id of ids) {
         const anchor = id === lease.leaseId ? undefined : ctx.deal.rentRoll.leases.find((l) => l.leaseId === id);
         if (!anchor) {
             ctx.warnings.add("co_tenancy_anchor_unknown", `Lease ${lease.leaseId}: coTenancy anchor "${id}" is not another lease in this file; it is not evaluated.`, "cta-u:" + lease.leaseId + ":" + id);
@@ -617,7 +625,11 @@ export function buildModel(deal, horizon, warnings) {
         }
         const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
         const coWin = coTenancyWindows(lease, expiry, c0, ctx);
-        const coPct = lease.coTenancy?.alternativeRentPercentOfBaseRent;
+        let coPct = lease.coTenancy?.alternativeRentPercentOfBaseRent;
+        if (coPct != null && (coPct < 0 || coPct > 100)) {
+            warnings.add("co_tenancy_percent_clamped", `Lease ${lease.leaseId}: coTenancy alternativeRentPercentOfBaseRent ${coPct} is outside 0 to 100; it is held to ${Math.min(100, Math.max(0, coPct))}.`, "ctpc:" + lease.leaseId);
+            coPct = Math.min(100, Math.max(0, coPct));
+        }
         if (lease.coTenancy) {
             const first = coWin.length ? Math.min(...coWin.map((w) => w[0])) : -1;
             if (lease.coTenancy.terminationRight) {
@@ -1679,6 +1691,25 @@ export function lint(deal) {
                 const implied = l.loadFactor.usableSF * (1 + l.loadFactor.loadFactorPercent / 100);
                 if (Math.abs(implied - l.leasedSF) > 0.005 * l.leasedSF) {
                     problems.push(lintIssue("warning", "load_factor_mismatch", `leases[${i}] usableSF x (1 + loadFactorPercent / 100) = ${Math.round(implied * 100) / 100} does not reconcile with leasedSF ${l.leasedSF}.`, jsonPointer(["rentRoll", "leases", i, "loadFactor"])));
+                }
+            }
+            if (l.coTenancy && typeof l.coTenancy === "object") {
+                const ct = l.coTenancy;
+                if (Array.isArray(ct.anchorLeaseIds)) {
+                    ct.anchorLeaseIds.forEach((a, j) => {
+                        if (typeof a !== "string")
+                            return;
+                        const where = jsonPointer(["rentRoll", "leases", i, "coTenancy", "anchorLeaseIds", j]);
+                        if (a === l.leaseId) {
+                            problems.push(lintIssue("error", "co_tenancy_anchor_self", `leases[${i}] coTenancy names the lease itself ("${a}") as an anchor.`, where));
+                        }
+                        else if (!leases.some((o) => o != null && typeof o === "object" && o.leaseId === a)) {
+                            problems.push(lintIssue("warning", "co_tenancy_anchor_unknown", `leases[${i}] coTenancy anchor "${a}" is not a leaseId in this file; the engine does not evaluate it.`, where));
+                        }
+                    });
+                }
+                if (typeof ct.startDate === "string" && typeof ct.endDate === "string" && ct.startDate > ct.endDate) {
+                    problems.push(lintIssue("warning", "co_tenancy_dates_inverted", `leases[${i}] coTenancy startDate is after endDate; the clause never applies.`, jsonPointer(["rentRoll", "leases", i, "coTenancy", "startDate"])));
                 }
             }
             if (typeof l.leaseId === "string") {
