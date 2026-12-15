@@ -126,8 +126,10 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | Field | Type | Definition |
 |---|---|---|
 | `category` **(R)** | enum | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `other`. Descriptive; changes no number. |
-| `amount` **(R)** | number | Income for the whole property, USD, as of the analysis start date. Not negative. |
-| `amountUnit` **(R)** | enum | `total_per_year` (spread evenly over twelve months) or `total_per_month`. |
+| `amount` **(R)** | number | Income in USD in the unit `amountUnit` gives (whole property for a total unit, per unit for a per-unit one), as of the analysis start date. Not negative. |
+| `amountUnit` **(R)** | enum | `total_per_year` (spread evenly over twelve months), `total_per_month`, `per_unit_per_year`, `per_unit_per_month`, `per_occupied_unit_per_year`, `per_occupied_unit_per_month`. A per-unit unit multiplies `amount` by the unit count (`property.physical.unitCount`, else the sum of `unitMix[].unitCount`); a per-occupied unit multiplies by the sum of `unitMix[].occupiedUnits`, held constant, and needs a unit mix. The result is a monthly dollar amount that follows the same growth, vacancy, credit loss and fee rules as a total line. |
+| `unitTypeId` | string | Per-unit `amountUnit` only. Count only this `unitMix[]` type (its `unitCount`, or its `occupiedUnits` for a per-occupied unit). Must name a type in the file. |
+| `takeRatePercent` | number | Per-unit `amountUnit` only. Share of the counted units that pay, 0 to 100. Default 100. |
 | `growth` | number | Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat. |
 | `endsOn` | date | Last day received. The line is earned through the month containing this date and is zero after. Omit for income that runs the whole analysis. |
 | `subjectToGeneralVacancy` | boolean | Whether `generalVacancyPercent` reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss applies to every line, and a `percent_of_egr` fee is charged on it on the base the fee names (`egr` after vacancy and credit loss; `scheduled_total` before them; `scheduled_rent` never includes it). |

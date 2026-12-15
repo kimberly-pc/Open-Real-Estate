@@ -46,7 +46,7 @@
     },
     "otherIncome": {
       "type": "array",
-      "description": "Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property.",
+      "description": "Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property, or per unit with a per-unit amountUnit.",
       "items": { "$ref": "#/$defs/otherIncome" }
     },
     "notes": {
@@ -139,12 +139,23 @@
         "amount": {
           "type": "number",
           "minimum": 0,
-          "description": "Income for the whole property, in the unit given by amountUnit, as of the analysis start date."
+          "description": "Income in the unit given by amountUnit, as of the analysis start date: for the whole property with a total unit, per unit with a per-unit unit."
         },
         "amountUnit": {
           "type": "string",
-          "enum": ["total_per_year", "total_per_month"],
-          "description": "total_per_year is spread evenly over twelve months; total_per_month is taken as stated."
+          "enum": ["total_per_year", "total_per_month", "per_unit_per_year", "per_unit_per_month", "per_occupied_unit_per_year", "per_occupied_unit_per_month"],
+          "description": "total_per_year is spread evenly over twelve months; total_per_month is taken as stated. per_unit_* multiplies the amount by the unit count (property.physical.unitCount, else the sum of rentRoll.unitMix[].unitCount); per_occupied_unit_* multiplies it by the occupied units (sum of rentRoll.unitMix[].occupiedUnits, held constant) and needs a unit mix."
+        },
+        "unitTypeId": {
+          "type": "string",
+          "description": "Per-unit amountUnit only. Count only this unit type from rentRoll.unitMix[] (its unitCount, or its occupiedUnits for a per-occupied unit)."
+        },
+        "takeRatePercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 100,
+          "description": "Per-unit amountUnit only. Share of the counted units that pay, percent. Omit for every counted unit."
         },
         "growth": {
           "type": "number",

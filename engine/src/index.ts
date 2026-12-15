@@ -530,11 +530,28 @@ interface FeePct { egr: number; rent: number; total: number }
 // never), but tenants do not reimburse a fee on it, so a recoverable fee is solved
 // on lease revenue alone.
 
+// A per-unit line is the amount times a unit count: every unit (property
+// unitCount, else the unit mix total), or the occupied units of the unit mix,
+// or one unit type of either; takeRatePercent is the share that pays.
+function otherIncomeBase(deal: OreFile, line: OtherIncome): number {
+  const u = line.amountUnit;
+  const perMonth = u.endsWith("_per_month");
+  if (u === "total_per_month" || u === "total_per_year") return perMonth ? line.amount : line.amount / 12;
+  const mix = deal.rentRoll.unitMix ?? [];
+  const types = line.unitTypeId != null ? mix.filter((t) => t.unitTypeId === line.unitTypeId) : mix;
+  let count: number;
+  if (u.startsWith("per_occupied")) count = types.reduce((a, t) => a + t.occupiedUnits, 0);
+  else if (line.unitTypeId != null) count = types.reduce((a, t) => a + t.unitCount, 0);
+  else count = effectiveUnitCount(deal) ?? 0;
+  const v = line.amount * count * (line.takeRatePercent ?? 100) / 100;
+  return perMonth ? v : v / 12;
+}
+
 function otherIncomeAt(deal: OreFile, start: string, m: number): { subject: number; exempt: number } {
   const out = { subject: 0, exempt: 0 };
   for (const line of deal.rentRoll.otherIncome ?? []) {
     if (line.endsOn != null && m > monthIndex(line.endsOn, start)) continue;
-    const base = line.amountUnit === "total_per_month" ? line.amount : line.amount / 12;
+    const base = otherIncomeBase(deal, line);
     const v = base * growthFactor(line.growth ?? 0, m);
     if (line.subjectToGeneralVacancy === false) out.exempt += v; else out.subject += v;
   }
@@ -2172,7 +2189,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
   { path: ["rentRoll", "unitMix", "*", "rentRestriction"], values: ["market", "affordable", "rent_controlled", "other"], schema: "rentRoll.schema.json#/$defs/unitType/properties/rentRestriction" },
   { path: ["rentRoll", "otherIncome", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "other"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/category" },
-  { path: ["rentRoll", "otherIncome", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/amountUnit" },
+  { path: ["rentRoll", "otherIncome", "*", "amountUnit"], values: ["total_per_year", "total_per_month", "per_unit_per_year", "per_unit_per_month", "per_occupied_unit_per_year", "per_occupied_unit_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncome/properties/amountUnit" },
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "payroll", "marketing", "turnover", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "per_unit_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
@@ -2252,6 +2269,28 @@ function otherIncomeIssues(d: OreFile): LintProblem[] {
         `otherIncome[${i}] endsOn ${line.endsOn} is before the analysis start ${start}, so the line contributes nothing. Remove it or correct the date.`,
         jsonPointer(["rentRoll", "otherIncome", i, "endsOn"]),
       ));
+    }
+    const unit = typeof line.amountUnit === "string" ? line.amountUnit : "";
+    const perUnit = unit.startsWith("per_unit_") || unit.startsWith("per_occupied_unit_");
+    const mix = Array.isArray(d.rentRoll.unitMix) ? d.rentRoll.unitMix : [];
+    const at = (f: string) => jsonPointer(["rentRoll", "otherIncome", i, f]);
+    if (!perUnit && (line.unitTypeId != null || line.takeRatePercent != null)) {
+      out.push(lintIssue("error", "other_income_unit_basis", `otherIncome[${i}] sets ${line.unitTypeId != null ? "unitTypeId" : "takeRatePercent"} with amountUnit "${unit}". They apply to a per-unit amountUnit only; use per_unit_per_month or drop the field.`, at(line.unitTypeId != null ? "unitTypeId" : "takeRatePercent")));
+    }
+    if (typeof line.takeRatePercent === "number" && (line.takeRatePercent < 0 || line.takeRatePercent > 100)) {
+      out.push(lintIssue("error", "other_income_unit_basis", `otherIncome[${i}] takeRatePercent ${line.takeRatePercent} is outside 0 to 100. State the share of units that pay as a percent.`, at("takeRatePercent")));
+    }
+    if (perUnit) {
+      if (typeof line.unitTypeId === "string" && !mix.some((t) => t?.unitTypeId === line.unitTypeId)) {
+        out.push(lintIssue("error", "other_income_unit_basis", `otherIncome[${i}] unitTypeId "${line.unitTypeId}" matches no rentRoll.unitMix[] unit type.`, at("unitTypeId")));
+      } else if (unit.startsWith("per_occupied_unit_") && mix.length === 0) {
+        out.push(lintIssue("error", "other_income_unit_basis", `otherIncome[${i}] is per occupied unit but the file has no rentRoll.unitMix[], so there is no occupied unit count. Add the unit mix or state a total.`, at("amountUnit")));
+      } else if (unit.startsWith("per_unit_") && line.unitTypeId == null && effectiveUnitCount(d) == null) {
+        out.push(lintIssue("error", "other_income_unit_basis", `otherIncome[${i}] is per unit but the file has no unit count. Set property.physical.unitCount or add rentRoll.unitMix[], or state a total.`, at("amountUnit")));
+      }
+      if (unit.startsWith("per_occupied_unit_") && line.subjectToGeneralVacancy !== false) {
+        out.push(lintIssue("warning", "other_income_occupied_vacancy", `otherIncome[${i}] counts occupied units only, and general vacancy also applies to it, so vacancy is taken twice. Set subjectToGeneralVacancy to false, or state the line per unit.`, at("subjectToGeneralVacancy")));
+      }
     }
   });
   return out;

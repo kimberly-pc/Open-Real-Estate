@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { computeAll, computePortfolio } from "../../dist/index.js";
+import { computeAll, computePortfolio, lint } from "../../dist/index.js";
 
 const unit = (o = {}) => ({ unitTypeId: "a", name: "A", unitCount: 100, occupiedUnits: 100, averageUnitSF: 900,
   inPlaceRentPerUnitPerMonth: 900, marketRentPerUnitPerMonth: 1000, ...o });
@@ -117,4 +117,45 @@ test("portfolio occupancy without unit SF agrees with the one deal, or is left o
   assert.equal(run(noSF), 95);
   assert.equal(run(noSF, deal()), null);
   assert.equal(run(deal(), deal()), 100);
+});
+
+// Other income stated per unit. Base deck: 100 units, no growth, rent revenue 1,135,000 in year 1.
+const oi = (lines, o = {}) => computeAll(deal({ ...o, rentRoll: { otherIncome: lines } }));
+
+test("per-unit other income: units times amount times take rate", () => {
+  // 100 units x $75 x 40% = 3,000 a month = 36,000 a year.
+  const out = oi([{ category: "parking", amount: 75, amountUnit: "per_unit_per_month", takeRatePercent: 40 }]);
+  assert.equal(year(out).otherIncome, 36000);
+  assert.equal(year(out).effectiveGrossRevenue, 1171000);
+  // The same line stated per year is the same money.
+  const yr = oi([{ category: "parking", amount: 900, amountUnit: "per_unit_per_year", takeRatePercent: 40 }]);
+  assert.equal(year(yr).otherIncome, 36000);
+});
+
+test("per-occupied-unit other income uses occupied units; unit type filters the count", () => {
+  const mix = [unit({ unitTypeId: "a", unitCount: 60, occupiedUnits: 54 }), unit({ unitTypeId: "b", unitCount: 40, occupiedUnits: 36 })];
+  // 90 occupied x $10 x 12 = 10,800, not subject to general vacancy.
+  const occ = oi([{ category: "fee", amount: 10, amountUnit: "per_occupied_unit_per_month", subjectToGeneralVacancy: false }], { mix });
+  assert.equal(year(occ).otherIncome, 10800);
+  // Type b only: 40 units x $30 x 25% x 12 = 3,600; its occupied units: 36 x $30 x 12 = 12,960.
+  assert.equal(year(oi([{ category: "storage", amount: 30, amountUnit: "per_unit_per_month", unitTypeId: "b", takeRatePercent: 25 }], { mix })).otherIncome, 3600);
+  assert.equal(year(oi([{ category: "storage", amount: 30, amountUnit: "per_occupied_unit_per_month", unitTypeId: "b", subjectToGeneralVacancy: false }], { mix })).otherIncome, 12960);
+});
+
+test("per-unit other income follows the same vacancy and growth rules as a total line", () => {
+  // 36,000 a year subject to 10% general vacancy: 1,135,000 + 36,000 = 1,171,000 less 117,100.
+  const out = oi([{ category: "parking", amount: 75, amountUnit: "per_unit_per_month", takeRatePercent: 40, growth: 10 }], { ma: { generalVacancyPercent: 10 } });
+  assert.equal(year(out).effectiveGrossRevenue, 1053900);
+  assert.equal(year(out, 2).otherIncome, 39600);
+});
+
+test("lint: per-unit other income basis problems and the double-vacancy warning", () => {
+  const run = (lines, mix) => lint(deal({ mix, rentRoll: { otherIncome: lines } }));
+  const base = { category: "fee", amount: 5 };
+  const codesOf = (r) => r.map((p) => `${p.severity}:${p.code}`);
+  assert.deepEqual(codesOf(run([{ ...base, amountUnit: "per_occupied_unit_per_month" }])), ["warning:other_income_occupied_vacancy"]);
+  assert.deepEqual(codesOf(run([{ ...base, amountUnit: "per_unit_per_month", unitTypeId: "zz" }])), ["error:other_income_unit_basis"]);
+  assert.deepEqual(codesOf(run([{ ...base, amountUnit: "total_per_month", takeRatePercent: 50 }])), ["error:other_income_unit_basis"]);
+  assert.deepEqual(codesOf(run([{ ...base, amountUnit: "per_unit_per_month", takeRatePercent: 150 }])), ["error:other_income_unit_basis"]);
+  assert.deepEqual(codesOf(run([{ ...base, amountUnit: "per_unit_per_month", takeRatePercent: 50 }])), []);
 });

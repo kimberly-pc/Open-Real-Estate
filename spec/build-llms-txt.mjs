@@ -114,7 +114,10 @@ operations, international conventions, debt waterfalls.
   mixed-use building. Use one lease per unit only when the source is unit-level
   and the individual dates matter; then identify residents by unit ("Unit 2A
   resident"), NEVER by name. Put other income (parking, laundry, fees) in
-  \`rentRoll.otherIncome[]\`, one line per source, not in leases or the unit mix.
+  \`rentRoll.otherIncome[]\`, one line per source, not in leases or the unit mix. State a per-unit
+  source per unit (\`per_unit_per_month\`, or \`per_occupied_unit_per_month\` for
+  occupied units only) with \`takeRatePercent\` and \`unitTypeId\` as needed, rather
+  than multiplying it out by hand.
 - **Outside the US:** addresses must currently be US. Say so and stop; do not
   force a foreign address into US fields.
 

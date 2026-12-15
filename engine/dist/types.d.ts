@@ -67,7 +67,9 @@ export type OtherIncomeCategory = "laundry" | "parking" | "storage" | "fee" | "p
 export interface OtherIncome {
     category: OtherIncomeCategory;
     amount: number;
-    amountUnit: "total_per_year" | "total_per_month";
+    amountUnit: "total_per_year" | "total_per_month" | "per_unit_per_year" | "per_unit_per_month" | "per_occupied_unit_per_year" | "per_occupied_unit_per_month";
+    unitTypeId?: string;
+    takeRatePercent?: number;
     growth?: number;
     endsOn?: string;
     subjectToGeneralVacancy?: boolean;
