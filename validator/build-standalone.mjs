@@ -62,10 +62,20 @@ function extractEngineLint() {
   if (markerIdx === -1) {
     throw new Error(`Could not find lint section marker in ${engineDist}`);
   }
-  assertLintSelfContained(src.slice(markerIdx));
+  // The lint section calls into evidence.js (cross-field evidence rules). Inline it, wrapped so its
+  // private helpers cannot collide with the validator's own names.
+  const evidencePath = join(root, "engine", "dist", "evidence.js");
+  const evidenceBody = existsSync(evidencePath)
+    ? readFileSync(evidencePath, "utf8").replace(/\r\n/g, "\n").replace(/^export /gm, "").trimEnd()
+    : "";
+  const evidenceBlock = evidenceBody
+    ? "const { evidenceIssues, usesEvidence } = (() => {\n" + evidenceBody + "\nreturn { evidenceIssues, usesEvidence };\n})();\n\n"
+    : "";
+  const lintSource = (evidenceBlock + src.slice(markerIdx)).trimEnd();
+  assertLintSelfContained(lintSource);
   return {
     engineVersion: versionMatch[1],
-    lintSource: src.slice(markerIdx).trimEnd(),
+    lintSource,
   };
 }
 
