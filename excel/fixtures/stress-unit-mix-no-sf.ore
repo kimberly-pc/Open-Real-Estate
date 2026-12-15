@@ -76,8 +76,8 @@
         "bathrooms": 2,
         "unitCount": 20,
         "averageUnitSF": 1300,
-        "occupiedUnits": 19,
-        "inPlaceRentPerUnitPerMonth": 2350,
+        "occupiedUnits": 0,
+        "inPlaceRentPerUnitPerMonth": 0,
         "marketRentPerUnitPerMonth": 2500,
         "rentRestriction": "affordable",
         "notes": "Workforce housing set-aside units (80% AMI cap)."

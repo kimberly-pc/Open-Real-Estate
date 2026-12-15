@@ -144,7 +144,8 @@ unchanged.
 1. A `unitMix` row may have `unitCount: 1`; no unit number, date or status field.
 2. Renovation programs are not modeled.
 3. `rentRestriction` affects cash flows: affordable and rent-controlled units stay
-   at in-place rent. Legal caps, decontrol and expiry are not modeled.
+   at in-place rent (at market, with a warning, when the type has none), and their
+   allowances are charged on that rent. Legal caps, decontrol and expiry are not modeled.
 4. The data dictionary and the authoring guide say never to carry resident names.
    No validator check.
 5. The workbook mirrors the unit mix.

@@ -545,7 +545,8 @@ def build_data(B):
         ws[f"{umcol['exists']}{r}"] = f'=IF({u("id")}<>"",1,0)'
         ws[f"{umcol['mktRent']}{r}"] = f'=IF({u("exists")}=1,N({u("units")})*N({u("market")}),0)'
         ws[f"{umcol['ipRentOcc']}{r}"] = f'=IF({u("exists")}=1,N({u("occ")})*N({u("inPlace")}),0)'
-        ws[f"{umcol['ltlGap']}{r}"] = f'=IF({u("exists")}=1,N({u("units")})*MAX(0,N({u("market")})-N({u("inPlace")})),0)'
+        ws[f"{umcol['ltlGap']}{r}"] = (f'=IF({u("exists")}=1,IF(AND(OR({u("restr")}="affordable",{u("restr")}="rent_controlled"),OR(N({u("occ")})<=0,N({u("inPlace")})<=0)),'
+                                      f'0,N({u("units")})*MAX(0,N({u("market")})-N({u("inPlace")}))),0)')
         ws[f"{umcol['occSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}<>""),N({u("occ")})*N({u("avgSF")}),0)'
         ws[f"{umcol['vacSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}<>""),(N({u("units")})-N({u("occ")}))*N({u("avgSF")}),0)'
         ws[f"{umcol['restrGap']}{r}"] = f'=IF(OR({u("restr")}="affordable",{u("restr")}="rent_controlled"),${umcol["ltlGap"]}{r},0)'
@@ -1205,6 +1206,7 @@ def build_exp_calc(B):
 CF_ROWS = [
     # key, label
     ("UMGPR", "Unit-mix gross potential rent"), ("UMDED", "Unit-mix LTL, concessions & non-revenue"),
+    ("UMBASE", "Unit-mix rent before allowances (vacancy base)"),
     ("UMTURN", "Unit-mix turnover costs"),
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
@@ -1278,7 +1280,9 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
         W("UMGPR", f'{inH}*{B["umMkt0"]}*{c}$4')
-        W("UMDED", f'{inH}*(IF(AND({B["umBurnEff"]}>0,{mm}<{B["umBurnEff"]}),{B["umGap0"]}*(1-{mm}/{B["umBurnEff"]}),0)+{B["umRestrGap"]}*{c}$4+{g("UMGPR")}*({B["umConcEff"]}+{B["umNonRevEff"]}))')
+        ltl = f'IF(AND({B["umBurnEff"]}>0,{mm}<{B["umBurnEff"]}),{B["umGap0"]}*(1-{mm}/{B["umBurnEff"]}),0)'
+        W("UMDED", f'{inH}*({ltl}+{B["umRestrGap"]}*{c}$4+({g("UMGPR")}-{B["umRestrGap"]}*{c}$4)*({B["umConcEff"]}+{B["umNonRevEff"]}))')
+        W("UMBASE", f'{inH}*({g("UMGPR")}-{B["umRestrGap"]}*{c}$4-{ltl})')
         W("UMTURN", f'{inH}*({B["umTotalUnits"]}*{B["umTurnEff"]}/12)*{B["umTurnCostEff"]}*{c}$5')
         W("POT", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"POT",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}')
         W("SCHED", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"SCHED",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}-{g("UMDED")}')
@@ -1291,11 +1295,11 @@ def build_monthly(B):
         W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         # explicit vacancy (lease downtime plus abated rent) nets against general vacancy; unit-mix
-        # deductions never do, and unit-mix potential rent carries the full rate (engine buildModel)
+        # deductions never do, and the unit-mix rent in the model carries the full rate (engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}-{g("UMDED")}')
         _ev = f'({g("EXPVAC")}+{g("FREE")})'
-        W("KVAC", f'{gv}*{g("POT")}-{_ev}')
-        _umv = f'{gv}*{g("UMGPR")}'
+        _umv = f'{gv}*{g("UMBASE")}'
+        W("KVAC", f'{gv}*({g("POT")}-{g("UMGPR")})+{_umv}-{_ev}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
         def _rc(K, w, fe):
             den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
@@ -1421,12 +1425,12 @@ def build_valuation(B):
         fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
         lease_only = f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
         # Unit-mix (and mixed-use) stabilized NOI at market
-        um_gpr = f'({B["umMkt0"]}*{gm})'
-        um_net = f'({um_gpr}*(1-{B["umConcEff"]}-{B["umNonRevEff"]})-{B["umRestrGap"]}*{gm})'
+        um_held = f'(({B["umMkt0"]}-{B["umRestrGap"]})*{gm})'
+        um_net = f'({um_held}*(1-{B["umConcEff"]}-{B["umNonRevEff"]}))'
         l_rent = f'(IF({B["nProf"]}=0,0,{B["mktSum0"]}*{gm}))'
         rf = f'IF(N({bsf})=0,0,MIN(1,IF({B["nProf"]}=0,0,{B["mktRecovSF"]})/{bsf}))'
         rm = f'({l_rent}+{um_net})'
-        pot_u = f'({l_rent}+{um_gpr})'
+        pot_u = f'({l_rent}+{um_held})'
         a_u = f'((1-{clp})*({rm}-{gvp}*{pot_u}))'
         b_u = f'((1-{clp})*(1-{gvp}))'
         den_u = f'(1-{rf}*({B["feeEgrR"]}*{b_u}+{B["feeTotR"]}))'

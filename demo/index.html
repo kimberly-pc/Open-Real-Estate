@@ -717,6 +717,8 @@ function renderSummary(deal, out) {
   const p = deal.property, ph = p.physical;
   const o = out?.occupancy, r = out?.rent;
   const units = ph.unitCount;
+  // units that pay the in-place rent: one per lease, plus the occupied units of the unit mix
+  const rentingUnits = (deal.rentRoll.leases?.length ?? 0) + (deal.rentRoll.unitMix ?? []).reduce((n, u) => n + (u.occupiedUnits || 0), 0);
   const value = out?.dcf?.indicatedValue ?? out?.directCap?.indicatedValue;
   $("tab-summary").innerHTML = `
     <h2>${edText(["property", "name"], p.name, { req: true, w: Math.max(18, p.name.length + 2) })} <span class="muted">— ${esc(p.address.city)}, ${esc(p.address.state)}</span></h2>
@@ -724,7 +726,7 @@ function renderSummary(deal, out) {
       ${card("Building SF", edNum(["property", "physical", "buildingSF"], ph.buildingSF, { req: true, d: 0 }))}
       ${units ? card("Units", edNum(["property", "physical", "unitCount"], units, { d: 0 }), value ? `${usd(value / units)} per unit` : "") : ""}
       ${card("Occupancy", o ? pct(o.occupancyPercent) : "—", o ? `${num(o.vacantSF)} SF vacant` : "")}
-      ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r && deal.rentRoll.leases?.length ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / deal.rentRoll.leases.length)}/unit/mo` : ""}` : "")}
+      ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r && rentingUnits ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / rentingUnits)}/unit/mo` : ""}` : "")}
       ${card("Vs market", r ? gapSpan(r.inPlaceVsMarketPercent) : "—", r?.marketRentPerSFPerMonth != null ? `market $${num(r.marketRentPerSFPerMonth, 2)}/SF/mo` : "")}
       ${out?.leaseMetrics ? card("WALT", out.leaseMetrics.waltYearsByRent != null ? `${num(out.leaseMetrics.waltYearsByRent, 1)} yrs` : "—", `${num(out.leaseMetrics.rollNext12ByRentPercent, 1)}% rolls &lt;12 mo`) : ""}
       ${card("Year built", ph.yearBuilt ?? "—", ph.yearRenovated ? `renovated ${ph.yearRenovated}` : "")}

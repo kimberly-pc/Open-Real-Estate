@@ -275,7 +275,14 @@ rent curve), less the deductions below. Each is a separate line and they add.
   `other` and unlabelled unit types.
 - **Restricted units** (`affordable`, `rent_controlled`) stay at in-place rent,
   grown on the market rent curve, in cash flows and in stabilized NOI. Turnover,
-  vacancy decontrol, legal rent caps and restriction expiry are not modeled.
+  vacancy decontrol, legal rent caps and restriction expiry are not modeled. A
+  restricted type with no occupied units, or no in-place rent, has no rent to
+  hold: it is priced at market rent and engines warn
+  (`unit_mix_restricted_no_rent`).
+- **Allowance base.** General vacancy and credit loss are charged on rent that is
+  in the model: for unit mix, after loss to lease and with restricted units at
+  their held rent. Concessions and non-revenue units are percentages of gross
+  potential rent, with restricted units counted at their held rent.
 - **Gain to lease.** In-place rent above market is priced at market from month 1.
   It is not carried for any unit type, restricted or not.
 - **Missing `averageUnitSF`.** Occupied and vacant SF leave out what cannot be

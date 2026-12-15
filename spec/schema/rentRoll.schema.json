@@ -112,7 +112,7 @@
         "rentRestriction": {
           "type": "string",
           "enum": ["market", "affordable", "rent_controlled", "other"],
-          "description": "Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally."
+          "description": "Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally."
         },
         "notes": {
           "type": "string",

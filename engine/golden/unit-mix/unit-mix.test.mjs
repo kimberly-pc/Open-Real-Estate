@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { computeAll } from "../../dist/index.js";
+import { computeAll, computePortfolio } from "../../dist/index.js";
 
 const unit = (o = {}) => ({ unitTypeId: "a", name: "A", unitCount: 100, occupiedUnits: 100, averageUnitSF: 900,
   inPlaceRentPerUnitPerMonth: 900, marketRentPerUnitPerMonth: 1000, ...o });
@@ -26,7 +26,7 @@ test("vacant units earn rent, and the file is told when general vacancy does not
   assert.equal(year(at(0)).effectiveGrossRevenue, 1135000);
   assert.ok(codes(at(0)).includes("unit_mix_vacancy_uncovered"));
   assert.match(at(5).warnings.find((w) => w.code === "unit_mix_vacancy_uncovered").message, /physical vacancy 10%.*is 5%/);
-  assert.equal(year(at(10)).effectiveGrossRevenue, 1015000); // 1,135,000 - 10% of 1,200,000
+  assert.equal(year(at(10)).effectiveGrossRevenue, 1021500); // 1,135,000 less 10% of 1,135,000
   assert.ok(!codes(at(10)).includes("unit_mix_vacancy_uncovered"));
 });
 
@@ -85,4 +85,36 @@ test("leasingProfiles is required unless the file is unit-mix only", () => {
   const leaseOnly = JSON.parse(readFileSync(new URL("../../../examples/single-tenant-nnn.ore", import.meta.url), "utf8"));
   delete leaseOnly.marketAssumptions.leasingProfiles;
   assert.equal(valid(leaseOnly), false);
+});
+
+for (const [label, o] of [["no occupied units", { occupiedUnits: 0 }], ["occupied units but no in-place rent", {}]]) {
+  test(`restricted type with ${label} is priced at market, with a warning`, () => {
+    const out = computeAll(deal({ mix: [unit({ rentRestriction: "affordable", inPlaceRentPerUnitPerMonth: 0, ...o })],
+      ma: { generalVacancyPercent: 10 }, valuation: { directCap: { noiBasis: "stabilized_at_market", capRatePercent: 6 } } }));
+    assert.equal(year(out).effectiveGrossRevenue, 1080000); // 1,200,000 less 10%
+    assert.equal(out.directCap.basisNOI, 1080000);
+    assert.equal(out.unitMetrics.lossToLeasePercent, 0);
+    assert.ok(codes(out).includes("unit_mix_restricted_no_rent"));
+    assert.ok(!codes(out).includes("unit_mix_rent_restricted"));
+  });
+}
+
+test("allowances on restricted units are charged on held rent, so revenue stays positive", () => {
+  const at = (ma) => computeAll(deal({ mix: [unit({ inPlaceRentPerUnitPerMonth: 400, rentRestriction: "affordable" })], ma,
+    valuation: { directCap: { noiBasis: "stabilized_at_market", capRatePercent: 6 } } }));
+  const half = at({ generalVacancyPercent: 50 });
+  assert.equal(year(half).generalVacancy, -240000);       // 50% of 480,000 held rent
+  assert.equal(year(half).effectiveGrossRevenue, 240000);
+  assert.equal(half.directCap.basisNOI, 240000);
+  const stacked = at({ generalVacancyPercent: 10, creditLossPercent: 10, unitMixAssumptions: { concessionsPercent: 50 } });
+  assert.equal(year(stacked).effectiveGrossRevenue, 172800); // 480,000 x (1 - .5 - .1) x (1 - .1)
+  assert.equal(stacked.directCap.basisNOI, 172800);
+});
+
+test("portfolio occupancy without unit SF agrees with the one deal, or is left out", () => {
+  const noSF = deal({ mix: [unit({ averageUnitSF: undefined, occupiedUnits: 95 })] });
+  const run = (...d) => computePortfolio(d.map((x, i) => ({ label: `d${i}`, deal: x }))).totals.occupancyPercent;
+  assert.equal(run(noSF), 95);
+  assert.equal(run(noSF, deal()), null);
+  assert.equal(run(deal(), deal()), 100);
 });

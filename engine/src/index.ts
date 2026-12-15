@@ -108,10 +108,20 @@ function isRestricted(u: UnitType): boolean {
   return u.rentRestriction === "affordable" || u.rentRestriction === "rent_controlled";
 }
 
+/** A restricted type with no occupied units, or no in-place rent, has no rent to hold. */
+function hasNoHeldRent(u: UnitType): boolean {
+  return isRestricted(u) && !(u.occupiedUnits > 0 && u.inPlaceRentPerUnitPerMonth > 0);
+}
+
+/** Monthly amount by which a unit type sits below market at analysis start. Zero when there is no rent to hold. */
+function belowMarketRent(u: UnitType): number {
+  return hasNoHeldRent(u) ? 0 : u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+}
+
 /** Monthly rent at analysis start by which restricted units sit below market. */
 function restrictedRentGap(unitMix: UnitType[]): number {
   let gap = 0;
-  for (const u of unitMix) if (isRestricted(u)) gap += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+  for (const u of unitMix) if (isRestricted(u)) gap += belowMarketRent(u);
   return gap;
 }
 
@@ -759,22 +769,25 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   // --- unit mix stream (parallel to lease streams; additive for mixed-use)
   const umDeduct = new Array<number>(horizon).fill(0);
   const umPot = new Array<number>(horizon).fill(0);
+  const umRent = new Array<number>(horizon).fill(0); // unit rent in the model before allowances: the general-vacancy base
   const umTurnCost = new Array<number>(horizon).fill(0);
   const unitMix = deal.rentRoll.unitMix ?? [];
   if (unitMix.length > 0) {
-    let totalUnits = 0, umMarketRent0 = 0, umGap0 = 0, restrictedUnits = 0, occupiedUnits = 0;
+    let totalUnits = 0, umMarketRent0 = 0, umGap0 = 0, restrictedUnits = 0, unheldUnits = 0, occupiedUnits = 0;
     const restrictedGap0 = restrictedRentGap(unitMix);
     for (const u of unitMix) {
       totalUnits += u.unitCount;
       occupiedUnits += u.occupiedUnits;
       umMarketRent0 += u.unitCount * u.marketRentPerUnitPerMonth;
-      if (isRestricted(u)) restrictedUnits += u.unitCount;
-      else if (!feeSimple) {
-        umGap0 += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
-      }
+      if (hasNoHeldRent(u)) unheldUnits += u.unitCount;
+      else if (isRestricted(u)) restrictedUnits += u.unitCount;
+      else if (!feeSimple) umGap0 += belowMarketRent(u);
     }
     if (restrictedUnits > 0) {
       warnings.add("unit_mix_rent_restricted", `${restrictedUnits} affordable or rent-controlled units are held at in-place rent (never above market), grown at the market rent growth rate; they do not burn off to market. Turnover, vacancy decontrol, legal rent caps and restriction expiry are not modeled.`);
+    }
+    if (unheldUnits > 0) {
+      warnings.add("unit_mix_restricted_no_rent", `${unheldUnits} affordable or rent-controlled units belong to unit types with no occupied units or no in-place rent, so there is no rent to hold: they are priced at market rent. State the regulated rent in marketRentPerUnitPerMonth, or check the file.`);
     }
     const vacancy = unitVacancyUncovered(totalUnits, occupiedUnits, deal.marketAssumptions?.generalVacancyPercent ?? 0);
     if (vacancy) warnings.add("unit_mix_vacancy_uncovered", vacancy);
@@ -788,8 +801,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       const g = growthFactor(deal.marketAssumptions?.growth.marketRent, m);
       const gpr = umMarketRent0 * g;
       const ltl = burnOff > 0 && m < burnOff ? umGap0 * (1 - m / burnOff) : 0;
-      const deduct = ltl + restrictedGap0 * g + gpr * (concessionsPct + nonRevPct);
+      // percentage allowances are never charged on rent a restricted unit cannot earn
+      const held = gpr - restrictedGap0 * g;
+      const deduct = ltl + restrictedGap0 * g + held * (concessionsPct + nonRevPct);
       umPot[m] = gpr;
+      umRent[m] = held - ltl;
       total.pot[m]! += gpr;
       total.sched[m]! += gpr - deduct;
       umDeduct[m] = deduct;
@@ -819,10 +835,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
     //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
     //   g, c = general-vacancy and credit-loss rates, ev = explicit vacancy (downtime + abated rent),
-    //   gvLoss = g*(POT + Rc) - ev  (active branch; else g*unit-mix potential),   cl = c*(G - gvLoss)
+    //   gvLoss = g*(POT' + Rc) - ev  (active branch; else g*unit-mix rent),   cl = c*(G - gvLoss)
+  //     POT' = lease potential rent + unit-mix rent in the model (after loss to lease and restricted rent)
     //   N (EGR after both allowances) = (1-c)*(G - gvLoss) = a + b*Rc, with
-    //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
-    //     inactive (K = g*unit-mix potential): a = (1-c)*(R - K),  b = (1-c)
+    //     active branch: K = g*POT' - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
+    //     inactive (K = g*unit-mix rent): a = (1-c)*(R - K),  b = (1-c)
     //   Fee = pE*N + pR*R + pT*(R + Rc)        (pE: egr, pR: scheduled_rent, pT: scheduled_total)
     //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the recovery
     //   fraction rf, on top of fixed recoveries Rfix:
@@ -838,9 +855,9 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m]!;
     // explicit vacancy = lease downtime plus abated (free) rent: potential rent already not collected.
     // Netting is a lease-space rule. Unit-mix loss to lease, concessions and non-revenue units are
-    // separate deductions, and unit-mix potential rent carries the full general-vacancy rate.
+    // separate deductions, and the unit-mix rent in the model carries the full general-vacancy rate.
     const explicitVacancy = total.pot[m]! - total.sched[m]! - umDeduct[m]!;
-    const umVac = gvPct * umPot[m]!;
+    const umVac = gvPct * umRent[m]!;
     const solveRc = (K: number, w: number, pEr: number): number => {
       const a = (1 - clPct) * (rentCollected - K);
       const b = (1 - clPct) * w;
@@ -849,12 +866,12 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       return num / (den <= 0 ? 1 : den);
     };
     const solveBranches = (pEr: number): number => {
-      const rc = solveRc(gvPct * total.pot[m]! - explicitVacancy, 1 - gvPct, pEr);
+      const rc = solveRc(gvPct * (total.pot[m]! - umPot[m]!) + umVac - explicitVacancy, 1 - gvPct, pEr);
       return gvPct * (total.pot[m]! - umPot[m]! + rc) - explicitVacancy < 0 ? solveRc(umVac, 1, pEr) : rc;
     };
     const recoveries = Math.max(solveBranches(e.pctRec.egr), solveBranches(0));
     const egr = rentCollected + recoveries;
-    // general vacancy: max(0, gv% * lease potential gross - lease vacancy already modeled), plus gv% of unit-mix potential
+    // general vacancy: max(0, gv% * lease potential gross - lease vacancy already modeled), plus gv% of unit-mix rent
     const gvLoss = umVac + Math.max(0, gvPct * (total.pot[m]! - umPot[m]! + recoveries) - explicitVacancy);
     const clLoss = clPct * Math.max(0, egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
@@ -912,7 +929,8 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
 
   // Unit-mix (or mixed-use) stabilized NOI at market: zero loss to lease,
   // market rent grown to atMonth, concessions/non-revenue applied to unit mix,
-  // lease spaces priced at their own leasing profiles. Restricted units stay at in-place rent.
+  // lease spaces priced at their own leasing profiles. Restricted units stay at in-place rent,
+  // and the percentage allowances are taken on that held rent.
   const reassess = resolveTaxReassessment(deal);
   const ctx: EngineCtx = {
     deal, start: deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate,
@@ -927,7 +945,8 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   const concessionsPct = (uma?.concessionsPercent ?? 0) / 100;
   const nonRevPct = (uma?.nonRevenueUnitsPercent ?? 0) / 100;
   const restrictedGap = restrictedRentGap(unitMix) * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth);
-  const umNetRent = umGPR * (1 - concessionsPct - nonRevPct) - restrictedGap;
+  const umHeldRent = umGPR - restrictedGap;
+  const umNetRent = umHeldRent * (1 - concessionsPct - nonRevPct);
 
   let leaseMarketRent = 0;
   let leaseRecovSF = 0;
@@ -950,13 +969,13 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   const recovFrac = Math.min(1, leaseRecovSF / ctx.buildingSF);
   const rentM = leaseMarketRent + umNetRent;
   // Same fee bases as the monthly model, with one difference from the lease-only case above:
-  // the potential gross (POT = lease market rent + unit-mix gross potential rent) is larger than
+  // the potential gross (POT = lease market rent + unit-mix rent with restricted units held) is larger than
   // scheduled rent (R) by the unit-mix concessions and non-revenue allowance. There is no explicit
   // vacancy (downtime) at stabilization, so the general-vacancy allowance is g*(POT + Rc) and
   //   N = (1-c)*(R + Rc - g*(POT + Rc)) = a + b*Rc, a = (1-c)*(R - g*POT), b = (1-c)*(1-g).
   // Fee = pE*N + pR*R + pT*(R + Rc); the recoverable subset is recovered on top of fixed recoveries:
   //   Rc * (1 - rf*(pEr*b + pTr)) = rf*Rfix + rf*(pEr*a + (pRr + pTr)*R)
-  const pot = leaseMarketRent + umGPR;
+  const pot = leaseMarketRent + umHeldRent;
   const a = (1 - clPct) * (rentM - gvPct * pot);
   const b = (1 - clPct) * (1 - gvPct);
   const den = 1 - recovFrac * (e.pctRec.egr * b + e.pctRec.total);
@@ -1463,9 +1482,9 @@ export function computeAll(deal: OreFile) {
   for (const u of unitMix) {
     umTotalUnits += u.unitCount;
     umOccupiedUnits += u.occupiedUnits;
-    umInPlaceMonthly += u.occupiedUnits * u.inPlaceRentPerUnitPerMonth;
+    umInPlaceMonthly += u.occupiedUnits * (u.inPlaceRentPerUnitPerMonth ?? 0);
     umMarketMonthly += u.unitCount * u.marketRentPerUnitPerMonth;
-    umGap0Raw += u.unitCount * Math.max(0, u.marketRentPerUnitPerMonth - u.inPlaceRentPerUnitPerMonth);
+    umGap0Raw += belowMarketRent(u);
   }
   inPlaceMonthly += umInPlaceMonthly;
   const waInPlace = allUnitsHaveSF && occupiedSF > 0 ? inPlaceMonthly / occupiedSF : null;
@@ -1633,6 +1652,12 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       mktSF += p.out.occupancy.buildingSF;
     }
   }
+  // A unit type without averageUnitSF cannot be measured in SF, so SF occupancy would understate
+  // the portfolio. One deal reports its own figure; several report none.
+  const unmeasured = per.some((p) => (p.deal.rentRoll.unitMix ?? []).some((u) => u.averageUnitSF == null));
+  const occupancyPercent = unmeasured
+    ? (per.length === 1 ? per[0]!.out.occupancy.occupancyPercent : null)
+    : (buildingSF > 0 ? round2((occupiedSF / buildingSF) * 100) : null);
   const waInPlace = occupiedSF > 0 ? inPlaceAnnual / 12 / occupiedSF : null;
   const waMarket = mktSF > 0 ? mktWeighted / mktSF : null;
   const portfolioLeaseMetrics: LeaseMetrics = {
@@ -1770,7 +1795,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       buildingSF: round0(buildingSF),
       occupiedSF: round0(occupiedSF),
       vacantSF: round0(vacantSF),
-      occupancyPercent: buildingSF > 0 ? round2((occupiedSF / buildingSF) * 100) : null,
+      occupancyPercent,
       inPlaceAnnualBaseRent: round0(inPlaceAnnual),
       inPlaceWARentPerSFPerMonth: waInPlace != null ? round2(waInPlace) : null,
       marketWARentPerSFPerMonth: waMarket != null ? round2(waMarket) : null,

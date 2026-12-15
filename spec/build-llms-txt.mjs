@@ -107,7 +107,9 @@ operations, international conventions, debt waterfalls.
   \`marketAssumptions.generalVacancyPercent\` to at least the physical vacancy
   (1 - occupied / total units), or as the source underwrites it. Mark regulated or
   income-restricted types with \`rentRestriction\`: \`affordable\` and
-  \`rent_controlled\` units stay at in-place rent, grown with market rent. In-place
+  \`rent_controlled\` units stay at in-place rent, grown with market rent (a type
+  with no occupied units or no in-place rent is priced at market, so put the
+  regulated rent in market rent). In-place
   rent above market is priced at market. Use \`leases[]\` for commercial space in a
   mixed-use building. Use one lease per unit only when the source is unit-level
   and the individual dates matter; then identify residents by unit ("Unit 2A

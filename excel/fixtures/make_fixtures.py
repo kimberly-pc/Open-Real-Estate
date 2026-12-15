@@ -239,6 +239,7 @@ save("stress-unit-mix-mixed", d)
 d = load_unit_mix("garden-multifamily-200")
 del d["rentRoll"]["unitMix"][0]["averageUnitSF"]
 d["rentRoll"]["unitMix"][1]["rentRestriction"] = "affordable"
+d["rentRoll"]["unitMix"][3].update({"rentRestriction": "affordable", "occupiedUnits": 0, "inPlaceRentPerUnitPerMonth": 0})  # no rent to hold
 d["valuation"]["purchasePrice"] = 40000000
 save("stress-unit-mix-no-sf", d)
 
