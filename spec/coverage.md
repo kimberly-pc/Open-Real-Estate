@@ -70,7 +70,7 @@ note [`docs/design/property-types.md`](../docs/design/property-types.md).
 |---|---|---|---|---|
 | Name, situs address, market/submarket, lat-long | ✅ | — | | |
 | Parcels / APNs / zoning (per parcel) | ✅ | — | | |
-| Asset type / subtype (all property types; industrial subtype list) | ✅ | ✅ | v0.x | crosswalk to REDI *Industrial – {Manufacturing, Warehouse, Flex/R&D, Cold Storage, Life Science, Specialized}*; ORE adds IOS & truck-terminal granularity but **lacks `life_science`** — add it |
+| Asset type / subtype (all property types; industrial subtype list) | ✅ | ✅ | v0.x | crosswalk to REDI *Industrial – {Manufacturing, Warehouse, Flex/R&D, Cold Storage, Life Science, Specialized}*; ORE adds IOS & truck-terminal granularity but `life_science` added (G12) |
 | Owner / title-holding entity (SPE) | ✗ | — | v0.2 | provenance names the *producer*, not the owner |
 | Ownership share / JV partner / investment structure | ✗ | — | v0.x | REDI *Legal Ownership Share*, *JV Partner*, *Investment Structure* — needed when an ORE file backs a partial-interest valuation |
 | Ground-lease vs fee; ground-rent payment stream | ◐ | ⚠️ | v0.2 | `interestAppraised: leasehold` flag exists; no ground-rent outflow modeled. REDI *Ownership Type* = Freehold/Leasehold |
@@ -270,7 +270,7 @@ one PR.
 | **G9** | Ground-lease payment stream; parking / IOS other-income line | missing income & outflow streams |
 | **G10** | Gross area vs net rentable area + load factor (REDI naming) | pro-rata share & $/SF depend on it |
 | ~~**G11**~~ | ~~Emit WALT + 12-month lease-roll % (engine output)~~ | **done** — `leaseMetrics` (WALT and 12-mo roll, rent- and SF-weighted) on deal and portfolio outputs; REDI Operations alignment |
-| **G12** | Add `life_science` subtype; write the ORE→REDI field crosswalk | REDI-surfaced; small, additive |
+| ~~**G12**~~ | ~~Add `life_science` subtype; write the ORE→REDI field crosswalk~~ | **done** — `life_science` industrial subtype; crosswalk in [`docs/redi-crosswalk.md`](../docs/redi-crosswalk.md) |
 
 ## Deliberately out of scope (v0.1 charter)
 

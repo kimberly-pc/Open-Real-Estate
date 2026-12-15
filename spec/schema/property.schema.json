@@ -18,6 +18,7 @@
               "manufacturing",
               "flex",
               "cold_storage",
+              "life_science",
               "truck_terminal",
               "industrial_outdoor_storage",
               "other"
@@ -57,7 +58,7 @@
     "propertySubtype": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$",
-      "description": "Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. \"garden\", \"mid_rise\", \"grocery_anchored\", \"suburban\"."
+      "description": "Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, life_science, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. \"garden\", \"mid_rise\", \"grocery_anchored\", \"suburban\"."
     },
     "tenancy": {
       "type": "string",

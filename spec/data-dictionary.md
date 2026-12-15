@@ -30,7 +30,7 @@ object other than a keyed map may carry and every reader ignores. See
 |---|---|---|
 | `name` **(R)** | string | Display name of the property. |
 | `propertyType` **(R)** | enum | Asset class: `industrial`, `office`, `medical_office`, `life_science`, `retail`, `multifamily`, `student_housing`, `senior_housing`, `manufactured_housing`, `self_storage`, `data_center`, `hospitality`, `mixed_use`, `land`, `other`. The format carries all of them; what the engine models for each is in `coverage.md`, and the engine names the gap for a given file in a `property_type_coverage` warning. |
-| `propertySubtype` | string | Lowercase snake_case. For `industrial`, one of `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other`. Open text for other asset classes until their lists are settled (e.g. `garden`, `mid_rise`, `grocery_anchored`). |
+| `propertySubtype` | string | Lowercase snake_case. For `industrial`, one of `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `life_science`, `truck_terminal`, `industrial_outdoor_storage`, `other`. Open text for other asset classes until their lists are settled (e.g. `garden`, `mid_rise`, `grocery_anchored`). |
 | `tenancy` | enum | `single` or `multi`, as currently operated. |
 | `description` | string | Free-text narrative. |
 | `notes` | string | Measurement conventions, entitlements, anything needed to interpret the module. |
@@ -410,3 +410,5 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added
 field-by-field, anchored on `expenses.items[].category` and the valuation parameters,
 before v0.1.0 is tagged.
+
+The REDI mapping is published in [`docs/redi-crosswalk.md`](../docs/redi-crosswalk.md).

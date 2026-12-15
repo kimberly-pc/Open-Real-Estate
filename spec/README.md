@@ -99,4 +99,5 @@ The rules:
   (`build-llms-txt.mjs`, `field-table.mjs`); regenerate after any spec change.
 
 Where a field corresponds to a concept in an existing open standard (NCREIF PREA
-Reporting Standards, REDI), the data dictionary notes the mapping.
+Reporting Standards, REDI), the data dictionary notes the mapping. The REDI crosswalk
+is [`docs/redi-crosswalk.md`](../docs/redi-crosswalk.md).
