@@ -79,7 +79,9 @@ operations, international conventions, debt waterfalls.
   `marketAssumptions.generalVacancyPercent` to at least the physical vacancy
   (1 - occupied / total units), or as the source underwrites it. Mark regulated or
   income-restricted types with `rentRestriction`: `affordable` and
-  `rent_controlled` units stay at in-place rent, grown with market rent. In-place
+  `rent_controlled` units stay at in-place rent, grown with market rent (a type
+  with no occupied units or no in-place rent is priced at market, so put the
+  regulated rent in market rent). In-place
   rent above market is priced at market. Use `leases[]` for commercial space in a
   mixed-use building. Use one lease per unit only when the source is unit-level
   and the individual dates matter; then identify residents by unit ("Unit 2A
@@ -254,7 +256,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.unitMix[].occupiedUnits` | integer | yes |  |  | Number of occupied units as of rentRoll.asOfDate (must not exceed unitCount). Vacant units are not leased up in the model: they are assumed to earn rent, and only marketAssumptions.generalVacancyPercent deducts vacancy. |
 | `rentRoll.unitMix[].inPlaceRentPerUnitPerMonth` | number | yes |  |  | Average in-place monthly contract rent per unit (USD/unit/month) across occupied units as of rentRoll.asOfDate. |
 | `rentRoll.unitMix[].marketRentPerUnitPerMonth` | number | yes |  |  | Current market monthly rent per unit (USD/unit/month) as of rentRoll.asOfDate. |
-| `rentRoll.unitMix[].rentRestriction` | string |  | `market`, `affordable`, `rent_controlled`, `other` |  | Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally. |
+| `rentRoll.unitMix[].rentRestriction` | string |  | `market`, `affordable`, `rent_controlled`, `other` |  | Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally. |
 | `rentRoll.unitMix[].notes` | string |  |  |  | Free-text notes on this unit type. |
 | `rentRoll.vacantSuites` | array |  |  |  | Suites vacant as of asOfDate, available for lease-up at market assumptions. |
 | `rentRoll.vacantSuites[]` | object |  |  |  |  |
@@ -887,7 +889,14 @@ rent curve), less the deductions below. Each is a separate line and they add.
   `other` and unlabelled unit types.
 - **Restricted units** (`affordable`, `rent_controlled`) stay at in-place rent,
   grown on the market rent curve, in cash flows and in stabilized NOI. Turnover,
-  vacancy decontrol, legal rent caps and restriction expiry are not modeled.
+  vacancy decontrol, legal rent caps and restriction expiry are not modeled. A
+  restricted type with no occupied units, or no in-place rent, has no rent to
+  hold: it is priced at market rent and engines warn
+  (`unit_mix_restricted_no_rent`).
+- **Allowance base.** General vacancy and credit loss are charged on rent that is
+  in the model: for unit mix, after loss to lease and with restricted units at
+  their held rent. Concessions and non-revenue units are percentages of gross
+  potential rent, with restricted units counted at their held rent.
 - **Gain to lease.** In-place rent above market is priced at market from month 1.
   It is not carried for any unit type, restricted or not.
 - **Missing `averageUnitSF`.** Occupied and vacant SF leave out what cannot be
@@ -2040,7 +2049,7 @@ These are authoritative; prose above is explanatory.
         "rentRestriction": {
           "type": "string",
           "enum": ["market", "affordable", "rent_controlled", "other"],
-          "description": "Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally."
+          "description": "Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally."
         },
         "notes": {
           "type": "string",

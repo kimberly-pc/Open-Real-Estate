@@ -121,7 +121,9 @@ up vacant units. They are assumed to earn rent, so set
 <code>marketAssumptions.generalVacancyPercent</code> to at least the physical vacancy
 (1 - occupied / total units), or as the source underwrites it. Mark regulated or
 income-restricted types with <code>rentRestriction</code>: <code>affordable</code> and
-<code>rent_controlled</code> units stay at in-place rent, grown with market rent. In-place
+<code>rent_controlled</code> units stay at in-place rent, grown with market rent (a type
+with no occupied units or no in-place rent is priced at market, so put the
+regulated rent in market rent). In-place
 rent above market is priced at market. Use <code>leases[]</code> for commercial space in a
 mixed-use building. Use one lease per unit only when the source is unit-level
 and the individual dates matter; then identify residents by unit (&quot;Unit 2A
@@ -1258,7 +1260,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td><code>market</code>, <code>affordable</code>, <code>rent_controlled</code>, <code>other</code></td>
 <td></td>
-<td>Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally.</td>
+<td>Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally.</td>
 </tr>
 <tr>
 <td><code>rentRoll.unitMix[].notes</code></td>
@@ -4186,7 +4188,14 @@ commercial space does not offset the allowance on the units.</li>
 <code>other</code> and unlabelled unit types.</li>
 <li><strong>Restricted units</strong> (<code>affordable</code>, <code>rent_controlled</code>) stay at in-place rent,
 grown on the market rent curve, in cash flows and in stabilized NOI. Turnover,
-vacancy decontrol, legal rent caps and restriction expiry are not modeled.</li>
+vacancy decontrol, legal rent caps and restriction expiry are not modeled. A
+restricted type with no occupied units, or no in-place rent, has no rent to
+hold: it is priced at market rent and engines warn
+(<code>unit_mix_restricted_no_rent</code>).</li>
+<li><strong>Allowance base.</strong> General vacancy and credit loss are charged on rent that is
+in the model: for unit mix, after loss to lease and with restricted units at
+their held rent. Concessions and non-revenue units are percentages of gross
+potential rent, with restricted units counted at their held rent.</li>
 <li><strong>Gain to lease.</strong> In-place rent above market is priced at market from month 1.
 It is not carried for any unit type, restricted or not.</li>
 <li><strong>Missing <code>averageUnitSF</code>.</strong> Occupied and vacant SF leave out what cannot be
@@ -9209,7 +9218,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;rentRestriction&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;enum&quot;: [&quot;market&quot;, &quot;affordable&quot;, &quot;rent_controlled&quot;, &quot;other&quot;],
-          &quot;description&quot;: &quot;Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally.&quot;
+          &quot;description&quot;: &quot;Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. A restricted type with no occupied units, or no in-place rent, has no rent to hold and is priced at market rent, with a warning. market and other burn off normally.&quot;
         },
         &quot;notes&quot;: {
           &quot;type&quot;: &quot;string&quot;,
