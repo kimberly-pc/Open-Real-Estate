@@ -24,3 +24,10 @@ structure comes from a buyer model the engine was benchmarked against; its
 location, sizes, rents, dates, costs, and tenants were all replaced before
 publication (see `docs/design/institutional-model-benchmark.md`). Each `.ore` file is a single
 self-contained JSON document — every module travels in the one file.
+
+`three-property-portfolio.portfolio.ore.json` is not a deal: it is a [portfolio
+container](../spec/data-dictionary.md#portfolio-container-separate-file) naming
+three of the files above as one all-or-nothing transaction with one blended price
+allocated across them. `npm run cli -- portfolio examples/three-property-portfolio.portfolio.ore.json`
+rolls it up. It is not a golden input; a test asserts its roll-up equals the same
+three files rolled up directly.

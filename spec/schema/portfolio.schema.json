@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oreformat.org/schema/0.1.0/portfolio.schema.json",
+  "title": "ORE Portfolio Container",
+  "description": "A small sidecar file that says which .ore deal files are one multi-property transaction, and carries the transaction-level facts that belong to no single property: the total price, its allocation across members, all-or-nothing terms, a shared-debt reference and provenance. It holds no property data and no calculation inputs; every member stays a complete, valid .ore file. Conventionally named <name>.portfolio.ore.json.",
+  "type": "object",
+  "required": ["formatVersion", "portfolio"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": true },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri",
+      "description": "Optional URL of the published portfolio JSON Schema this file conforms to."
+    },
+    "formatVersion": {
+      "type": "string",
+      "pattern": "^0\\.1\\.\\d+$",
+      "description": "ORE format version this file conforms to (semver). This schema validates 0.1.x files."
+    },
+    "portfolio": {
+      "type": "object",
+      "required": ["name", "members"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "The transaction: its members and transaction-level terms.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Transaction or portfolio name." },
+        "purchasePrice": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Total price for all members together, USD. When members carry allocatedPurchasePrice, those sum to this value."
+        },
+        "allOrNothing": {
+          "type": "boolean",
+          "description": "True when the members can only be bought together (single agreement, no cherry-picking). Descriptive: engines do not change any number because of it."
+        },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "description": "The member deal files. Two or more: a single property is just a .ore file.",
+          "items": {
+            "type": "object",
+            "required": ["id", "path"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+                "description": "Unique label for the member within this container. The roll-up reports the member under this label."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Relative path of the member .ore file, forward slashes, resolved from the directory holding the container. Must stay inside that directory tree: no absolute path, drive letter, URL, backslash or '..' segment."
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "Optional lowercase hex SHA-256 of the member file's UTF-8 text with CRLF line endings read as LF (so a checkout that converts line endings still matches). When present, a reader that opens the member compares it and reports a mismatch."
+              },
+              "allocatedPurchasePrice": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "This member's share of the total price, USD. Must equal the member file's own valuation.purchasePrice, because the roll-up reads prices from the member files."
+              },
+              "notes": { "type": "string" }
+            }
+          }
+        },
+        "sharedDebt": {
+          "type": "object",
+          "required": ["memberIds"],
+          "additionalProperties": false,
+          "patternProperties": { "^x-": true },
+          "description": "A reference, not a model: says one financing covers several members. Engines still read each member's own debt module; this field changes no number.",
+          "properties": {
+            "memberIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string" },
+              "description": "ids of the members the financing covers."
+            },
+            "notes": { "type": "string", "description": "Plain-language terms, e.g. cross-collateralized, single loan." }
+          }
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "provenance": { "$ref": "provenance.schema.json" }
+  }
+}

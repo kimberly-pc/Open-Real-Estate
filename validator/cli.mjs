@@ -7,6 +7,7 @@
 //   ore validate deal.ore [more.ore | dir ...]
 //   ore summarize deal.ore [more.ore ...] [--json]
 //   ore compute deal.ore
+//   ore portfolio name.portfolio.ore.json [--json]
 //
 // In-repo: node validator/cli.mjs <command> ...  (or npm run cli -- <command> ...)
 
@@ -15,7 +16,8 @@ import addFormats from "ajv-formats";
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
+import { computeAll, computePortfolio, lint, lintPortfolio, isPortfolioContainer, ENGINE_VERSION } from "../engine/dist/index.js";
+import { openMembers } from "./portfolio.mjs";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
@@ -33,7 +35,16 @@ function buildSchemaValidator() {
   for (const f of readdirSync(schemaDir).filter((f) => f.endsWith(".schema.json"))) {
     ajv.addSchema(JSON.parse(readFileSync(join(schemaDir, f), "utf8")));
   }
-  return ajv.getSchema("https://oreformat.org/schema/0.1.0/ore.schema.json");
+  const deal = ajv.getSchema("https://oreformat.org/schema/0.1.0/ore.schema.json");
+  const container = ajv.getSchema("https://oreformat.org/schema/0.1.0/portfolio.schema.json");
+  // A portfolio container (portfolio root, no property) has its own schema.
+  const check = (value) => {
+    const v = isPortfolioContainer(value) ? container : deal;
+    const ok = v(value);
+    check.errors = v.errors;
+    return ok;
+  };
+  return check;
 }
 
 // Expand args to a flat list of .ore files (directories are scanned one level).
@@ -68,6 +79,16 @@ function checkFile(path, validateSchema) {
     return { deal: null, schemaErrors: [], problems: [], parseError: `Not valid JSON: ${e.message}. A .ore file is standard JSON — check for trailing commas or comments.` };
   }
   const schemaErrors = validateSchema(deal) ? [] : validateSchema.errors.map((e) => `${e.instancePath || "/"} ${e.message}`);
+  if (isPortfolioContainer(deal)) {
+    const problems = lintPortfolio(deal);
+    // Member files are opened only when the container itself is well-formed.
+    if (schemaErrors.length === 0 && !problems.some(isLintError)) {
+      const opened = openMembers(deal, path, (p) => checkFile(p, validateSchema), isBlocked);
+      problems.push(...opened.problems);
+      return { deal, schemaErrors, problems, parseError: null, entries: opened.entries };
+    }
+    return { deal, schemaErrors, problems, parseError: null };
+  }
   return { deal, schemaErrors, problems: lint(deal), parseError: null };
 }
 
@@ -199,6 +220,7 @@ function cmdSummarize(paths, asJson) {
       console.error(`error: ${basename(path)} fails validation — run \`validate\` for detail.`);
       process.exit(1);
     }
+    if (isPortfolioContainer(r.deal)) fail(`${basename(path)} is a portfolio container; use \`portfolio\`.`);
     results.push({ path, out: computeAll(r.deal) });
   }
   if (asJson) {
@@ -232,7 +254,43 @@ function cmdCompute(paths) {
     console.error(`error: ${basename(paths[0])} fails validation — run \`validate\` for detail.`);
     process.exit(1);
   }
+  if (isPortfolioContainer(r.deal)) fail(`${basename(paths[0])} is a portfolio container; use \`portfolio\`.`);
   console.log(JSON.stringify(computeAll(r.deal), null, 2));
+}
+
+// ---------- portfolio ----------
+
+const sumMoney = (v) => (v == null ? "—" : money(v));
+
+function cmdPortfolio(paths, asJson) {
+  if (paths.length !== 1) fail("portfolio takes exactly one portfolio container file.");
+  const validateSchema = buildSchemaValidator();
+  const r = checkFile(paths[0], validateSchema);
+  if (isBlocked(r)) {
+    console.error(`error: ${basename(paths[0])} fails validation — run \`validate\` for detail.`);
+    process.exit(1);
+  }
+  if (!isPortfolioContainer(r.deal)) fail(`${basename(paths[0])} is not a portfolio container; use \`summarize\` for a deal file.`);
+  const out = computePortfolio(r.entries);
+  if (asJson) {
+    console.log(JSON.stringify({ portfolio: r.deal.portfolio, rollup: out }, null, 2));
+    return;
+  }
+  const t = out.totals, p = r.deal.portfolio;
+  const lines = [`${basename(paths[0])} — ${p.name}, ${out.dealCount} properties${p.allOrNothing ? " (all or nothing)" : ""}`];
+  if (p.purchasePrice != null) lines.push(`  Total price    ${money(p.purchasePrice)}`);
+  for (const d of out.deals) {
+    const m = p.members.find((x) => x.id === d.label);
+    const share = m?.allocatedPurchasePrice != null ? ` · allocated ${money(m.allocatedPurchasePrice)}` : "";
+    lines.push(`  ${d.label.padEnd(14)} ${d.name}, ${d.cityState} · ${num(d.buildingSF)} SF · Y1 NOI ${money(d.year1NOI)}${share}`);
+  }
+  lines.push(`  Building       ${num(t.buildingSF)} SF · ${pct(t.occupancyPercent)} occupied`);
+  lines.push(`  Year 1 NOI     ${money(t.year1NOI)}`);
+  lines.push(`  Concluded      ${sumMoney(t.concludedValue)}`);
+  if (out.returns?.unlevered?.irrPercent != null) lines.push(`  Unlevered IRR  ${pct(out.returns.unlevered.irrPercent)} on ${money(out.returns.unlevered.initialInvestment)}`);
+  if (out.returns?.levered?.irrPercent != null) lines.push(`  Levered IRR    ${pct(out.returns.levered.irrPercent)} on ${money(out.returns.levered.initialEquity)} equity`);
+  lines.push(`  Warnings       ${out.warnings.length}`);
+  console.log(lines.join("\n"));
 }
 
 // ---------- tape ----------
@@ -244,6 +302,7 @@ function loadValid(path) {
     console.error(`error: ${basename(path)} fails validation — run \`validate\` for detail.`);
     process.exit(1);
   }
+  if (isPortfolioContainer(r.deal)) fail(`${basename(path)} is a portfolio container; use \`portfolio\`.`);
   return r.deal;
 }
 
@@ -282,6 +341,8 @@ Usage:
                                         Key metrics per deal: occupancy, WALT,
                                         rents, NOI, value, returns.
   ore compute <file.ore>                Full reference-engine output as JSON
+  ore portfolio <name.portfolio.ore.json> [--json]
+                                        Roll up the member files a portfolio container names
                                         (pipe to jq).
   ore tape <file.ore> [--engine] [--json]
                                         The file as a two-column data tape
@@ -326,7 +387,7 @@ if (!command || command === "help" || command === "--help" || command === "-h") 
   console.log(USAGE);
   process.exit(command ? 0 : 2);
 }
-if (!["validate", "summarize", "compute", "tape", "excel"].includes(command)) {
+if (!["validate", "summarize", "compute", "portfolio", "tape", "excel"].includes(command)) {
   fail(`Unknown command: ${command}. Run \`ore help\` for usage.`);
 }
 if (paths.length === 0) fail(`${command} needs at least one .ore file. Run \`ore help\` for usage.`);
@@ -340,6 +401,9 @@ switch (command) {
     break;
   case "compute":
     cmdCompute(paths);
+    break;
+  case "portfolio":
+    cmdPortfolio(paths, asJson);
     break;
   case "tape":
     cmdTape(paths, asJson, rest.includes("--engine"));

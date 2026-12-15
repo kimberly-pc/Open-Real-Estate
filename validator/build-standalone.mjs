@@ -540,9 +540,12 @@ export function validate(input) {
 
 // A file is parsed exactly once: a string here is a JSON value, not text to parse.
 function validateParsed(deal) {
-  const schemaResult = validateSchema(deal);
+  // A portfolio container (portfolio root, no property) is checked against its own
+  // schema and rules. Member files are not opened here: that needs a file system.
+  const container = isPortfolioContainer(deal);
+  const schemaResult = validateSchema(deal, container ? "portfolio.schema.json" : "ore.schema.json");
   const schemaErrors = schemaResult.errors.map((e) => \`\${e.instancePath || "/"} \${e.message}\`);
-  const problems = lint(deal);
+  const problems = container ? lintPortfolio(deal) : lint(deal);
   const errors = problems.filter(isLintError);
   const warnings = problems.filter((p) => !isLintError(p));
   return {

@@ -405,6 +405,34 @@ Size by exactly one of `loanAmount` or `ltvPercent`.
 | `contacts[]` | array | `name` **(R)**, `organization`, `role` (free text), `email`, `phone`. |
 | `confidentiality` | string | Confidentiality statement or NDA reference. |
 
+## Portfolio container (separate file)
+
+A multi-property transaction is described by a small sidecar file, conventionally
+named `<name>.portfolio.ore.json`, validated by
+[`schema/portfolio.schema.json`](schema/portfolio.schema.json). It lists the member
+`.ore` files and carries what belongs to no single property. It holds no property
+data and no calculation inputs: every member stays a complete, valid `.ore` file
+and the roll-up reads the member files exactly as `computePortfolio` always has.
+The container is told apart by its root: a `portfolio` key and no `property` key.
+
+| Field | Type | Definition |
+|---|---|---|
+| `formatVersion` **(R)** | string | `0.1.x`, as for a deal file. |
+| `portfolio.name` **(R)** | string | Transaction or portfolio name. |
+| `portfolio.members` **(R)** | array | Two or more members (a single property is just a `.ore` file). |
+| `portfolio.members[].id` **(R)** | string | Unique label (`A-Z a-z 0-9 _ -`). The roll-up reports the member under this label. |
+| `portfolio.members[].path` **(R)** | string | Relative path to the member `.ore`, forward slashes, resolved from the container's directory and staying inside it. |
+| `portfolio.members[].sha256` | string | Lowercase hex SHA-256 of the member's UTF-8 text with CRLF read as LF. A reader that opens the member compares it. |
+| `portfolio.members[].allocatedPurchasePrice` | number (USD) | This member's share of the total price. Must equal the member file's own `valuation.purchasePrice`, because the roll-up reads prices from the member files. All members or none. |
+| `portfolio.members[].notes` | string | Free text. |
+| `portfolio.purchasePrice` | number (USD) | Total price for all members. The allocations sum to it (within $1). |
+| `portfolio.allOrNothing` | boolean | Members can only be bought together. Descriptive: no number changes. |
+| `portfolio.sharedDebt` | object | A reference, not a model: `memberIds` (ids of covered members) and `notes`. Each member's own `debt` module still drives the levered roll-up. |
+| `portfolio.notes` | string | Free text. |
+| `provenance` | object | The provenance module, for the transaction as a whole. |
+
+Checks are listed under "Portfolio container rules" in [`validation.md`](validation.md).
+
 ## Standards mappings
 
 Mappings to NCREIF PREA Reporting Standards and REDI field definitions will be added

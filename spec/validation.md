@@ -54,6 +54,30 @@ error either: it defaults to the `real_estate_taxes` item.
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
+## Portfolio container rules
+
+Rules for a portfolio container file (see the data dictionary). The container-only
+rules are `lintPortfolio()` in the engine and need no file access; the member rules
+need the member files and run in the CLI (`ore validate`). A container file is
+recognised by a `portfolio` root key with no `property` key.
+
+| Id | Severity | Where | Rule |
+|---|---|---|---|
+| `portfolio_member_id_duplicate` | error | `lintPortfolio` | A member `id` repeats an earlier one. |
+| `portfolio_member_path_duplicate` | error | `lintPortfolio` | Two members name the same file; the property would be counted twice. |
+| `portfolio_member_path_unsafe` | error | `lintPortfolio` | A member `path` is absolute, has a drive letter, URL scheme, backslash or `..` segment. |
+| `portfolio_allocation_partial` | error | `lintPortfolio` | Some members carry `allocatedPurchasePrice` and others do not. |
+| `portfolio_allocation_sum` | error | `lintPortfolio` | The allocations do not sum to `portfolio.purchasePrice` (more than $1 apart). |
+| `portfolio_allocation_without_price` | warning | `lintPortfolio` | Every member has an allocation but there is no `portfolio.purchasePrice` to check them against. |
+| `portfolio_shared_debt_unknown_member` | error | `lintPortfolio` | `sharedDebt.memberIds` names an id that is not a member. |
+| `portfolio_member_missing` | error | CLI | A member file does not exist. |
+| `portfolio_member_hash_mismatch` | error | CLI | A member's `sha256` does not match its file. |
+| `portfolio_member_invalid` | error | CLI | A member fails schema or lint, or is not a deal file (for example another container). |
+| `portfolio_allocation_member_price` | error | CLI | A member's `allocatedPurchasePrice` differs from that file's `valuation.purchasePrice` by more than $1. |
+| `portfolio_price_vs_members` | warning | CLI | No allocations are given and `portfolio.purchasePrice` differs from the member files' prices summed. |
+
+The standalone validator checks the container-only rules and does not open members.
+
 ## Enum values
 
 | Id | Severity | Rule |

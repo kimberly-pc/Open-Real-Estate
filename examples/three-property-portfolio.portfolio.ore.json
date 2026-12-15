@@ -1,0 +1,44 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/portfolio.schema.json",
+  "formatVersion": "0.1.0",
+  "portfolio": {
+    "name": "Three-property industrial portfolio (synthetic)",
+    "purchasePrice": 50800000,
+    "allOrNothing": true,
+    "members": [
+      {
+        "id": "single-tenant-nnn",
+        "path": "single-tenant-nnn.ore",
+        "sha256": "955bde779ebd682e8c4396ec5ba61c482c667ddd15c4af02f5064d59e61579a6",
+        "allocatedPurchasePrice": 14100000
+      },
+      {
+        "id": "multi-tenant-infill",
+        "path": "multi-tenant-infill.ore",
+        "sha256": "17d2903b86d158e491f7057f3ff9fe5c6535b42057c87f3cf6345f0635585ec0",
+        "allocatedPurchasePrice": 21200000
+      },
+      {
+        "id": "value-add-rollover",
+        "path": "value-add-rollover.ore",
+        "sha256": "d87bbc374e8772eebbb8a8080105a3df0b27e81e41e5cadf2aec9a0f55f839d9",
+        "allocatedPurchasePrice": 15500000
+      }
+    ],
+    "sharedDebt": {
+      "memberIds": [
+        "single-tenant-nnn",
+        "value-add-rollover"
+      ],
+      "notes": "Illustrative: one financing described for two members; each member file still carries its own debt module."
+    },
+    "notes": "Synthetic example. One agreement, one blended price allocated across three members; the roll-up reads each member file."
+  },
+  "provenance": {
+    "generatedAt": "2026-12-15T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE example",
+      "role": "other"
+    }
+  }
+}

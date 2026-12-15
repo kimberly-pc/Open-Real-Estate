@@ -260,4 +260,6 @@ export declare const COMPUTED_ENUMS: readonly {
     values: readonly string[];
     schema: string;
 }[];
+export declare function isPortfolioContainer(value: unknown): boolean;
+export declare function lintPortfolio(container: unknown): LintProblem[];
 export {};

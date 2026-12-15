@@ -1916,3 +1916,79 @@ function spaceTypeIssue(spaceType: string, profiles: Record<string, unknown> | n
   if (Object.hasOwn(profiles, spaceType)) return null;
   return lintIssue("error", "space_type_unknown", `Space type "${spaceType}" is not a key of marketAssumptions.leasingProfiles. Profiles in this file: ${Object.keys(profiles).join(", ") || "(none)"}.`, path);
 }
+
+// ------------------------------------------------- portfolio container lint
+//
+// Rules for the portfolio container file (spec/schema/portfolio.schema.json).
+// Pure and self-contained like lint() above: no file access. Checks that need
+// the member files (they exist, they validate, hashes, price agreement) run in
+// the CLI, which has a file system.
+
+export function isPortfolioContainer(value: unknown): boolean {
+  return typeof value === "object" && value != null && !Array.isArray(value) &&
+    Object.hasOwn(value, "portfolio") && !Object.hasOwn(value, "property");
+}
+
+function unsafeMemberPath(p: string): boolean {
+  if (p.startsWith("/") || p.includes("\\") || /^[A-Za-z]:/.test(p) || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(p)) return true;
+  return p.split("/").some((seg) => seg === "..");
+}
+
+export function lintPortfolio(container: unknown): LintProblem[] {
+  const problems: LintProblem[] = [];
+  if (typeof container !== "object" || container == null || Array.isArray(container)) {
+    return [lintIssue("error", "not_object", "File is not a JSON object.", "/")];
+  }
+  const c = container as { formatVersion?: unknown; portfolio?: Record<string, unknown> };
+  if (typeof c.formatVersion !== "string") problems.push(lintIssue("error", "missing", "formatVersion is required.", "/formatVersion"));
+  else if (!/^0\.1\.\d+$/.test(c.formatVersion)) problems.push(lintIssue("error", "version", `formatVersion ${c.formatVersion} is not 0.1.x.`, "/formatVersion"));
+  const p = c.portfolio;
+  if (p == null || typeof p !== "object" || Array.isArray(p)) {
+    problems.push(lintIssue("error", "missing", "portfolio is required.", "/portfolio"));
+    return problems;
+  }
+  const members = Array.isArray(p.members) ? (p.members as Record<string, unknown>[]) : [];
+  const ids = new Map<string, number>();
+  const paths = new Map<string, number>();
+  let allocated = 0, allocatedCount = 0;
+  members.forEach((m, i) => {
+    if (m == null || typeof m !== "object") return;
+    if (typeof m.id === "string") {
+      const first = ids.get(m.id);
+      if (first !== undefined) problems.push(lintIssue("error", "portfolio_member_id_duplicate", `Member id "${m.id}" is duplicated (also at /portfolio/members/${first}/id).`, `/portfolio/members/${i}/id`));
+      else ids.set(m.id, i);
+    }
+    if (typeof m.path === "string") {
+      if (unsafeMemberPath(m.path)) {
+        problems.push(lintIssue("error", "portfolio_member_path_unsafe", `Member path "${m.path}" must be a relative path with forward slashes that stays inside the container's directory.`, `/portfolio/members/${i}/path`));
+      }
+      const key = m.path.replace(/^\.\//, "");
+      const first = paths.get(key);
+      if (first !== undefined) problems.push(lintIssue("error", "portfolio_member_path_duplicate", `Member path "${m.path}" is listed twice (also at /portfolio/members/${first}/path); a property would be counted twice in the roll-up.`, `/portfolio/members/${i}/path`));
+      else paths.set(key, i);
+    }
+    if (typeof m.allocatedPurchasePrice === "number") {
+      allocated += m.allocatedPurchasePrice;
+      allocatedCount++;
+    }
+  });
+  if (allocatedCount > 0 && allocatedCount < members.length) {
+    problems.push(lintIssue("error", "portfolio_allocation_partial", `${allocatedCount} of ${members.length} members carry allocatedPurchasePrice; give every member its share or none.`, "/portfolio/members"));
+  }
+  if (allocatedCount === members.length && allocatedCount > 0) {
+    if (typeof p.purchasePrice !== "number") {
+      problems.push(lintIssue("warning", "portfolio_allocation_without_price", "Members carry allocatedPurchasePrice but portfolio.purchasePrice is absent, so the allocation cannot be checked against a total.", "/portfolio/purchasePrice"));
+    } else if (Math.abs(allocated - p.purchasePrice) > 1) {
+      problems.push(lintIssue("error", "portfolio_allocation_sum", `allocatedPurchasePrice values sum to ${allocated}, not portfolio.purchasePrice ${p.purchasePrice}.`, "/portfolio/purchasePrice"));
+    }
+  }
+  const shared = p.sharedDebt as { memberIds?: unknown } | undefined;
+  if (shared && Array.isArray(shared.memberIds)) {
+    shared.memberIds.forEach((id, i) => {
+      if (typeof id === "string" && !ids.has(id)) {
+        problems.push(lintIssue("error", "portfolio_shared_debt_unknown_member", `sharedDebt.memberIds[${i}] "${id}" is not a member id of this container.`, `/portfolio/sharedDebt/memberIds/${i}`));
+      }
+    });
+  }
+  return problems;
+}
