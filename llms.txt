@@ -252,12 +252,12 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].name` | string | yes |  |  | Display name, e.g. "Real Estate Taxes". |
 | `expenses.items[].category` | string |  | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other` |  | Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. |
 | `expenses.items[].amount` | number | yes |  |  | Annual amount in the unit declared by amountUnit, as of rentRoll.asOfDate. |
-| `expenses.items[].amountUnit` | string | yes | `total_per_year`, `per_sf_per_year`, `percent_of_egr` |  | total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. |
-| `expenses.items[].percentOf` | string |  | `egr`, `scheduled_rent`, `scheduled_total` |  | Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr. |
+| `expenses.items[].amountUnit` | string | yes | `total_per_year`, `per_sf_per_year`, `percent`, `percent_of_egr` |  | total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. percent_of_egr: deprecated alias of percent, accepted until 1.0 and charged identically; lint warns with percent_unit_deprecated. |
+| `expenses.items[].percentOf` | string |  | `egr`, `scheduled_rent`, `scheduled_total` |  | Base a percent item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent (or the deprecated percent_of_egr). |
 | `expenses.items[].recoverable` | boolean | yes |  |  | Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
-| `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue. |
+| `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent items, which float with revenue. |
 | `expenses.items[].notes` | string |  |  |  |  |
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
@@ -519,7 +519,7 @@ document, never separate files.
 - **Dates** are ISO 8601 (`YYYY-MM-DD`) strings.
 - **Names:** field names are camelCase (`leasedSF`, `discountRatePercent`).
   Enum values are snake_case: lowercase words joined by underscores, with
-  acronyms lowercased (`fixed_percent`, `per_sf_per_year`, `percent_of_egr`,
+  acronyms lowercased (`fixed_percent`, `per_sf_per_year`, `percent`,
   `nnn`, `dcf`). Digits may follow a word (`year1`, `trailing12`). A value may
   depart from this where it must match an external standard or data format,
   such as the ISO 3166 country code `US`.
@@ -808,12 +808,12 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `name` **(R)** | string | Display name, e.g. "Real Estate Taxes". |
 | `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
-| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
-| `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero, the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
+| `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). `percent_of_egr` is a deprecated alias of `percent`, accepted until 1.0 and charged identically; lint warns (`percent_unit_deprecated`). |
+| `percentOf` | enum | Base a `percent` item is charged on; only valid with a percent `amountUnit` (`percent`, or the deprecated `percent_of_egr`). `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero, the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
-| `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+| `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on percent items, which float with revenue. |
 
 ## `marketAssumptions`
 
@@ -1057,6 +1057,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `percent_unit_deprecated` | warning | An expense item's `amountUnit` is the deprecated alias `percent_of_egr`. Use `percent`; the engine charges both identically and the file stays valid until 1.0. The pointer is the item's `amountUnit`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1282,13 +1283,13 @@ These are authoritative; prose above is explanatory.
         },
         "amountUnit": {
           "type": "string",
-          "enum": ["total_per_year", "per_sf_per_year", "percent_of_egr"],
-          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5."
+          "enum": ["total_per_year", "per_sf_per_year", "percent", "percent_of_egr"],
+          "description": "total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. percent_of_egr: deprecated alias of percent, accepted until 1.0 and charged identically; lint warns with percent_unit_deprecated."
         },
         "percentOf": {
           "type": "string",
           "enum": ["egr", "scheduled_rent", "scheduled_total"],
-          "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr."
+          "description": "Base a percent item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent (or the deprecated percent_of_egr)."
         },
         "recoverable": {
           "type": "boolean",
@@ -1305,11 +1306,11 @@ These are authoritative; prose above is explanatory.
         },
         "growthOverridePercent": {
           "type": "number",
-          "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
+          "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent items, which float with revenue."
         },
         "notes": { "type": "string" }
       },
-      "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },
+      "if": { "properties": { "amountUnit": { "enum": ["percent", "percent_of_egr"] } }, "required": ["amountUnit"] },
       "else": { "properties": { "percentOf": false } }
     }
   }
