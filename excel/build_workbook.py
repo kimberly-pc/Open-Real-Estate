@@ -393,6 +393,11 @@ UM_FIELDS = [
     ("units", "unitCount"), ("avgSF", "averageUnitSF"), ("occ", "occupiedUnits"),
     ("inPlace", "inPlaceRentPerUnitPerMonth"), ("market", "marketRentPerUnitPerMonth"),
     ("restr", "rentRestriction"), ("notes", "notes"),
+    ("luStart", "leaseUp.startDate"), ("luPace", "leaseUp.unitsPerMonth"),
+    ("luStab", "leaseUp.stabilizedOccupancyPercent"), ("luConc", "leaseUp.concessionMonths"),
+    ("rnStart", "renovation.startDate"), ("rnPace", "renovation.unitsPerMonth"),
+    ("rnTotal", "renovation.totalUnits"), ("rnDown", "renovation.downtimeMonths"),
+    ("rnPrem", "renovation.rentPremiumPercent"), ("rnCostRaw", "renovation.costPerUnit"),
 ]
 
 
@@ -528,7 +533,8 @@ def build_data(B):
     # ---- unit mix (rentRoll.unitMix)
     put(ws, f"A{r}", "Unit mix (rentRoll.unitMix) + derived monthly revenue & SF", F_SUB)
     r += 1
-    um_derived = ["exists", "mktRent", "ipRentOcc", "ltlGap", "occSF", "vacSF", "restrGap", "noSF"]
+    um_derived = ["exists", "mktRent", "ipRentOcc", "ltlGap", "occSF", "vacSF", "restrGap", "noSF",
+                  "mk", "luK", "luP", "luT", "luC", "rnK", "rnP", "rnN", "rnD", "rnPremF", "rnCost"]
     header_row(ws, r, 1, ["#"] + [f for f, _ in UM_FIELDS] + um_derived)
     r += 1
     umfirst = r
@@ -547,11 +553,25 @@ def build_data(B):
         ws[f"{umcol['mktRent']}{r}"] = f'=IF({u("exists")}=1,N({u("units")})*N({u("market")}),0)'
         ws[f"{umcol['ipRentOcc']}{r}"] = f'=IF({u("exists")}=1,N({u("occ")})*N({u("inPlace")}),0)'
         ws[f"{umcol['ltlGap']}{r}"] = (f'=IF({u("exists")}=1,IF(AND(OR({u("restr")}="affordable",{u("restr")}="rent_controlled"),OR(N({u("occ")})<=0,N({u("inPlace")})<=0)),'
-                                      f'0,N({u("units")})*MAX(0,N({u("market")})-N({u("inPlace")}))),0)')
+                                      f'0,IF({u("luPace")}<>"",0,N({u("units")})*MAX(0,N({u("market")})-N({u("inPlace")})))),0)')
         ws[f"{umcol['occSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}<>""),N({u("occ")})*N({u("avgSF")}),0)'
         ws[f"{umcol['vacSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}<>""),(N({u("units")})-N({u("occ")}))*N({u("avgSF")}),0)'
         ws[f"{umcol['restrGap']}{r}"] = f'=IF(OR({u("restr")}="affordable",{u("restr")}="rent_controlled"),${umcol["ltlGap"]}{r},0)'
         ws[f"{umcol['noSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}=""),1,0)'
+        # stated lease-up and renovation schedules (zero columns when absent): month index, pace, cap
+        hasLU = f'AND({u("exists")}=1,{u("luPace")}<>"")'
+        hasRN = f'AND({u("exists")}=1,{u("rnPace")}<>"")'
+        ws[f"{umcol['mk']}{r}"] = f'=IF({u("exists")}=1,N({u("market")}),0)'
+        ws[f"{umcol['luK']}{r}"] = f'=IF({hasLU},{DK(u("luStart"))}-{B["startK"]},0)'
+        ws[f"{umcol['luP']}{r}"] = f'=IF({hasLU},N({u("luPace")}),0)'
+        ws[f"{umcol['luT']}{r}"] = f'=IF({hasLU},N({u("units")})*IF({u("luStab")}="",100,N({u("luStab")}))/100,0)'
+        ws[f"{umcol['luC']}{r}"] = f'=IF({hasLU},N({u("luConc")}),0)'
+        ws[f"{umcol['rnK']}{r}"] = f'=IF({hasRN},{DK(u("rnStart"))}-{B["startK"]},0)'
+        ws[f"{umcol['rnP']}{r}"] = f'=IF({hasRN},N({u("rnPace")}),0)'
+        ws[f"{umcol['rnN']}{r}"] = f'=IF({hasRN},N({u("rnTotal")}),0)'
+        ws[f"{umcol['rnD']}{r}"] = f'=IF({hasRN},N({u("rnDown")}),0)'
+        ws[f"{umcol['rnPremF']}{r}"] = f'=IF({hasRN},N({u("rnPrem")})/100,0)'
+        ws[f"{umcol['rnCost']}{r}"] = f'=IF({hasRN},N({u("rnCostRaw")}),0)'
         r += 1
     umlast = r - 1
     for f, c in umcol.items():
@@ -1275,6 +1295,9 @@ CF_ROWS = [
     # key, label
     ("UMGPR", "Unit-mix gross potential rent"), ("UMDED", "Unit-mix LTL, concessions & non-revenue"),
     ("UMBASE", "Unit-mix rent before allowances (vacancy base)"),
+    ("UMLU", "Unit-mix lease-up loss"), ("UMRN", "Unit-mix renovation downtime loss"),
+    ("UMPS", "Unit-mix renovation premium (not horizon-limited)"), ("UMPREM", "Unit-mix renovation premium"),
+    ("UMCOST", "Unit-mix renovation cost"), ("UMHELD", "Unit-mix rent held at market, with premium (stabilized)"),
     ("UMTURN", "Unit-mix turnover costs"),
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
@@ -1348,15 +1371,35 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        W("UMGPR", f'{inH}*{B["umMkt0"]}*{c}$4')
+        # stated schedules: ramp(x,k,p,cap) = MIN(cap, p*MAX(0,x-k+1)) over the unit types, written without
+        # MIN/MAX so it runs on arrays: b = p*(t+ABS(t))/2 with t = x-k+1, ramp = (cap+b-ABS(cap-b))/2
+        def ramp(x, k, p, cap):
+            t = f'({x}-{B[k]}+1)'
+            b = f'({B[p]}*({t}+ABS({t}))/2)'
+            return f'(({B[cap]}+{b}-ABS({B[cap]}-{b}))/2)'
+        _rate = f'{B["UM_mk"]}'
+        _lu = f'{c}$4*(SUMPRODUCT({_rate},{B["UM_luT"]})-SUMPRODUCT({_rate},{ramp(f"({mm}-" + B["UM_luC"] + ")", "UM_luK", "UM_luP", "UM_luT")}))'
+        _rn = (f'{c}$4*(SUMPRODUCT({_rate},{ramp(mm, "UM_rnK", "UM_rnP", "UM_rnN")})'
+               f'-SUMPRODUCT({_rate},{ramp(f"({mm}-" + B["UM_rnD"] + ")", "UM_rnK", "UM_rnP", "UM_rnN")}))')
+        _ps = f'{c}$4*SUMPRODUCT({_rate}*{B["UM_rnPremF"]},{ramp(f"({mm}-" + B["UM_rnD"] + ")", "UM_rnK", "UM_rnP", "UM_rnN")})'
+        _ct = (f'SUMPRODUCT({B["UM_rnCost"]},{ramp(mm, "UM_rnK", "UM_rnP", "UM_rnN")}'
+               f'-{ramp(f"({mm}-1)", "UM_rnK", "UM_rnP", "UM_rnN")})')
+        W("UMLU", f'{inH}*{_lu}')
+        W("UMRN", f'{inH}*{_rn}')
+        W("UMPS", _ps)
+        W("UMPREM", f'{inH}*{g("UMPS")}')
+        W("UMCOST", f'{inH}*{_ct}')
+        W("UMHELD", f'({B["umMkt0"]}-{B["umRestrGap"]})*{c}$4+{g("UMPS")}')
+        W("UMGPR", f'{inH}*{B["umMkt0"]}*{c}$4+{g("UMPREM")}')
         ltl = f'IF(AND({B["umBurnEff"]}>0,{mm}<{B["umBurnEff"]}),{B["umGap0"]}*(1-{mm}/{B["umBurnEff"]}),0)'
-        W("UMDED", f'{inH}*({ltl}+{B["umRestrGap"]}*{c}$4+({g("UMGPR")}-{B["umRestrGap"]}*{c}$4)*({B["umConcEff"]}+{B["umNonRevEff"]}))')
-        W("UMBASE", f'{inH}*({g("UMGPR")}-{B["umRestrGap"]}*{c}$4-{ltl})')
+        _L = f'({g("UMLU")}+{g("UMRN")})'
+        W("UMDED", f'{inH}*({ltl}+{B["umRestrGap"]}*{c}$4+{_L}+({g("UMGPR")}-{B["umRestrGap"]}*{c}$4-{_L})*({B["umConcEff"]}+{B["umNonRevEff"]}))')
+        W("UMBASE", f'{inH}*({g("UMGPR")}-{B["umRestrGap"]}*{c}$4-{_L}-{ltl})')
         W("UMTURN", f'{inH}*({B["umTotalUnits"]}*{B["umTurnEff"]}/12)*{B["umTurnCostEff"]}*{c}$5')
         W("POT", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"POT",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}')
         W("SCHED", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"SCHED",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}-{g("UMDED")}')
         for k in ("FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM"):
-            W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
+            W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})' + (f'+{g("UMCOST")}' if k == "TI" else ""))
         for k in ("ABOVE", "RECOV"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
         W("BELOW", f"{inH}*ExpCalc!{c}${B['EX_BELOW']}+{g('UMTURN')}")
@@ -1502,7 +1545,7 @@ def build_valuation(B):
         fee = f'({B["feeEgr"]}*{net}+{B["feeRent"]}*{rent}+{B["feeTot"]}*({egr}+{oiS}+{oiE}))'
         lease_only = f'IF({B["nProf"]}=0,"",({net}-{abv}-{fee})*12)'
         # Unit-mix (and mixed-use) stabilized NOI at market
-        um_held = f'(({B["umMkt0"]}-{B["umRestrGap"]})*{gm})'
+        um_held = f'INDEX({rowrange("UMHELD", B)},{mexpr}+1)'
         um_net = f'({um_held}*(1-{B["umConcEff"]}-{B["umNonRevEff"]}))'
         l_rent = f'(IF({B["nProf"]}=0,0,{B["mktSum0"]}*{gm}))'
         rf = f'IF(N({bsf})=0,0,MIN(1,IF({B["nProf"]}=0,0,{B["mktRecovSF"]})/{bsf}))'

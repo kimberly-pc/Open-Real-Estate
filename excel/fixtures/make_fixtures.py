@@ -319,4 +319,18 @@ d["rentRoll"]["otherIncome"] = [
 d["valuation"]["purchasePrice"] = 40000000
 save("stress-unit-mix-other-income", d)
 
+# 12. Stated lease-up and renovation schedules: one type leasing up (pace, stabilized occupancy, a concession
+# period), two renovated at a stated pace with downtime, a rent premium and a cost per unit.
+d = load_unit_mix("garden-multifamily-200")
+um = d["rentRoll"]["unitMix"]
+um[0]["renovation"] = {"startDate": "2026-08", "unitsPerMonth": 3, "totalUnits": 15, "downtimeMonths": 2,
+                       "rentPremiumPercent": 12, "costPerUnit": 9500}
+um[1]["renovation"] = {"startDate": "2026-10-01", "unitsPerMonth": 4, "totalUnits": 30, "downtimeMonths": 0,
+                       "rentPremiumPercent": 8, "costPerUnit": 7000}
+um[2]["occupiedUnits"] = 0
+um[2]["leaseUp"] = {"startDate": "2026-09", "unitsPerMonth": 6, "stabilizedOccupancyPercent": 95, "concessionMonths": 1}
+d["marketAssumptions"]["unitMixAssumptions"] = {"concessionsPercent": 1, "nonRevenueUnitsPercent": 0.5}
+d["valuation"]["purchasePrice"] = 40000000
+save("stress-unit-mix-leaseup", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
