@@ -782,7 +782,7 @@ function groundLeaseIssues(d) {
             out.push(lintIssue("error", "ground_rent_resets_unordered", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after resets[${i - 1}] (${prev.effectiveDate}). List resets in ascending date order.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
         }
         if (okStart && typeof r.effectiveDate === "string" && ISO_DATE.test(r.effectiveDate) && r.effectiveDate.slice(0, 7) <= start.slice(0, 7)) {
-            out.push(lintIssue("warning", "ground_rent_reset_out_of_range", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after the analysis start ${start}, so it replaces the stated amount. State that amount in groundLease.amount and remove the reset.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
+            out.push(lintIssue("warning", "ground_rent_reset_out_of_range", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after the analysis start ${start}, so the engine ignores it and the stated amount applies. Put that amount in groundLease.amount or move the reset date after the analysis start.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
         }
     });
     if (okStart && typeof g.termEndsOn === "string" && ISO_DATE.test(g.termEndsOn) && g.termEndsOn.slice(0, 7) < start.slice(0, 7)) {

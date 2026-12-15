@@ -56,7 +56,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `other_income_amount` | error or warning | An `otherIncome[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
 | `ground_rent_amount` | error | `property.groundLease.amount` (or a reset amount) is not positive. The position states the direction; the amount is always positive. |
 | `ground_rent_resets_unordered` | error | `groundLease.resets[]` effective dates are not in ascending order. |
-| `ground_rent_reset_out_of_range` | warning | A reset's `effectiveDate` is not after the analysis start month, so it replaces the stated amount or has no effect. |
+| `ground_rent_reset_out_of_range` | warning | A reset's `effectiveDate` is not after the analysis start month, so the engine ignores it and the stated amount applies. |
 | `ground_lease_ended` | warning | `groundLease.termEndsOn` falls in a month before the analysis start. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 

@@ -178,7 +178,7 @@ function itemGrowthCurve(deal: OreFile, expenseId: string): GrowthCurve | undefi
   return item?.growthOverridePercent != null ? item.growthOverridePercent : deal.marketAssumptions?.growth.expenses;
 }
 
-function escalationFactor(esc: Escalation | undefined, monthsIntoLease: number, ctx: EngineCtx): number {
+function escalationFactor(esc: Escalation | undefined, monthsIntoLease: number, ctx: EngineCtx, subject = "A lease"): number {
   if (!esc || esc.type === "none") return 1;
   const freq = esc.frequencyMonths ?? 12;
   const k = Math.floor(monthsIntoLease / freq);
@@ -187,7 +187,7 @@ function escalationFactor(esc: Escalation | undefined, monthsIntoLease: number, 
   if (esc.type === "cpi") {
     let r = ctx.cpiAnnualPercent;
     if (r == null) {
-      ctx.warnings.add("cpi_assumption_missing", "A lease escalates on CPI but marketAssumptions.growth.cpi is absent; 0% CPI assumed.");
+      ctx.warnings.add("cpi_assumption_missing", `${subject} escalates on CPI but marketAssumptions.growth.cpi is absent; 0% CPI assumed.`);
       r = 0;
     }
     if (esc.cpiFloorPercent != null) r = Math.max(r, esc.cpiFloorPercent);
@@ -525,7 +525,7 @@ function groundRentAt(deal: OreFile, start: string, warnings: Warnings, m: numbe
     deal, start, buildingSF: 0, horizon: 0, warnings,
     cpiAnnualPercent: deal.marketAssumptions?.growth.cpi != null ? rateForYear(deal.marketAssumptions.growth.cpi, 1) : null,
   };
-  const v = level * escalationFactor(g.escalation, m - anchor, ctx);
+  const v = level * escalationFactor(g.escalation, m - anchor, ctx, "The ground lease");
   return g.position === "lessee" ? -v : v;
 }
 
@@ -645,11 +645,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const dcf0 = deal.valuation?.dcf;
     const holdM = dcf0 ? (dcf0.holdPeriodMonths ?? dcf0.holdPeriodYears! * 12) : 12;
     if (gl.position === "lessor") {
-      warnings.add("ground_lease_reversion_not_modeled", `The ground rent stops after ${gl.termEndsOn}. The reversion of the land and improvements to the ground lessor is not modeled; value it separately.`);
+      if (termIdx < holdM) warnings.add("ground_lease_reversion_not_modeled", `The ground rent stops after ${gl.termEndsOn}. The reversion of the land and improvements to the ground lessor is not modeled; value it separately.`);
     } else if (termIdx < holdM) {
       warnings.add("ground_lease_term_ends_in_hold", `The ground lease ends ${gl.termEndsOn}, inside the ${holdM}-month analysis. The leasehold would revert and its cash flows stop, but the engine keeps paying ground rent and counting income. Treat the result as invalid past that date.`);
     } else if (dcf0) {
-      warnings.add("ground_lease_remaining_term", `The ground lease runs to ${gl.termEndsOn}, ${termIdx - holdM + 1} months after the sale. The terminal cap rate capitalizes NOI as a perpetuity; consider an exit price that reflects the remaining term.`);
+      warnings.add("ground_lease_remaining_term", `The ground lease runs to ${gl.termEndsOn}, ${termIdx - holdM + 1} ${termIdx - holdM + 1 === 1 ? "month" : "months"} after the sale. The terminal cap rate capitalizes NOI as a perpetuity; consider an exit price that reflects the remaining term.`);
     }
   }
   const feeSimple = deal.valuation?.interestAppraised === "fee_simple";
@@ -1970,7 +1970,7 @@ function groundLeaseIssues(d: OreFile): LintProblem[] {
       out.push(lintIssue("error", "ground_rent_resets_unordered", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after resets[${i - 1}] (${prev.effectiveDate}). List resets in ascending date order.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
     }
     if (okStart && typeof r.effectiveDate === "string" && ISO_DATE.test(r.effectiveDate) && r.effectiveDate.slice(0, 7) <= start.slice(0, 7)) {
-      out.push(lintIssue("warning", "ground_rent_reset_out_of_range", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after the analysis start ${start}, so it replaces the stated amount. State that amount in groundLease.amount and remove the reset.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
+      out.push(lintIssue("warning", "ground_rent_reset_out_of_range", `groundLease resets[${i}] effectiveDate ${r.effectiveDate} is not after the analysis start ${start}, so the engine ignores it and the stated amount applies. Put that amount in groundLease.amount or move the reset date after the analysis start.`, jsonPointer(["property", "groundLease", "resets", i, "effectiveDate"])));
     }
   });
   if (okStart && typeof g.termEndsOn === "string" && ISO_DATE.test(g.termEndsOn) && g.termEndsOn.slice(0, 7) < start.slice(0, 7)) {
