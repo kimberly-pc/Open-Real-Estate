@@ -110,18 +110,23 @@ operations, international conventions, debt waterfalls.</p>
 physical fields that do not apply (clear height, dock doors). If the source has
 percentage rent, parking income, or a load factor, put it in the lease or
 property <code>notes</code>: there is no structured field yet, and you must not invent one.</li>
-<li><strong>Multifamily, student housing, self-storage, manufactured housing:</strong> there is no
-unit mix in the format yet. Write ONE LEASE PER UNIT:
-<code>baseRent.unit: &quot;total_per_month&quot;</code> with the unit&#39;s monthly rent,
-<code>reimbursement.structure: &quot;gross&quot;</code>, <code>escalation.type: &quot;none&quot;</code>, the unit number
-in <code>suite</code>, and a <code>spaceType</code> naming the unit type (<code>one_bed</code>, <code>two_bed</code>).
-Give each unit type a leasing profile with a 12-month term; market rent is stated
-per square foot, so divide the monthly market rent by the unit size. Vacant units
-go in <code>vacantSuites</code>. Set <code>property.physical.unitCount</code>. Identify residents by
-unit (&quot;Unit 2A resident&quot;), NEVER by name. Put other income (parking, laundry,
-fees) in <code>rentRoll.notes</code> until the format has a field for it. If the source
-gives only a unit-mix summary and no unit-level rent roll, write one lease per
-unit at the average rent for its type and say so in <code>rentRoll.notes</code>.</li>
+<li><strong>Multifamily, student housing, senior housing, self-storage, manufactured
+housing:</strong> summarize the rent roll by unit type in <code>rentRoll.unitMix[]</code>: unit
+count, occupied units, average unit SF, average in-place rent and market rent per
+unit per month. No leases, tenant names or leasing profiles are needed. Always
+give <code>averageUnitSF</code> if the source has it; without it no per-SF rent is reported.
+Put loss-to-lease burn-off, concessions, non-revenue units and turnover in
+<code>marketAssumptions.unitMixAssumptions</code>. <strong>Vacancy:</strong> the engine does not lease
+up vacant units. They are assumed to earn rent, so set
+<code>marketAssumptions.generalVacancyPercent</code> to at least the physical vacancy
+(1 - occupied / total units), or as the source underwrites it. Mark regulated or
+income-restricted types with <code>rentRestriction</code>: <code>affordable</code> and
+<code>rent_controlled</code> units stay at in-place rent, grown with market rent. In-place
+rent above market is priced at market. Use <code>leases[]</code> for commercial space in a
+mixed-use building. Use one lease per unit only when the source is unit-level
+and the individual dates matter; then identify residents by unit (&quot;Unit 2A
+resident&quot;), NEVER by name. Put other income (parking, laundry, fees) in
+<code>rentRoll.notes</code> until the format has a field for it.</li>
 <li><strong>Outside the US:</strong> addresses must currently be US. Say so and stop; do not
 force a foreign address into US fields.</li>
 </ul>
@@ -565,7 +570,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>The in-place rent roll: every lease encumbering the property as of <code>asOfDate</code>, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.</td>
+<td>The in-place rent roll: leases encumbering the property as of <code>asOfDate</code>, vacant suites available for lease-up, and/or a compact unit mix for unit-based properties (apartments, student housing, self-storage, manufactured housing). A file may carry leases[], unitMix[], or both (mixed-use).</td>
 </tr>
 <tr>
 <td><code>rentRoll.asOfDate</code></td>
@@ -578,10 +583,10 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <tr>
 <td><code>rentRoll.leases</code></td>
 <td>array</td>
-<td>yes</td>
 <td></td>
 <td></td>
-<td>All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).</td>
+<td></td>
+<td>All leases in place as of asOfDate. Empty array means no lease-based space is occupied (list vacant space under vacantSuites). Optional when unitMix is provided.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[]</code></td>
@@ -1160,6 +1165,110 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry.</td>
 </tr>
 <tr>
+<td><code>rentRoll.unitMix</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Unit-based rent roll summarized by unit type (apartments, student housing, senior housing, manufactured housing, self-storage). May be used alone or alongside leases[] for mixed-use properties.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>One unit type (floor plan or size class) in a unit-based rent roll.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].unitTypeId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Stable identifier for this unit type, unique within the file.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Display name, e.g. &quot;2 Bed / 2 Bath&quot;.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].bedrooms</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Number of bedrooms (0 for studios). Optional; omit for non-residential unit types such as self-storage.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].bathrooms</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Number of bathrooms. Optional.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].unitCount</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Total number of units of this type.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].averageUnitSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Average rentable area per unit in square feet.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].occupiedUnits</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Number of occupied units as of rentRoll.asOfDate (must not exceed unitCount). Vacant units are not leased up in the model: they are assumed to earn rent, and only marketAssumptions.generalVacancyPercent deducts vacancy.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].inPlaceRentPerUnitPerMonth</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Average in-place monthly contract rent per unit (USD/unit/month) across occupied units as of rentRoll.asOfDate.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].marketRentPerUnitPerMonth</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Current market monthly rent per unit (USD/unit/month) as of rentRoll.asOfDate.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].rentRestriction</code></td>
+<td>string</td>
+<td></td>
+<td><code>market</code>, <code>affordable</code>, <code>rent_controlled</code>, <code>other</code></td>
+<td></td>
+<td>Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally.</td>
+</tr>
+<tr>
+<td><code>rentRoll.unitMix[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Free-text notes on this unit type.</td>
+</tr>
+<tr>
 <td><code>rentRoll.vacantSuites</code></td>
 <td>array</td>
 <td></td>
@@ -1259,7 +1368,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>expenses.items[].category</code></td>
 <td>string</td>
 <td></td>
-<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>management_fee</code>, <code>administrative</code>, <code>reserves</code>, <code>other</code></td>
+<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>payroll</code>, <code>marketing</code>, <code>turnover</code>, <code>management_fee</code>, <code>administrative</code>, <code>reserves</code>, <code>other</code></td>
 <td></td>
 <td>Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label.</td>
 </tr>
@@ -1275,9 +1384,9 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>expenses.items[].amountUnit</code></td>
 <td>string</td>
 <td>yes</td>
-<td><code>total_per_year</code>, <code>per_sf_per_year</code>, <code>percent_of_egr</code></td>
+<td><code>total_per_year</code>, <code>per_sf_per_year</code>, <code>per_unit_per_year</code>, <code>percent_of_egr</code></td>
 <td></td>
-<td>total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.</td>
+<td>total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. per_unit_per_year: USD per unit per year (multiplied by property.physical.unitCount, or sum of rentRoll.unitMix[].unitCount when unitCount is omitted). percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].percentOf</code></td>
@@ -1474,10 +1583,10 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <tr>
 <td><code>marketAssumptions.leasingProfiles</code></td>
 <td>map</td>
-<td>yes</td>
 <td></td>
 <td></td>
-<td>Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file&#39;s first profile.</td>
+<td></td>
+<td>Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file&#39;s first profile. Required whenever the rent roll has leases or vacant suites; optional for a unit-mix-only file.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.leasingProfiles.&lt;key&gt;</code></td>
@@ -1686,6 +1795,54 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
+</tr>
+<tr>
+<td><code>marketAssumptions.unitMixAssumptions</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Revenue and turnover assumptions for rentRoll.unitMix[]. Omitted fields default to the values shown.</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.unitMixAssumptions.lossToLeaseBurnOffMonths</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td><code>12</code></td>
+<td>Months over which the initial gap between market rent and in-place rent burns off linearly. 0 means zero loss to lease.</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.unitMixAssumptions.concessionsPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Rent concessions as a percent of gross potential rent.</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.unitMixAssumptions.nonRevenueUnitsPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Allowance for model, employee, and down units as a percent of gross potential rent.</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.unitMixAssumptions.annualTurnoverPercent</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Percent of total units turning over per year (used with turnCostPerUnit).</td>
+</tr>
+<tr>
+<td><code>marketAssumptions.unitMixAssumptions.turnCostPerUnit</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td><code>0</code></td>
+<td>Make-ready / unit turn cost in USD per turned unit as of analysis start, grown on marketAssumptions.growth.expenses.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.notes</code></td>
@@ -3506,12 +3663,17 @@ are provided it should equal their sum.</p>
 <tbody><tr>
 <td><code>asOfDate</code> <strong>(R)</strong></td>
 <td>date</td>
-<td>Date the rent roll was struck. All leases and vacancies reflect this date.</td>
+<td>Date the rent roll was struck. All leases, unit mix counts, and vacancies reflect this date.</td>
 </tr>
 <tr>
-<td><code>leases</code> <strong>(R)</strong></td>
+<td><code>leases</code></td>
 <td>array</td>
-<td>All leases in place. Empty array = fully vacant building.</td>
+<td>All leases in place. Empty array = no lease-based space occupied. Required unless <code>unitMix</code> is provided; a mixed-use file carries both.</td>
+</tr>
+<tr>
+<td><code>unitMix[]</code></td>
+<td>array</td>
+<td>Unit-based rent roll summarized by unit type (apartments, student/senior housing, self-storage, manufactured housing) — see below. Required unless <code>leases</code> is provided.</td>
 </tr>
 <tr>
 <td><code>vacantSuites[]</code></td>
@@ -3522,6 +3684,72 @@ are provided it should equal their sum.</p>
 <td><code>notes</code></td>
 <td>string</td>
 <td>Rent-roll-level notes (estoppel status, pending amendments).</td>
+</tr>
+</tbody></table>
+<h3><code>rentRoll.unitMix[]</code></h3>
+<p>Compact rent roll for unit-based properties. May be used alone or alongside <code>leases[]</code> for mixed-use properties (e.g. apartments over ground-floor retail). Individual resident names must never be carried in a <code>.ore</code> file.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>unitTypeId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Stable identifier for this unit type, unique within the file.</td>
+</tr>
+<tr>
+<td><code>name</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Display name, e.g. <code>&quot;2 Bed / 2 Bath&quot;</code>.</td>
+</tr>
+<tr>
+<td><code>bedrooms</code></td>
+<td>number</td>
+<td>Bedroom count (<code>0</code> for studios). Optional; omit for non-residential unit types such as self-storage.</td>
+</tr>
+<tr>
+<td><code>bathrooms</code></td>
+<td>number</td>
+<td>Bathroom count. Optional.</td>
+</tr>
+<tr>
+<td><code>unitCount</code> <strong>(R)</strong></td>
+<td>integer</td>
+<td>Total number of units of this type (min 1).</td>
+</tr>
+<tr>
+<td><code>averageUnitSF</code></td>
+<td>number</td>
+<td>Average rentable area per unit, SF (&gt; 0).</td>
+</tr>
+<tr>
+<td><code>occupiedUnits</code> <strong>(R)</strong></td>
+<td>integer</td>
+<td>Units occupied as of <code>rentRoll.asOfDate</code> (0 ≤ <code>occupiedUnits</code> ≤ <code>unitCount</code>).</td>
+</tr>
+<tr>
+<td><code>inPlaceRentPerUnitPerMonth</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Average in-place monthly contract rent per unit (USD/unit/mo) across occupied units as of <code>asOfDate</code>.</td>
+</tr>
+<tr>
+<td><code>marketRentPerUnitPerMonth</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Current market monthly rent per unit (USD/unit/mo) as of <code>asOfDate</code>.</td>
+</tr>
+<tr>
+<td><code>rentRestriction</code></td>
+<td>enum</td>
+<td><code>market</code>, <code>affordable</code>, <code>rent_controlled</code>, <code>other</code> (disclosure).</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free-text notes on this unit type.</td>
 </tr>
 </tbody></table>
 <h3><code>rentRoll.leases[]</code></h3>
@@ -3863,7 +4091,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>category</code></td>
 <td>enum</td>
-<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>management_fee</code>, <code>administrative</code>, <code>reserves</code>, <code>other</code>. For cross-file comparability and standards mapping.</td>
+<td><code>real_estate_taxes</code>, <code>insurance</code>, <code>cam</code>, <code>repairs_maintenance</code>, <code>utilities</code>, <code>payroll</code>, <code>marketing</code>, <code>turnover</code>, <code>management_fee</code>, <code>administrative</code>, <code>reserves</code>, <code>other</code>. For cross-file comparability and standards mapping.</td>
 </tr>
 <tr>
 <td><code>amount</code> <strong>(R)</strong></td>
@@ -3873,7 +4101,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>amountUnit</code> <strong>(R)</strong></td>
 <td>enum</td>
-<td><code>total_per_year</code> (USD/yr), <code>per_sf_per_year</code> (USD per <code>buildingSF</code> per yr), <code>percent_of_egr</code> (a percent fee, the conventional management fee; <code>amount</code> is the percent value, e.g. <code>2.5</code>; the base is <code>percentOf</code>, by default effective gross revenue after general vacancy and credit loss).</td>
+<td><code>total_per_year</code> (USD/yr), <code>per_sf_per_year</code> (USD per <code>buildingSF</code> per yr), <code>per_unit_per_year</code> (USD per unit per yr, multiplied by <code>property.physical.unitCount</code> or the sum of <code>rentRoll.unitMix[].unitCount</code>), <code>percent_of_egr</code> (a percent fee, the conventional management fee; <code>amount</code> is the percent value, e.g. <code>2.5</code>; the base is <code>percentOf</code>, by default effective gross revenue after general vacancy and credit loss).</td>
 </tr>
 <tr>
 <td><code>percentOf</code></td>
@@ -3931,9 +4159,74 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td>Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0.</td>
 </tr>
 <tr>
-<td><code>leasingProfiles</code> <strong>(R)</strong></td>
+<td><code>leasingProfiles</code></td>
 <td>map</td>
-<td>Leasing profiles keyed by space type (min 1) — see below. Keys are matched by <code>leases[].spaceType</code> and <code>vacantSuites[].spaceType</code>; spaces without a <code>spaceType</code> use the file&#39;s first profile.</td>
+<td>Leasing profiles keyed by space type (min 1) — see below. Keys are matched by <code>leases[].spaceType</code> and <code>vacantSuites[].spaceType</code>; spaces without a <code>spaceType</code> use the file&#39;s first profile. Required whenever the rent roll has leases or vacant suites; optional for a unit-mix-only file.</td>
+</tr>
+<tr>
+<td><code>unitMixAssumptions</code></td>
+<td>object</td>
+<td>Revenue and turnover assumptions for <code>rentRoll.unitMix[]</code> — see below.</td>
+</tr>
+</tbody></table>
+<h3>How unit-mix revenue is computed</h3>
+<p>Monthly revenue is gross potential rent (every unit at market, grown on the market
+rent curve), less the deductions below. Each is a separate line and they add.</p>
+<ul>
+<li><strong>Vacancy.</strong> <code>occupiedUnits</code> is a statement about today. Vacant units are not
+leased up: they are assumed to earn rent, and the only vacancy deducted is
+<code>generalVacancyPercent</code>. Set it to at least physical vacancy (1 - occupied /
+total units); engines warn (<code>unit_mix_vacancy_uncovered</code>) when it is lower.</li>
+<li><strong>General vacancy and unit-mix deductions.</strong> The netting of downtime and abated
+rent against general vacancy applies to lease space only. Unit-mix potential
+rent carries the full <code>generalVacancyPercent</code>, and loss to lease, concessions
+and non-revenue units are deducted in addition. In a mixed-use file, vacant
+commercial space does not offset the allowance on the units.</li>
+<li><strong>Loss to lease</strong> burns off over <code>lossToLeaseBurnOffMonths</code> for <code>market</code>,
+<code>other</code> and unlabelled unit types.</li>
+<li><strong>Restricted units</strong> (<code>affordable</code>, <code>rent_controlled</code>) stay at in-place rent,
+grown on the market rent curve, in cash flows and in stabilized NOI. Turnover,
+vacancy decontrol, legal rent caps and restriction expiry are not modeled.</li>
+<li><strong>Gain to lease.</strong> In-place rent above market is priced at market from month 1.
+It is not carried for any unit type, restricted or not.</li>
+<li><strong>Missing <code>averageUnitSF</code>.</strong> Occupied and vacant SF leave out what cannot be
+measured, in-place rent per SF is not reported, a unit-mix-only file states
+occupancy by unit count, and engines warn (<code>unit_mix_sf_missing</code>).</li>
+</ul>
+<h3><code>marketAssumptions.unitMixAssumptions</code></h3>
+<p>Assumptions governing unit-mix revenue streams. Omitted fields default to the values shown.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>lossToLeaseBurnOffMonths</code></td>
+<td>integer</td>
+<td>Months over which the initial gap between market rent and in-place rent burns off linearly. Default <code>12</code>; <code>0</code> means zero loss to lease.</td>
+</tr>
+<tr>
+<td><code>concessionsPercent</code></td>
+<td>number</td>
+<td>Rent concessions as a percent of gross potential rent. Default <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>nonRevenueUnitsPercent</code></td>
+<td>number</td>
+<td>Allowance for model, employee, and down units as a percent of gross potential rent. Default <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>annualTurnoverPercent</code></td>
+<td>number</td>
+<td>Percent of total units turning over per year (used with <code>turnCostPerUnit</code>). Default <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>turnCostPerUnit</code></td>
+<td>number</td>
+<td>Make-ready / unit turn cost in USD per turned unit as of analysis start, grown on <code>marketAssumptions.growth.expenses</code> and deducted below NOI. Default <code>0</code>.</td>
 </tr>
 </tbody></table>
 <p><strong>Growth curve:</strong> either a flat annual rate in percent (<code>3.0</code>), or a stepped array of
@@ -4552,9 +4845,39 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>leaseId</code> repeats an earlier lease. The pointer is the later occurrence.</td>
 </tr>
 <tr>
+<td><code>unit_type_id_duplicate</code></td>
+<td>error</td>
+<td><code>unitTypeId</code> repeats an earlier entry in <code>rentRoll.unitMix[]</code>. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>occupied_exceeds_unit_count</code></td>
+<td>error</td>
+<td>A <code>rentRoll.unitMix[]</code> entry has <code>occupiedUnits &gt; unitCount</code>. The pointer is <code>occupiedUnits</code>.</td>
+</tr>
+<tr>
 <td><code>expense_id_duplicate</code></td>
 <td>error</td>
 <td><code>expenseId</code> repeats an earlier expense item. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>unit_count_mismatch</code></td>
+<td>warning</td>
+<td><code>property.physical.unitCount</code> differs from the sum of <code>rentRoll.unitMix[].unitCount</code>. The pointer is <code>/property/physical/unitCount</code>.</td>
+</tr>
+<tr>
+<td><code>unit_mix_deductions_exceed_rent</code></td>
+<td>error</td>
+<td>With a unit mix, concessions + non-revenue units + general vacancy exceed 100%. The pointer is <code>/marketAssumptions/unitMixAssumptions</code>.</td>
+</tr>
+<tr>
+<td><code>unit_mix_vacancy_uncovered</code></td>
+<td>warning</td>
+<td>Units are vacant and <code>generalVacancyPercent</code> is below physical vacancy, so vacant units are assumed to earn rent. The pointer is <code>/rentRoll/unitMix</code>.</td>
+</tr>
+<tr>
+<td><code>per_unit_without_unit_count</code></td>
+<td>error</td>
+<td>An expense item uses <code>amountUnit: &quot;per_unit_per_year&quot;</code> but neither <code>property.physical.unitCount</code> nor <code>rentRoll.unitMix[]</code> provides a unit count.</td>
 </tr>
 <tr>
 <td><code>option_field_mismatch</code></td>
@@ -4618,6 +4941,7 @@ the schema.</p>
 <li><code>rentRoll.leases[].reimbursement.expenseCap.basis</code></li>
 <li><code>rentRoll.leases[].options[].type</code></li>
 <li><code>rentRoll.leases[].options[].rentBasis</code></li>
+<li><code>rentRoll.unitMix[].rentRestriction</code></li>
 <li><code>expenses.items[].category</code></li>
 <li><code>expenses.items[].amountUnit</code></li>
 <li><code>marketAssumptions.leasingProfiles.&lt;key&gt;.marketRent.unit</code></li>
@@ -8097,6 +8421,23 @@ self-contained JSON document — every module travels in the one file.</p>
     &quot;valuation&quot;: { &quot;$ref&quot;: &quot;valuation.schema.json&quot; },
     &quot;debt&quot;: { &quot;$ref&quot;: &quot;debt.schema.json&quot; },
     &quot;provenance&quot;: { &quot;$ref&quot;: &quot;provenance.schema.json&quot; }
+  },
+  &quot;if&quot;: {
+    &quot;properties&quot;: {
+      &quot;rentRoll&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;unitMix&quot;],
+        &quot;properties&quot;: {
+          &quot;leases&quot;: { &quot;type&quot;: &quot;array&quot;, &quot;maxItems&quot;: 0 },
+          &quot;vacantSuites&quot;: { &quot;type&quot;: &quot;array&quot;, &quot;maxItems&quot;: 0 }
+        }
+      }
+    }
+  },
+  &quot;else&quot;: {
+    &quot;properties&quot;: {
+      &quot;marketAssumptions&quot;: { &quot;type&quot;: &quot;object&quot;, &quot;required&quot;: [&quot;leasingProfiles&quot;] }
+    }
   }
 }
 </code></pre>
@@ -8213,6 +8554,9 @@ self-contained JSON document — every module travels in the one file.</p>
             &quot;cam&quot;,
             &quot;repairs_maintenance&quot;,
             &quot;utilities&quot;,
+            &quot;payroll&quot;,
+            &quot;marketing&quot;,
+            &quot;turnover&quot;,
             &quot;management_fee&quot;,
             &quot;administrative&quot;,
             &quot;reserves&quot;,
@@ -8227,8 +8571,8 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;amountUnit&quot;: {
           &quot;type&quot;: &quot;string&quot;,
-          &quot;enum&quot;: [&quot;total_per_year&quot;, &quot;per_sf_per_year&quot;, &quot;percent_of_egr&quot;],
-          &quot;description&quot;: &quot;total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.&quot;
+          &quot;enum&quot;: [&quot;total_per_year&quot;, &quot;per_sf_per_year&quot;, &quot;per_unit_per_year&quot;, &quot;percent_of_egr&quot;],
+          &quot;description&quot;: &quot;total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. per_unit_per_year: USD per unit per year (multiplied by property.physical.unitCount, or sum of rentRoll.unitMix[].unitCount when unitCount is omitted). percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5.&quot;
         },
         &quot;percentOf&quot;: {
           &quot;type&quot;: &quot;string&quot;,
@@ -8267,7 +8611,7 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;title&quot;: &quot;ORE Market Assumptions Module&quot;,
   &quot;description&quot;: &quot;Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows.&quot;,
   &quot;type&quot;: &quot;object&quot;,
-  &quot;required&quot;: [&quot;growth&quot;, &quot;leasingProfiles&quot;],
+  &quot;required&quot;: [&quot;growth&quot;],
   &quot;additionalProperties&quot;: false,
   &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
   &quot;properties&quot;: {
@@ -8305,9 +8649,13 @@ self-contained JSON document — every module travels in the one file.</p>
     &quot;leasingProfiles&quot;: {
       &quot;type&quot;: &quot;object&quot;,
       &quot;minProperties&quot;: 1,
-      &quot;description&quot;: &quot;Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file&#39;s first profile.&quot;,
+      &quot;description&quot;: &quot;Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file&#39;s first profile. Required whenever the rent roll has leases or vacant suites; optional for a unit-mix-only file.&quot;,
       &quot;propertyNames&quot;: { &quot;not&quot;: { &quot;pattern&quot;: &quot;^x-&quot; } },
       &quot;additionalProperties&quot;: { &quot;$ref&quot;: &quot;#/$defs/leasingProfile&quot; }
+    },
+    &quot;unitMixAssumptions&quot;: {
+      &quot;$ref&quot;: &quot;#/$defs/unitMixAssumptions&quot;,
+      &quot;description&quot;: &quot;Revenue and turnover assumptions for rentRoll.unitMix[]. Omitted fields default to the values shown.&quot;
     },
     &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
   },
@@ -8399,6 +8747,47 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;tiPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Tenant improvement allowance, USD per SF.&quot; },
         &quot;lcPercentOfRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;default&quot;: 0, &quot;description&quot;: &quot;Leasing commission as a percent of total scheduled base rent over the lease term.&quot; },
         &quot;freeRentMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;default&quot;: 0, &quot;description&quot;: &quot;Months of full base rent abatement at lease start.&quot; }
+      }
+    },
+    &quot;unitMixAssumptions&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;Assumptions governing unit-mix revenue streams (loss-to-lease burn-off, concessions, non-revenue units, and unit turnover costs).&quot;,
+      &quot;properties&quot;: {
+        &quot;lossToLeaseBurnOffMonths&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;default&quot;: 12,
+          &quot;description&quot;: &quot;Months over which the initial gap between market rent and in-place rent burns off linearly. 0 means zero loss to lease.&quot;
+        },
+        &quot;concessionsPercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;maximum&quot;: 100,
+          &quot;default&quot;: 0,
+          &quot;description&quot;: &quot;Rent concessions as a percent of gross potential rent.&quot;
+        },
+        &quot;nonRevenueUnitsPercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;maximum&quot;: 100,
+          &quot;default&quot;: 0,
+          &quot;description&quot;: &quot;Allowance for model, employee, and down units as a percent of gross potential rent.&quot;
+        },
+        &quot;annualTurnoverPercent&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;maximum&quot;: 100,
+          &quot;default&quot;: 0,
+          &quot;description&quot;: &quot;Percent of total units turning over per year (used with turnCostPerUnit).&quot;
+        },
+        &quot;turnCostPerUnit&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;default&quot;: 0,
+          &quot;description&quot;: &quot;Make-ready / unit turn cost in USD per turned unit as of analysis start, grown on marketAssumptions.growth.expenses.&quot;
+        }
       }
     }
   }
@@ -8710,9 +9099,13 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
   &quot;$id&quot;: &quot;https://oreformat.org/schema/0.1.0/rentRoll.schema.json&quot;,
   &quot;title&quot;: &quot;ORE Rent Roll Module&quot;,
-  &quot;description&quot;: &quot;The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed.&quot;,
+  &quot;description&quot;: &quot;The in-place rent roll: leases encumbering the property as of `asOfDate`, vacant suites available for lease-up, and/or a compact unit mix for unit-based properties (apartments, student housing, self-storage, manufactured housing). A file may carry leases[], unitMix[], or both (mixed-use).&quot;,
   &quot;type&quot;: &quot;object&quot;,
-  &quot;required&quot;: [&quot;asOfDate&quot;, &quot;leases&quot;],
+  &quot;required&quot;: [&quot;asOfDate&quot;],
+  &quot;anyOf&quot;: [
+    { &quot;required&quot;: [&quot;leases&quot;] },
+    { &quot;required&quot;: [&quot;unitMix&quot;] }
+  ],
   &quot;additionalProperties&quot;: false,
   &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
   &quot;properties&quot;: {
@@ -8723,8 +9116,14 @@ self-contained JSON document — every module travels in the one file.</p>
     },
     &quot;leases&quot;: {
       &quot;type&quot;: &quot;array&quot;,
-      &quot;description&quot;: &quot;All leases in place as of asOfDate. Empty array means the property is fully vacant (list the space under vacantSuites).&quot;,
+      &quot;description&quot;: &quot;All leases in place as of asOfDate. Empty array means no lease-based space is occupied (list vacant space under vacantSuites). Optional when unitMix is provided.&quot;,
       &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/lease&quot; }
+    },
+    &quot;unitMix&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;minItems&quot;: 1,
+      &quot;description&quot;: &quot;Unit-based rent roll summarized by unit type (apartments, student housing, senior housing, manufactured housing, self-storage). May be used alone or alongside leases[] for mixed-use properties.&quot;,
+      &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/unitType&quot; }
     },
     &quot;vacantSuites&quot;: {
       &quot;type&quot;: &quot;array&quot;,
@@ -8748,6 +9147,76 @@ self-contained JSON document — every module travels in the one file.</p>
     }
   },
   &quot;$defs&quot;: {
+    &quot;unitType&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;required&quot;: [
+        &quot;unitTypeId&quot;,
+        &quot;name&quot;,
+        &quot;unitCount&quot;,
+        &quot;occupiedUnits&quot;,
+        &quot;inPlaceRentPerUnitPerMonth&quot;,
+        &quot;marketRentPerUnitPerMonth&quot;
+      ],
+      &quot;additionalProperties&quot;: false,
+      &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+      &quot;description&quot;: &quot;One unit type (floor plan or size class) in a unit-based rent roll.&quot;,
+      &quot;properties&quot;: {
+        &quot;unitTypeId&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Stable identifier for this unit type, unique within the file.&quot;
+        },
+        &quot;name&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Display name, e.g. \&quot;2 Bed / 2 Bath\&quot;.&quot;
+        },
+        &quot;bedrooms&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Number of bedrooms (0 for studios). Optional; omit for non-residential unit types such as self-storage.&quot;
+        },
+        &quot;bathrooms&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Number of bathrooms. Optional.&quot;
+        },
+        &quot;unitCount&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 1,
+          &quot;description&quot;: &quot;Total number of units of this type.&quot;
+        },
+        &quot;averageUnitSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Average rentable area per unit in square feet.&quot;
+        },
+        &quot;occupiedUnits&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Number of occupied units as of rentRoll.asOfDate (must not exceed unitCount). Vacant units are not leased up in the model: they are assumed to earn rent, and only marketAssumptions.generalVacancyPercent deducts vacancy.&quot;
+        },
+        &quot;inPlaceRentPerUnitPerMonth&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Average in-place monthly contract rent per unit (USD/unit/month) across occupied units as of rentRoll.asOfDate.&quot;
+        },
+        &quot;marketRentPerUnitPerMonth&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;description&quot;: &quot;Current market monthly rent per unit (USD/unit/month) as of rentRoll.asOfDate.&quot;
+        },
+        &quot;rentRestriction&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;market&quot;, &quot;affordable&quot;, &quot;rent_controlled&quot;, &quot;other&quot;],
+          &quot;description&quot;: &quot;Regulatory or income-restriction classification for this unit type. affordable and rent_controlled units are held at in-place rent (never above market), grown on the market rent curve; they do not burn off to market. market and other burn off normally.&quot;
+        },
+        &quot;notes&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;description&quot;: &quot;Free-text notes on this unit type.&quot;
+        }
+      }
+    },
     &quot;lease&quot;: {
       &quot;type&quot;: &quot;object&quot;,
       &quot;required&quot;: [&quot;leaseId&quot;, &quot;tenant&quot;, &quot;leasedSF&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],
