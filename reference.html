@@ -669,7 +669,15 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>Leased area in square feet. The denominator for this lease&#39;s per-SF rent and the numerator for its pro-rata share.</td>
+<td>Leased area in square feet, as the lease states it (the contract area). The denominator for this lease&#39;s per-SF rent, per-SF escalations and in-place per-SF TI/LC. Also the numerator for its pro-rata share and the SF counted as occupied, unless rolloverSF is stated.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].rolloverSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Market-lettable area in square feet, when it differs from the contract area leasedSF (for example a lease written on a larger stated RBA than the building can be re-let at). Used for everything physical or at market: rollover and renewal rent, TI, LC and downtime after expiry, mark-to-market, default pro-rata share, occupied SF and per-SF metrics. Defaults to leasedSF when omitted, which leaves the file&#39;s results unchanged. Rent the lease actually pays is still computed on leasedSF.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].commencementDate</code></td>
@@ -3556,7 +3564,12 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>leasedSF</code> <strong>(R)</strong></td>
 <td>number</td>
-<td>Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share.</td>
+<td>Leased area, SF, as the lease states it (the contract area). Denominator for per-SF rent, per-SF escalations, in-place per-SF TI/LC and a per-SF expense stop. Also the pro-rata numerator and occupied SF unless <code>rolloverSF</code> is stated.</td>
+</tr>
+<tr>
+<td><code>rolloverSF</code></td>
+<td>number</td>
+<td>Market-lettable area, SF, when it differs from <code>leasedSF</code> (a lease written on a larger stated area than the space can be re-let at). Defaults to <code>leasedSF</code>. Used for market rent, TI, LC and downtime at rollover, <code>percent_of_market</code> renewal rent, mark-to-market, the default pro-rata share (<code>rolloverSF</code> / building area), occupied SF and every per-SF metric. Rent the lease actually pays, including a fixed per-SF renewal-option rent, stays on <code>leasedSF</code>. An alternative that works without this field: put the lettable area in <code>leasedSF</code> and carry contract rent as a <code>total_per_year</code> schedule.</td>
 </tr>
 <tr>
 <td><code>commencementDate</code> <strong>(R)</strong></td>
@@ -3714,7 +3727,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <tr>
 <td><code>proRataSharePercent</code></td>
 <td>number</td>
-<td>Tenant&#39;s share, percent. Defaults to <code>leasedSF / property.physical.buildingSF × 100</code>.</td>
+<td>Tenant&#39;s share, percent. Defaults to the lease&#39;s area (<code>rolloverSF</code> when stated, else <code>leasedSF</code>) <code>/ property.physical.buildingSF × 100</code>.</td>
 </tr>
 <tr>
 <td><code>baseYear</code></td>
@@ -4580,6 +4593,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>leasing_profile_unused</code></td>
 <td>warning</td>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
+</tr>
+<tr>
+<td><code>rollover_sf_exceeds_building</code></td>
+<td>warning</td>
+<td>A lease&#39;s <code>rolloverSF</code> is larger than <code>property.physical.buildingSF</code>. Market-lettable space cannot exceed the building; the file stays valid and the engine still uses the stated value.</td>
 </tr>
 <tr>
 <td><code>rent_steps_unordered</code></td>
@@ -8771,7 +8789,12 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;leasedSF&quot;: {
           &quot;type&quot;: &quot;number&quot;,
           &quot;exclusiveMinimum&quot;: 0,
-          &quot;description&quot;: &quot;Leased area in square feet. The denominator for this lease&#39;s per-SF rent and the numerator for its pro-rata share.&quot;
+          &quot;description&quot;: &quot;Leased area in square feet, as the lease states it (the contract area). The denominator for this lease&#39;s per-SF rent, per-SF escalations and in-place per-SF TI/LC. Also the numerator for its pro-rata share and the SF counted as occupied, unless rolloverSF is stated.&quot;
+        },
+        &quot;rolloverSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Market-lettable area in square feet, when it differs from the contract area leasedSF (for example a lease written on a larger stated RBA than the building can be re-let at). Used for everything physical or at market: rollover and renewal rent, TI, LC and downtime after expiry, mark-to-market, default pro-rata share, occupied SF and per-SF metrics. Defaults to leasedSF when omitted, which leaves the file&#39;s results unchanged. Rent the lease actually pays is still computed on leasedSF.&quot;
         },
         &quot;commencementDate&quot;: {
           &quot;type&quot;: &quot;string&quot;,

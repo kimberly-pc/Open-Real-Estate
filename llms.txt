@@ -176,7 +176,8 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].tenant.creditNotes` | string |  |  |  | Free-text credit color: public/private, rating if any, years in occupancy. |
 | `rentRoll.leases[].suite` | string |  |  |  | Suite or unit identifier. Optional for single-tenant properties. |
 | `rentRoll.leases[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles, used to price this space at rollover (market rent, downtime, renewal terms). Omit when a single profile applies to the whole property. |
-| `rentRoll.leases[].leasedSF` | number | yes |  |  | Leased area in square feet. The denominator for this lease's per-SF rent and the numerator for its pro-rata share. |
+| `rentRoll.leases[].leasedSF` | number | yes |  |  | Leased area in square feet, as the lease states it (the contract area). The denominator for this lease's per-SF rent, per-SF escalations and in-place per-SF TI/LC. Also the numerator for its pro-rata share and the SF counted as occupied, unless rolloverSF is stated. |
+| `rentRoll.leases[].rolloverSF` | number |  |  |  | Market-lettable area in square feet, when it differs from the contract area leasedSF (for example a lease written on a larger stated RBA than the building can be re-let at). Used for everything physical or at market: rollover and renewal rent, TI, LC and downtime after expiry, mark-to-market, default pro-rata share, occupied SF and per-SF metrics. Defaults to leasedSF when omitted, which leaves the file's results unchanged. Rent the lease actually pays is still computed on leasedSF. |
 | `rentRoll.leases[].commencementDate` | date | yes |  |  | Lease commencement date (ISO 8601). May be later than rentRoll.asOfDate for a signed-but-not-yet-commenced lease: the space produces no rent, occupancy, or recoveries before commencement. |
 | `rentRoll.leases[].expirationDate` | date | yes |  |  | Current lease expiration date (ISO 8601), reflecting any executed amendments or exercised options. |
 | `rentRoll.leases[].baseRent` | object | yes |  |  | Contractual base rent as a stepped schedule. Each step applies from its startDate until the next step's startDate, or until expirationDate for the last step. Steps must be in ascending startDate order. Historical steps before asOfDate may be omitted. |
@@ -695,7 +696,8 @@ are provided it should equal their sum.
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
-| `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
+| `leasedSF` **(R)** | number | Leased area, SF, as the lease states it (the contract area). Denominator for per-SF rent, per-SF escalations, in-place per-SF TI/LC and a per-SF expense stop. Also the pro-rata numerator and occupied SF unless `rolloverSF` is stated. |
+| `rolloverSF` | number | Market-lettable area, SF, when it differs from `leasedSF` (a lease written on a larger stated area than the space can be re-let at). Defaults to `leasedSF`. Used for market rent, TI, LC and downtime at rollover, `percent_of_market` renewal rent, mark-to-market, the default pro-rata share (`rolloverSF` / building area), occupied SF and every per-SF metric. Rent the lease actually pays, including a fixed per-SF renewal-option rent, stays on `leasedSF`. An alternative that works without this field: put the lettable area in `leasedSF` and carry contract rent as a `total_per_year` schedule. |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
 | `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
@@ -754,7 +756,7 @@ authoritative over generated ones.
 | Field | Type | Definition |
 |---|---|---|
 | `structure` **(R)** | enum | `nnn` — tenant reimburses pro-rata share of all recoverable expenses. `nn` — as `nnn`, except landlord retains roof/structure. `mg` — tenant reimburses increases over a base year or expense stop. `gross` — no reimbursement. |
-| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
+| `proRataSharePercent` | number | Tenant's share, percent. Defaults to the lease's area (`rolloverSF` when stated, else `leasedSF`) `/ property.physical.buildingSF × 100`. |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
@@ -1057,6 +1059,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `rollover_sf_exceeds_building` | warning | A lease's `rolloverSF` is larger than `property.physical.buildingSF`. Market-lettable space cannot exceed the building; the file stays valid and the engine still uses the stated value. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1838,7 +1841,12 @@ These are authoritative; prose above is explanatory.
         "leasedSF": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Leased area in square feet. The denominator for this lease's per-SF rent and the numerator for its pro-rata share."
+          "description": "Leased area in square feet, as the lease states it (the contract area). The denominator for this lease's per-SF rent, per-SF escalations and in-place per-SF TI/LC. Also the numerator for its pro-rata share and the SF counted as occupied, unless rolloverSF is stated."
+        },
+        "rolloverSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Market-lettable area in square feet, when it differs from the contract area leasedSF (for example a lease written on a larger stated RBA than the building can be re-let at). Used for everything physical or at market: rollover and renewal rent, TI, LC and downtime after expiry, mark-to-market, default pro-rata share, occupied SF and per-SF metrics. Defaults to leasedSF when omitted, which leaves the file's results unchanged. Rent the lease actually pays is still computed on leasedSF."
         },
         "commencementDate": {
           "type": "string",
