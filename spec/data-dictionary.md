@@ -98,6 +98,7 @@ are provided it should equal their sum.
 | `leases` | array | All leases in place. Empty array = no lease-based space occupied. Required unless `unitMix` is provided; a mixed-use file carries both. |
 | `unitMix[]` | array | Unit-based rent roll summarized by unit type (apartments, student/senior housing, self-storage, manufactured housing) — see below. Required unless `leases` is provided. |
 | `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `otherIncome[]` | array | Income that is not lease rent — see below. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
 
 ### `rentRoll.unitMix[]`
@@ -117,6 +118,20 @@ Compact rent roll for unit-based properties. May be used alone or alongside `lea
 | `marketRentPerUnitPerMonth` **(R)** | number | Current market monthly rent per unit (USD/unit/mo) as of `asOfDate`. |
 | `rentRestriction` | enum | `market`, `affordable`, `rent_controlled`, `other` (disclosure). |
 | `notes` | string | Free-text notes on this unit type. |
+
+### `rentRoll.otherIncome[]`
+
+Laundry, parking, storage, fees and pass-throughs. Each line is its own row in the NOI bridge and annual cash flows and is part of effective gross revenue. A line adds no area, is never rolled over, and sits outside the management-fee recovery gross-up: the fee is charged on it, but tenants do not reimburse that part of the fee.
+
+| Field | Type | Definition |
+|---|---|---|
+| `category` **(R)** | enum | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `other`. Descriptive; changes no number. |
+| `amount` **(R)** | number | Income for the whole property, USD, as of the analysis start date. Not negative. |
+| `amountUnit` **(R)** | enum | `total_per_year` (spread evenly over twelve months) or `total_per_month`. |
+| `growth` | number | Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat. |
+| `endsOn` | date | Last day received. The line is earned through the month containing this date and is zero after. Omit for income that runs the whole analysis. |
+| `subjectToGeneralVacancy` | boolean | Whether `generalVacancyPercent` reduces this line. Default true. Set false for income that does not move with occupancy. Credit loss applies to every line, and a `percent_of_egr` fee is charged on it on the base the fee names (`egr` after vacancy and credit loss; `scheduled_total` before them; `scheduled_rent` never includes it). |
+| `notes` | string | Basis for the figure (trailing months, contract). |
 
 ### `rentRoll.leases[]`
 
@@ -240,7 +255,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `category` | enum | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `payroll`, `marketing`, `turnover`, `management_fee`, `administrative`, `reserves`, `other`. For cross-file comparability and standards mapping. |
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
 | `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `per_unit_per_year` (USD per unit per yr, multiplied by `property.physical.unitCount` or the sum of `rentRoll.unitMix[].unitCount`), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
-| `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero, the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
+| `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on, but only the share charged on lease revenue: tenants do not reimburse a fee on other income. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |

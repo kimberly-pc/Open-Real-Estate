@@ -43,6 +43,7 @@
     "freeRent": 0,
     "absorptionVacancy": -11414,
     "expenseRecoveries": 0,
+    "otherIncome": 0,
     "generalVacancy": -771,
     "creditLoss": -2553,
     "effectiveGrossRevenue": 252790,
@@ -63,6 +64,7 @@
         "freeRent": 0,
         "absorptionVacancy": -11414,
         "expenseRecoveries": 0,
+        "otherIncome": 0,
         "generalVacancy": -771,
         "creditLoss": -2553,
         "effectiveGrossRevenue": 252790,
@@ -83,6 +85,7 @@
         "freeRent": 0,
         "absorptionVacancy": -10225,
         "expenseRecoveries": 0,
+        "otherIncome": 0,
         "generalVacancy": -1330,
         "creditLoss": -2639,
         "effectiveGrossRevenue": 261236,
@@ -103,6 +106,7 @@
         "freeRent": 0,
         "absorptionVacancy": -10571,
         "expenseRecoveries": 0,
+        "otherIncome": 0,
         "generalVacancy": -1071,
         "creditLoss": -2720,
         "effectiveGrossRevenue": 269297,
@@ -123,6 +127,7 @@
         "freeRent": 0,
         "absorptionVacancy": -10892,
         "expenseRecoveries": 0,
+        "otherIncome": 0,
         "generalVacancy": -972,
         "creditLoss": -2803,
         "effectiveGrossRevenue": 277491,
@@ -143,6 +148,7 @@
         "freeRent": 0,
         "absorptionVacancy": -11211,
         "expenseRecoveries": 0,
+        "otherIncome": 0,
         "generalVacancy": -952,
         "creditLoss": -2888,
         "effectiveGrossRevenue": 285867,
@@ -263,7 +269,7 @@
   "warnings": [
     {
       "code": "property_type_coverage",
-      "message": "propertyType \"multifamily\": units are computed one lease at a time here; loss to lease, concessions and per-unit metrics need rentRoll.unitMix[], and other income is not modeled yet. Every lease in the file is computed as written."
+      "message": "propertyType \"multifamily\": units are computed one lease at a time here; loss to lease, concessions and per-unit metrics need rentRoll.unitMix[]. Every lease in the file is computed as written."
     }
   ]
 }

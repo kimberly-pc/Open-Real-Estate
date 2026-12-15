@@ -54,6 +54,7 @@ MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
 NE = 25      # expense line items
+NO = 12      # other-income lines
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
 NDX = 10     # direct-cap excluded expense ids
@@ -634,6 +635,41 @@ def build_data(B):
         B.n["E_" + f] = f"{D}!${c}${efirst}:${c}${elast}"
     r += 1
 
+    # ---- other income (rentRoll.otherIncome): raw fields + derived flags
+    put(ws, f"A{r}", "Other income lines (rentRoll.otherIncome) + derived flags", F_SUB)
+    r += 1
+    oi_raw = [("cat", "category"), ("amt", "amount"), ("unit", "amountUnit"), ("gr", "growth"),
+              ("ends", "endsOn"), ("subjRaw", "subjectToGeneralVacancy")]
+    oi_der = ["exists", "annual", "endsIdx", "subj", "exempt"]
+    header_row(ws, r, 1, ["#"] + [f for f, _ in oi_raw] + oi_der)
+    r += 1
+    ofirst = r
+    B.n["OI_row0"] = ofirst
+    ocol = {}
+    for j, (f, _) in enumerate(oi_raw):
+        ocol[f] = CL(2 + j)
+    for j, f in enumerate(oi_der):
+        ocol[f] = CL(2 + len(oi_raw) + j)
+    for k in range(NO):
+        ws.cell(row=r, column=1, value=k).font = F_BASE
+        for f, pth in oi_raw:
+            ws[f"{ocol[f]}{r}"] = f'={LK(S(f"rentRoll.otherIncome[{k}].{pth}"))}'
+            ws[f"{ocol[f]}{r}"].font = F_BASE
+        o = lambda f: f"${ocol[f]}{r}"
+        ws[f"{ocol['exists']}{r}"] = f'=IF(AND({o("amt")}<>"",{o("unit")}<>""),1,0)'
+        ws[f"{ocol['annual']}{r}"] = f'=IF({o("exists")}=0,0,IF({o("unit")}="total_per_month",{o("amt")}*12,{o("amt")}))'
+        ws[f"{ocol['endsIdx']}{r}"] = f'=IF({o("ends")}="",{BIG},{DK(o("ends"))}-{B["startK"]})'
+        ws[f"{ocol['subj']}{r}"] = f'=IF({o("exists")}=0,0,IF(AND({o("subjRaw")}<>"",{o("subjRaw")}=FALSE),0,1))'
+        ws[f"{ocol['exempt']}{r}"] = f'=IF({o("exists")}=0,0,1-{o("subj")})'
+        for f, c in ocol.items():
+            pass
+        r += 1
+    olast = r - 1
+    for f, c in ocol.items():
+        B.n["O_" + f] = f"{D}!${c}${ofirst}:${c}${olast}"
+    B.n["O_cols"] = ocol
+    r += 1
+
     # tax reassessment (resolveTaxReassessment)
     put(ws, f"A{r}", "Tax reassessment (resolveTaxReassessment)", F_SUB)
     r += 1
@@ -1197,6 +1233,33 @@ def build_exp_calc(B):
         put(ws, f"A{r+1+j}", desc + " (as fraction)", F_BOLD)
         ws[f"C{r+1+j}"] = f'=SUMIF({B[flag]},1,{B["E_amt"]})/100'
         B.name(nm, "ExpCalc", "C", r + 1 + j)
+    # other income lines (otherIncomeAt): monthly amount, grown once a year, zero after endsOn
+    o0 = r + 8
+    B.n["OI_ec0"] = o0
+    oc = B["O_cols"]
+    d0 = B["OI_row0"]
+    for k in range(NO):
+        rr = o0 + k
+        dr = d0 + k
+        put(ws, f"A{rr}", f'=IF(Data!${oc["exists"]}${dr}=1,"Other income: "&Data!${oc["cat"]}${dr},"")')
+        put(ws, f"B{rr}", f"oi {k+1}", F_NOTE)
+        for m in range(MAXM):
+            c = mcol(m)
+            ws[f"{c}{rr}"] = (f'=IF(OR(Data!${oc["exists"]}${dr}=0,{c}$2>Data!${oc["endsIdx"]}${dr}),0,'
+                              f'Data!${oc["annual"]}${dr}/12*(1+N(Data!${oc["gr"]}${dr})/100)^INT({c}$2/12))')
+            ws[f"{c}{rr}"].font = F_BASE
+            ws[f"{c}{rr}"].number_format = NF_NUM2
+    for j, (k, flag, desc) in enumerate([("OISUBJ", "subj", "other income subject to general vacancy"),
+                                         ("OIEXEMPT", "exempt", "other income exempt from general vacancy")]):
+        rr = o0 + NO + 1 + j
+        put(ws, f"A{rr}", desc, F_BOLD)
+        put(ws, f"B{rr}", k, F_BOLD)
+        B.n["EX_" + k] = rr
+        for m in range(MAXM):
+            c = mcol(m)
+            ws[f"{c}{rr}"] = f'=SUMPRODUCT({c}${o0}:{c}${o0+NO-1},{B["O_" + flag]})'
+            ws[f"{c}{rr}"].font = F_BASE
+            ws[f"{c}{rr}"].number_format = NF_NUM2
     return ws
 
 
@@ -1217,7 +1280,8 @@ CF_ROWS = [
     ("RCB", "Recoveries, no vacancy allowance"),
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
     ("RCB0", "Recoveries, no vacancy allowance, egr fee not recovered"), ("EGRG", "Gross revenue before vacancy"),
-    ("RECOVERIES", "Expense recoveries"), ("EXPVAC", "Explicit vacancy (downtime)"),
+    ("RECOVERIES", "Expense recoveries"), ("OI", "Other income"),
+    ("OIS", "Other income subject to general vacancy"), ("EXPVAC", "Explicit vacancy (downtime)"),
     ("GV", "General vacancy loss"), ("CL", "Credit loss"), ("EGR", "Effective gross revenue"),
     ("MGMT", "Management fee"), ("NOI", "Net operating income"), ("CF", "Cash flow before debt"),
     (None, None),
@@ -1314,10 +1378,13 @@ def build_monthly(B):
         _pick = lambda a, b: f'IF({gv}*({g("POT")}-{g("UMGPR")}+{g(a)})-{_ev}<0,{g(b)},{g(a)})'
         W("RECOVERIES", f'MAX({_pick("RCA", "RCB")},{_pick("RCA0", "RCB0")})')
         W("EGRG", f'{g("SCHED")}+{g("RECOVERIES")}')
-        W("GV", f'{inH}*({_umv}+MAX(0,{gv}*({g("POT")}-{g("UMGPR")}+{g("RECOVERIES")})-{_ev}))')
-        W("CL", f'{cl}*MAX(0,{g("EGRG")}-{g("GV")})')
-        W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
-        W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")})')
+        # other income sits outside the recovery solve above (tenants do not reimburse a fee on it)
+        W("OIS", f'{inH}*ExpCalc!{c}${B["EX_OISUBJ"]}')
+        W("OI", f'{g("OIS")}+{inH}*ExpCalc!{c}${B["EX_OIEXEMPT"]}')
+        W("GV", f'{inH}*({_umv}+MAX(0,{gv}*({g("POT")}-{g("UMGPR")}+{g("RECOVERIES")}+{g("OIS")})-{_ev}))')
+        W("CL", f'{cl}*MAX(0,{g("EGRG")}+{g("OI")}-{g("GV")})')
+        W("EGR", f'{g("EGRG")}+{g("OI")}-{g("GV")}-{g("CL")}')
+        W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*({g("EGRG")}+{g("OI")}))')
         W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
         W("CF", f'{g("NOI")}-{g("BELOW")}-{g("TI")}-{g("LC")}')
         W("HOLD", f'IF({mm}<{H},1,0)', "0")
@@ -1422,8 +1489,13 @@ def build_valuation(B):
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI
         den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
         egr = (f'(({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
-        fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
-        lease_only = f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
+        # other income (subject S, exempt X) is added after the recovery solve: N = (G+S)*(1-gvcl) + X*(1-c)
+        oiS = f'INDEX(ExpCalc!$F${B["EX_OISUBJ"]}:${LASTC}${B["EX_OISUBJ"]},{mexpr}+1)'
+        oiE = f'INDEX(ExpCalc!$F${B["EX_OIEXEMPT"]}:${LASTC}${B["EX_OIEXEMPT"]},{mexpr}+1)'
+        clc = f'(1-IF({B["clPct"]}="",0,{B["clPct"]})/100)'
+        net = f'(({egr}+{oiS})*(1-{gvcl})+{oiE}*{clc})'
+        fee = f'({B["feeEgr"]}*{net}+{B["feeRent"]}*{rent}+{B["feeTot"]}*({egr}+{oiS}+{oiE}))'
+        lease_only = f'IF({B["nProf"]}=0,"",({net}-{abv}-{fee})*12)'
         # Unit-mix (and mixed-use) stabilized NOI at market
         um_held = f'(({B["umMkt0"]}-{B["umRestrGap"]})*{gm})'
         um_net = f'({um_held}*(1-{B["umConcEff"]}-{B["umNonRevEff"]}))'
@@ -1436,8 +1508,9 @@ def build_valuation(B):
         den_u = f'(1-{rf}*({B["feeEgrR"]}*{b_u}+{B["feeTotR"]}))'
         rc_u = f'(({rf}*{rec}+{rf}*({B["feeEgrR"]}*{a_u}+({B["feeRentR"]}+{B["feeTotR"]})*{rm}))/IF({den_u}<=0,1,{den_u}))'
         egr_u = f'({a_u}+{b_u}*{rc_u})'
-        fee_u = f'({B["feeEgr"]}*{egr_u}+{B["feeRent"]}*{rm}+{B["feeTot"]}*({rm}+{rc_u}))'
-        um_formula = f'({egr_u}-{abv}-{fee_u})*12'
+        net_u = f'({egr_u}+{clc}*((1-{gvp})*{oiS}+{oiE}))'
+        fee_u = f'({B["feeEgr"]}*{net_u}+{B["feeRent"]}*{rm}+{B["feeTot"]}*({rm}+{rc_u}+{oiS}+{oiE}))'
+        um_formula = f'({net_u}-{abv}-{fee_u})*12'
         return f'IF({B["hasUM"]}=1,{um_formula},{lease_only})'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
@@ -1592,6 +1665,7 @@ ANNUAL = [
     ("freeRent", "Free rent", "FREE", -1),
     ("absorptionVacancy", "Absorption & turnover vacancy", "EXPVAC", -1),
     ("expenseRecoveries", "Expense recoveries", "RECOVERIES", 1),
+    ("otherIncome", "Other income", "OI", 1),
     ("generalVacancy", "General vacancy", "GV", -1),
     ("creditLoss", "Credit loss", "CL", -1),
     ("effectiveGrossRevenue", "Effective gross revenue", "EGR", 1),
@@ -2243,7 +2317,7 @@ def build_check(B):
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
             f'ISNUMBER(MATCH("rentRoll.unitMix[{NUM}].unitTypeId",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.otherIncome[{NO}].amount",TapeP,0)),{B["nProf"]}>{NP}),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD
@@ -2340,7 +2414,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Unit mix types", NUM), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Other income lines", NO), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)

@@ -32,7 +32,39 @@ def load(name):
         return json.load(f)
 
 
+# Newer fixtures are copies of published examples. Those examples carry invented names that read like real
+# businesses and streets, so the copies swap them for plainly fake ones. The fixtures already committed with the
+# original names keep them.
+ORIGINAL_NAME_FIXTURES = {"stress-fee-basis", "stress-fee-floor", "stress-fee-simple", "stress-multi-tenant", "stress-rollover-profile",
+                          "stress-single-tenant", "stress-value-add"}
+FAKE_NAMES = {
+    "Pacific Coast Fulfillment LLC": "Example Tenant 10",
+    "14250 Marigold Avenue": "100 Example Street",
+    "14250 Marigold Ave": "100 Example Street",
+    "11800 Garvey Ave": "200 Example Street",
+    "Garvey Industrial Park": "Example Industrial Park",
+    "Brightline Cabinet Works LLC": "Example Tenant 11",
+    "Hermanos Produce Distribution Inc.": "Example Tenant 12",
+    "Sunpath Logistics Corp": "Example Tenant 13",
+    "Sunpath Same-Day": "Example Tenant 13 Express",
+    "9600 Rush St": "301 Example Road",
+    "4421 Temple City Blvd": "302 Example Road",
+    "2800 Durfee Ave": "303 Example Road",
+    "Alder Street Apartments": "Example Street Apartments",
+    "48 Alder St": "1000 Example Street",
+}
+
+
+def fake_names(d):
+    s = json.dumps(d)
+    for old in sorted(FAKE_NAMES, key=len, reverse=True):
+        s = s.replace(old, FAKE_NAMES[old])
+    return json.loads(s)
+
+
 def save(name, d):
+    if name not in ORIGINAL_NAME_FIXTURES:
+        d = fake_names(d)
     d["provenance"] = {
         "generatedAt": "2026-11-06T00:00:00Z",
         "generatedBy": {"name": "ORE workbook test fixtures", "role": "other"},
@@ -210,6 +242,37 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+# 9. Other income lines: with and without general vacancy, a growth rate, a
+# per-month amount, lines that end inside and at the edge of the hold.
+d = load("small-multifamily")
+start = d["valuation"]["analysisStartDate"]
+d["rentRoll"]["otherIncome"] = [
+    {"category": "laundry", "amount": 1800, "amountUnit": "total_per_month", "growth": 3.0},
+    {"category": "parking", "amount": 24000, "amountUnit": "total_per_year", "subjectToGeneralVacancy": False},
+    {"category": "fee", "amount": 6500, "amountUnit": "total_per_year", "growth": -2.5, "endsOn": "2028-06-30"},
+    {"category": "storage", "amount": 900, "amountUnit": "total_per_month", "endsOn": start},
+    {"category": "pass_through", "amount": 15000, "amountUnit": "total_per_year", "growth": 4.0, "subjectToGeneralVacancy": False, "endsOn": "2030-12-31"},
+]
+save("stress-other-income", d)
+
+# 10. Fee bases with other income (issues 71 and 23): the stress-fee-basis deal with a subject line
+# (laundry, grown) and an exempt line (pass-through that ends inside the hold). Fees are charged on
+# other income on the base they name; the recoverable fees are recovered on lease revenue only.
+d = load("multi-tenant-infill")
+d["marketAssumptions"]["generalVacancyPercent"] = 6
+d["marketAssumptions"]["creditLossPercent"] = 1.5
+for i in [i for i in d["expenses"]["items"] if i["amountUnit"] == "percent_of_egr"]:
+    d["expenses"]["items"].remove(i)
+d["expenses"]["items"] += [
+    {"expenseId": "E-F1", "name": "Fee on EGR", "category": "management_fee", "amount": 3, "amountUnit": "percent_of_egr", "recoverable": True},
+    {"expenseId": "E-F2", "name": "Fee on scheduled rent", "category": "management_fee", "amount": 1.5, "amountUnit": "percent_of_egr", "percentOf": "scheduled_rent", "recoverable": True},
+    {"expenseId": "E-F3", "name": "Fee on scheduled total", "category": "administrative", "amount": 1, "amountUnit": "percent_of_egr", "percentOf": "scheduled_total", "recoverable": True},
+]
+d["rentRoll"]["otherIncome"] = [
+    {"category": "laundry", "amount": 2400, "amountUnit": "total_per_month", "growth": 3.0},
+    {"category": "pass_through", "amount": 36000, "amountUnit": "total_per_year", "growth": 2.0, "subjectToGeneralVacancy": False, "endsOn": "2029-06-30"},
+]
+save("stress-fee-other-income", d)
 
 # 9. Unit mix beside leases: restricted types, physical vacancy, stacked deductions, free rent
 #    and a vacant suite on the commercial side, near-term adjustments, stabilized basis.

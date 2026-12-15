@@ -60,6 +60,17 @@ export interface RentRoll {
     leases?: Lease[];
     unitMix?: UnitType[];
     vacantSuites?: VacantSuite[];
+    otherIncome?: OtherIncome[];
+    notes?: string;
+}
+export type OtherIncomeCategory = "laundry" | "parking" | "storage" | "fee" | "pass_through" | "other";
+export interface OtherIncome {
+    category: OtherIncomeCategory;
+    amount: number;
+    amountUnit: "total_per_year" | "total_per_month";
+    growth?: number;
+    endsOn?: string;
+    subjectToGeneralVacancy?: boolean;
     notes?: string;
 }
 export interface UnitType {

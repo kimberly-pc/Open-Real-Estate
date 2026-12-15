@@ -12,6 +12,7 @@ export interface MonthlyModel {
     occSF: number[];
     umDeduct: number[];
     recoveries: number[];
+    otherIncome: number[];
     generalVacancyLoss: number[];
     creditLoss: number[];
     egr: number[];
@@ -89,6 +90,7 @@ export interface AnnualRow {
     freeRent: number;
     absorptionVacancy: number;
     expenseRecoveries: number;
+    otherIncome: number;
     generalVacancy: number;
     creditLoss: number;
     effectiveGrossRevenue: number;

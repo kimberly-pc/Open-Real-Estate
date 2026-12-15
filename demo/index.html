@@ -1007,8 +1007,8 @@ function renderOutputs(deal, out, err) {
 
 function annualCfTable(rows) {
   return `<h2>Annual cash flows</h2>
-    <div style="overflow-x:auto"><table><thead><tr><th>Year</th><th class="num">Base rent</th><th class="num">Free rent</th><th class="num">Vacancy</th><th class="num">Recoveries</th><th class="num">Gen vac / credit</th><th class="num">EGR</th><th class="num">Opex + mgmt</th><th class="num">NOI</th><th class="num">TI + LC</th><th class="num">Cash flow</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${r.year}${r.months < 12 ? ` <span class="muted">(${r.months} mo)</span>` : ""}</td><td class="num">${usd(r.scheduledBaseRent)}</td><td class="num">${usd(r.freeRent)}</td><td class="num">${usd(r.absorptionVacancy)}</td><td class="num">${usd(r.expenseRecoveries)}</td><td class="num">${usd(r.generalVacancy + r.creditLoss)}</td><td class="num">${usd(r.effectiveGrossRevenue)}</td><td class="num">${usd(r.operatingExpenses + r.managementFee)}</td><td class="num"><strong>${usd(r.noi)}</strong></td><td class="num">${usd(r.tiCosts + r.lcCosts)}</td><td class="num">${usd(r.cashFlow)}</td></tr>`).join("")}
+    <div style="overflow-x:auto"><table><thead><tr><th>Year</th><th class="num">Base rent</th><th class="num">Free rent</th><th class="num">Vacancy</th><th class="num">Recoveries</th><th class="num">Other income</th><th class="num">Gen vac / credit</th><th class="num">EGR</th><th class="num">Opex + mgmt</th><th class="num">NOI</th><th class="num">TI + LC</th><th class="num">Cash flow</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${r.year}${r.months < 12 ? ` <span class="muted">(${r.months} mo)</span>` : ""}</td><td class="num">${usd(r.scheduledBaseRent)}</td><td class="num">${usd(r.freeRent)}</td><td class="num">${usd(r.absorptionVacancy)}</td><td class="num">${usd(r.expenseRecoveries)}</td><td class="num">${usd(r.otherIncome ?? 0)}</td><td class="num">${usd(r.generalVacancy + r.creditLoss)}</td><td class="num">${usd(r.effectiveGrossRevenue)}</td><td class="num">${usd(r.operatingExpenses + r.managementFee)}</td><td class="num"><strong>${usd(r.noi)}</strong></td><td class="num">${usd(r.tiCosts + r.lcCosts)}</td><td class="num">${usd(r.cashFlow)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
 
@@ -1302,6 +1302,7 @@ const EXAMPLE_LABELS = {
   "estate-mark-to-market": "Seven-building estate",
   "small-multifamily": "12-unit apartment building",
   "vacant-lease-up": "Vacant bulk lease-up",
+  "garden-multifamily": "40-unit garden apartments",
 };
 const EXAMPLES = Object.keys(EXAMPLE_LABELS);
 const EXAMPLE_REMOTE = "https://raw.githubusercontent.com/graham1776/Open-Real-Estate/main/examples/";
