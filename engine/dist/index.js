@@ -1637,6 +1637,7 @@ export function lint(deal) {
     }
     problems.push(...enumIssues(d));
     problems.push(...unusedProfileIssues(d, profiles));
+    problems.push(...freeRentIssues(profiles));
     if (!d.marketAssumptions)
         problems.push(lintIssue("warning", "advice", "No marketAssumptions: rollover, lease-up, and stabilized values cannot be modeled.", "/marketAssumptions"));
     if (!d.valuation)
@@ -1727,6 +1728,24 @@ function rolloverProfileIssues(profiles) {
         const onward = profiles[target]?.rolloverProfile;
         if (typeof onward === "string") {
             out.push(lintIssue("error", "rollover_profile_chain", `rolloverProfile "${target}" itself names a rolloverProfile ("${onward}"). The rollover profile must be one that applies to every later rollover; remove rolloverProfile from "${target}".`, path));
+        }
+    }
+    return out;
+}
+// freeRentMonths counts whole months: the engine abates month 0, 1, ... n-1 of
+// a lease, so a fractional value (1.5) would abate two full months with no
+// sign of it. Reject it rather than round it quietly. JSON Schema rejects it
+// too; this keeps a reader that runs lint() alone from pricing the wrong number.
+function freeRentIssues(profiles) {
+    const out = [];
+    if (profiles == null)
+        return out;
+    for (const [key, prof] of Object.entries(profiles)) {
+        for (const outcome of ["renewal", "newTenant"]) {
+            const v = prof?.[outcome]?.freeRentMonths;
+            if (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)) {
+                out.push(lintIssue("error", "free_rent_not_whole_months", `freeRentMonths ${v} is not a whole number of months. The engine abates whole months only (it would abate ${Math.ceil(v)}); use ${Math.floor(v)} or ${Math.ceil(v)}.`, jsonPointer(["marketAssumptions", "leasingProfiles", key, outcome, "freeRentMonths"])));
+            }
         }
     }
     return out;

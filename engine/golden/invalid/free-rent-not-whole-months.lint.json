@@ -1,0 +1,15 @@
+{
+  "schemaValid": false,
+  "issues": [
+    {
+      "code": "free_rent_not_whole_months",
+      "severity": "error",
+      "path": "/marketAssumptions/leasingProfiles/general/renewal/freeRentMonths"
+    },
+    {
+      "code": "free_rent_not_whole_months",
+      "severity": "error",
+      "path": "/marketAssumptions/leasingProfiles/general/newTenant/freeRentMonths"
+    }
+  ]
+}

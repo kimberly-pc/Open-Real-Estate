@@ -135,7 +135,7 @@
       "properties": {
         "tiPerSF": { "type": "number", "minimum": 0, "default": 0, "description": "Tenant improvement allowance, USD per SF." },
         "lcPercentOfRent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Leasing commission as a percent of total scheduled base rent over the lease term." },
-        "freeRentMonths": { "type": "number", "minimum": 0, "default": 0, "description": "Months of full base rent abatement at lease start." }
+        "freeRentMonths": { "type": "integer", "minimum": 0, "default": 0, "description": "Whole months of full base rent abatement at lease start. A fractional value is rejected: the engine abates whole months only." }
       }
     }
   }
