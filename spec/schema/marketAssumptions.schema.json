@@ -37,7 +37,7 @@
       "minimum": 0,
       "maximum": 100,
       "default": 0,
-      "description": "Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss)."
+      "description": "Credit loss allowance, a percent of the base named by creditLossBasis. By default that is revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss)."
     },
     "creditLossBasis": {
       "type": "string",

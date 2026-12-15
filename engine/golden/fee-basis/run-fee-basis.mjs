@@ -240,4 +240,64 @@ for (const t of cases) {
     } else console.log(`PASS  ${t.name} (basis NOI ${got})`);
   }
 }
+// The same file run both ways (issue 86): post_vacancy EGR minus potential_gross EGR is
+// c x g x gross when the two runs bill the same gross and nothing is lost to downtime or free rent.
+// In general it is c x (the general-vacancy allowance), and the allowance is max(0, g x gross less
+// the rent already not collected), so downtime or abated rent shrink the difference, to 0 at most.
+{
+  const c = 0.01;
+  const both = (args, edit = (d) => d) => ["post_vacancy", "potential_gross"].map((clBasis) => edit(build({ ...args, clBasis })));
+  const check = (name, got, want) => {
+    if (got.every((v, i) => Math.abs(v - want[i]) <= 0.01)) console.log(`PASS  ${name} (difference ${got.join(", ")})`);
+    else {
+      failures++;
+      console.error(`FAIL  ${name}: difference ${got.join(", ")}, expected ${want.join(", ")}`);
+    }
+  };
+  // year 1 of the whole engine output: [EGR difference, credit loss difference] (credit loss is reported negative)
+  const year1 = ([a, b]) => {
+    const [x, y] = [a, b].map((d) => computeAll(d).cashFlows.annual[0]);
+    return [x.effectiveGrossRevenue - y.effectiveGrossRevenue, x.creditLoss - y.creditLoss];
+  };
+  check("c x g x gross, gross lease, year 1", year1(both({ credit: 1 })), [c * G * RENT, c * G * RENT]);
+  check("c x g x gross, net lease with recoveries, year 1", year1(both({ credit: 1, net: true })), [c * G * (RENT + TAX), c * G * (RENT + TAX)]);
+  // stabilized-at-market view: NOI is EGR less the 4% fee on EGR, so the difference is 96% of c x g x gross
+  const stab = both({ credit: 1 }).map((d) => {
+    d.valuation.directCap.noiBasis = "stabilized_at_market";
+    return computeAll(d).directCap.basisNOI;
+  });
+  if (Math.abs(stab[0] - stab[1] - 0.96 * c * G * RENT) <= 1) console.log(`PASS  c x g x gross, stabilized view (NOI difference ${stab[0] - stab[1]})`);
+  else {
+    failures++;
+    console.error(`FAIL  c x g x gross, stabilized view: basis NOI ${stab.join(" vs ")}`);
+  }
+  // a recoverable fee on EGR is billed back, and each run bills a different fee, so gross differs
+  // between the runs: the difference is c x g x (post_vacancy gross) / (1 - fee x (1 - g - c))
+  const grossPost = RENT / (1 - 0.04 * (1 - G) * (1 - c));
+  const want = (c * G * grossPost) / (1 - 0.04 * (1 - G - c));
+  const rec = year1(both({ credit: 1, recoverable: true, net: true }, (d) => ((d.expenses.items.length = 1), d)));
+  check("recoverable fee: gross differs between the runs", [rec[0]], [Math.round(want)]);
+
+  // abated rent and downtime, month 0: [EGR difference, credit loss difference]
+  const month0 = ([a, b]) => {
+    const [x, y] = [a, b].map((d) => buildModel(d, 2, []));
+    return [x.egr[0] - y.egr[0], y.creditLoss[0] - x.creditLoss[0]];
+  };
+  const free = (units, percentAbated) => (d) => {
+    d.rentRoll.leases.slice(0, units).forEach((l) => { l.freeRent = [{ startDate: "2030-01-01", endDate: "2030-01-31", percentAbated }]; });
+    return d;
+  };
+  // gross 20,000, allowance 1,000 less 500 abated
+  check("free rent below the allowance: c x (g x gross - abated)", month0(both({ credit: 1 }, free(1, 25))), [5, 5]);
+  check("free rent above the allowance: no difference", month0(both({ credit: 1 }, free(5))), [0, 0]);
+  const downtime = (g) => (d) => {
+    d.marketAssumptions.generalVacancyPercent = g;
+    d.rentRoll.leases[0].expirationDate = "2029-12-31";
+    Object.assign(d.marketAssumptions.leasingProfiles.unit, { downtimeMonths: 3, renewalProbabilityPercent: 0 });
+    return d;
+  };
+  // one of ten units down (2,000 of 20,000)
+  check("downtime below a 20% allowance: c x (g x gross - downtime)", month0(both({ credit: 1 }, downtime(20))), [20, 20]);
+  check("downtime above a 5% allowance: no difference", month0(both({ credit: 1 }, downtime(5))), [0, 0]);
+}
 process.exit(failures ? 1 : 0);
