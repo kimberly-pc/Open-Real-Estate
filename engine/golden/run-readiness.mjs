@@ -138,6 +138,30 @@ const tests = {
     };
     for (const [name, mutate] of Object.entries(quiet)) assert.deepEqual(found(build(mutate)), [], name);
   },
+  "observed-occupied unit modeled as a vacant suite warns and does not block"() {
+    const code = "observed_occupied_modeled_vacant";
+    const build = (mutate = () => {}) => {
+      const d = scenario();
+      const [lease] = d.rentRoll.leases.splice(0, 1);
+      d.rentRoll.vacantSuites = [{ suite: lease.suite, sf: lease.leasedSF }];
+      d.evidence.assertions = [];
+      const u = d.rentRoll.unitObservations[0];
+      u.physicalStatus = "occupied";
+      mutate(d, u, lease);
+      return d;
+    };
+    const found = (d) => lint(d).filter((p) => p.code === code);
+    const d = build();
+    assert.deepEqual(found(d).map((p) => [p.severity, p.path]), [["warning", "/rentRoll/unitObservations/0/physicalStatus"]]);
+    assert.equal(assessReadiness(d).outputs.noi.ready, true);
+    const quiet = {
+      vacant: (_, u) => (u.physicalStatus = "vacant"),
+      "seen before the roll date": (_, u) => (u.observedOn = "2000-01-01"),
+      "also carried as a lease in term": (d, _, l) => d.rentRoll.leases.push(l),
+      "later observation vacant": (d, u) => d.rentRoll.unitObservations.push({ ...u, observationId: "later", observedOn: "2099-01-01", physicalStatus: "vacant" }),
+    };
+    for (const [name, mutate] of Object.entries(quiet)) assert.deepEqual(found(build(mutate)), [], name);
+  },
   "evidence lint rules"() {
     const cases = [
       ["evidence_version", (d) => (d.formatVersion = "0.1.0")],

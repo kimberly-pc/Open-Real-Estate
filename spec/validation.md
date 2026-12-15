@@ -78,10 +78,13 @@ These run after the cross-field rules and before the enum rules. All in this tab
 | `evidence_period_invalid` | The economic period is incomplete or ends before it starts. |
 | `observation_incomplete`, `unit_observation_duplicate` | An observation lacks `unitId` or `observedOn`, or a unit has two observations on one date. |
 
-One rule is a warning, `observed_vacant_modeled_leased`: a unit's latest
-observation is `vacant`, and a lease with that `suite`, in term on `observedOn`,
-has a base rent above zero. It does not change readiness, and the calculation
-still includes the rent. The pointer is the observation's `physicalStatus`.
+Two rules are warnings. Each reads a unit's latest observation, points at its
+`physicalStatus`, and changes neither readiness nor any calculated figure.
+
+| Code | Warns when |
+|---|---|
+| `observed_vacant_modeled_leased` | The observation is `vacant`, and a lease with that `suite`, in term on `observedOn`, has a base rent above zero. |
+| `observed_occupied_modeled_vacant` | The observation is `occupied`, is dated on or after `rentRoll.asOfDate`, and the unit is a vacant suite with no lease in term on `observedOn`. |
 
 A file with none of these fields and no `expenses.items` gets the warning
 `expenses_missing`, reported last.

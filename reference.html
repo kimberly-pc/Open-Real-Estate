@@ -5168,10 +5168,24 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td>An observation lacks <code>unitId</code> or <code>observedOn</code>, or a unit has two observations on one date.</td>
 </tr>
 </tbody></table>
-<p>One rule is a warning, <code>observed_vacant_modeled_leased</code>: a unit&#39;s latest
-observation is <code>vacant</code>, and a lease with that <code>suite</code>, in term on <code>observedOn</code>,
-has a base rent above zero. It does not change readiness, and the calculation
-still includes the rent. The pointer is the observation&#39;s <code>physicalStatus</code>.</p>
+<p>Two rules are warnings. Each reads a unit&#39;s latest observation, points at its
+<code>physicalStatus</code>, and changes neither readiness nor any calculated figure.</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Warns when</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>observed_vacant_modeled_leased</code></td>
+<td>The observation is <code>vacant</code>, and a lease with that <code>suite</code>, in term on <code>observedOn</code>, has a base rent above zero.</td>
+</tr>
+<tr>
+<td><code>observed_occupied_modeled_vacant</code></td>
+<td>The observation is <code>occupied</code>, is dated on or after <code>rentRoll.asOfDate</code>, and the unit is a vacant suite with no lease in term on <code>observedOn</code>.</td>
+</tr>
+</tbody></table>
 <p>A file with none of these fields and no <code>expenses.items</code> gets the warning
 <code>expenses_missing</code>, reported last.</p>
 <h2>Output readiness</h2>
