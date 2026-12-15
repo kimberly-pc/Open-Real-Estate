@@ -1167,6 +1167,12 @@ CF_ROWS = [
     ("RECOVERIES", "Expense recoveries"), ("EXPVAC", "Explicit vacancy (downtime)"),
     ("GV", "General vacancy loss"), ("CL", "Credit loss"), ("EGR", "Effective gross revenue"),
     ("MGMT", "Management fee"), ("NOI", "Net operating income"), ("CF", "Cash flow before debt"),
+    ("KVACX", "No percentage rent: general vacancy constant K"), ("RCAX", "No percentage rent: recoveries, vacancy active"),
+    ("RCBX", "No percentage rent: recoveries, no vacancy"), ("RCA0X", "No percentage rent: RCA, egr fee not recovered"),
+    ("RCB0X", "No percentage rent: RCB, egr fee not recovered"), ("RECOVERIESX", "No percentage rent: expense recoveries"),
+    ("EGRGX", "No percentage rent: gross revenue"), ("GVX", "No percentage rent: general vacancy"),
+    ("CLX", "No percentage rent: credit loss"), ("EGRX", "No percentage rent: EGR"),
+    ("MGMTX", "No percentage rent: management fee"), ("NOIX", "No percentage rent: NOI (direct cap in_place basis)"),
     (None, None),
     ("HOLD", "In hold (m < H)"), ("TPV", "Discount time (years)"), ("DF", "Discount factor @ DCF rate"),
     ("MTMDF", "Discount factor @ mark-to-market rate"), ("NTDF", "Discount factor @ near-term rate"),
@@ -1234,29 +1240,37 @@ def build_monthly(B):
         W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}')
-        # percentage rent is rent: it joins scheduled and potential rent in the fee solve and allowances
-        sch = f'({g("SCHED")}+{g("PCT")})'
-        pot = f'({g("POT")}+{g("PCT")})'
-        W("KVAC", f'{gv}*{pot}-{g("EXPVAC")}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
-        def _rc(K, w, fe):
-            den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
-            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({sch}-{K})+({_fr}+{_ft})*{sch}))'
-            return f'{num}/IF({den}<=0,1,{den})'
-        W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
-        W("RCB", _rc("0", "1", _fe))
-        W("RCA0", _rc(g("KVAC"), f'(1-{gv})', "0"))
-        W("RCB0", _rc("0", "1", "0"))
-        # the egr fee is charged on MAX(0, EGR), so recoveries are the larger of the two solves
-        # (with and without the recovered egr fee); see the engine's buildModel comment
-        _pick = lambda a, b: f'IF({gv}*({pot}+{g(a)})-{g("EXPVAC")}<0,{g(b)},{g(a)})'
-        W("RECOVERIES", f'MAX({_pick("RCA", "RCB")},{_pick("RCA0", "RCB0")})')
-        W("EGRG", f'{sch}+{g("RECOVERIES")}')
-        W("GV", f'{inH}*MAX(0,{gv}*({pot}+{g("RECOVERIES")})-{g("EXPVAC")})')
-        W("CL", f'{cl}*MAX(0,{g("EGRG")}-{g("GV")})')
-        W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
-        W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{sch}+{B["feeTot"]}*{g("EGRG")})')
-        W("NOI", f'{g("EGR")}-{g("ABOVE")}-{g("MGMT")}')
+
+        def solve(x, withpct):
+            # x = "" for the model; "X" for the same solve with percentage rent left out (the
+            # direct cap in_place basis is contractual rent only). Percentage rent is rent: it
+            # joins scheduled and potential rent in the fee solve and the allowances.
+            sch = f'({g("SCHED")}+{g("PCT")})' if withpct else g("SCHED")
+            pot = f'({g("POT")}+{g("PCT")})' if withpct else g("POT")
+            gx = lambda k: g(k + x)
+
+            def _rc(K, w, fe):
+                den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
+                num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({sch}-{K})+({_fr}+{_ft})*{sch}))'
+                return f'{num}/IF({den}<=0,1,{den})'
+            W("KVAC" + x, f'{gv}*{pot}-{g("EXPVAC")}')
+            W("RCA" + x, _rc(gx("KVAC"), f'(1-{gv})', _fe))
+            W("RCB" + x, _rc("0", "1", _fe))
+            W("RCA0" + x, _rc(gx("KVAC"), f'(1-{gv})', "0"))
+            W("RCB0" + x, _rc("0", "1", "0"))
+            # the egr fee is charged on MAX(0, EGR), so recoveries are the larger of the two solves
+            # (with and without the recovered egr fee); see the engine's buildModel comment
+            _pick = lambda a, b: f'IF({gv}*({pot}+{gx(a)})-{g("EXPVAC")}<0,{gx(b)},{gx(a)})'
+            W("RECOVERIES" + x, f'MAX({_pick("RCA", "RCB")},{_pick("RCA0", "RCB0")})')
+            W("EGRG" + x, f'{sch}+{gx("RECOVERIES")}')
+            W("GV" + x, f'{inH}*MAX(0,{gv}*({pot}+{gx("RECOVERIES")})-{g("EXPVAC")})')
+            W("CL" + x, f'{cl}*MAX(0,{gx("EGRG")}-{gx("GV")})')
+            W("EGR" + x, f'{gx("EGRG")}-{gx("GV")}-{gx("CL")}')
+            W("MGMT" + x, f'{inH}*({B["feeEgr"]}*MAX(0,{gx("EGR")})+{B["feeRent"]}*{sch}+{B["feeTot"]}*{gx("EGRG")})')
+            W("NOI" + x, f'{gx("EGR")}-{g("ABOVE")}-{gx("MGMT")}')
+        solve("", True)
+        solve("X", False)
         W("CF", f'{g("NOI")}-{g("BELOW")}-{g("TI")}-{g("LC")}')
         W("HOLD", f'IF({mm}<{H},1,0)', "0")
         W("TPV", f'IF({timing_annual},INT({mm}/12)+IF({mid},0.5,1),({mm}+IF({mid},0.5,1))/12)', "0.000")
@@ -1367,10 +1381,10 @@ def build_valuation(B):
     hasDC = B["hasDC"]
     line("dcExclAmt", "Excluded expenses added back (year 1)", f'IF(AND({hasDC}=1,{B["dcHasExcl"]}=1,{B["dcBasis"]}="year1"),SUMPRODUCT((ExpCalc!$F$2:${LASTC}$2<12)*ExpCalc!$F${B["EX_DCEXCL"]}:${LASTC}${B["EX_DCEXCL"]}),0)')
     basis = B["dcBasis"]
-    raw = (f'IF({basis}="year1",{SUMM("NOI", 0, 12)}+{B["dcExclAmt"]},IF({basis}="in_place",{AT("NOI", 0)}*12,'
+    raw = (f'IF({basis}="year1",{SUMM("NOI", 0, 12)}+{B["dcExclAmt"]},IF({basis}="in_place",{AT("NOIX", 0)}*12,'
            f'IF({basis}="stabilized_at_market",{B["stab0"]},IF(OR({basis}="custom",{basis}="trailing12"),{B["dcCustom"]},""))))')
     line("dcRaw", "Basis NOI before vacancy/below-line adjustments", f'IF({hasDC}=0,"",{raw})')
-    addgv = f'IF(AND({B["dcGV"]}=FALSE,{B["dcGV"]}<>"",{basis}<>"custom",{basis}<>"trailing12"),{SUMM("GV", 0, 12)}+{SUMM("CL", 0, 12)},0)'
+    addgv = f'IF(AND({B["dcGV"]}=FALSE,{B["dcGV"]}<>"",{basis}<>"custom",{basis}<>"trailing12"),IF({basis}="in_place",{SUMM("GVX", 0, 12)}+{SUMM("CLX", 0, 12)},{SUMM("GV", 0, 12)}+{SUMM("CL", 0, 12)}),0)'
     btl = f'IF({B["dcBTL"]}=TRUE,{SUMM("BELOW", 0, 12)},0)'
     line("dcOK", "Direct cap computable (1/0)", f'IF(AND({hasDC}=1,{B["dcRaw"]}<>""),1,0)', "0")
     line("dcNOI", "Basis NOI", f'IF({B["dcOK"]}=0,"",{B["dcRaw"]}+{addgv}-{btl})', bold=True)
