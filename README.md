@@ -101,6 +101,8 @@ every example and the schemas, is published as one page:
 (also as plain text, [`llms.txt`](llms.txt), for LLMs and agents). A `.ore` file is
 JSON; tools that refuse unknown extensions can use `.ore.json`.
 
+Building a tool that reads or writes `.ore` from an existing system (a database, a spreadsheet, an export)? Start with the [implementer guide](docs/implementer-guide.md).
+
 ## Status
 
 **v0.1 feature-complete; looking for collaborators.** ORE is meant for every commercial property type. The format accepts any of them today; the engine is deepest on industrial, where the examples started, and names what it does not yet model for other types in each file's warnings. Coverage by type: [`spec/coverage.md`](spec/coverage.md). See [ROADMAP.md](ROADMAP.md).
