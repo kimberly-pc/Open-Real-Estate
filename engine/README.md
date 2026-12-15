@@ -4,6 +4,10 @@ TypeScript reference implementation of the ORE calculation methodology. Pure
 functions, zero runtime dependencies; compiles to ESM that runs identically in
 Node and the browser (the demo imports `dist/` directly).
 
+Once published, install with `npm install @ore-format/engine` and
+`import { computeAll, lint } from "@ore-format/engine"` (ESM, with types).
+In the repo:
+
 ```bash
 npm run build    # tsc -p engine  ->  engine/dist/
 npm test         # build + schema validation + golden reproduction + lint fixtures

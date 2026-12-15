@@ -50,10 +50,17 @@ npm run build:standalone
 npm run test:standalone
 ```
 
-## Packaging status
+## Install from npm
 
-The package is not yet published to npm (planned usage:
-`npx @ore-format/cli validate deal.ore`, via the `ore` bin). In-repo it reads
-schemas from `../spec/schema` and the engine from `../engine/dist`; publishing
-will bundle both so the CLI is self-contained. Until then, run it from a clone
-as shown above.
+Once a release is published (see [`docs/releasing.md`](../docs/releasing.md)):
+
+```bash
+npx @ore-format/cli validate deal.ore
+# or install the `ore` command
+npm install -g @ore-format/cli
+```
+
+The package bundles the JSON Schemas and depends on `@ore-format/engine`. In a
+clone of the repo it reads `../spec/schema` and the in-repo engine instead
+(`npm install` links the two workspaces). `ore excel` needs the workbooks in
+`excel/`, so it only works from a clone.

@@ -15,7 +15,7 @@ import addFormats from "ajv-formats";
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { computeAll, lint, ENGINE_VERSION } from "../engine/dist/index.js";
+import { computeAll, lint, ENGINE_VERSION } from "@ore-format/engine";
 import { createStarterDeal } from "./starter-deal.js";
 import { dealTape, tapeToTSV } from "./tape.mjs";
 import { workbookWithTape } from "./xlsx.mjs";
@@ -29,7 +29,10 @@ const CLI_VERSION = JSON.parse(readFileSync(join(here, "package.json"), "utf8"))
 function buildSchemaValidator() {
   const ajv = new Ajv2020({ allErrors: true });
   addFormats(ajv);
-  const schemaDir = join(root, "spec", "schema");
+  // Published package: schemas are copied next to the CLI (pack-prepare.mjs).
+  // In the repo checkout: read them straight from /spec/schema.
+  const bundled = join(here, "schema");
+  const schemaDir = existsSync(bundled) ? bundled : join(root, "spec", "schema");
   for (const f of readdirSync(schemaDir).filter((f) => f.endsWith(".schema.json"))) {
     ajv.addSchema(JSON.parse(readFileSync(join(schemaDir, f), "utf8")));
   }
@@ -262,7 +265,7 @@ function cmdExcel(paths, out, withEngine) {
   const macro = /\.xlsm$/i.test(target);
   if (!macro && !/\.xlsx$/i.test(target)) fail("output file must end in .xlsx (or .xlsm for the macro-enabled workbook).");
   const template = join(root, "excel", macro ? "ORE-Workbook.xlsm" : "ORE-Workbook.xlsx");
-  if (!existsSync(template)) fail(`workbook template not found at ${template}`);
+  if (!existsSync(template)) fail(`workbook template not found at ${template}. The workbooks ship in the repository (excel/), not in the npm package: run "ore excel" from a clone of the repo.`);
   const deal = loadValid(paths[0]);
   const rows = dealTape(deal, withEngine ? computeAll(deal) : null);
   writeFileSync(target, workbookWithTape(readFileSync(template), rows));

@@ -4,6 +4,10 @@
   "description": "ORE (Open Real Estate) \u2014 open file format and reference engine for CRE underwriting data. Repo-level tooling; publishable packages live in their own directories.",
   "license": "Apache-2.0",
   "type": "module",
+  "workspaces": [
+    "engine",
+    "validator"
+  ],
   "scripts": {
     "build": "tsc -p engine",
     "build:standalone": "npm run build && node validator/build-standalone.mjs",

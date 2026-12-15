@@ -1,0 +1,40 @@
+{
+  "name": "@ore-format/engine",
+  "version": "0.1.0",
+  "description": "Reference calculation engine for ORE (Open Real Estate) files: cash flows, NOI bridge, direct cap, DCF, returns, sensitivity. Pure functions, zero runtime dependencies.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/types.js",
+    "dist/types.d.ts"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["ore", "open-real-estate", "real-estate", "underwriting", "dcf", "cre", "json"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/graham1776/Open-Real-Estate.git",
+    "directory": "engine"
+  },
+  "bugs": {
+    "url": "https://github.com/graham1776/Open-Real-Estate/issues"
+  },
+  "homepage": "https://github.com/graham1776/Open-Real-Estate/tree/main/engine#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

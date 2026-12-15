@@ -1,16 +1,43 @@
 {
   "name": "@ore-format/cli",
   "version": "0.1.0",
-  "description": "Validator CLI for ORE (.ore) files: validate against the published JSON Schema, summarize key deal metrics, compute full reference-engine outputs.",
+  "description": "Command-line tool for ORE (.ore) files: create, validate against the published JSON Schema, summarize key deal metrics, and run the reference engine.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "ore": "./cli.mjs"
   },
+  "files": [
+    "cli.mjs",
+    "starter-deal.js",
+    "tape.mjs",
+    "xlsx.mjs",
+    "schema/*.schema.json"
+  ],
+  "scripts": {
+    "prepack": "node pack-prepare.mjs",
+    "postpack": "node pack-prepare.mjs --clean"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["ore", "open-real-estate", "real-estate", "underwriting", "validator", "cli", "json-schema"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/graham1776/Open-Real-Estate.git",
+    "directory": "validator"
+  },
+  "bugs": {
+    "url": "https://github.com/graham1776/Open-Real-Estate/issues"
+  },
+  "homepage": "https://github.com/graham1776/Open-Real-Estate/tree/main/validator#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
+    "@ore-format/engine": "0.1.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1"
-  },
-  "private": true,
-  "//": "private until first npm publish; publishing will bundle /spec/schema and the engine rather than reaching into sibling directories."
+  }
 }
