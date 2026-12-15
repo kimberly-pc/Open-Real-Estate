@@ -688,8 +688,10 @@ export function lint(deal) {
 // fail loudly in the arithmetic: it falls through a switch and prices NaN or
 // a default. JSON Schema rejects it too, but a reader that runs lint() alone
 // (the viewer) would otherwise see a quiet wrong number. Paths use "*" for
-// array items and "{}" for the values of a keyed map. engine/golden/run-lint.mjs
-// checks each list against the schema enum named in `schema`.
+// array items and "{}" for the values of a keyed map. The list below is generated
+// from the schemas and spec/computed-enums.json (npm run build:enums); npm test
+// fails if it is stale or edited by hand.
+// BEGIN GENERATED computed-enums (spec/build-enums.mjs; edit spec/computed-enums.json, then npm run build:enums)
 export const COMPUTED_ENUMS = [
     { path: ["property", "propertyType"], values: ["industrial", "office", "medical_office", "life_science", "retail", "multifamily", "student_housing", "senior_housing", "manufactured_housing", "self_storage", "data_center", "hospitality", "mixed_use", "land", "other"], schema: "property.schema.json#/properties/propertyType" },
     { path: ["rentRoll", "leases", "*", "baseRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year", "total_per_month", "total_per_year"], schema: "rentRoll.schema.json#/$defs/baseRent/properties/unit" },
@@ -711,6 +713,7 @@ export const COMPUTED_ENUMS = [
     { path: ["valuation", "directCap", "noiBasis"], values: ["year1", "in_place", "stabilized_at_market", "trailing12", "custom"], schema: "valuation.schema.json#/$defs/directCap/properties/noiBasis" },
     { path: ["valuation", "directCap", "adjustments", "*", "type"], values: ["deduction", "addition"], schema: "valuation.schema.json#/$defs/directCap/properties/adjustments/items/properties/type" },
 ];
+// END GENERATED computed-enums
 // camelCase or upper case to snake_case: perSFPerYear -> per_sf_per_year,
 // NNN -> nnn, inPlace -> in_place. Used only to suggest a fix.
 function snakeCase(v) {
