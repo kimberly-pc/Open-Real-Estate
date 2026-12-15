@@ -1,0 +1,58 @@
+name: release
+
+# Publishes @ore-format/engine and @ore-format/cli to npm when a version tag is
+# pushed. It never runs on pull requests. See docs/releasing.md for the steps
+# the maintainer takes (npm org, NPM_TOKEN secret, tagging).
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+
+      - name: Tag matches both package versions and the engine constant
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          eng=$(node -p "require('./engine/package.json').version")
+          cli=$(node -p "require('./validator/package.json').version")
+          const=$(sed -n 's/^export const ENGINE_VERSION = "\(.*\)";/\1/p' engine/src/index.ts)
+          echo "tag=$tag engine=$eng cli=$cli ENGINE_VERSION=$const"
+          [ "$tag" = "$eng" ] && [ "$tag" = "$cli" ] && [ "$tag" = "$const" ]
+
+      - name: Tests (same gate as pull requests)
+        run: |
+          npm test
+          npm run llms
+          git diff --exit-code -- engine/dist llms.txt reference.html
+
+      - name: Publish engine, then CLI (the CLI depends on the engine)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish --workspace engine --provenance --access public
+          npm publish --workspace validator --provenance --access public
+
+      - name: Smoke test the published CLI
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          dir=$(mktemp -d)
+          cd "$dir"
+          for i in 1 2 3 4 5 6; do
+            npx --yes "@ore-format/cli@$tag" validate "$GITHUB_WORKSPACE/examples/single-tenant-nnn.ore" && exit 0
+            sleep 20
+          done
+          exit 1
