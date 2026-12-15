@@ -12,6 +12,8 @@ export interface MonthlyModel {
     occSF: number[];
     recoveries: number[];
     otherIncome: number[];
+    groundRent: number[];
+    hasGroundRent?: boolean;
     generalVacancyLoss: number[];
     creditLoss: number[];
     egr: number[];
@@ -90,6 +92,7 @@ export interface AnnualRow {
     absorptionVacancy: number;
     expenseRecoveries: number;
     otherIncome: number;
+    groundRent?: number;
     generalVacancy: number;
     creditLoss: number;
     effectiveGrossRevenue: number;

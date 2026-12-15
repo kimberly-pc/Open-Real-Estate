@@ -35,6 +35,7 @@ export interface Property {
         market?: string;
         submarket?: string;
     };
+    groundLease?: GroundLease;
     parcels?: {
         apn: string;
         landAcres?: number;
@@ -52,6 +53,25 @@ export interface Property {
         coverageRatio?: number;
         [k: string]: unknown;
     };
+    notes?: string;
+}
+export interface GroundLease {
+    position: "lessee" | "lessor";
+    amount: number;
+    amountUnit: "total_per_year" | "total_per_month";
+    escalation?: {
+        type: "fixed_percent" | "cpi" | "none";
+        rate?: number;
+        frequencyMonths?: number;
+        cpiFloorPercent?: number;
+        cpiCapPercent?: number;
+    };
+    resets?: {
+        effectiveDate: string;
+        amount: number;
+        amountUnit: "total_per_year" | "total_per_month";
+    }[];
+    termEndsOn?: string;
     notes?: string;
 }
 export interface RentRoll {
