@@ -3566,7 +3566,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>expirationDate</code> <strong>(R)</strong></td>
 <td>date</td>
-<td>Current expiration, reflecting executed amendments and exercised options.</td>
+<td>Current expiration, reflecting executed amendments and exercised options. A date before the analysis start (<code>valuation.analysisStartDate</code>, else <code>rentRoll.asOfDate</code>) means the lease has expired: engines treat the space as vacant and lease it up exactly like a <code>vacantSuites[]</code> entry of the same <code>sf</code> and <code>spaceType</code>, and model none of the lease&#39;s rent, options, free rent or unpaid TI and LC. A lease expiring on the start date is still in place. For a holdover or month-to-month tenant, state the date the lease is assumed to run to.</td>
 </tr>
 <tr>
 <td><code>baseRent</code> <strong>(R)</strong></td>
@@ -4580,6 +4580,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>leasing_profile_unused</code></td>
 <td>warning</td>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
+</tr>
+<tr>
+<td><code>lease_expired_before_start</code></td>
+<td>warning</td>
+<td>A lease&#39;s <code>expirationDate</code> is before the analysis start (<code>valuation.analysisStartDate</code>, else <code>rentRoll.asOfDate</code>). The file stays valid; the engine treats the space as vacant and leases it up like a vacant suite, and says so in a warning of the same code. A lease expiring on the start date is not reported. The pointer is the lease&#39;s <code>expirationDate</code>.</td>
 </tr>
 <tr>
 <td><code>rent_steps_unordered</code></td>

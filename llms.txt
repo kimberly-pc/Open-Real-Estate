@@ -697,7 +697,7 @@ are provided it should equal their sum.
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
 | `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
-| `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
+| `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. A date before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`) means the lease has expired: engines treat the space as vacant and lease it up exactly like a `vacantSuites[]` entry of the same `sf` and `spaceType`, and model none of the lease's rent, options, free rent or unpaid TI and LC. A lease expiring on the start date is still in place. For a holdover or month-to-month tenant, state the date the lease is assumed to run to. |
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
 | `escalation` | object | Rule generating steps beyond the enumerated schedule — see below. |
 | `reimbursement` **(R)** | object | Expense recovery structure — see below. |
@@ -1057,6 +1057,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `lease_expired_before_start` | warning | A lease's `expirationDate` is before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`). The file stays valid; the engine treats the space as vacant and leases it up like a vacant suite, and says so in a warning of the same code. A lease expiring on the start date is not reported. The pointer is the lease's `expirationDate`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
