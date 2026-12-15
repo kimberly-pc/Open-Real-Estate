@@ -24,6 +24,10 @@ export interface MonthlyModel {
     contractVsMarket: number[];
     /** Percentage (overage) rent by month; already inside egr and noi, shown apart from `sched`. */
     pctRent: number[];
+    /** Base rent given up under co-tenancy remedies by month (already out of sched, pot and free). */
+    coRelief: number[];
+    /** True when any in-place lease has a co-tenancy rent remedy (the annual table then shows the line). */
+    hasCoTenancy: boolean;
     /** True when any in-place lease carries a percentageRent block (the annual table then shows the line). */
     hasPercentageRent: boolean;
 }
@@ -91,6 +95,8 @@ export interface AnnualRow {
     scheduledBaseRent: number;
     /** Present only for a file with in-place percentage rent; included in effectiveGrossRevenue. */
     percentageRent?: number;
+    /** Base rent given up under co-tenancy remedies (shown only for files with a rent remedy). */
+    coTenancyRelief?: number;
     freeRent: number;
     absorptionVacancy: number;
     expenseRecoveries: number;

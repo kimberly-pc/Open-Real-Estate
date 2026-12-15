@@ -583,6 +583,10 @@ export interface MonthlyModel {
   contractVsMarket: number[];
   /** Percentage (overage) rent by month; already inside egr and noi, shown apart from `sched`. */
   pctRent: number[];
+  /** Base rent given up under co-tenancy remedies by month (already out of sched, pot and free). */
+  coRelief: number[];
+  /** True when any in-place lease has a co-tenancy rent remedy (the annual table then shows the line). */
+  hasCoTenancy: boolean;
   /** True when any in-place lease carries a percentageRent block (the annual table then shows the line). */
   hasPercentageRent: boolean;
 }
@@ -598,6 +602,45 @@ function percentageRentAt(lease: Lease, m: number, baseRent: number, ctx: Engine
   return pr.breakpoint.type === "natural"
     ? Math.max(0, rate * sales - baseRent)
     : rate * Math.max(0, sales - (pr.breakpoint.amountAnnual ?? 0) / 12);
+}
+
+/**
+ * Months (0-based, half-open [from, to)) in which a lease's co-tenancy remedy applies
+ * (see lease.coTenancy in the spec). Only what the file says is evaluated: an anchor is dark
+ * from its in-place expiration for its leasing profile's downtime, and only when its renewal
+ * probability is 0 (or unstated); at 100 it never goes dark, and in between the outcome is
+ * a blend the engine cannot call, so nothing is evaluated and a warning is raised.
+ */
+function coTenancyWindows(lease: Lease, expiry: number, c0: number, ctx: EngineCtx): [number, number][] {
+  const ct = lease.coTenancy;
+  if (!ct) return [];
+  const cure = ct.cureMonths ?? 0;
+  const effFrom = ct.startDate ? monthIndex(ct.startDate, ctx.start) : 0;
+  const effTo = ct.endDate ? monthIndex(ct.endDate, ctx.start) + 1 : Infinity;
+  const out: [number, number][] = [];
+  for (const id of ct.anchorLeaseIds) {
+    const anchor = id === lease.leaseId ? undefined : ctx.deal.rentRoll.leases.find((l) => l.leaseId === id);
+    if (!anchor) {
+      ctx.warnings.add("co_tenancy_anchor_unknown", `Lease ${lease.leaseId}: coTenancy anchor "${id}" is not another lease in this file; it is not evaluated.`, "cta-u:" + lease.leaseId + ":" + id);
+      continue;
+    }
+    const profile = profileFor(ctx, anchor.spaceType);
+    if (!profile) {
+      ctx.warnings.add("co_tenancy_anchor_no_profile", `Lease ${lease.leaseId}: coTenancy anchor ${id} has no leasing profile, so what happens at its expiration is not stated; the clause is not evaluated for it.`, "cta-p:" + lease.leaseId + ":" + id);
+      continue;
+    }
+    const p = profile.renewalProbabilityPercent ?? 0;
+    if (p > 0 && p < 100) {
+      ctx.warnings.add("co_tenancy_anchor_uncertain", `Lease ${lease.leaseId}: coTenancy anchor ${id} renews with probability ${p}%; a blended outcome cannot say whether the clause fires, so it is not evaluated for it (use 0 or 100 to model the clause).`, "cta-b:" + lease.leaseId + ":" + id);
+      continue;
+    }
+    if (p >= 100) continue;
+    const exp = monthIndex(anchor.expirationDate, ctx.start) + 1;
+    const from = Math.max(exp + cure, effFrom, c0);
+    const to = Math.min(exp + (profile.downtimeMonths ?? 0), effTo, expiry, ctx.horizon);
+    if (from < to) out.push([from, to]);
+  }
+  return out;
 }
 
 export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): MonthlyModel {
@@ -628,12 +671,16 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   const total = emptyStreams(horizon);
   const mgRecov = new Array<number>(horizon).fill(0);
   const contractVsMarket = new Array<number>(horizon).fill(0);
+  const coRelief = new Array<number>(horizon).fill(0);
 
   // --- in-place leases (or market terms throughout, if fee simple)
   for (const lease of deal.rentRoll.leases) {
     const profile = profileFor(ctx, lease.spaceType);
     const memo: RolloverMemo = new Map();
     if (feeSimple) {
+      if (lease.coTenancy) {
+        warnings.add("co_tenancy_fee_simple", `Lease ${lease.leaseId}: coTenancy is not modeled under fee_simple; in-place leases are replaced with market terms.`, "ctfs:" + lease.leaseId);
+      }
       if (lease.percentageRent) {
         warnings.add("percentage_rent_fee_simple", `Lease ${lease.leaseId}: percentageRent is not modeled under fee_simple; in-place leases are replaced with market terms.`, "prfs:" + lease.leaseId);
       }
@@ -646,6 +693,18 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     }
     if (loadFactorUsable(lease.loadFactor) && rolloverArea(lease) !== lease.leasedSF) {
       warnings.add("load_factor_rollover_area", `Lease ${lease.leaseId}: after expiry the space is re-let on ${Math.round(rolloverArea(lease) * 100) / 100} rentable SF (usable ${lease.loadFactor!.usableSF} x (1 + ${lease.loadFactor!.marketLoadFactorPercent}% market load)), not the ${lease.leasedSF} SF of the expiring lease.`, "lfra:" + lease.leaseId);
+    }
+    const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
+    const coWin = coTenancyWindows(lease, expiry, c0, ctx);
+    const coPct = lease.coTenancy?.alternativeRentPercentOfBaseRent;
+    if (lease.coTenancy) {
+      const first = coWin.length ? Math.min(...coWin.map((w) => w[0])) : -1;
+      if (lease.coTenancy.terminationRight) {
+        warnings.add("co_tenancy_termination_right", `Lease ${lease.leaseId}: the tenant has a co-tenancy termination right${first >= 0 ? ` that becomes exercisable in analysis month ${first + 1}` : " (no trigger inside the hold as the file states it)"}; flagged only, the cash flow assumes the lease continues.`, "ctt:" + lease.leaseId);
+      }
+      if (coPct != null && first >= 0) {
+        warnings.add("co_tenancy_remedy_active", `Lease ${lease.leaseId}: co-tenancy remedy applies inside the hold, from analysis month ${first + 1}: rent is ${coPct}% of base rent while an anchor (${lease.coTenancy.anchorLeaseIds.join(", ")}) is dark.`, "ctra:" + lease.leaseId);
+      }
     }
     if (lease.percentageRent) {
       const bp = lease.percentageRent.breakpoint;
@@ -663,7 +722,6 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
         warnings.add("percentage_rent_applied", `Lease ${lease.leaseId}: percentage rent computed monthly from the sales stated in the file (${lease.percentageRent.breakpoint.type} breakpoint); it is not reduced by free rent and is subject to the general-vacancy and credit-loss allowances like base rent.`, "prap:" + lease.leaseId);
       }
     }
-    const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
     const share = (lease.reimbursement.proRataSharePercent ?? (lease.leasedSF / ctx.buildingSF) * 100) / 100;
     const structure = lease.reimbursement.structure;
 
@@ -699,7 +757,9 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     }
 
     for (let m = c0; m < Math.min(expiry, horizon); m++) {
-      const rate = contractRate(lease, m, ctx);
+      const rate0 = contractRate(lease, m, ctx);
+      const rate = coPct != null && coWin.some((w) => m >= w[0] && m < w[1]) ? rate0 * (coPct / 100) : rate0;
+      coRelief[m]! += rate0 - rate;
       const ab = abatement(lease, m, ctx);
       total.pot[m]! += rate;
       total.occSF[m]! += lease.leasedSF;
@@ -804,6 +864,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     ti: total.ti, lc: total.lc, cashFlow: new Array(horizon).fill(0),
     contractVsMarket,
     pctRent: total.pct,
+    coRelief,
+    hasCoTenancy: !feeSimple && deal.rentRoll.leases.some((l) => l.coTenancy?.alternativeRentPercentOfBaseRent != null),
     hasPercentageRent: !feeSimple && deal.rentRoll.leases.some((l) => l.percentageRent != null),
   };
 
@@ -1252,6 +1314,8 @@ export interface AnnualRow {
   scheduledBaseRent: number;
   /** Present only for a file with in-place percentage rent; included in effectiveGrossRevenue. */
   percentageRent?: number;
+  /** Base rent given up under co-tenancy remedies (shown only for files with a rent remedy). */
+  coTenancyRelief?: number;
   freeRent: number; absorptionVacancy: number;
   expenseRecoveries: number; generalVacancy: number; creditLoss: number;
   effectiveGrossRevenue: number; operatingExpenses: number; managementFee: number;
@@ -1266,6 +1330,7 @@ export function annualTable(model: MonthlyModel, H: number): AnnualRow[] {
       year: y + 1, months: b - a,
       scheduledBaseRent: round0(sum(model.sched, a, b)),
       ...(model.hasPercentageRent ? { percentageRent: round0(sum(model.pctRent, a, b)) } : {}),
+      ...(model.hasCoTenancy ? { coTenancyRelief: round0(sum(model.coRelief, a, b)) } : {}),
       freeRent: round0(-sum(model.free, a, b)),
       absorptionVacancy: round0(-(sum(model.pot, a, b) - sum(model.sched, a, b) - sum(model.free, a, b))),
       expenseRecoveries: round0(sum(model.recoveries, a, b)),

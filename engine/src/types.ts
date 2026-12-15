@@ -61,12 +61,23 @@ export interface Lease {
   reimbursement: Reimbursement;
   percentageRent?: PercentageRent;
   loadFactor?: LoadFactor;
+  coTenancy?: CoTenancy;
   freeRent?: { startDate: string; endDate: string; percentAbated?: number; abatesReimbursements?: boolean }[];
   tenantImprovements?: { amountPerSF?: number; totalAmount?: number; fundingDate?: string };
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string };
   options?: { type: string; [k: string]: unknown }[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
+  notes?: string;
+}
+
+export interface CoTenancy {
+  anchorLeaseIds: string[];
+  cureMonths?: number;
+  alternativeRentPercentOfBaseRent?: number;
+  terminationRight?: boolean;
+  startDate?: string;
+  endDate?: string;
   notes?: string;
 }
 

@@ -80,6 +80,7 @@
         "reimbursement": { "$ref": "#/$defs/reimbursement" },
         "percentageRent": { "$ref": "#/$defs/percentageRent" },
         "loadFactor": { "$ref": "#/$defs/loadFactor" },
+        "coTenancy": { "$ref": "#/$defs/coTenancy" },
         "freeRent": {
           "type": "array",
           "description": "Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted).",
@@ -257,6 +258,45 @@
         },
         "notes": { "type": "string", "description": "How the areas were measured and the source of the load, in prose." }
       }
+    },
+    "coTenancy": {
+      "type": "object",
+      "required": ["anchorLeaseIds"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "A co-tenancy clause: a remedy for this tenant when a named anchor tenant in the same file goes dark. The engine evaluates only what the file says: an anchor is dark from its in-place lease expiration for its leasing profile's downtimeMonths when its renewal probability is 0 (or unstated); at 100 it never goes dark; between the two nothing is evaluated and the engine warns. The remedy applies to the in-place lease only. At least one remedy (alternativeRentPercentOfBaseRent or terminationRight) is required.",
+      "properties": {
+        "anchorLeaseIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "type": "string" },
+          "description": "leaseId of each anchor lease in this file. The clause is triggered when any one of them goes dark."
+        },
+        "cureMonths": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Months the anchor must be dark before the remedy starts. Default 0."
+        },
+        "alternativeRentPercentOfBaseRent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "While the remedy is active this lease pays this percent of its contract base rent (50 = half rent). Free rent, potential rent and a natural percentage-rent breakpoint scale with it; reimbursements are unchanged."
+        },
+        "terminationRight": {
+          "type": "boolean",
+          "description": "The tenant gains a right to terminate when the clause is triggered. A flag only: the engine warns and the cash flow is unchanged."
+        },
+        "startDate": { "type": "string", "format": "date", "description": "First day the clause applies. Omit when it applies from the start of the lease." },
+        "endDate": { "type": "string", "format": "date", "description": "Last day the clause applies. Omit when it applies for the whole term." },
+        "notes": { "type": "string", "description": "Clause wording or source, in prose." }
+      },
+      "anyOf": [
+        { "required": ["alternativeRentPercentOfBaseRent"] },
+        { "required": ["terminationRight"], "properties": { "terminationRight": { "const": true } } }
+      ]
     },
     "percentageRent": {
       "type": "object",

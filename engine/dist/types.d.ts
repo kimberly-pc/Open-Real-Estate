@@ -85,6 +85,7 @@ export interface Lease {
     reimbursement: Reimbursement;
     percentageRent?: PercentageRent;
     loadFactor?: LoadFactor;
+    coTenancy?: CoTenancy;
     freeRent?: {
         startDate: string;
         endDate: string;
@@ -111,6 +112,15 @@ export interface Lease {
         form?: string;
     };
     guarantor?: string;
+    notes?: string;
+}
+export interface CoTenancy {
+    anchorLeaseIds: string[];
+    cureMonths?: number;
+    alternativeRentPercentOfBaseRent?: number;
+    terminationRight?: boolean;
+    startDate?: string;
+    endDate?: string;
     notes?: string;
 }
 export interface LoadFactor {
