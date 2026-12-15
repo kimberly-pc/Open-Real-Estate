@@ -66,6 +66,7 @@
     "engine/dist",
     "validator/starter-deal.js",
     "validator/tape.mjs",
+    "validator/ore-validate-standalone.mjs",
     "examples",
     "excel/ORE-Workbook.xlsx",
     "excel/ORE-Workbook.xlsm",
