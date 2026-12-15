@@ -233,8 +233,6 @@ function rolloverProfileOf(ctx: EngineCtx, profile: LeasingProfile): LeasingProf
 // space leases up like a vacantSuites entry. The non-revenue statuses produce
 // no rent, are never leased up, and leave the occupancy and stabilized views.
 
-const NON_REVENUE_STATUS: ReadonlySet<string> = new Set(["manager", "employee", "model", "down", "non_revenue"]);
-
 export interface NonRevenueUnit { suite?: string; sf: number; status: string }
 export interface RentRollView {
   leases: Lease[];
@@ -1661,6 +1659,10 @@ export function computePortfolio(entries: PortfolioEntry[]) {
 export type PortfolioOutput = ReturnType<typeof computePortfolio>;
 
 // ------------------------------------------------------------------ lint
+// The non-revenue statuses (see the unit status note above). Declared here, in the lint
+// section, because the standalone validator copies this section on its own.
+const NON_REVENUE_STATUS: ReadonlySet<string> = new Set(["manager", "employee", "model", "down", "non_revenue"]);
+
 //
 // Cross-field rules (references, unique ids, option fields) live here because
 // JSON Schema cannot express them. Ids, severities, and JSON Pointers are the
