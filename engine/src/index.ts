@@ -31,18 +31,6 @@ function monthIndex(dateStr: string, startStr: string): number {
   return (y - sy) * 12 + (m - sm);
 }
 
-/** 0-indexed analysis months a capital item covers; null when its timing cannot be read. */
-function capitalItemMonths(item: CapitalItem, start: string | undefined): { first: number; last: number } | null {
-  if (item.date != null) {
-    if (!ISO_DATE.test(item.date) || typeof start !== "string" || !ISO_DATE.test(start)) return null;
-    const m = monthIndex(item.date, start);
-    return { first: m, last: m };
-  }
-  if (typeof item.startMonth !== "number") return null;
-  const end = typeof item.endMonth === "number" ? item.endMonth : item.startMonth;
-  return { first: item.startMonth - 1, last: end - 1 };
-}
-
 function yearOf(dateStr: string): number {
   return Number(dateStr.split("-")[0]);
 }
@@ -1637,6 +1625,20 @@ export type PortfolioOutput = ReturnType<typeof computePortfolio>;
 const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket"] as const;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 0-indexed analysis months a capital item covers; null when its timing cannot be read. */
+function capitalItemMonths(item: CapitalItem, start: string | undefined): { first: number; last: number } | null {
+  if (item.date != null) {
+    if (!ISO_DATE.test(item.date) || typeof start !== "string" || !ISO_DATE.test(start)) return null;
+    const [y, mo] = item.date.split("-").map(Number) as [number, number];
+    const [sy, sm] = start.split("-").map(Number) as [number, number];
+    const m = (y - sy) * 12 + (mo - sm);
+    return { first: m, last: m };
+  }
+  if (typeof item.startMonth !== "number") return null;
+  const end = typeof item.endMonth === "number" ? item.endMonth : item.startMonth;
+  return { first: item.startMonth - 1, last: end - 1 };
+}
 
 function jsonPointer(segments: (string | number)[]): string {
   const enc = (s: string) => s.replace(/~/g, "~0").replace(/\//g, "~1");
