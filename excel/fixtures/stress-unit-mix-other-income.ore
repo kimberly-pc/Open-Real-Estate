@@ -1,0 +1,270 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Cedar Creek Commons",
+    "propertyType": "multifamily",
+    "propertySubtype": "garden",
+    "tenancy": "multi",
+    "description": "Synthetic example: a 200-unit garden-style apartment community modeled with rentRoll.unitMix[], per-unit operating expenses, loss-to-lease burn-off, concessions, non-revenue units, and turnover costs. All data in this file is fictional.",
+    "address": {
+      "street1": "1420 Cedar Creek Pkwy",
+      "city": "Raleigh",
+      "state": "NC",
+      "postalCode": "27609",
+      "county": "Wake",
+      "country": "US"
+    },
+    "location": {
+      "market": "Raleigh-Durham",
+      "submarket": "North Raleigh"
+    },
+    "siteAreaAcres": 9.8,
+    "physical": {
+      "buildingSF": 181000,
+      "unitCount": 200,
+      "yearBuilt": 2016,
+      "stories": 3,
+      "construction": "wood_frame",
+      "sprinkler": "wet",
+      "autoParkingStalls": 340
+    },
+    "notes": "200 total residential units across four floor plans (181,000 net rentable SF). No individual resident names are carried in this file."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-07-01",
+    "unitMix": [
+      {
+        "unitTypeId": "STUDIO",
+        "name": "Studio",
+        "bedrooms": 0,
+        "bathrooms": 1,
+        "unitCount": 20,
+        "averageUnitSF": 550,
+        "occupiedUnits": 19,
+        "inPlaceRentPerUnitPerMonth": 1325,
+        "marketRentPerUnitPerMonth": 1425,
+        "rentRestriction": "market"
+      },
+      {
+        "unitTypeId": "1X1",
+        "name": "1 Bed / 1 Bath",
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "unitCount": 80,
+        "averageUnitSF": 750,
+        "occupiedUnits": 76,
+        "inPlaceRentPerUnitPerMonth": 1580,
+        "marketRentPerUnitPerMonth": 1700,
+        "rentRestriction": "market"
+      },
+      {
+        "unitTypeId": "2X2",
+        "name": "2 Bed / 2 Bath",
+        "bedrooms": 2,
+        "bathrooms": 2,
+        "unitCount": 80,
+        "averageUnitSF": 1050,
+        "occupiedUnits": 76,
+        "inPlaceRentPerUnitPerMonth": 1960,
+        "marketRentPerUnitPerMonth": 2100,
+        "rentRestriction": "market"
+      },
+      {
+        "unitTypeId": "3X2",
+        "name": "3 Bed / 2 Bath",
+        "bedrooms": 3,
+        "bathrooms": 2,
+        "unitCount": 20,
+        "averageUnitSF": 1300,
+        "occupiedUnits": 19,
+        "inPlaceRentPerUnitPerMonth": 2350,
+        "marketRentPerUnitPerMonth": 2500,
+        "rentRestriction": "affordable",
+        "notes": "Workforce housing set-aside units (80% AMI cap)."
+      }
+    ],
+    "notes": "95.0% physical occupancy (190 of 200 units occupied as of July 1, 2026).",
+    "otherIncome": [
+      {
+        "category": "parking",
+        "amount": 75,
+        "amountUnit": "per_unit_per_month",
+        "takeRatePercent": 40,
+        "growth": 3.0
+      },
+      {
+        "category": "fee",
+        "amount": 12,
+        "amountUnit": "per_occupied_unit_per_month",
+        "subjectToGeneralVacancy": false
+      },
+      {
+        "category": "storage",
+        "amount": 360,
+        "amountUnit": "per_unit_per_year",
+        "unitTypeId": "2X2",
+        "takeRatePercent": 25,
+        "endsOn": "2029-03-31"
+      },
+      {
+        "category": "other",
+        "amount": 20,
+        "amountUnit": "per_occupied_unit_per_month",
+        "unitTypeId": "3X2",
+        "growth": -2.0
+      },
+      {
+        "category": "laundry",
+        "amount": 900,
+        "amountUnit": "total_per_month"
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 1950,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Property & Liability Insurance",
+        "category": "insurance",
+        "amount": 650,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-UTIL",
+        "name": "Utilities (Water, Sewer, Trash, Common Electric)",
+        "category": "utilities",
+        "amount": 925,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-PAY",
+        "name": "On-Site Payroll & Benefits",
+        "category": "payroll",
+        "amount": 1350,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-RM",
+        "name": "Repairs & Maintenance",
+        "category": "repairs_maintenance",
+        "amount": 780,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-MKT",
+        "name": "Marketing & Leasing",
+        "category": "marketing",
+        "amount": 220,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-ADM",
+        "name": "General & Administrative",
+        "category": "administrative",
+        "amount": 275,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Property Management Fee",
+        "category": "management_fee",
+        "amount": 3.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Replacement Reserves",
+        "category": "reserves",
+        "amount": 300,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ],
+    "notes": "Normalized operating budget stated per unit per year; management fee at 3.0% of EGR."
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-07-01",
+    "growth": {
+      "marketRent": 3.0,
+      "expenses": 3.0
+    },
+    "generalVacancyPercent": 5.0,
+    "creditLossPercent": 1.0,
+    "unitMixAssumptions": {
+      "lossToLeaseBurnOffMonths": 12,
+      "concessionsPercent": 2.0,
+      "nonRevenueUnitsPercent": 1.0,
+      "annualTurnoverPercent": 45,
+      "turnCostPerUnit": 1100
+    },
+    "notes": "Loss-to-lease burns off linearly over 12 months. 45% annual resident turnover at $1,100 make-ready cost per turned unit."
+  },
+  "valuation": {
+    "analysisStartDate": "2026-07-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 40000000,
+    "acquisitionCostsPercent": 1.0,
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8.25,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 5.75,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 2.0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 5.5,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "debt": {
+    "ltvPercent": 65,
+    "interestRatePercent": 5.85,
+    "rateType": "fixed",
+    "termMonths": 60,
+    "amortizationMonths": 360,
+    "interestOnlyMonths": 24,
+    "originationFeePercent": 0.75,
+    "fundingDate": "2026-07-01"
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

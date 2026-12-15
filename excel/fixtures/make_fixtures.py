@@ -306,4 +306,17 @@ d["rentRoll"]["unitMix"][3].update({"rentRestriction": "affordable", "occupiedUn
 d["valuation"]["purchasePrice"] = 40000000
 save("stress-unit-mix-no-sf", d)
 
+# 11. Other income stated per unit: every unit and one unit type, occupied units, a take rate, growth,
+# a line that ends inside the hold, with and without general vacancy; a percent fee is charged on it.
+d = load_unit_mix("garden-multifamily-200")
+d["rentRoll"]["otherIncome"] = [
+    {"category": "parking", "amount": 75, "amountUnit": "per_unit_per_month", "takeRatePercent": 40, "growth": 3.0},
+    {"category": "fee", "amount": 12, "amountUnit": "per_occupied_unit_per_month", "subjectToGeneralVacancy": False},
+    {"category": "storage", "amount": 360, "amountUnit": "per_unit_per_year", "unitTypeId": "2X2", "takeRatePercent": 25, "endsOn": "2029-03-31"},
+    {"category": "other", "amount": 20, "amountUnit": "per_occupied_unit_per_month", "unitTypeId": "3X2", "growth": -2.0},
+    {"category": "laundry", "amount": 900, "amountUnit": "total_per_month"},
+]
+d["valuation"]["purchasePrice"] = 40000000
+save("stress-unit-mix-other-income", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

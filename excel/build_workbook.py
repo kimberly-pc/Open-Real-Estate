@@ -639,7 +639,8 @@ def build_data(B):
     put(ws, f"A{r}", "Other income lines (rentRoll.otherIncome) + derived flags", F_SUB)
     r += 1
     oi_raw = [("cat", "category"), ("amt", "amount"), ("unit", "amountUnit"), ("gr", "growth"),
-              ("ends", "endsOn"), ("subjRaw", "subjectToGeneralVacancy")]
+              ("ends", "endsOn"), ("subjRaw", "subjectToGeneralVacancy"),
+              ("utid", "unitTypeId"), ("take", "takeRatePercent")]
     oi_der = ["exists", "annual", "endsIdx", "subj", "exempt"]
     header_row(ws, r, 1, ["#"] + [f for f, _ in oi_raw] + oi_der)
     r += 1
@@ -657,7 +658,11 @@ def build_data(B):
             ws[f"{ocol[f]}{r}"].font = F_BASE
         o = lambda f: f"${ocol[f]}{r}"
         ws[f"{ocol['exists']}{r}"] = f'=IF(AND({o("amt")}<>"",{o("unit")}<>""),1,0)'
-        ws[f"{ocol['annual']}{r}"] = f'=IF({o("exists")}=0,0,IF({o("unit")}="total_per_month",{o("amt")}*12,{o("amt")}))'
+        # per-unit lines: amount x unit count (all units or occupied units, one type if unitTypeId) x take rate
+        cnt = (f'IF(LEFT({o("unit")},12)="per_occupied",IF({o("utid")}="",{B["umOccUnits"]},SUMIF({B["UM_id"]},{o("utid")},{B["UM_occ"]})),'
+               f'IF({o("utid")}="",{B["effUnits"]},SUMIF({B["UM_id"]},{o("utid")},{B["UM_units"]})))')
+        ws[f"{ocol['annual']}{r}"] = (f'=IF({o("exists")}=0,0,IF({o("unit")}="total_per_month",{o("amt")}*12,IF({o("unit")}="total_per_year",{o("amt")},'
+                                      f'{o("amt")}*{cnt}*IF({o("take")}="",1,{o("take")}/100)*IF(RIGHT({o("unit")},9)="per_month",12,1))))')
         ws[f"{ocol['endsIdx']}{r}"] = f'=IF({o("ends")}="",{BIG},{DK(o("ends"))}-{B["startK"]})'
         ws[f"{ocol['subj']}{r}"] = f'=IF({o("exists")}=0,0,IF(AND({o("subjRaw")}<>"",{o("subjRaw")}=FALSE),0,1))'
         ws[f"{ocol['exempt']}{r}"] = f'=IF({o("exists")}=0,0,1-{o("subj")})'
