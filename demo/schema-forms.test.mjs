@@ -116,15 +116,45 @@ test("coerce enforces type, bounds and enums", () => {
   assert.equal(coerce({ kind: "date", label: "d" }, "2026-1-1").ok, false);
 });
 
-test("round trip: every example survives model -> values -> file unchanged", () => {
+test("round trip: retyping every leaf through coerce leaves every example byte-identical", () => {
   assert.ok(examples.length >= 5);
   for (const [name, text] of examples) {
     const deal = JSON.parse(text);
     const values = extractValues(model, deal);
     assert.ok(values.size > 20, name);
-    const out = applyValues(deal, values);
-    assert.equal(JSON.stringify(out), JSON.stringify(deal), `${name}: content or key order changed`);
+    const retyped = new Map();
+    for (const [k, v] of values) {
+      const f = fieldAt(model, JSON.parse(k));
+      const r = coerce(f, typeof v === "string" ? v : f.kind === "json" ? JSON.stringify(v) : String(v));
+      assert.equal(r.ok, true, `${name} ${k}: ${r.why}`);
+      retyped.set(k, r.value);
+    }
+    assert.equal(JSON.stringify(applyValues(deal, retyped)), JSON.stringify(deal), `${name}: content or key order changed`);
   }
+});
+
+test("coerce parses plain numbers only", () => {
+  const f = { kind: "number", label: "n" };
+  for (const bad of ["1,5", "0x10", "1e", "--1", "1.2.3", "Infinity", "12abc", "1,2345"]) assert.equal(coerce(f, bad).ok, false, bad);
+  for (const [t, v] of [["1,500", 1500], ["$1,500.25", 1500.25], ["12%", 12], ["-3", -3], [".5", 0.5], ["1e3", 1000]]) assert.deepEqual(coerce(f, t), { ok: true, value: v }, t);
+});
+
+test("setIn refuses prototype-polluting path segments", () => {
+  for (const seg of ["__proto__", "constructor", "prototype"]) assert.throws(() => setIn({}, [seg, "x"], 1), /Refusing/);
+  assert.equal({}.x, undefined);
+});
+
+test("viewer number input escapes its raw value", () => {
+  const html = readFileSync(join(root, "demo", "index.html"), "utf8").replace(/\r\n/g, "\n");
+  const src = (n) => html.slice(html.indexOf(`function ${n}(`), html.indexOf("\n}\n", html.indexOf(`function ${n}(`)) + 3);
+  const esc = (s) => String(s ?? "—").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pathAttr = (p) => esc(JSON.stringify(p));
+  const fmtNum = (n, d) => n == null || n === "" ? "" : Number(n).toLocaleString("en-US", { maximumFractionDigits: d ?? 6 });
+  const edNum = new Function("esc", "pathAttr", "fmtNum", `${src("edNum")}; return edNum;`)(esc, pathAttr, fmtNum);
+  const out = edNum(["a"], '"><img src=x onerror=alert(1)>', { plain: true });
+  assert.ok(!out.includes("<img"), out);
+  assert.equal((out.match(/"/g).length % 2), 0, out);
+  assert.match(out, /data-raw="&quot;&gt;&lt;img/);
 });
 
 test("round trip: editing one value changes only that value and keeps unknown and x- keys in place", () => {

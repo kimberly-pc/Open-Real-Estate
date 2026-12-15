@@ -439,7 +439,7 @@ const fmtNum = (n, d) => n == null || n === "" ? "" : Number(n).toLocaleString("
 function edNum(path, value, opts = {}) {
   const shown = opts.plain ? String(value ?? "") : fmtNum(value, opts.d);
   const w = opts.w ?? Math.max(4, shown.length + 2);
-  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" data-raw="${value ?? ""}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
+  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" ${opts.attrs ?? ""} data-path="${pathAttr(path)}" data-raw="${esc(value ?? "")}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
 }
 function edText(path, value, opts = {}) {
   const v = value ?? "";

@@ -225,6 +225,7 @@ export function extractValues(field, data, path = [], out = new Map()) {
 
 /** Return a copy of `data` with `path` set to `value` (undefined removes it). Existing keys keep their position; new keys go last. */
 export function setIn(data, path, value) {
+  if (path.some((p) => p === "__proto__" || p === "constructor" || p === "prototype")) throw new Error(`Refusing to set a path through ${path.find((p) => ["__proto__", "constructor", "prototype"].includes(p))}`);
   const root = structuredClone(data);
   let o = root;
   for (let i = 0; i < path.length - 1; i++) {
@@ -258,7 +259,9 @@ export function coerce(field, text) {
   }
   if (raw === "") return field.required ? { ok: false, why: `${field.label} is required.` } : { ok: true, value: undefined };
   if (field.kind === "number" || field.kind === "integer") {
-    const n = Number(raw.replace(/[$,%\s]/g, ""));
+    const plain = raw.replace(/^\$/, "").replace(/%$/, "").trim();
+    const digits = /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(plain) ? plain.replace(/,/g, "") : plain;
+    const n = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(digits) ? Number(digits) : NaN;
     if (!Number.isFinite(n)) return { ok: false, why: `"${raw}" is not a number.` };
     if (field.kind === "integer" && !Number.isInteger(n)) return { ok: false, why: `${field.label} must be a whole number.` };
     if (field.minimum !== undefined && n < field.minimum) return { ok: false, why: `${field.label} must be at least ${field.minimum}.` };
