@@ -184,14 +184,6 @@ function rolloverProfileOf(ctx, profile) {
         return profile;
     return ctx.deal.marketAssumptions?.leasingProfiles?.[key] ?? profile;
 }
-// ------------------------------------------------------------ unit status
-//
-// A row's `status` says what the unit is, not only what it pays. `occupied`
-// (the default) is an in-place lease. `vacant` on a lease row is a vacant unit
-// a source listed at its asking rent: the rent and dates are ignored and the
-// space leases up like a vacantSuites entry. The non-revenue statuses produce
-// no rent, are never leased up, and leave the occupancy and stabilized views.
-const NON_REVENUE_STATUS = new Set(["manager", "employee", "model", "down", "non_revenue"]);
 /** The rent roll sorted by status. With no `status` anywhere it is exactly the leases and vacantSuites as written. */
 export function rentRollView(deal) {
     const rr = deal.rentRoll;
@@ -1537,6 +1529,9 @@ export function computePortfolio(entries) {
     };
 }
 // ------------------------------------------------------------------ lint
+// The non-revenue statuses (see the unit status note above). Declared here, in the lint
+// section, because the standalone validator copies this section on its own.
+const NON_REVENUE_STATUS = new Set(["manager", "employee", "model", "down", "non_revenue"]);
 //
 // Cross-field rules (references, unique ids, option fields) live here because
 // JSON Schema cannot express them. Ids, severities, and JSON Pointers are the
