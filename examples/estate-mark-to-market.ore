@@ -820,7 +820,7 @@
         "name": "Management Fee",
         "category": "management_fee",
         "amount": 3.0,
-        "amountUnit": "percent_of_egr",
+        "amountUnit": "percent",
         "recoverable": true
       }
     ],
