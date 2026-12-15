@@ -54,7 +54,10 @@ an LLM needs a number from a `.ore` file, call the engine (or the forthcoming
 
 ## Scope (v0.1)
 
-US property of any type: set `property.propertyType` to what the property is.
+Property of any type: set `property.propertyType` to what the property is. The
+engine models US conventions; a file may declare another country, a currency and an
+area unit (see "Outside the US"), and the engine carries and echoes them without
+converting.
 NNN/NN/modified-gross/gross leases. The valuation module carries inputs for all
 four approaches (DCF, direct cap, sales comparison, cost); the v0.1 engine computes
 DCF and direct cap. The engine is deepest on industrial and names, in a
@@ -80,8 +83,12 @@ operations, international conventions, debt waterfalls.
   fees) in `rentRoll.notes` until the format has a field for it. If the source
   gives only a unit-mix summary and no unit-level rent roll, write one lease per
   unit at the average rent for its type and say so in `rentRoll.notes`.
-- **Outside the US:** addresses must currently be US. Say so and stop; do not
-  force a foreign address into US fields.
+- **Outside the US:** set `property.address.country` to the ISO 3166-1 code and
+  write the address in the local convention (`state` and `postalCode` are optional
+  outside the US). Declare `currency` (ISO 4217) and `areaUnit` (`sf` or `sqm`)
+  at the file root. Names that say SF mean "per declared area unit". Do not convert
+  amounts or areas yourself: state them in the source's currency and unit. Tell the
+  user the engine warns `country_conventions_not_modelled` for a non-US file.
 
 ## After you write a file: check your own work
 
@@ -115,20 +122,22 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 |---|---|---|---|---|---|
 | `$schema` | uri |  |  |  | Optional URL of the published ORE JSON Schema this file conforms to, e.g. https://oreformat.org/schema/0.1.0/ore.schema.json. Carrying it lets any reader — editor, validator, or LLM — resolve field definitions from the file alone. |
 | `formatVersion` | string | yes |  |  | ORE format version this file conforms to (semver). This schema validates 0.1.x files. |
+| `currency` | string |  |  | `USD` | ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. "USD", "GBP", "EUR". Default "USD". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code. |
+| `areaUnit` | string |  | `sf`, `sqm` | `sf` | Unit of every area in the file: `sf` (square feet) or `sqm` (square metres). Default `sf`. Field and unit names that say SF (`buildingSF`, `leasedSF`, `per_sf_per_month`, `tiPerSF`) keep their names and mean 'per declared area unit'. Declarative: the engine does no unit conversion and echoes the declared unit in its output. Acres, feet and inches (`landAcres`, `clearHeightFt`) are not area-unit fields and stay as named. |
 | `property` | object | yes |  |  | Identity, location, and physical characteristics of the property. Any commercial property type; the examples and the reference engine's deepest coverage are industrial (see spec/coverage.md for coverage by type). |
 | `property.name` | string | yes |  |  | Display name of the property, e.g. "4250 Valley Blvd" or "Gateway Logistics Center". |
 | `property.propertyType` | string | yes | `industrial`, `office`, `medical_office`, `life_science`, `retail`, `multifamily`, `student_housing`, `senior_housing`, `manufactured_housing`, `self_storage`, `data_center`, `hospitality`, `mixed_use`, `land`, `other` |  | Asset class. The format carries any of these; how much of each the reference engine models is listed by type in spec/coverage.md, and the engine names any gap for a given file in a `property_type_coverage` warning. Use "mixed_use" when no single use dominates, and "other" with a note in `description` if none fit. |
 | `property.propertySubtype` | string |  | when `propertyType` is `industrial`: `warehouse_distribution`, `manufacturing`, `flex`, `cold_storage`, `truck_terminal`, `industrial_outdoor_storage`, `other` |  | Subtype within the asset class, lowercase snake_case. Industrial files use one of: warehouse_distribution, manufacturing, flex, cold_storage, truck_terminal, industrial_outdoor_storage, other. Other asset classes are open text until their lists are settled, e.g. "garden", "mid_rise", "grocery_anchored", "suburban". |
 | `property.tenancy` | string |  | `single`, `multi` |  | Single-tenant or multi-tenant configuration as currently operated. |
 | `property.description` | string |  |  |  | Free-text narrative description of the property. |
-| `property.address` | object | yes |  |  | Situs address. US addresses only for now (see the international issue in the tracker). |
+| `property.address` | object | yes |  |  | Situs address. `country` defaults to "US". For a US address `state` (USPS code) and `postalCode` (ZIP) are required and checked; for any other country both are optional free text in the local convention. |
 | `property.address.street1` | string | yes |  |  | Primary street address line. |
 | `property.address.street2` | string |  |  |  | Secondary address line (suite, building, etc.). |
 | `property.address.city` | string | yes |  |  |  |
-| `property.address.state` | string | yes |  |  | Two-letter USPS state code, e.g. "CA". |
-| `property.address.postalCode` | string | yes |  |  | 5-digit ZIP or ZIP+4. |
+| `property.address.state` | string |  |  |  | US: two-letter USPS state code, e.g. "CA". Other countries: region, province or county as locally written; optional. |
+| `property.address.postalCode` | string |  |  |  | US: 5-digit ZIP or ZIP+4. Other countries: the local postal code, optional. |
 | `property.address.county` | string |  |  |  | County name, without the word "County". |
-| `property.address.country` | const |  | `US` | `US` | ISO 3166-1 alpha-2. v0.1 is US-only. |
+| `property.address.country` | string |  |  | `US` | ISO 3166-1 alpha-2 country code of the property, e.g. "US", "GB", "DE". Default "US". The engine models US conventions only and warns (`country_conventions_not_modelled`) for any other country; lint rejects a well-formed code that is not an assigned ISO 3166-1 code. |
 | `property.location` | object |  |  |  | Geographic and market context. |
 | `property.location.latitude` | number |  |  |  |  |
 | `property.location.longitude` | number |  |  |  |  |
@@ -488,7 +497,7 @@ the cross-field rules in [`validation.md`](https://github.com/graham1776/Open-Re
 
 - Current format version: **0.1.0** (pre-release, unstable until tagged)
 - Schema dialect: JSON Schema draft 2020-12
-- Scope: US commercial property of any type, DCF and direct capitalization. The reference engine is deepest on industrial; coverage for each property type is in [`coverage.md`](https://github.com/graham1776/Open-Real-Estate/blob/main/spec/coverage.md)
+- Scope: commercial property of any type (country, currency and area unit are declared; the engine models US conventions), DCF and direct capitalization. The reference engine is deepest on industrial; coverage for each property type is in [`coverage.md`](https://github.com/graham1776/Open-Real-Estate/blob/main/spec/coverage.md)
 
 ## Module status
 
@@ -604,6 +613,8 @@ object other than a keyed map may carry and every reader ignores. See
 |---|---|---|
 | `$schema` | uri | Optional URL of the published ORE JSON Schema the file conforms to. Carrying it lets any reader — editor, validator, or LLM — resolve field definitions from the file alone. |
 | `formatVersion` **(R)** | string | ORE format version (semver). `0.1.x` files validate against the 0.1.0 schema. |
+| `currency` | string | ISO 4217 code of the one currency every amount in the file is stated in. Default `USD`. Declarative: the engine does not convert and echoes the declared code in its output (`units.currency`). |
+| `areaUnit` | enum | `sf` (default) or `sqm`. The unit of every area in the file. Names that say SF (`buildingSF`, `leasedSF`, `vacantSuites[].sf`, `per_sf_per_month`, `tiPerSF`) are historical and mean per declared area unit; they are not renamed. Declarative: the engine does not convert and echoes the unit (`units.areaUnit`). Acres and feet are separate units and stay as named. |
 | `property` **(R)** | object | Property module — see below. |
 | `rentRoll` **(R)** | object | Rent roll module — see below. |
 | `expenses` | object | Expenses module — see below. |
@@ -630,10 +641,10 @@ object other than a keyed map may carry and every reader ignores. See
 | `street1` **(R)** | string | Primary street address line. |
 | `street2` | string | Secondary line (suite, building). |
 | `city` **(R)** | string | City. |
-| `state` **(R)** | string | Two-letter USPS code, e.g. `CA`. |
-| `postalCode` **(R)** | string | 5-digit ZIP or ZIP+4. |
+| `state` **(R in US)** | string | US: two-letter USPS code, e.g. `CA`. Other countries: optional region as locally written. |
+| `postalCode` **(R in US)** | string | US: 5-digit ZIP or ZIP+4. Other countries: the local postal code, optional. |
 | `county` | string | County name, without the word "County". |
-| `country` | `"US"` | v0.1 is US-only. |
+| `country` | string | ISO 3166-1 alpha-2 code. Default `US`. Any other country is carried as declared, and the engine warns `country_conventions_not_modelled`: it models US conventions only. |
 
 ### `property.location`
 
@@ -1018,13 +1029,13 @@ A result has:
 | `path` | JSON Pointer (RFC 6901) to the offending value. Omitted only when the whole document is the problem and no pointer applies; `not_object` uses `/`. |
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
-Results follow the file: structural checks, then each lease (required fields,
+Results follow the file: structural checks, then the country and currency codes, then each lease (required fields,
 duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
 suites, then duplicate `expenseId`s, then each leasing profile's
 `rolloverProfile` (in profile order), then `excludeExpenseIds`, then
 `taxReassessment.expenseId`, then unrecognised enum values (in the order of
 the [enum table](#enum-values), and within a row in file order), then unused
-leasing profiles (in profile order), then warning-level advice. Option fields on a
+leasing profiles (in profile order), then `area_unit_per_sf_unit`, then warning-level advice. Option fields on a
 non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
 `rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
 field is present on a non-termination.
@@ -1057,6 +1068,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `country_code_unknown` | error | `property.address.country` is two capital letters but not an assigned ISO 3166-1 alpha-2 code (for example `ZZ`). A malformed value is a schema error instead. |
+| `currency_code_unknown` | error | `currency` is three capital letters but not an ISO 4217 code (for example `XYZ`). A malformed value is a schema error instead. |
+| `area_unit_per_sf_unit` | warning | `areaUnit` is `sqm` and a rent or expense unit is still named `per_sf_*`. The name is historical and means per square metre in that file; the warning makes sure the reader knows it. Reported once, at `/areaUnit`, after the enum and unused-profile rules. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1123,7 +1137,7 @@ These are authoritative; prose above is explanatory.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oreformat.org/schema/0.1.0/ore.schema.json",
   "title": "ORE Deal File",
-  "description": "Root schema for an ORE (Open Real Estate) deal file. A .ore file is a single, self-contained JSON document conforming to this schema — all deal data and calculation assumptions travel together in one file. v0.1 scope: US property of any type (deepest engine coverage is industrial), DCF and direct capitalization.",
+  "description": "Root schema for an ORE (Open Real Estate) deal file. A .ore file is a single, self-contained JSON document conforming to this schema — all deal data and calculation assumptions travel together in one file. v0.1 scope: property of any type (deepest engine coverage is industrial), DCF and direct capitalization. Files declare their country, one currency and one area unit; the engine models US conventions only and warns on any other country.",
   "type": "object",
   "required": ["formatVersion", "property", "rentRoll"],
   "additionalProperties": false,
@@ -1138,6 +1152,18 @@ These are authoritative; prose above is explanatory.
       "type": "string",
       "pattern": "^0\\.1\\.\\d+$",
       "description": "ORE format version this file conforms to (semver). This schema validates 0.1.x files."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "default": "USD",
+      "description": "ISO 4217 alphabetic code of the one currency every amount in the file is stated in, e.g. \"USD\", \"GBP\", \"EUR\". Default \"USD\". Declarative: the engine does no currency conversion and echoes the declared code in its output. Lint rejects a well-formed code that is not an ISO 4217 code."
+    },
+    "areaUnit": {
+      "type": "string",
+      "enum": ["sf", "sqm"],
+      "default": "sf",
+      "description": "Unit of every area in the file: `sf` (square feet) or `sqm` (square metres). Default `sf`. Field and unit names that say SF (`buildingSF`, `leasedSF`, `per_sf_per_month`, `tiPerSF`) keep their names and mean 'per declared area unit'. Declarative: the engine does no unit conversion and echoes the declared unit in its output. Acres, feet and inches (`landAcres`, `clearHeightFt`) are not area-unit fields and stay as named."
     },
     "property": { "$ref": "property.schema.json" },
     "rentRoll": { "$ref": "rentRoll.schema.json" },
@@ -1538,29 +1564,42 @@ These are authoritative; prose above is explanatory.
     },
     "address": {
       "type": "object",
-      "required": ["street1", "city", "state", "postalCode"],
+      "required": ["street1", "city"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Situs address. US addresses only for now (see the international issue in the tracker).",
+      "description": "Situs address. `country` defaults to \"US\". For a US address `state` (USPS code) and `postalCode` (ZIP) are required and checked; for any other country both are optional free text in the local convention.",
+      "allOf": [
+        {
+          "if": { "properties": { "country": { "const": "US" } } },
+          "then": {
+            "required": ["state", "postalCode"],
+            "properties": {
+              "state": { "type": "string", "pattern": "^[A-Z]{2}$" },
+              "postalCode": { "type": "string", "pattern": "^\\d{5}(-\\d{4})?$" }
+            }
+          }
+        }
+      ],
       "properties": {
         "street1": { "type": "string", "minLength": 1, "description": "Primary street address line." },
         "street2": { "type": "string", "description": "Secondary address line (suite, building, etc.)." },
         "city": { "type": "string", "minLength": 1 },
         "state": {
           "type": "string",
-          "pattern": "^[A-Z]{2}$",
-          "description": "Two-letter USPS state code, e.g. \"CA\"."
+          "minLength": 1,
+          "description": "US: two-letter USPS state code, e.g. \"CA\". Other countries: region, province or county as locally written; optional."
         },
         "postalCode": {
           "type": "string",
-          "pattern": "^\\d{5}(-\\d{4})?$",
-          "description": "5-digit ZIP or ZIP+4."
+          "minLength": 1,
+          "description": "US: 5-digit ZIP or ZIP+4. Other countries: the local postal code, optional."
         },
         "county": { "type": "string", "description": "County name, without the word \"County\"." },
         "country": {
-          "const": "US",
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
           "default": "US",
-          "description": "ISO 3166-1 alpha-2. v0.1 is US-only."
+          "description": "ISO 3166-1 alpha-2 country code of the property, e.g. \"US\", \"GB\", \"DE\". Default \"US\". The engine models US conventions only and warns (`country_conventions_not_modelled`) for any other country; lint rejects a well-formed code that is not an assigned ISO 3166-1 code."
         }
       }
     },
