@@ -139,6 +139,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Expense reimbursements | ✅ | ✅ | | computed, not stored |
 | Parking / trailer-storage / IOS yard income line | ✅ | ✅ | done (G9, income side) | `rentRoll.otherIncome[]`, category `parking` or `storage`; flat or growing, optional end date, with or without general vacancy |
 | Laundry, fees, utility pass-throughs | ✅ | ✅ | done | same array; categories `laundry`, `fee`, `pass_through` |
+| Other income stated per unit (parking per unit, fee per occupied unit) | ✅ | ✅ | done | same array; `amountUnit` `per_unit_*` / `per_occupied_unit_*`, optional `unitTypeId` and `takeRatePercent`; needs a unit count or unit mix |
 | Antenna / rooftop / signage / fiber / solar / EV income | ✗ | — | v0.x | |
 | Late fees / miscellaneous income | ✅ | ✅ | done | category `fee` or `other` |
 
