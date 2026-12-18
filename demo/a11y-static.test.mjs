@@ -24,6 +24,12 @@ test("document basics: language, title, skip link to an existing target", () => 
   assert.ok(skip, "a .skip link exists");
   const target = attr(skip, "href").replace(/^#/, "");
   assert.ok(new RegExp(`id="${target}"`).test(markup), `skip link target #${target} exists`);
+  // the target is the content region itself (drop zone, deal and portfolio views), not an empty marker
+  const region = tags(markup).find((t) => attr(t, "id") === target);
+  assert.ok(region.name === "div" && attr(region, "tabindex") === "-1", "skip target is a focusable block");
+  const regionEnd = markup.indexOf('<div id="refreshflash"');
+  const inside = markup.slice(region.index, regionEnd);
+  for (const id of ["drop", "single", "portfolio"]) assert.ok(inside.includes(`id="${id}"`), `skip target contains #${id}`);
   const firstFocusable = tags(markup).find((t) => ["a", "button", "input", "select", "textarea"].includes(t.name));
   assert.equal(firstFocusable.index, skip.index, "the skip link is the first focusable element");
 });
@@ -56,6 +62,8 @@ test("tabs: tablist, tab, tabpanel roles and arrow-key handling", () => {
   }
   assert.match(script, /role="tab"/);
   assert.match(script, /aria-selected/);
+  assert.match(script, /role="tab" id="tabbtn-\$\{id\}"[^`]*aria-selected="false"/, "the tab template starts with aria-selected");
+  assert.match(script, /setAttribute\("aria-selected", on \? "true" : "false"\)/, "activate() keeps aria-selected current");
   assert.match(script, /aria-controls="tab-/);
   assert.match(script, /id="tabbtn-/);
   for (const k of ["ArrowRight", "ArrowLeft", "Home", "End"]) assert.ok(new RegExp(`\\b${k}\\b`).test(script), `tab keydown handles ${k}`);
@@ -172,4 +180,54 @@ test("colour contrast: text pairs meet WCAG AA (4.5:1); the page has no dark sch
   assert.ok(ph, "placeholder colour found");
   pairs.push(["placeholder on card", colour(ph[1]), v("card")]);
   for (const [name, fg, bg] of pairs) assert.ok(ratio(fg, bg) >= 4.5, `${name}: ${fg} on ${bg} is ${ratio(fg, bg).toFixed(2)}:1, below 4.5:1`);
+});
+
+test("file-bar chips that are buttons keep the look of .chip, .chip.on and .chip.action", () => {
+  // `#filebar button.chip` resets the button's own font and colour. It has higher specificity than
+  // `.chip.on` and `.chip.action`, so it must not flatten them: each state is restated at the same weight.
+  const base = css.match(/#filebar button\.chip\s*\{([^}]*)\}/);
+  assert.ok(base, "#filebar button.chip rule exists");
+  assert.ok(!/color:\s*inherit/.test(base[1]), "#filebar button.chip does not inherit colour over .chip.on / .chip.action");
+  const on = css.match(/#filebar button\.chip\.on\s*\{([^}]*)\}/);
+  assert.ok(on && /(?:^|[;\s])color:\s*var\(--accent\)/.test(on[1]) && /font-weight:\s*600/.test(on[1]), "active chip button: accent colour, weight 600");
+  const action = css.match(/#filebar button\.chip\.action\s*\{([^}]*)\}/);
+  assert.ok(action && /(?:^|[;\s])color:\s*var\(--muted\)/.test(action[1]) && /border-style:\s*dashed/.test(action[1]), "action chip button: muted, dashed");
+  // the original look being preserved
+  assert.match(css, /\.chip\.on\s*\{[^}]*color:\s*var\(--accent\)[^}]*font-weight:\s*600/);
+  assert.match(css, /\.chip\.action\s*\{[^}]*color:\s*var\(--muted\)/);
+});
+
+test("generated field names come from the row, column or card label plus the data-path leaf", () => {
+  assert.match(script, /function composeName\(/, "name composer exists");
+  assert.match(script, /function labelFields\(/);
+  const fn = script.slice(script.indexOf("function labelFields("), script.indexOf("function a11yTables("));
+  assert.match(fn, /leafWords\(/, "the leaf of the data path is used");
+  assert.match(fn, /composeName\(label, leaf/, "label and leaf are composed");
+  assert.match(fn, /colSpan/, "a header is matched by column span, so a colspan cell gets none");
+  assert.match(fn, /if \(\/\^Profile:\/\.test\(profile\)\) prefix = profile\.replace/, "leasing-profile fields carry the profile key");
+  assert.match(fn, /if \(detail\) \{ const main = detail\.previousElementSibling; if \(main && mainRows\(main\.closest\("table"\)\)\.includes\(main\)\) prefix = rowName\(main\)/, "form fields in an expanded row carry the lease they belong to");
+  assert.match(fn, /if \(detail\) \{ const main = detail\.previousElementSibling; if \(main\) prefix = rowName\(main\)/, "grid fields in an expanded row carry the lease they belong to");
+  assert.match(fn, /if \(same\.length > 1\) \{[\s\S]*?from year[\s\S]*?of \$\{same\.length\}/, "repeated fields in one place are told apart");
+  // the first-label-to-the-left heuristic named every control in a form row after the first row label
+  assert.ok(!/for \(const c of row\.cells\) \{\s*if \(c === cell\) break;\s*const f = c\.querySelector/.test(fn), "old first-cell-wins row naming is gone");
+  // "Value" is the last-resort name only: one place, not a per-case fallback
+  assert.equal((fn.match(/"Value"/g) ?? []).length, 1, "a single last-resort name");
+  // Each stepped Recov./Below NOI header is spoken in full
+  assert.match(script, /<th aria-label="Recoverable"/);
+});
+
+test("focus is restored after a redraw replaces the control that was activated", () => {
+  assert.match(script, /function render\(focusTarget\)/, "render takes a focus target");
+  assert.match(script, /focusTarget === "tab" \?/, "and can focus the selected tab");
+  assert.match(script, /act === "portfolio"\) \{ state\.active = "portfolio"; render\(/, "portfolio chip passes a target");
+  assert.match(script, /act === "file"\) \{ state\.active = Number\(el\.dataset\.id\); render\(`#filebar \[data-act="file"\]\[data-id="\$\{el\.dataset\.id\}"\]`\)/, "file chip refocuses its replacement");
+  assert.match(script, /tr\.onclick = \(\) => \{ state\.active = Number\(tr\.dataset\.deal\); render\("tab"\)/, "portfolio row opens a deal with focus on its tab");
+  assert.match(script, /loadExamples\(b\.dataset\.x === "__all" \? EXAMPLES : \[b\.dataset\.x\], /, "example buttons pass a target");
+  assert.match(script, /function addEntry\(entry, focusTarget\)[\s\S]*?render\(focusTarget\)/);
+});
+
+test("flash clears the live region before it sets, so identical text announces again", () => {
+  const f = script.slice(script.indexOf("function flash("), script.indexOf("// ---", script.indexOf("function flash(")));
+  assert.match(f, /el\.textContent = "";\s*setTimeout\(\(\) => \{ el\.textContent = msg; \}/);
+  assert.ok(!/^\s*el\.textContent = msg;/m.test(f), "no direct synchronous set of the message");
 });

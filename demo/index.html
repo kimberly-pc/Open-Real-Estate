@@ -103,10 +103,11 @@
   .skip { position: absolute; left: -9999px; top: 8px; z-index: 20; padding: 8px 14px; background: var(--ink); color: #fff; border-radius: 6px; }
   .skip:focus { left: 8px; }
   .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; }
-  #filebar button.chip, #filebar .chip button { font: inherit; font-size: 12px; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
-  #filebar button.chip { background: var(--bg); border: 1px solid var(--line); padding: 4px 10px; }
-  #filebar button.chip.on { background: #eef4ff; border-color: var(--accent); }
-  #filebar button.chip.action { border-style: dashed; }
+  #filebar .chip button { font: inherit; font-size: 12px; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  /* a chip that is itself a button: the look of .chip, .chip.on and .chip.action, at the higher specificity the button reset needs */
+  #filebar button.chip { font: inherit; font-size: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; }
+  #filebar button.chip.on { color: var(--accent); font-weight: 600; background: #eef4ff; border-color: var(--accent); }
+  #filebar button.chip.action { color: var(--muted); border-style: dashed; }
   #filebar span.chip { padding: 0; gap: 0; }
   #filebar span.chip > button:first-child { padding: 4px 6px 4px 10px; border-radius: 14px 0 0 14px; }
   #filebar span.chip > .x { padding: 4px 12px 4px 2px; border-radius: 0 14px 14px 0; color: var(--muted); font-weight: 700; }
@@ -124,9 +125,9 @@
   <span class="links"><a href="../">About ORE</a><a href="https://github.com/graham1776/Open-Real-Estate">GitHub</a></span>
 </header>
 
-<span id="content" tabindex="-1"></span>
 <div id="filebar" role="group" aria-label="Open files"></div>
 
+<div id="content" tabindex="-1">
 <div id="drop" role="group" aria-label="Open deal files">
   <strong>Drop <span class="code">.ore</span> files here</strong> or <button type="button" id="choosebtn">click to choose</button> — one file shows the deal, several show the portfolio.<br>
   <span style="font-size:12px">A .ore file is standard JSON — property, rent roll, expenses, assumptions, and valuation in one self-contained file.</span>
@@ -157,6 +158,7 @@
 </main>
 
 <main id="portfolio" aria-label="Portfolio"></main>
+</div>
 
 <div id="refreshflash" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -215,10 +217,10 @@ function applyText(entry, text) {
   }
 }
 
-function addEntry(entry) {
+function addEntry(entry, focusTarget) {
   state.files.push(entry);
   state.active = state.files.length > 1 ? "portfolio" : entry.id;
-  render();
+  render(focusTarget);
 }
 
 function removeEntry(id) {
@@ -284,15 +286,20 @@ setInterval(() => { if (state.watch && state.files.length) refreshAll(false); },
 let flashTimer = null;
 function flash(msg) {
   const el = $("refreshflash");
-  el.textContent = msg;
-  el.classList.add("show");
   clearTimeout(flashTimer);
+  // clear, then set on the next tick: a live region announces a change, so the same text twice needs the gap
+  el.textContent = "";
+  setTimeout(() => { el.textContent = msg; }, 50);
+  el.classList.add("show");
   flashTimer = setTimeout(() => { el.classList.remove("show"); el.textContent = ""; }, Math.max(1800, msg.length * 60));
 }
 
 // ---------------------------------------------------------------- render
 
-function render() {
+// `focusTarget` puts keyboard focus back after the redraw: a CSS selector, or "tab"
+// for the selected tab of the deal view. Without it, activating a control that the
+// redraw replaces would drop focus to <body>.
+function render(focusTarget) {
   const has = state.files.length > 0;
   $("drop").style.display = has ? "none" : "block";
   $("filebar").style.display = has ? "flex" : "none";
@@ -311,53 +318,109 @@ function render() {
   }
   labelFields(document.body);
   a11yTables(document.body);
+  if (focusTarget) {
+    const t = focusTarget === "tab" ? $("tabs").querySelector('button[aria-selected="true"]') : document.querySelector(focusTarget);
+    t?.focus();
+  }
 }
 
 // Accessibility post-pass, run after every render so the form code stays untouched.
-// Fields get an accessible name from their row label and column header (or card
-// label); data tables get scope on their headers.
+// Every generated field gets a name made of where it sits (the row it is in, the
+// column or form label, the card, the leasing profile) and what it is (the last key
+// of its data path, in words). Data tables get scope on their headers.
+const LEAF_WORDS = { ti: "TI", lc: "LC", sf: "SF", noi: "NOI", cpi: "CPI", ltv: "LTV", id: "ID" };
+const leafWords = (key) => String(key).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([a-zA-Z])(\d)/g, "$1 $2")
+  .split(" ").map((w) => LEAF_WORDS[w.toLowerCase()] ?? w.toLowerCase()).join(" ");
+const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const normWords = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+// label + leaf: the leaf adds what the label lacks (units, which of several fields); repeats are not said twice
+function composeName(label, leaf, several) {
+  if (!label) return capFirst(leaf);
+  const l = normWords(label), f = normWords(leaf);
+  if (l === f) return label;
+  if (!several && f.includes(l)) return capFirst(leaf);
+  if (!several && l.includes(f)) return label;
+  return `${label}, ${leaf}`;
+}
 function labelFields(root) {
   const text = (n) => (n?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const controls = (n) => [...n.querySelectorAll("input:not([type=hidden]), select, textarea")];
+  const pathOf = (el) => { try { return JSON.parse(el.dataset.path); } catch { return null; } };
+  const rowOf = (el) => el.closest("tr");
+  const mainRows = (table) => [...table.querySelectorAll(":scope > tbody > tr")].filter((r) => !r.classList.contains("detail"));
+  const idField = (row) => row.querySelector("input[data-kind=text]");
+  // a row's name for the other fields in it: its first text field's value (suite, item), made unique within the table
+  const rowName = (row) => {
+    const table = row.closest("table"), rows = mainRows(table);
+    const names = rows.map((r, i) => {
+      const f = [...r.querySelectorAll("input[data-kind=text]")].find((x) => x.value.trim());
+      const vacant = !!r.querySelector('[data-path*="vacantSuites"]');
+      return f ? (vacant ? "vacant " : "") + f.value.trim() : "";
+    });
+    const i = rows.indexOf(row);
+    return !names[i] || names.filter((n) => n === names[i]).length > 1 ? `${names[i] || "row"} (row ${i + 1})`.trim() : names[i];
+  };
   root.querySelectorAll("input, select, textarea").forEach((el) => {
     if (el.type === "hidden" || el.hidden || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.closest("label")) return;
-    const parts = [];
+    const path = pathOf(el);
+    const strs = (path ?? []).filter((p) => typeof p === "string");
+    const leaf = strs.length ? leafWords(strs.at(-1) === "name" && strs.length > 1 ? strs.slice(-2).join(" ") : strs.at(-1)) : "";
+    let row = rowOf(el), label = "", prefix = "", container = el.closest("td, th, .card, h2, .okbox") ?? el.parentElement, head = null, own = false;
     const cell = el.closest("td, th");
-    const row = cell?.parentElement;
     const table = row?.closest("table");
     if (cell && row && table) {
-      // row name: a plain-text cell to the left, else the first field's value (suite, item name)
-      for (const c of row.cells) {
-        if (c === cell) break;
-        const f = c.querySelector("input.ed:not([type=checkbox])");
-        const t = f ? f.value : c.querySelector("button, select") ? "" : text(c);
-        if (t) { parts.push(t); break; }
+      const detail = row.closest("tr.detail");
+      if (table.classList.contains("form")) {
+        // key/value form: the label is the nearest earlier cell with words and no field
+        const prev = [...row.cells].slice(0, cell.cellIndex).reverse().find((c) => text(c) && !controls(c).length);
+        label = text(prev);
+        const profile = text(table.tHead?.rows[0]?.cells[0]?.firstChild);
+        if (/^Profile:/.test(profile)) prefix = profile.replace(/^Profile:\s*/, "Profile ");
+        if (detail) { const main = detail.previousElementSibling; if (main && mainRows(main.closest("table")).includes(main)) prefix = rowName(main); }
+      } else {
+        // data grid: the column header (a colspan cell has none), and the row's name
+        let col = 0;
+        for (const c of row.cells) { if (c === cell) break; col += c.colSpan; }
+        const ths = [...(table.tHead?.rows[0]?.cells ?? [])];
+        let at = 0, h = null;
+        for (const t of ths) { if (col >= at && col < at + t.colSpan) h = t; at += t.colSpan; }
+        head = cell.colSpan === 1 && h ? (h.getAttribute("aria-label") || text(h)) : "";
+        label = head;
+        if (detail) { const main = detail.previousElementSibling; if (main) prefix = rowName(main); }
+        else if (idField(row) === el) own = true;
+        else prefix = rowName(row);
       }
-      const head = table.tHead?.rows[0]?.cells[cell.cellIndex];
-      if (head && text(head)) parts.push(text(head));
-      if (!parts.length) {
-        // key/value form tables: the label is the previous cell in the row
-        const prev = [...row.cells].slice(0, cell.cellIndex).reverse().find((c) => text(c) && !c.querySelector("input, select"));
-        if (prev) parts.push(text(prev));
+    }
+    if (!label && !own) {
+      const card = el.closest(".card");
+      if (card) label = text(card.querySelector(".k"));
+      else if (el.closest("h2")) label = text(el.closest("h2")).replace(/\s*—.*$/, "");
+      else {
+        // text just before the field in the same block ("Concluded value (producer-stated):", "Leases up on")
+        let t = "";
+        for (let at = el; at && !at.matches("td, th, tr, section, main") && !t.replace(/[$\s]/g, ""); at = at.parentElement) {
+          t = "";
+          for (let n = at.previousSibling; n; n = n.previousSibling) t = text(n) + " " + t;
+        }
+        label = t.trim().replace(/:$/, "").replace(/\s*\$$/, "");
       }
     }
-    const card = el.closest(".card");
-    if (card) parts.push(text(card.querySelector(".k")));
-    const h2 = el.closest("h2");
-    if (h2 && !parts.length) parts.push(text(h2).replace(/\s*—.*$/, "") || "Value");
-    if (!parts.length && el.dataset.path) { try { parts.push(JSON.parse(el.dataset.path).filter((p) => typeof p === "string").join(" ")); } catch { /* keep going */ } }
-    if (el.matches?.("input.ed, select.ed")) {
-      const nearby = text(el.closest("td, .card, h2, div")?.previousElementSibling);
-      if (!parts.length && nearby) parts.push(nearby);
+    const peers = controls(container).filter((x) => x !== el);
+    const several = peers.length > 0;
+    const inHeading = !!el.closest("h2") && !!label;
+    let name;
+    if (own) name = `${head}, row ${mainRows(table).indexOf(row) + 1}`;
+    else {
+      name = inHeading ? label : label ? composeName(label, leaf, several) : (strs.length > 1 && !prefix ? leafWords(strs.slice(-2).join(" ")) : leaf);
+      // repeats of one field in one place (rent steps, growth steps): say which
+      const same = controls(container).filter((x) => pathOf(x)?.at?.(-1) === path?.at(-1));
+      if (same.length > 1) {
+        const yr = text(el.parentElement).match(/^yr (\d+)\+/);
+        name += yr ? `, from year ${yr[1]}` : `, ${same.indexOf(el) + 1} of ${same.length}`;
+      }
+      if (prefix) name = `${prefix}, ${name}`;
     }
-    // two fields in one cell (start and end date, type and rate): tell them apart by key
-    if (cell && cell.querySelectorAll("input:not([type=checkbox]), select").length > 1 && el.dataset.path) {
-      try {
-        const key = String(JSON.parse(el.dataset.path).at(-1));
-        parts.push(key.replace(/([A-Z])/g, " $1").toLowerCase());
-      } catch { /* keep going */ }
-    }
-    const name = [...new Set(parts.filter(Boolean))].join(", ") || "Value";
-    el.setAttribute("aria-label", name);
+    el.setAttribute("aria-label", capFirst(name) || "Value");
   });
 }
 function a11yTables(root) {
@@ -389,8 +452,8 @@ function renderChips() {
   $("filebar").querySelectorAll("[data-act]").forEach((el) => {
     el.onclick = (e) => {
       const act = el.dataset.act;
-      if (act === "portfolio") { state.active = "portfolio"; render(); }
-      else if (act === "file") { state.active = Number(el.dataset.id); render(); }
+      if (act === "portfolio") { state.active = "portfolio"; render('#filebar [data-act="portfolio"]'); }
+      else if (act === "file") { state.active = Number(el.dataset.id); render(`#filebar [data-act="file"][data-id="${el.dataset.id}"]`); }
       else if (act === "remove") {
         e.stopPropagation();
         const f = state.files.find((x) => x.id === Number(el.dataset.id));
@@ -406,7 +469,7 @@ function renderChips() {
   if (ex) ex.onchange = async () => {
     const n = ex.value;
     if (!n) return;
-    if (await loadExample(n)) { state.active = state.files[state.files.length - 1].id; render(); }
+    if (await loadExample(n)) { state.active = state.files[state.files.length - 1].id; render("tab"); }
     else flash("Couldn't load that example");
   };
   const wb = $("watchbox");
@@ -930,7 +993,7 @@ function renderExpenses(deal) {
       <td>${opBtn("rmExpense", "×", { i }, "Remove this expense item")}</td></tr>`;
   }).join("");
   $("tab-expenses").innerHTML = `<h2>Operating expenses (annualized as of ${esc(deal.rentRoll.asOfDate)})</h2>
-    <table><thead><tr><th>Item</th><th>Category</th><th class="num">Amount</th><th>Unit</th><th class="num">Annual</th><th class="num">$/SF/yr</th><th title="Recoverable from tenants">Recov.</th><th title="Below the line: excluded from NOI">Below NOI</th><th title="Growth rate for this item, if different from the general expense growth">Own growth</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <table><thead><tr><th>Item</th><th>Category</th><th class="num">Amount</th><th>Unit</th><th class="num">Annual</th><th class="num">$/SF/yr</th><th aria-label="Recoverable" title="Recoverable from tenants">Recov.</th><th title="Below the line: excluded from NOI">Below NOI</th><th title="Growth rate for this item, if different from the general expense growth">Own growth</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p>${opBtn("addExpense", "+ Add expense item")}</p>
     ${deal.expenses.notes ? `<p class="muted">${esc(deal.expenses.notes)}</p>` : ""}`;
 }
@@ -1330,7 +1393,7 @@ function renderPortfolio() {
     ${p.warnings.length ? `<h2>Warnings</h2>` + p.warnings.map((w) => `<div class="warnbox"><span class="code">${esc(w.code)}</span> — ${esc(w.message)}</div>`).join("") : ""}
   `;
   $("portfolio").querySelectorAll("tr.rowlink").forEach((tr) => {
-    tr.onclick = () => { state.active = Number(tr.dataset.deal); render(); };
+    tr.onclick = () => { state.active = Number(tr.dataset.deal); render("tab"); };
   });
 }
 
@@ -1402,22 +1465,22 @@ const EXAMPLE_LABELS = {
 const EXAMPLES = Object.keys(EXAMPLE_LABELS);
 const EXAMPLE_REMOTE = "https://raw.githubusercontent.com/graham1776/Open-Real-Estate/main/examples/";
 
-async function loadExample(n) {
+async function loadExample(n, focusTarget) {
   for (const url of [`../examples/${n}.ore`, EXAMPLE_REMOTE + n + ".ore"]) {
     try {
       const r = await fetch(url, { cache: "no-store" });
       if (!r.ok) continue;
-      addEntry(makeEntry(n + ".ore", await r.text(), { kind: "fetch", url }));
+      addEntry(makeEntry(n + ".ore", await r.text(), { kind: "fetch", url }), focusTarget);
       return true;
     } catch { /* try the next source */ }
   }
   return false;
 }
 
-async function loadExamples(names) {
+async function loadExamples(names, focusTarget) {
   $("examples-msg").textContent = "Loading…";
   const failed = [];
-  for (const n of names) if (!(await loadExample(n))) failed.push(n);
+  for (const n of names) if (!(await loadExample(n, n === names[names.length - 1] ? focusTarget : undefined))) failed.push(n);
   $("examples-msg").textContent = failed.length
     ? `Couldn't load ${failed.join(", ")}. The examples live in the repo's examples/ folder on GitHub.` : "";
 }
@@ -1427,7 +1490,7 @@ $("example-chips").innerHTML = EXAMPLES.map((n) => `<button class="chip" data-x=
 $("examples").onclick = (e) => {
   e.stopPropagation();
   const b = e.target.closest("button[data-x]");
-  if (b) loadExamples(b.dataset.x === "__all" ? EXAMPLES : [b.dataset.x]);
+  if (b) loadExamples(b.dataset.x === "__all" ? EXAMPLES : [b.dataset.x], b.dataset.x === "__all" ? '#filebar [data-act="portfolio"]' : "tab");
 };
 
 // Open a .ore file from a URL (?url=). The server must allow cross-origin reads:
