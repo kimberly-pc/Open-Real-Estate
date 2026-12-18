@@ -35,7 +35,7 @@ test("a plain check run needs no reason", () => {
 
 // A throwaway tree shaped like the repo (engine/golden, engine/dist, examples) with a
 // stub engine, so the pre-write check and MISSING hint run without touching real goldens.
-function fakeTree(t, { goldens }) {
+function fakeTree(t, { goldens, badExample = true, badPortfolio = false, portfolioGolden = true }) {
   const dir = mkdtempSync(join(tmpdir(), "ore-golden-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const g = join(dir, "engine", "golden");
@@ -46,13 +46,14 @@ function fakeTree(t, { goldens }) {
   writeFileSync(join(dir, "package.json"), '{"type":"module"}');
   writeFileSync(
     join(dir, "engine", "dist", "index.js"),
-    "export const computeAll = (d) => ({ v: d.bad ? NaN : 1 });\nexport const computePortfolio = () => ({ ok: 1 });\n",
+    "export const computeAll = (d) => ({ v: d.bad ? NaN : 1 });\nexport const computePortfolio = (es) => ({ ok: es.some((e) => e.deal.badPortfolio) ? NaN : 1 });\n",
   );
   writeFileSync(join(dir, "examples", "a.ore"), "{}");
-  writeFileSync(join(dir, "examples", "b.ore"), '{"bad":true}');
+  if (badExample) writeFileSync(join(dir, "examples", "b.ore"), '{"bad":true}');
+  if (badPortfolio) writeFileSync(join(dir, "examples", "c.ore"), '{"badPortfolio":true}');
   if (goldens) {
     writeFileSync(join(g, "a.golden.json"), '{"v":1}\n');
-    writeFileSync(join(g, "portfolio.golden.json"), '{"ok":1}\n');
+    if (portfolioGolden) writeFileSync(join(g, "portfolio.golden.json"), '{"ok":1}\n');
   }
   return { g, script: join(g, "run-golden.mjs") };
 }
@@ -72,4 +73,22 @@ test("a MISSING golden hint tells the reader to pass --reason", (t) => {
   const { script } = fakeTree(t, { goldens: false });
   const r = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.match(r.stderr, /MISSING golden for a\.ore.*--update --reason/);
+});
+
+test("a MISSING portfolio golden hint runs without error and mentions --reason", (t) => {
+  const { script } = fakeTree(t, { goldens: true, badExample: false, portfolioGolden: false });
+  const r = spawnSync(process.execPath, [script], { encoding: "utf8" });
+  assert.doesNotMatch(r.stderr, /ReferenceError|SyntaxError/);
+  assert.match(r.stderr, /MISSING portfolio golden.*--reason/);
+});
+
+test("--update with only the portfolio output non-finite writes nothing", (t) => {
+  const { g, script } = fakeTree(t, { goldens: true, badExample: false, badPortfolio: true });
+  const before = readFileSync(join(g, "a.golden.json"), "utf8");
+  const r = spawnSync(process.execPath, [script, "--update", "--reason", "test"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /portfolio:/);
+  assert.doesNotMatch(r.stdout, /WROTE/);
+  assert.equal(readFileSync(join(g, "a.golden.json"), "utf8"), before);
+  assert.equal(readFileSync(join(g, "portfolio.golden.json"), "utf8"), '{"ok":1}\n');
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -87,7 +87,7 @@ test("every `node --test <path>` entry names one existing file, with no glob cha
   for (const cmd of readSuites().filter((c) => c.startsWith("node --test "))) {
     const path = cmd.slice("node --test ".length).trim();
     assert.doesNotMatch(path, /[*?[\]{}\s]/, `glob or extra args in: ${cmd}`);
-    assert.ok(existsSync(join(root, path)), `no such test file for: ${cmd}`);
+    assert.ok(existsSync(join(root, path)) && statSync(join(root, path)).isFile(), `not an existing file (a directory does not count) for: ${cmd}`);
   }
 });
 
@@ -99,6 +99,7 @@ const UNLISTED_TESTS = {
 test("every *.test.mjs in the repo is in the suite list or the allow-list with a reason", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const found = [];
+  // Convention: only files named *.test.mjs count, and dot directories are skipped.
   const walk = (dir) => {
     for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
       if (e.name === "node_modules" || e.name === ".git" || e.name.startsWith(".")) continue;
@@ -109,7 +110,8 @@ test("every *.test.mjs in the repo is in the suite list or the allow-list with a
   };
   walk("");
   assert.ok(found.length >= 4, "the walk found no tests; the check itself is broken");
-  const listed = new Set(readSuites().filter((c) => c.startsWith("node --test ")).map((c) => c.slice(12).trim()));
+  const norm = (p) => p.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "");
+  const listed = new Set(readSuites().filter((c) => c.startsWith("node --test ")).map((c) => norm(c.slice(12))));
   for (const f of found) {
     if (listed.has(f)) continue;
     assert.ok(UNLISTED_TESTS[f], `${f} is not in tools/test-suites.txt; add a line there or list it in UNLISTED_TESTS with a reason`);
