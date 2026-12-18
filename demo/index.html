@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page needs its own inline script and style; nothing else may run. Inline event handler
+     attributes (script-src-attr), plugins, <base> and form posts are off, scripts load only from this
+     origin, and a file cannot pull in images or fonts. connect-src stays open to http(s) because
+     the ?url= loader and the raw-GitHub example fallback fetch .ore files from anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ORE Viewer — drop .ore files</title>
 <style>
   :root {
@@ -171,10 +176,14 @@ import { computeAll, computePortfolio, lint } from "../engine/dist/index.js";
 import { createStarterDeal } from "../validator/starter-deal.js";
 
 const $ = (id) => document.getElementById(id);
-const usd = (n) => n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const num = (n, d = 0) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
-const pct = (n) => n == null ? "—" : `${num(n, 2)}%`;
+// Everything a file supplies reaches the page through esc() or one of these. A file can
+// carry a string where a number belongs (the viewer does not run the schema), so the
+// number formatters format only finite numbers and escape anything else.
 const esc = (s) => String(s ?? "—").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isNum = (n) => typeof n === "number" && Number.isFinite(n);
+const usd = (n) => n == null ? "—" : isNum(n) ? n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : esc(n);
+const num = (n, d = 0) => n == null ? "—" : isNum(n) ? n.toLocaleString("en-US", { maximumFractionDigits: d }) : esc(n);
+const pct = (n) => n == null ? "—" : isNum(n) ? `${num(n, 2)}%` : esc(n);
 const lintError = (p) => (p.severity ? p.severity === "error" : p.code !== "advice");
 const gapSpan = (n) => n == null ? "—" : `<span class="${n < 0 ? "gap-neg" : "gap-pos"}">${pct(n)}</span>`;
 
@@ -595,7 +604,7 @@ const fmtNum = (n, d) => n == null || n === "" ? "" : Number(n).toLocaleString("
 function edNum(path, value, opts = {}) {
   const shown = opts.plain ? String(value ?? "") : fmtNum(value, opts.d);
   const w = opts.w ?? Math.max(4, shown.length + 2);
-  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" data-path="${pathAttr(path)}" data-raw="${value ?? ""}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
+  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" data-path="${pathAttr(path)}" data-raw="${esc(value ?? "")}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
 }
 function edText(path, value, opts = {}) {
   const v = value ?? "";
@@ -892,8 +901,8 @@ function renderSummary(deal, out) {
       ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / Math.max(1, deal.rentRoll.leases.length))}/unit/mo` : ""}` : "")}
       ${card("Vs market", r ? gapSpan(r.inPlaceVsMarketPercent) : "—", r?.marketRentPerSFPerMonth != null ? `market $${num(r.marketRentPerSFPerMonth, 2)}/SF/mo` : "")}
       ${out?.leaseMetrics ? card("WALT", out.leaseMetrics.waltYearsByRent != null ? `${num(out.leaseMetrics.waltYearsByRent, 1)} yrs` : "—", `${num(out.leaseMetrics.rollNext12ByRentPercent, 1)}% rolls &lt;12 mo`) : ""}
-      ${card("Year built", ph.yearBuilt ?? "—", ph.yearRenovated ? `renovated ${ph.yearRenovated}` : "")}
-      ${ph.clearHeightFt ? card("Clear height", `${ph.clearHeightFt} ft`) : ""}
+      ${card("Year built", esc(ph.yearBuilt), ph.yearRenovated ? `renovated ${esc(ph.yearRenovated)}` : "")}
+      ${ph.clearHeightFt ? card("Clear height", `${esc(ph.clearHeightFt)} ft`) : ""}
       ${ph.dockHighDoors != null || ph.gradeLevelDoors != null ? card("Loading", `${num(ph.dockHighDoors)} DH / ${num(ph.gradeLevelDoors)} GL`) : ""}
       ${card("Site", deal.property.siteAreaAcres ? `${num(deal.property.siteAreaAcres, 2)} ac` : "—", ph.coverageRatio ? `${num(ph.coverageRatio * 100)}% coverage` : "")}
     </div>
@@ -951,8 +960,8 @@ function renderRentRoll(deal, entry) {
     </tr>`;
     if (!open) return main;
     const steps = l.baseRent.schedule.map((s, k) => `<div>${edDate([...L, i, "baseRent", "schedule", k, "startDate"], s.startDate, { req: true })} ${edNum([...L, i, "baseRent", "schedule", k, "amount"], s.amount, { req: true })} ${l.baseRent.schedule.length > 1 ? opBtn("rmStep", "×", { i, j: k }, "Remove this rent step") : ""}</div>`).join("");
-    const opts = (l.options ?? []).map((o) => esc(o.type) + (o.type === "renewal" && o.rentBasis ? ` @ ${esc(o.rentBasis)}${o.rentBasis === "fixed" && o.fixedRent != null ? " " + o.fixedRent : o.rentBasis === "percent_of_market" && o.percentOfMarket != null ? " " + o.percentOfMarket + "%" : ""}` : "")).join(", ");
-    const free = (l.freeRent ?? []).map((f) => `${esc(f.startDate)} → ${esc(f.endDate)}${f.percentAbated != null && f.percentAbated !== 100 ? ` (${f.percentAbated}%)` : ""}`).join("; ");
+    const opts = (l.options ?? []).map((o) => esc(o.type) + (o.type === "renewal" && o.rentBasis ? ` @ ${esc(o.rentBasis)}${o.rentBasis === "fixed" && o.fixedRent != null ? " " + esc(o.fixedRent) : o.rentBasis === "percent_of_market" && o.percentOfMarket != null ? " " + esc(o.percentOfMarket) + "%" : ""}` : "")).join(", ");
+    const free = (l.freeRent ?? []).map((f) => `${esc(f.startDate)} → ${esc(f.endDate)}${f.percentAbated != null && f.percentAbated !== 100 ? ` (${esc(f.percentAbated)}%)` : ""}`).join("; ");
     return main + `<tr class="detail"><td></td><td colspan="7">
       <table class="form"><tbody>
         <tr><td>Lease ID</td><td class="code">${esc(l.leaseId)}</td><td>Industry</td><td>${edText([...L, i, "tenant", "industry"], l.tenant.industry, { w: 26 })}</td></tr>
@@ -1016,7 +1025,7 @@ function renderMarket(deal) {
   const M = ["marketAssumptions"];
   const growthEd = (k) => {
     const g = ma.growth?.[k];
-    if (Array.isArray(g)) return g.map((s, i) => `<div class="s">yr ${s.fromYear}+ ${edNum([...M, "growth", k, i, "annualPercent"], s.annualPercent, { w: 5, req: true, post: "%" })}</div>`).join("") + opBtn("growthFlat", "use one rate", { k }, "Replace the stepped curve with a single annual rate");
+    if (Array.isArray(g)) return g.map((s, i) => `<div class="s">yr ${esc(s.fromYear)}+ ${edNum([...M, "growth", k, i, "annualPercent"], s.annualPercent, { w: 5, req: true, post: "%" })}</div>`).join("") + opBtn("growthFlat", "use one rate", { k }, "Replace the stepped curve with a single annual rate");
     return edNum([...M, "growth", k], g, { w: 5, req: k !== "cpi", post: "%/yr" });
   };
   const profs = Object.entries(ma.leasingProfiles ?? {}).map(([k, p]) => {
@@ -1055,7 +1064,7 @@ function renderValuation(deal) {
   if (!v) { $("tab-valuation").innerHTML = `<p class="muted">No valuation module in this file.</p>`; return; }
   const V = ["valuation"];
   let html = `<div class="cards">
-    ${card("Methods", v.methods.join(", "))}
+    ${card("Methods", esc(v.methods.join(", ")))}
     ${card("Interest / premise", `${esc(v.interestAppraised ?? "leased_fee")} / ${esc(v.valuePremise ?? "as_is")}`)}
     ${card("Purchase price", edNum([...V, "purchasePrice"], v.purchasePrice, { pre: "$", d: 0 }), `+ ${edNum([...V, "acquisitionCostsPercent"], v.acquisitionCostsPercent, { w: 5 })}% costs`)}
     ${card("Analysis start", edDate([...V, "analysisStartDate"], v.analysisStartDate, { req: true }))}
@@ -1073,7 +1082,7 @@ function renderValuation(deal) {
     const d = v.directCap, C = [...V, "directCap"];
     html += `<h2>Direct capitalization</h2><table class="form"><tbody>
       <tr><td>Cap rate / basis</td><td>${edNum([...C, "capRatePercent"], d.capRatePercent, { req: true, w: 6, post: "%" })} on ${ENUMS.directCapBasis.includes(d.noiBasis) ? edSel([...C, "noiBasis"], d.noiBasis, ENUMS.directCapBasis, { req: true }) : esc(label(d.noiBasis))} NOI</td></tr>
-      ${d.nearTermAdjustments ? `<tr><td>Near-term deductions</td><td>${edNum([...C, "nearTermAdjustments", "periodMonths"], d.nearTermAdjustments.periodMonths, { req: true, w: 5, d: 0 })} months${d.nearTermAdjustments.discountRatePercent ? `, PV @ ${d.nearTermAdjustments.discountRatePercent}%` : ", face value"}</td></tr>` : ""}
+      ${d.nearTermAdjustments ? `<tr><td>Near-term deductions</td><td>${edNum([...C, "nearTermAdjustments", "periodMonths"], d.nearTermAdjustments.periodMonths, { req: true, w: 5, d: 0 })} months${d.nearTermAdjustments.discountRatePercent ? `, PV @ ${esc(d.nearTermAdjustments.discountRatePercent)}%` : ", face value"}</td></tr>` : ""}
       ${d.markToMarket ? `<tr><td>Mark-to-market</td><td>PV @ ${edNum([...C, "markToMarket", "discountRatePercent"], d.markToMarket.discountRatePercent, { req: true, w: 6, post: "%" })}</td></tr>` : ""}
       ${(d.adjustments ?? []).map((a, i) => `<tr><td>${esc(a.name)}</td><td>${a.type === "deduction" ? "−" : "+"}${edNum([...C, "adjustments", i, "amount"], a.amount, { req: true, pre: "$", d: 0 })} <span class="muted">${esc(a.category ?? "")}</span></td></tr>`).join("")}
     </tbody></table>`;
@@ -1099,8 +1108,8 @@ function renderValuation(deal) {
     const c = v.costApproach;
     html += `<h2>Cost approach</h2><table><tbody>
       <tr><td>Land</td><td>${c.landValue.amount ? usd(c.landValue.amount) : `$${num(c.landValue.perAcreAmount)}/acre`}</td></tr>
-      <tr><td>Replacement cost</td><td>${c.improvements.replacementCostNew ? usd(c.improvements.replacementCostNew) : `$${num(c.improvements.replacementCostNewPerSF)}/SF`}${c.improvements.entrepreneurialProfitPercent ? ` + ${c.improvements.entrepreneurialProfitPercent}% profit` : ""}</td></tr>
-      ${c.depreciation ? `<tr><td>Depreciation</td><td>${["physicalDeteriorationPercent", "functionalObsolescencePercent", "externalObsolescencePercent"].filter((k) => c.depreciation[k] != null).map((k) => `${k.replace(/Percent$/, "").replace(/([A-Z])/g, " $1").toLowerCase()} ${c.depreciation[k]}%`).join(", ")}</td></tr>` : ""}
+      <tr><td>Replacement cost</td><td>${c.improvements.replacementCostNew ? usd(c.improvements.replacementCostNew) : `$${num(c.improvements.replacementCostNewPerSF)}/SF`}${c.improvements.entrepreneurialProfitPercent ? ` + ${esc(c.improvements.entrepreneurialProfitPercent)}% profit` : ""}</td></tr>
+      ${c.depreciation ? `<tr><td>Depreciation</td><td>${["physicalDeteriorationPercent", "functionalObsolescencePercent", "externalObsolescencePercent"].filter((k) => c.depreciation[k] != null).map((k) => `${k.replace(/Percent$/, "").replace(/([A-Z])/g, " $1").toLowerCase()} ${esc(c.depreciation[k])}%`).join(", ")}</td></tr>` : ""}
       ${c.indicatedValue ? `<tr><td>Indicated value (stated)</td><td>${usd(c.indicatedValue)}</td></tr>` : ""}
     </tbody></table>`;
   }
@@ -1132,20 +1141,20 @@ function renderOutputs(deal, out, err) {
     <div class="cards">
       ${card("Year-1 NOI", usd(out.noi.year1NOI))}
       ${card("Stabilized NOI (at market)", usd(out.noi.stabilizedAtMarketNOI))}
-      ${card("Direct cap value", d ? usd(d.indicatedValue) : "—", d ? `${d.capRatePercent}% on ${esc(label(d.basis).toLowerCase())} NOI · $${num(d.perSF, 0)}/SF` : "")}
-      ${card("DCF value", c ? usd(c.indicatedValue) : "—", c ? `${c.holdMonths} mo @ ${c.discountRatePercent}% · $${num(c.perSF, 0)}/SF` : "")}
+      ${card("Direct cap value", d ? usd(d.indicatedValue) : "—", d ? `${esc(d.capRatePercent)}% on ${esc(label(d.basis).toLowerCase())} NOI · $${num(d.perSF, 0)}/SF` : "")}
+      ${card("DCF value", c ? usd(c.indicatedValue) : "—", c ? `${esc(c.holdMonths)} mo @ ${esc(c.discountRatePercent)}% · $${num(c.perSF, 0)}/SF` : "")}
       ${card("Concluded value", usd(out.concluded.value), esc(out.concluded.source ?? ""))}
     </div>
     ${d ? `<h2>Direct cap walk</h2><table><tbody>
       <tr><td>Basis NOI (${esc(label(d.basis).toLowerCase())})</td><td class="num">${usd(d.basisNOI)}</td></tr>
-      <tr><td>Capped @ ${d.capRatePercent}%</td><td class="num">${usd(d.grossValue)}</td></tr>
+      <tr><td>Capped @ ${esc(d.capRatePercent)}%</td><td class="num">${usd(d.grossValue)}</td></tr>
       ${d.adjustmentsApplied.map((a) => `<tr><td>${esc(a.name)}</td><td class="num">${usd(a.amount)}</td></tr>`).join("")}
       <tr><td><strong>Indicated value</strong></td><td class="num"><strong>${usd(d.indicatedValue)}</strong></td></tr>
     </tbody></table>` : ""}
     ${c ? `<h2>DCF walk</h2><table><tbody>
-      <tr><td>PV of operating cash flows (${c.holdMonths} mo @ ${c.discountRatePercent}%)</td><td class="num">${usd(c.pvOperating)}</td></tr>
+      <tr><td>PV of operating cash flows (${esc(c.holdMonths)} mo @ ${esc(c.discountRatePercent)}%)</td><td class="num">${usd(c.pvOperating)}</td></tr>
       <tr><td>Terminal value (gross → net of selling costs)</td><td class="num">${usd(c.terminalGross)} → ${usd(c.terminalNet)}</td></tr>
-      <tr><td>PV of reversion @ ${c.reversionDiscountRatePercent}%</td><td class="num">${usd(c.pvTerminal)}</td></tr>
+      <tr><td>PV of reversion @ ${esc(c.reversionDiscountRatePercent)}%</td><td class="num">${usd(c.pvTerminal)}</td></tr>
       <tr><td><strong>Indicated value</strong></td><td class="num"><strong>${usd(c.indicatedValue)}</strong></td></tr>
       ${deal.valuation?.purchasePrice ? `<tr><td class="muted">vs purchase price</td><td class="num muted">${usd(deal.valuation.purchasePrice)} (${num(((c.indicatedValue - deal.valuation.purchasePrice) / deal.valuation.purchasePrice) * 100, 1)}%)</td></tr>` : ""}
     </tbody></table>` : ""}
@@ -1159,15 +1168,15 @@ function renderOutputs(deal, out, err) {
     </div>` : ""}
     ${out.cashFlows?.annual?.length ? annualCfTable(out.cashFlows.annual) : ""}
     ${out.sensitivity ? `<h2>Sensitivity <span class="muted">(DCF value: discount rate × ${out.sensitivity.exitCapRatesPercent ? "exit cap rate" : "—"})</span></h2>
-    <table><thead><tr><th>Discount \\ Exit cap</th>${(out.sensitivity.exitCapRatesPercent ?? ["value"]).map((c2) => `<th class="num">${typeof c2 === "number" ? c2 + "%" : c2}</th>`).join("")}</tr></thead><tbody>
-      ${out.sensitivity.values.map((row, i) => `<tr><td>${out.sensitivity.discountRatesPercent[i]}%</td>${row.map((v) => `<td class="num">${usd(v)}</td>`).join("")}</tr>`).join("")}
+    <table><thead><tr><th>Discount \\ Exit cap</th>${(out.sensitivity.exitCapRatesPercent ?? ["value"]).map((c2) => `<th class="num">${typeof c2 === "number" ? c2 + "%" : esc(c2)}</th>`).join("")}</tr></thead><tbody>
+      ${out.sensitivity.values.map((row, i) => `<tr><td>${esc(out.sensitivity.discountRatesPercent[i])}%</td>${row.map((v) => `<td class="num">${usd(v)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>` : ""}`;
 }
 
 function annualCfTable(rows) {
   return `<h2>Annual cash flows</h2>
     <div style="overflow-x:auto"><table><thead><tr><th>Year</th><th class="num">Base rent</th><th class="num">Free rent</th><th class="num">Vacancy</th><th class="num">Recoveries</th><th class="num">Gen vac / credit</th><th class="num">EGR</th><th class="num">Opex + mgmt</th><th class="num">NOI</th><th class="num">TI + LC</th><th class="num">Cash flow</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${r.year}${r.months < 12 ? ` <span class="muted">(${r.months} mo)</span>` : ""}</td><td class="num">${usd(r.scheduledBaseRent)}</td><td class="num">${usd(r.freeRent)}</td><td class="num">${usd(r.absorptionVacancy)}</td><td class="num">${usd(r.expenseRecoveries)}</td><td class="num">${usd(r.generalVacancy + r.creditLoss)}</td><td class="num">${usd(r.effectiveGrossRevenue)}</td><td class="num">${usd(r.operatingExpenses + r.managementFee)}</td><td class="num"><strong>${usd(r.noi)}</strong></td><td class="num">${usd(r.tiCosts + r.lcCosts)}</td><td class="num">${usd(r.cashFlow)}</td></tr>`).join("")}
+      ${rows.map((r) => `<tr><td>${esc(r.year)}${r.months < 12 ? ` <span class="muted">(${esc(r.months)} mo)</span>` : ""}</td><td class="num">${usd(r.scheduledBaseRent)}</td><td class="num">${usd(r.freeRent)}</td><td class="num">${usd(r.absorptionVacancy)}</td><td class="num">${usd(r.expenseRecoveries)}</td><td class="num">${usd(r.generalVacancy + r.creditLoss)}</td><td class="num">${usd(r.effectiveGrossRevenue)}</td><td class="num">${usd(r.operatingExpenses + r.managementFee)}</td><td class="num"><strong>${usd(r.noi)}</strong></td><td class="num">${usd(r.tiCosts + r.lcCosts)}</td><td class="num">${usd(r.cashFlow)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
 
@@ -1353,7 +1362,7 @@ function renderPortfolio() {
   const t = p.totals;
   const maxExpSF = Math.max(...p.leaseExpirations.map((e) => e.sf), 1);
   $("portfolio").innerHTML = `
-    <h2>Portfolio — ${p.dealCount} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
+    <h2>Portfolio — ${esc(p.dealCount)} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
     <div class="cards">
       ${card("Building SF", num(t.buildingSF), `${num(t.vacantSF)} SF vacant`)}
       ${card("Occupancy", pct(t.occupancyPercent))}
@@ -1371,7 +1380,7 @@ function renderPortfolio() {
       ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td><button type="button" class="linkbtn" data-deal="${valid[i].id}">${esc(d.name)}</button><div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
     </tbody></table>
 
-    ${p.returns ? `<h2>Portfolio returns <span class="muted">(${p.returns.includedDeals.length} of ${p.dealCount} deals${p.returns.excludedDeals.length ? "; excluded: " + p.returns.excludedDeals.map(esc).join(", ") : ""})</span></h2>
+    ${p.returns ? `<h2>Portfolio returns <span class="muted">(${p.returns.includedDeals.length} of ${esc(p.dealCount)} deals${p.returns.excludedDeals.length ? "; excluded: " + p.returns.excludedDeals.map(esc).join(", ") : ""})</span></h2>
     <div class="cards">
       ${card("Unlevered IRR", pct(p.returns.unlevered.irrPercent), `${num(p.returns.unlevered.equityMultiple, 2)}x on ${usd(p.returns.unlevered.initialInvestment)}`)}
       ${p.returns.levered ? card("Levered IRR", pct(p.returns.levered.irrPercent), `${num(p.returns.levered.equityMultiple, 2)}x on ${usd(p.returns.levered.initialEquity)} equity`) : ""}
@@ -1380,7 +1389,7 @@ function renderPortfolio() {
 
     <h2>Lease expirations <span class="muted">(in-place leases, calendar year)</span></h2>
     <table><thead><tr><th>Year</th><th class="num">SF expiring</th><th class="num">% of portfolio</th><th class="num">Expiring rent</th><th style="width:30%"></th></tr></thead><tbody>
-      ${p.leaseExpirations.map((e) => `<tr><td>${e.year}</td><td class="num">${num(e.sf)}</td><td class="num">${pct(e.percentOfPortfolioSF)}</td><td class="num">${usd(e.expiringAnnualRent)}</td><td><span class="bar" style="width:${Math.max(2, (e.sf / maxExpSF) * 100)}%"></span></td></tr>`).join("")}
+      ${p.leaseExpirations.map((e) => `<tr><td>${esc(e.year)}</td><td class="num">${num(e.sf)}</td><td class="num">${pct(e.percentOfPortfolioSF)}</td><td class="num">${usd(e.expiringAnnualRent)}</td><td><span class="bar" style="width:${Math.max(2, (e.sf / maxExpSF) * 100)}%"></span></td></tr>`).join("")}
     </tbody></table>
 
     <h2>Top tenants</h2>

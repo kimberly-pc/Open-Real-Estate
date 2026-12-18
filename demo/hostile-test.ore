@@ -1,0 +1,451 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "\"><img src=x onerror=alert(2)><script>alert(2)</script>' onfocus='alert(2)' autofocus x='",
+    "propertyType": "\"><img src=x onerror=alert(3)><script>alert(3)</script>' onfocus='alert(3)' autofocus x='",
+    "propertySubtype": "\"><img src=x onerror=alert(4)><script>alert(4)</script>' onfocus='alert(4)' autofocus x='",
+    "tenancy": "\"><img src=x onerror=alert(5)><script>alert(5)</script>' onfocus='alert(5)' autofocus x='",
+    "description": "\"><img src=x onerror=alert(6)><script>alert(6)</script>' onfocus='alert(6)' autofocus x='",
+    "address": {
+      "street1": "\"><img src=x onerror=alert(7)><script>alert(7)</script>' onfocus='alert(7)' autofocus x='",
+      "city": "\"><img src=x onerror=alert(8)><script>alert(8)</script>' onfocus='alert(8)' autofocus x='",
+      "state": "\"><img src=x onerror=alert(9)><script>alert(9)</script>' onfocus='alert(9)' autofocus x='",
+      "postalCode": "\"><img src=x onerror=alert(10)><script>alert(10)</script>' onfocus='alert(10)' autofocus x='",
+      "county": "\"><img src=x onerror=alert(11)><script>alert(11)</script>' onfocus='alert(11)' autofocus x='",
+      "country": "\"><img src=x onerror=alert(12)><script>alert(12)</script>' onfocus='alert(12)' autofocus x='"
+    },
+    "location": {
+      "market": "\"><img src=x onerror=alert(13)><script>alert(13)</script>' onfocus='alert(13)' autofocus x='",
+      "submarket": "\"><img src=x onerror=alert(14)><script>alert(14)</script>' onfocus='alert(14)' autofocus x='"
+    },
+    "parcels": [
+      {
+        "apn": "\"><img src=x onerror=alert(15)><script>alert(15)</script>' onfocus='alert(15)' autofocus x='",
+        "landAcres": "1\" autofocus onfocus=\"alert(16)\" x=\"<img src=x onerror=alert(16)>",
+        "zoning": "\"><img src=x onerror=alert(17)><script>alert(17)</script>' onfocus='alert(17)' autofocus x='"
+      }
+    ],
+    "siteAreaAcres": "1\" autofocus onfocus=\"alert(18)\" x=\"<img src=x onerror=alert(18)>",
+    "physical": {
+      "buildingSF": "1\" autofocus onfocus=\"alert(19)\" x=\"<img src=x onerror=alert(19)>",
+      "officeSF": "1\" autofocus onfocus=\"alert(20)\" x=\"<img src=x onerror=alert(20)>",
+      "clearHeightFt": "1\" autofocus onfocus=\"alert(21)\" x=\"<img src=x onerror=alert(21)>",
+      "dockHighDoors": "1\" autofocus onfocus=\"alert(22)\" x=\"<img src=x onerror=alert(22)>",
+      "gradeLevelDoors": "1\" autofocus onfocus=\"alert(23)\" x=\"<img src=x onerror=alert(23)>",
+      "yearBuilt": "1\" autofocus onfocus=\"alert(24)\" x=\"<img src=x onerror=alert(24)>",
+      "stories": "1\" autofocus onfocus=\"alert(25)\" x=\"<img src=x onerror=alert(25)>",
+      "construction": "\"><img src=x onerror=alert(26)><script>alert(26)</script>' onfocus='alert(26)' autofocus x='",
+      "sprinkler": "\"><img src=x onerror=alert(27)><script>alert(27)</script>' onfocus='alert(27)' autofocus x='",
+      "autoParkingStalls": "1\" autofocus onfocus=\"alert(28)\" x=\"<img src=x onerror=alert(28)>",
+      "coverageRatio": "1\" autofocus onfocus=\"alert(29)\" x=\"<img src=x onerror=alert(29)>"
+    },
+    "notes": "\"><img src=x onerror=alert(30)><script>alert(30)</script>' onfocus='alert(30)' autofocus x='"
+  },
+  "rentRoll": {
+    "asOfDate": "\"><img src=x onerror=alert(31)><script>alert(31)</script>' onfocus='alert(31)' autofocus x='",
+    "leases": [
+      {
+        "leaseId": "\"><img src=x onerror=alert(32)><script>alert(32)</script>' onfocus='alert(32)' autofocus x='",
+        "tenant": {
+          "name": "\"><img src=x onerror=alert(33)><script>alert(33)</script>' onfocus='alert(33)' autofocus x='",
+          "industry": "\"><img src=x onerror=alert(34)><script>alert(34)</script>' onfocus='alert(34)' autofocus x='",
+          "creditNotes": "\"><img src=x onerror=alert(35)><script>alert(35)</script>' onfocus='alert(35)' autofocus x='"
+        },
+        "suite": "\"><img src=x onerror=alert(36)><script>alert(36)</script>' onfocus='alert(36)' autofocus x='",
+        "leasedSF": "1\" autofocus onfocus=\"alert(37)\" x=\"<img src=x onerror=alert(37)>",
+        "commencementDate": "\"><img src=x onerror=alert(38)><script>alert(38)</script>' onfocus='alert(38)' autofocus x='",
+        "expirationDate": "\"><img src=x onerror=alert(39)><script>alert(39)</script>' onfocus='alert(39)' autofocus x='",
+        "baseRent": {
+          "unit": "\"><img src=x onerror=alert(40)><script>alert(40)</script>' onfocus='alert(40)' autofocus x='",
+          "schedule": [
+            {
+              "startDate": "\"><img src=x onerror=alert(41)><script>alert(41)</script>' onfocus='alert(41)' autofocus x='",
+              "amount": "1\" autofocus onfocus=\"alert(42)\" x=\"<img src=x onerror=alert(42)>"
+            }
+          ]
+        },
+        "escalation": {
+          "type": "\"><img src=x onerror=alert(43)><script>alert(43)</script>' onfocus='alert(43)' autofocus x='",
+          "rate": "1\" autofocus onfocus=\"alert(44)\" x=\"<img src=x onerror=alert(44)>",
+          "frequencyMonths": "1\" autofocus onfocus=\"alert(45)\" x=\"<img src=x onerror=alert(45)>"
+        },
+        "reimbursement": {
+          "structure": "\"><img src=x onerror=alert(46)><script>alert(46)</script>' onfocus='alert(46)' autofocus x='",
+          "adminFeePercent": "1\" autofocus onfocus=\"alert(47)\" x=\"<img src=x onerror=alert(47)>"
+        },
+        "securityDeposit": {
+          "amount": "1\" autofocus onfocus=\"alert(48)\" x=\"<img src=x onerror=alert(48)>",
+          "form": "\"><img src=x onerror=alert(49)><script>alert(49)</script>' onfocus='alert(49)' autofocus x='"
+        }
+      },
+      {
+        "leaseId": "\"><img src=x onerror=alert(50)><script>alert(50)</script>' onfocus='alert(50)' autofocus x='",
+        "tenant": {
+          "name": "\"><img src=x onerror=alert(51)><script>alert(51)</script>' onfocus='alert(51)' autofocus x='",
+          "industry": "\"><img src=x onerror=alert(52)><script>alert(52)</script>' onfocus='alert(52)' autofocus x='"
+        },
+        "suite": "\"><img src=x onerror=alert(53)><script>alert(53)</script>' onfocus='alert(53)' autofocus x='",
+        "leasedSF": "1\" autofocus onfocus=\"alert(54)\" x=\"<img src=x onerror=alert(54)>",
+        "commencementDate": "\"><img src=x onerror=alert(55)><script>alert(55)</script>' onfocus='alert(55)' autofocus x='",
+        "expirationDate": "\"><img src=x onerror=alert(56)><script>alert(56)</script>' onfocus='alert(56)' autofocus x='",
+        "baseRent": {
+          "unit": "\"><img src=x onerror=alert(57)><script>alert(57)</script>' onfocus='alert(57)' autofocus x='",
+          "schedule": [
+            {
+              "startDate": "\"><img src=x onerror=alert(58)><script>alert(58)</script>' onfocus='alert(58)' autofocus x='",
+              "amount": "1\" autofocus onfocus=\"alert(59)\" x=\"<img src=x onerror=alert(59)>"
+            }
+          ]
+        },
+        "escalation": {
+          "type": "\"><img src=x onerror=alert(60)><script>alert(60)</script>' onfocus='alert(60)' autofocus x='"
+        },
+        "reimbursement": {
+          "structure": "\"><img src=x onerror=alert(61)><script>alert(61)</script>' onfocus='alert(61)' autofocus x='",
+          "baseYear": "1\" autofocus onfocus=\"alert(62)\" x=\"<img src=x onerror=alert(62)>",
+          "baseYearExpenseAmount": "1\" autofocus onfocus=\"alert(63)\" x=\"<img src=x onerror=alert(63)>",
+          "notes": "\"><img src=x onerror=alert(64)><script>alert(64)</script>' onfocus='alert(64)' autofocus x='"
+        },
+        "securityDeposit": {
+          "amount": "1\" autofocus onfocus=\"alert(65)\" x=\"<img src=x onerror=alert(65)>",
+          "form": "\"><img src=x onerror=alert(66)><script>alert(66)</script>' onfocus='alert(66)' autofocus x='"
+        },
+        "notes": "\"><img src=x onerror=alert(67)><script>alert(67)</script>' onfocus='alert(67)' autofocus x='"
+      },
+      {
+        "leaseId": "\"><img src=x onerror=alert(68)><script>alert(68)</script>' onfocus='alert(68)' autofocus x='",
+        "tenant": {
+          "name": "\"><img src=x onerror=alert(69)><script>alert(69)</script>' onfocus='alert(69)' autofocus x='",
+          "dba": "\"><img src=x onerror=alert(70)><script>alert(70)</script>' onfocus='alert(70)' autofocus x='",
+          "industry": "\"><img src=x onerror=alert(71)><script>alert(71)</script>' onfocus='alert(71)' autofocus x='"
+        },
+        "suite": "\"><img src=x onerror=alert(72)><script>alert(72)</script>' onfocus='alert(72)' autofocus x='",
+        "leasedSF": "1\" autofocus onfocus=\"alert(73)\" x=\"<img src=x onerror=alert(73)>",
+        "commencementDate": "\"><img src=x onerror=alert(74)><script>alert(74)</script>' onfocus='alert(74)' autofocus x='",
+        "expirationDate": "\"><img src=x onerror=alert(75)><script>alert(75)</script>' onfocus='alert(75)' autofocus x='",
+        "baseRent": {
+          "unit": "\"><img src=x onerror=alert(76)><script>alert(76)</script>' onfocus='alert(76)' autofocus x='",
+          "schedule": [
+            {
+              "startDate": "\"><img src=x onerror=alert(77)><script>alert(77)</script>' onfocus='alert(77)' autofocus x='",
+              "amount": "1\" autofocus onfocus=\"alert(78)\" x=\"<img src=x onerror=alert(78)>"
+            }
+          ]
+        },
+        "escalation": {
+          "type": "\"><img src=x onerror=alert(79)><script>alert(79)</script>' onfocus='alert(79)' autofocus x='",
+          "frequencyMonths": "1\" autofocus onfocus=\"alert(80)\" x=\"<img src=x onerror=alert(80)>",
+          "cpiFloorPercent": "1\" autofocus onfocus=\"alert(81)\" x=\"<img src=x onerror=alert(81)>",
+          "cpiCapPercent": "1\" autofocus onfocus=\"alert(82)\" x=\"<img src=x onerror=alert(82)>"
+        },
+        "reimbursement": {
+          "structure": "\"><img src=x onerror=alert(83)><script>alert(83)</script>' onfocus='alert(83)' autofocus x='",
+          "expenseCap": {
+            "capPercent": "1\" autofocus onfocus=\"alert(84)\" x=\"<img src=x onerror=alert(84)>",
+            "basis": "\"><img src=x onerror=alert(85)><script>alert(85)</script>' onfocus='alert(85)' autofocus x='"
+          }
+        },
+        "freeRent": [
+          {
+            "startDate": "\"><img src=x onerror=alert(86)><script>alert(86)</script>' onfocus='alert(86)' autofocus x='",
+            "endDate": "\"><img src=x onerror=alert(87)><script>alert(87)</script>' onfocus='alert(87)' autofocus x='",
+            "percentAbated": "1\" autofocus onfocus=\"alert(88)\" x=\"<img src=x onerror=alert(88)>"
+          }
+        ],
+        "options": [
+          {
+            "type": "\"><img src=x onerror=alert(89)><script>alert(89)</script>' onfocus='alert(89)' autofocus x='",
+            "noticeMonths": "1\" autofocus onfocus=\"alert(90)\" x=\"<img src=x onerror=alert(90)>",
+            "renewalTermMonths": "1\" autofocus onfocus=\"alert(91)\" x=\"<img src=x onerror=alert(91)>",
+            "rentBasis": "\"><img src=x onerror=alert(92)><script>alert(92)</script>' onfocus='alert(92)' autofocus x='"
+          }
+        ],
+        "securityDeposit": {
+          "amount": "1\" autofocus onfocus=\"alert(93)\" x=\"<img src=x onerror=alert(93)>",
+          "form": "\"><img src=x onerror=alert(94)><script>alert(94)</script>' onfocus='alert(94)' autofocus x='"
+        },
+        "notes": "\"><img src=x onerror=alert(95)><script>alert(95)</script>' onfocus='alert(95)' autofocus x='"
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "\"><img src=x onerror=alert(96)><script>alert(96)</script>' onfocus='alert(96)' autofocus x='",
+        "sf": "1\" autofocus onfocus=\"alert(97)\" x=\"<img src=x onerror=alert(97)>",
+        "spaceType": "\"><img src=x onerror=alert(1)><script>alert(1)</script>' onfocus='alert(1)' autofocus x='",
+        "notes": "\"><img src=x onerror=alert(98)><script>alert(98)</script>' onfocus='alert(98)' autofocus x='"
+      }
+    ],
+    "notes": "\"><img src=x onerror=alert(99)><script>alert(99)</script>' onfocus='alert(99)' autofocus x='"
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "\"><img src=x onerror=alert(100)><script>alert(100)</script>' onfocus='alert(100)' autofocus x='",
+        "name": "\"><img src=x onerror=alert(101)><script>alert(101)</script>' onfocus='alert(101)' autofocus x='",
+        "category": "\"><img src=x onerror=alert(102)><script>alert(102)</script>' onfocus='alert(102)' autofocus x='",
+        "amount": "1\" autofocus onfocus=\"alert(103)\" x=\"<img src=x onerror=alert(103)>",
+        "amountUnit": "\"><img src=x onerror=alert(104)><script>alert(104)</script>' onfocus='alert(104)' autofocus x='",
+        "recoverable": true,
+        "growthOverridePercent": "1\" autofocus onfocus=\"alert(105)\" x=\"<img src=x onerror=alert(105)>"
+      },
+      {
+        "expenseId": "\"><img src=x onerror=alert(106)><script>alert(106)</script>' onfocus='alert(106)' autofocus x='",
+        "name": "\"><img src=x onerror=alert(107)><script>alert(107)</script>' onfocus='alert(107)' autofocus x='",
+        "category": "\"><img src=x onerror=alert(108)><script>alert(108)</script>' onfocus='alert(108)' autofocus x='",
+        "amount": "1\" autofocus onfocus=\"alert(109)\" x=\"<img src=x onerror=alert(109)>",
+        "amountUnit": "\"><img src=x onerror=alert(110)><script>alert(110)</script>' onfocus='alert(110)' autofocus x='",
+        "recoverable": true
+      },
+      {
+        "expenseId": "\"><img src=x onerror=alert(111)><script>alert(111)</script>' onfocus='alert(111)' autofocus x='",
+        "name": "\"><img src=x onerror=alert(112)><script>alert(112)</script>' onfocus='alert(112)' autofocus x='",
+        "category": "\"><img src=x onerror=alert(113)><script>alert(113)</script>' onfocus='alert(113)' autofocus x='",
+        "amount": "1\" autofocus onfocus=\"alert(114)\" x=\"<img src=x onerror=alert(114)>",
+        "amountUnit": "\"><img src=x onerror=alert(115)><script>alert(115)</script>' onfocus='alert(115)' autofocus x='",
+        "recoverable": true,
+        "notes": "\"><img src=x onerror=alert(116)><script>alert(116)</script>' onfocus='alert(116)' autofocus x='"
+      },
+      {
+        "expenseId": "\"><img src=x onerror=alert(117)><script>alert(117)</script>' onfocus='alert(117)' autofocus x='",
+        "name": "\"><img src=x onerror=alert(118)><script>alert(118)</script>' onfocus='alert(118)' autofocus x='",
+        "category": "\"><img src=x onerror=alert(119)><script>alert(119)</script>' onfocus='alert(119)' autofocus x='",
+        "amount": "1\" autofocus onfocus=\"alert(120)\" x=\"<img src=x onerror=alert(120)>",
+        "amountUnit": "\"><img src=x onerror=alert(121)><script>alert(121)</script>' onfocus='alert(121)' autofocus x='",
+        "recoverable": true
+      },
+      {
+        "expenseId": "\"><img src=x onerror=alert(122)><script>alert(122)</script>' onfocus='alert(122)' autofocus x='",
+        "name": "\"><img src=x onerror=alert(123)><script>alert(123)</script>' onfocus='alert(123)' autofocus x='",
+        "category": "\"><img src=x onerror=alert(124)><script>alert(124)</script>' onfocus='alert(124)' autofocus x='",
+        "amount": "1\" autofocus onfocus=\"alert(125)\" x=\"<img src=x onerror=alert(125)>",
+        "amountUnit": "\"><img src=x onerror=alert(126)><script>alert(126)</script>' onfocus='alert(126)' autofocus x='",
+        "recoverable": true
+      },
+      {
+        "expenseId": "\"><img src=x onerror=alert(127)><script>alert(127)</script>' onfocus='alert(127)' autofocus x='",
+        "name": "\"><img src=x onerror=alert(128)><script>alert(128)</script>' onfocus='alert(128)' autofocus x='",
+        "category": "\"><img src=x onerror=alert(129)><script>alert(129)</script>' onfocus='alert(129)' autofocus x='",
+        "amount": "1\" autofocus onfocus=\"alert(130)\" x=\"<img src=x onerror=alert(130)>",
+        "amountUnit": "\"><img src=x onerror=alert(131)><script>alert(131)</script>' onfocus='alert(131)' autofocus x='",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "\"><img src=x onerror=alert(132)><script>alert(132)</script>' onfocus='alert(132)' autofocus x='",
+    "growth": {
+      "marketRent": "1\" autofocus onfocus=\"alert(133)\" x=\"<img src=x onerror=alert(133)>",
+      "expenses": "1\" autofocus onfocus=\"alert(134)\" x=\"<img src=x onerror=alert(134)>",
+      "cpi": "1\" autofocus onfocus=\"alert(135)\" x=\"<img src=x onerror=alert(135)>"
+    },
+    "generalVacancyPercent": "1\" autofocus onfocus=\"alert(136)\" x=\"<img src=x onerror=alert(136)>",
+    "creditLossPercent": "1\" autofocus onfocus=\"alert(137)\" x=\"<img src=x onerror=alert(137)>",
+    "leasingProfiles": {
+      "\"><img src=x onerror=alert(1)><script>alert(1)</script>' onfocus='alert(1)' autofocus x='": {
+        "marketRent": {
+          "amount": "1\" autofocus onfocus=\"alert(138)\" x=\"<img src=x onerror=alert(138)>",
+          "unit": "\"><img src=x onerror=alert(139)><script>alert(139)</script>' onfocus='alert(139)' autofocus x='"
+        },
+        "termMonths": "1\" autofocus onfocus=\"alert(140)\" x=\"<img src=x onerror=alert(140)>",
+        "escalation": {
+          "type": "\"><img src=x onerror=alert(141)><script>alert(141)</script>' onfocus='alert(141)' autofocus x='",
+          "rate": "1\" autofocus onfocus=\"alert(142)\" x=\"<img src=x onerror=alert(142)>",
+          "frequencyMonths": "1\" autofocus onfocus=\"alert(143)\" x=\"<img src=x onerror=alert(143)>"
+        },
+        "reimbursementStructure": "\"><img src=x onerror=alert(144)><script>alert(144)</script>' onfocus='alert(144)' autofocus x='",
+        "downtimeMonths": "1\" autofocus onfocus=\"alert(145)\" x=\"<img src=x onerror=alert(145)>",
+        "renewalProbabilityPercent": "1\" autofocus onfocus=\"alert(146)\" x=\"<img src=x onerror=alert(146)>",
+        "newTenant": {
+          "tiPerSF": "1\" autofocus onfocus=\"alert(147)\" x=\"<img src=x onerror=alert(147)>",
+          "lcPercentOfRent": "1\" autofocus onfocus=\"alert(148)\" x=\"<img src=x onerror=alert(148)>",
+          "freeRentMonths": "1\" autofocus onfocus=\"alert(149)\" x=\"<img src=x onerror=alert(149)>"
+        },
+        "renewal": {
+          "tiPerSF": "1\" autofocus onfocus=\"alert(150)\" x=\"<img src=x onerror=alert(150)>",
+          "lcPercentOfRent": "1\" autofocus onfocus=\"alert(151)\" x=\"<img src=x onerror=alert(151)>"
+        },
+        "renewalRentPercentOfMarket": "1\" autofocus onfocus=\"alert(152)\" x=\"<img src=x onerror=alert(152)>",
+        "notes": "\"><img src=x onerror=alert(153)><script>alert(153)</script>' onfocus='alert(153)' autofocus x='"
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "\"><img src=x onerror=alert(154)><script>alert(154)</script>' onfocus='alert(154)' autofocus x='",
+    "methods": [
+      "\"><img src=x onerror=alert(155)><script>alert(155)</script>' onfocus='alert(155)' autofocus x='",
+      "\"><img src=x onerror=alert(156)><script>alert(156)</script>' onfocus='alert(156)' autofocus x='",
+      "\"><img src=x onerror=alert(157)><script>alert(157)</script>' onfocus='alert(157)' autofocus x='"
+    ],
+    "interestAppraised": "\"><img src=x onerror=alert(158)><script>alert(158)</script>' onfocus='alert(158)' autofocus x='",
+    "valuePremise": "\"><img src=x onerror=alert(159)><script>alert(159)</script>' onfocus='alert(159)' autofocus x='",
+    "purpose": "\"><img src=x onerror=alert(160)><script>alert(160)</script>' onfocus='alert(160)' autofocus x='",
+    "purchasePrice": "1\" autofocus onfocus=\"alert(161)\" x=\"<img src=x onerror=alert(161)>",
+    "acquisitionCostsPercent": "1\" autofocus onfocus=\"alert(162)\" x=\"<img src=x onerror=alert(162)>",
+    "dcf": {
+      "holdPeriodYears": "1\" autofocus onfocus=\"alert(163)\" x=\"<img src=x onerror=alert(163)>",
+      "discountRatePercent": "1\" autofocus onfocus=\"alert(164)\" x=\"<img src=x onerror=alert(164)>",
+      "discountTiming": "\"><img src=x onerror=alert(165)><script>alert(165)</script>' onfocus='alert(165)' autofocus x='",
+      "periodConvention": "\"><img src=x onerror=alert(166)><script>alert(166)</script>' onfocus='alert(166)' autofocus x='",
+      "terminalValue": {
+        "method": "\"><img src=x onerror=alert(167)><script>alert(167)</script>' onfocus='alert(167)' autofocus x='",
+        "capRatePercent": "1\" autofocus onfocus=\"alert(168)\" x=\"<img src=x onerror=alert(168)>",
+        "noiBasis": "\"><img src=x onerror=alert(169)><script>alert(169)</script>' onfocus='alert(169)' autofocus x='",
+        "sellingCostsPercent": "1\" autofocus onfocus=\"alert(170)\" x=\"<img src=x onerror=alert(170)>",
+        "deductUnfundedObligations": true,
+        "notes": "\"><img src=x onerror=alert(171)><script>alert(171)</script>' onfocus='alert(171)' autofocus x='"
+      }
+    },
+    "directCap": {
+      "capRatePercent": "1\" autofocus onfocus=\"alert(172)\" x=\"<img src=x onerror=alert(172)>",
+      "noiBasis": "\"><img src=x onerror=alert(173)><script>alert(173)</script>' onfocus='alert(173)' autofocus x='",
+      "applyGeneralVacancy": true,
+      "nearTermAdjustments": {
+        "periodMonths": "1\" autofocus onfocus=\"alert(174)\" x=\"<img src=x onerror=alert(174)>",
+        "includeDowntimeLostRent": true,
+        "includeFreeRent": true,
+        "includeTI": true,
+        "includeLC": true,
+        "notes": "\"><img src=x onerror=alert(175)><script>alert(175)</script>' onfocus='alert(175)' autofocus x='"
+      },
+      "markToMarket": {
+        "discountRatePercent": "1\" autofocus onfocus=\"alert(176)\" x=\"<img src=x onerror=alert(176)>",
+        "notes": "\"><img src=x onerror=alert(177)><script>alert(177)</script>' onfocus='alert(177)' autofocus x='"
+      }
+    },
+    "salesComparison": {
+      "unitBasis": "\"><img src=x onerror=alert(178)><script>alert(178)</script>' onfocus='alert(178)' autofocus x='",
+      "comparables": [
+        {
+          "name": "\"><img src=x onerror=alert(179)><script>alert(179)</script>' onfocus='alert(179)' autofocus x='",
+          "address": {
+            "city": "\"><img src=x onerror=alert(180)><script>alert(180)</script>' onfocus='alert(180)' autofocus x='",
+            "state": "\"><img src=x onerror=alert(181)><script>alert(181)</script>' onfocus='alert(181)' autofocus x='"
+          },
+          "salePrice": "1\" autofocus onfocus=\"alert(182)\" x=\"<img src=x onerror=alert(182)>",
+          "saleDate": "\"><img src=x onerror=alert(183)><script>alert(183)</script>' onfocus='alert(183)' autofocus x='",
+          "buildingSF": "1\" autofocus onfocus=\"alert(184)\" x=\"<img src=x onerror=alert(184)>",
+          "pricePerUnit": "1\" autofocus onfocus=\"alert(185)\" x=\"<img src=x onerror=alert(185)>",
+          "capRatePercent": "1\" autofocus onfocus=\"alert(186)\" x=\"<img src=x onerror=alert(186)>",
+          "occupancyPercentAtSale": "1\" autofocus onfocus=\"alert(187)\" x=\"<img src=x onerror=alert(187)>",
+          "yearBuilt": "1\" autofocus onfocus=\"alert(188)\" x=\"<img src=x onerror=alert(188)>",
+          "clearHeightFt": "1\" autofocus onfocus=\"alert(189)\" x=\"<img src=x onerror=alert(189)>",
+          "propertyRights": "\"><img src=x onerror=alert(190)><script>alert(190)</script>' onfocus='alert(190)' autofocus x='",
+          "adjustments": [
+            {
+              "factor": "\"><img src=x onerror=alert(191)><script>alert(191)</script>' onfocus='alert(191)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(192)\" x=\"<img src=x onerror=alert(192)>",
+              "rationale": "\"><img src=x onerror=alert(193)><script>alert(193)</script>' onfocus='alert(193)' autofocus x='"
+            },
+            {
+              "factor": "\"><img src=x onerror=alert(194)><script>alert(194)</script>' onfocus='alert(194)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(195)\" x=\"<img src=x onerror=alert(195)>",
+              "rationale": "\"><img src=x onerror=alert(196)><script>alert(196)</script>' onfocus='alert(196)' autofocus x='"
+            },
+            {
+              "factor": "\"><img src=x onerror=alert(197)><script>alert(197)</script>' onfocus='alert(197)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(198)\" x=\"<img src=x onerror=alert(198)>",
+              "rationale": "\"><img src=x onerror=alert(199)><script>alert(199)</script>' onfocus='alert(199)' autofocus x='"
+            }
+          ],
+          "adjustedPricePerUnit": "1\" autofocus onfocus=\"alert(200)\" x=\"<img src=x onerror=alert(200)>",
+          "source": "\"><img src=x onerror=alert(201)><script>alert(201)</script>' onfocus='alert(201)' autofocus x='",
+          "notes": "\"><img src=x onerror=alert(202)><script>alert(202)</script>' onfocus='alert(202)' autofocus x='"
+        },
+        {
+          "name": "\"><img src=x onerror=alert(203)><script>alert(203)</script>' onfocus='alert(203)' autofocus x='",
+          "address": {
+            "city": "\"><img src=x onerror=alert(204)><script>alert(204)</script>' onfocus='alert(204)' autofocus x='",
+            "state": "\"><img src=x onerror=alert(205)><script>alert(205)</script>' onfocus='alert(205)' autofocus x='"
+          },
+          "salePrice": "1\" autofocus onfocus=\"alert(206)\" x=\"<img src=x onerror=alert(206)>",
+          "saleDate": "\"><img src=x onerror=alert(207)><script>alert(207)</script>' onfocus='alert(207)' autofocus x='",
+          "buildingSF": "1\" autofocus onfocus=\"alert(208)\" x=\"<img src=x onerror=alert(208)>",
+          "pricePerUnit": "1\" autofocus onfocus=\"alert(209)\" x=\"<img src=x onerror=alert(209)>",
+          "occupancyPercentAtSale": "1\" autofocus onfocus=\"alert(210)\" x=\"<img src=x onerror=alert(210)>",
+          "yearBuilt": "1\" autofocus onfocus=\"alert(211)\" x=\"<img src=x onerror=alert(211)>",
+          "propertyRights": "\"><img src=x onerror=alert(212)><script>alert(212)</script>' onfocus='alert(212)' autofocus x='",
+          "adjustments": [
+            {
+              "factor": "\"><img src=x onerror=alert(213)><script>alert(213)</script>' onfocus='alert(213)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(214)\" x=\"<img src=x onerror=alert(214)>",
+              "rationale": "\"><img src=x onerror=alert(215)><script>alert(215)</script>' onfocus='alert(215)' autofocus x='"
+            },
+            {
+              "factor": "\"><img src=x onerror=alert(216)><script>alert(216)</script>' onfocus='alert(216)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(217)\" x=\"<img src=x onerror=alert(217)>",
+              "rationale": "\"><img src=x onerror=alert(218)><script>alert(218)</script>' onfocus='alert(218)' autofocus x='"
+            }
+          ],
+          "adjustedPricePerUnit": "1\" autofocus onfocus=\"alert(219)\" x=\"<img src=x onerror=alert(219)>",
+          "source": "\"><img src=x onerror=alert(220)><script>alert(220)</script>' onfocus='alert(220)' autofocus x='",
+          "notes": "\"><img src=x onerror=alert(221)><script>alert(221)</script>' onfocus='alert(221)' autofocus x='"
+        },
+        {
+          "name": "\"><img src=x onerror=alert(222)><script>alert(222)</script>' onfocus='alert(222)' autofocus x='",
+          "address": {
+            "city": "\"><img src=x onerror=alert(223)><script>alert(223)</script>' onfocus='alert(223)' autofocus x='",
+            "state": "\"><img src=x onerror=alert(224)><script>alert(224)</script>' onfocus='alert(224)' autofocus x='"
+          },
+          "salePrice": "1\" autofocus onfocus=\"alert(225)\" x=\"<img src=x onerror=alert(225)>",
+          "saleDate": "\"><img src=x onerror=alert(226)><script>alert(226)</script>' onfocus='alert(226)' autofocus x='",
+          "buildingSF": "1\" autofocus onfocus=\"alert(227)\" x=\"<img src=x onerror=alert(227)>",
+          "pricePerUnit": "1\" autofocus onfocus=\"alert(228)\" x=\"<img src=x onerror=alert(228)>",
+          "capRatePercent": "1\" autofocus onfocus=\"alert(229)\" x=\"<img src=x onerror=alert(229)>",
+          "occupancyPercentAtSale": "1\" autofocus onfocus=\"alert(230)\" x=\"<img src=x onerror=alert(230)>",
+          "yearBuilt": "1\" autofocus onfocus=\"alert(231)\" x=\"<img src=x onerror=alert(231)>",
+          "propertyRights": "\"><img src=x onerror=alert(232)><script>alert(232)</script>' onfocus='alert(232)' autofocus x='",
+          "adjustments": [
+            {
+              "factor": "\"><img src=x onerror=alert(233)><script>alert(233)</script>' onfocus='alert(233)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(234)\" x=\"<img src=x onerror=alert(234)>",
+              "rationale": "\"><img src=x onerror=alert(235)><script>alert(235)</script>' onfocus='alert(235)' autofocus x='"
+            },
+            {
+              "factor": "\"><img src=x onerror=alert(236)><script>alert(236)</script>' onfocus='alert(236)' autofocus x='",
+              "percentAdjustment": "1\" autofocus onfocus=\"alert(237)\" x=\"<img src=x onerror=alert(237)>",
+              "rationale": "\"><img src=x onerror=alert(238)><script>alert(238)</script>' onfocus='alert(238)' autofocus x='"
+            }
+          ],
+          "adjustedPricePerUnit": "1\" autofocus onfocus=\"alert(239)\" x=\"<img src=x onerror=alert(239)>",
+          "source": "\"><img src=x onerror=alert(240)><script>alert(240)</script>' onfocus='alert(240)' autofocus x='",
+          "notes": "\"><img src=x onerror=alert(241)><script>alert(241)</script>' onfocus='alert(241)' autofocus x='"
+        }
+      ],
+      "concludedValuePerUnit": "1\" autofocus onfocus=\"alert(242)\" x=\"<img src=x onerror=alert(242)>",
+      "indicatedValue": "1\" autofocus onfocus=\"alert(243)\" x=\"<img src=x onerror=alert(243)>",
+      "notes": "\"><img src=x onerror=alert(244)><script>alert(244)</script>' onfocus='alert(244)' autofocus x='"
+    },
+    "reconciliation": {
+      "concludedValue": "1\" autofocus onfocus=\"alert(245)\" x=\"<img src=x onerror=alert(245)>",
+      "concludedValuePerSF": "1\" autofocus onfocus=\"alert(246)\" x=\"<img src=x onerror=alert(246)>",
+      "primaryMethod": "\"><img src=x onerror=alert(247)><script>alert(247)</script>' onfocus='alert(247)' autofocus x='",
+      "notes": "\"><img src=x onerror=alert(248)><script>alert(248)</script>' onfocus='alert(248)' autofocus x='"
+    },
+    "notes": "\"><img src=x onerror=alert(249)><script>alert(249)</script>' onfocus='alert(249)' autofocus x='"
+  },
+  "provenance": {
+    "generatedAt": "\"><img src=x onerror=alert(250)><script>alert(250)</script>' onfocus='alert(250)' autofocus x='",
+    "generatedBy": {
+      "name": "\"><img src=x onerror=alert(251)><script>alert(251)</script>' onfocus='alert(251)' autofocus x='",
+      "organization": "\"><img src=x onerror=alert(252)><script>alert(252)</script>' onfocus='alert(252)' autofocus x='",
+      "role": "\"><img src=x onerror=alert(253)><script>alert(253)</script>' onfocus='alert(253)' autofocus x='",
+      "email": "\"><img src=x onerror=alert(254)><script>alert(254)</script>' onfocus='alert(254)' autofocus x='"
+    },
+    "sourceDocuments": [
+      {
+        "name": "\"><img src=x onerror=alert(255)><script>alert(255)</script>' onfocus='alert(255)' autofocus x='",
+        "type": "\"><img src=x onerror=alert(256)><script>alert(256)</script>' onfocus='alert(256)' autofocus x='",
+        "date": "\"><img src=x onerror=alert(257)><script>alert(257)</script>' onfocus='alert(257)' autofocus x='"
+      },
+      {
+        "name": "\"><img src=x onerror=alert(258)><script>alert(258)</script>' onfocus='alert(258)' autofocus x='",
+        "type": "\"><img src=x onerror=alert(259)><script>alert(259)</script>' onfocus='alert(259)' autofocus x='",
+        "date": "\"><img src=x onerror=alert(260)><script>alert(260)</script>' onfocus='alert(260)' autofocus x='"
+      }
+    ],
+    "confidentiality": "\"><img src=x onerror=alert(261)><script>alert(261)</script>' onfocus='alert(261)' autofocus x='",
+    "notes": "\"><img src=x onerror=alert(262)><script>alert(262)</script>' onfocus='alert(262)' autofocus x='"
+  }
+}
