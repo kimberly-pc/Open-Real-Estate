@@ -4510,6 +4510,8 @@ leasing profiles (in profile order), then warning-level advice. Option fields on
 non-renewal are reported in the order <code>renewalTermMonths</code>, <code>renewalCount</code>,
 <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>, then <code>terminationFee</code> when that
 field is present on a non-termination.</p>
+<p>Every code the engine can emit, lint and engine warnings alike, with what to do
+about each, is listed in <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/spec/warnings.md">warnings.md</a>.</p>
 <p>Conformance fixtures live in <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/engine/golden/invalid/"><code>engine/golden/invalid/</code></a>.
 Most are invalid; a fixture whose expected issues are all warnings (e.g.
 <code>space-type-without-profiles</code>) locks a warning-level rule.

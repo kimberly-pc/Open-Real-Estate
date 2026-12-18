@@ -1,0 +1,70 @@
+// Drift test for spec/warnings.json, the catalogue of every warning and lint
+// code the engine can emit.
+//   node --test engine/golden/warnings-catalogue.test.mjs
+// Static: scans the built engine text (engine/dist/index.js) and the source
+// (engine/src/index.ts) for emit sites and compares them with the catalogue.
+// Dynamic: runs lint() on every invalid fixture and runs the engine on every
+// example, and checks each code seen is catalogued with the same severity.
+// Page freshness is checked by spec/build-warnings-md.mjs --check.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { scanEmitted, compareCatalogue } from "../../spec/warnings-lib.mjs";
+import * as engine from "../dist/index.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..", "..");
+const catalogue = JSON.parse(readFileSync(join(root, "spec", "warnings.json"), "utf8"));
+const byCode = new Map(catalogue.codes.map((e) => [e.code, e]));
+
+test("built engine emits exactly the catalogued codes", () => {
+  const dist = readFileSync(join(root, "engine", "dist", "index.js"), "utf8");
+  assert.deepEqual(compareCatalogue(catalogue, scanEmitted(dist)), []);
+});
+
+test("engine source emits exactly the catalogued codes", () => {
+  const src = readFileSync(join(root, "engine", "src", "index.ts"), "utf8");
+  assert.deepEqual(compareCatalogue(catalogue, scanEmitted(src)), []);
+});
+
+test("every invalid-fixture lint code is catalogued with its severity", () => {
+  const dir = join(here, "invalid");
+  let seen = 0;
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".lint.json"))) {
+    const expected = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    for (const issue of expected.issues) {
+      seen++;
+      const e = byCode.get(issue.code);
+      assert.ok(e && e.kind === "lint", `${f}: ${issue.code} is not a catalogued lint code`);
+      assert.equal(issue.severity, e.severity, `${f}: ${issue.code} severity`);
+    }
+    // And lint() really produces codes from the catalogue for the fixture.
+    const deal = JSON.parse(readFileSync(join(dir, f.replace(/\.lint\.json$/, ".ore")), "utf8"));
+    for (const p of engine.lint(deal)) assert.ok(byCode.get(p.code)?.kind === "lint", `${f}: lint() produced uncatalogued ${p.code}`);
+  }
+  assert.ok(seen > 0, "no fixture issues were checked");
+});
+
+test("every warning the engine produces on the examples is catalogued", () => {
+  const dir = join(root, "examples");
+  let seen = 0;
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".ore"))) {
+    const deal = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    for (const p of engine.lint(deal)) assert.ok(byCode.get(p.code)?.kind === "lint", `${f}: lint() produced uncatalogued ${p.code}`);
+    const result = engine.computeAll(deal);
+    for (const w of result?.warnings ?? []) {
+      seen++;
+      assert.ok(byCode.get(w.code)?.kind === "engine", `${f}: engine warning ${w.code} is not catalogued`);
+    }
+  }
+  assert.ok(seen > 0, "no engine warnings were produced by the examples");
+});
+
+test("every lint code is documented in spec/validation.md", () => {
+  const doc = readFileSync(join(root, "spec", "validation.md"), "utf8");
+  for (const e of catalogue.codes.filter((x) => x.kind === "lint")) {
+    assert.ok(doc.includes("`" + e.code + "`"), `${e.code} is not mentioned in spec/validation.md`);
+  }
+});

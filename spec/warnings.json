@@ -1,0 +1,321 @@
+{
+  "description": "Every warning and lint code the ORE reference engine can emit. Engine warnings appear in result.warnings; lint codes come from lint(). Generated page: spec/warnings.md.",
+  "formatVersion": "0.1.0",
+  "codes": [
+    {
+      "code": "cpi_assumption_missing",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A lease escalates on CPI but marketAssumptions.growth.cpi is absent, so 0% CPI growth is used.",
+      "action": "Add marketAssumptions.growth.cpi, or change the lease escalation type."
+    },
+    {
+      "code": "cpi_curve_flattened",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A CPI growth curve was given; the engine applies only the year-1 CPI rate to CPI escalations in every year.",
+      "action": "Treat CPI-escalated rent as approximate beyond year 1, or state a flat CPI rate."
+    },
+    {
+      "code": "space_type_unmapped",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A space has a spaceType with no matching leasing profile; the first profile is used instead.",
+      "action": "Add a leasing profile keyed by that spaceType, or correct the spaceType."
+    },
+    {
+      "code": "profile_fallback",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The file has several leasing profiles and a lease names no spaceType; the first profile is used.",
+      "action": "Set spaceType on the lease so the intended profile applies."
+    },
+    {
+      "code": "market_mg_simplified",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A market leasing profile uses the modified-gross structure with a first-calendar-year base year; the engine models zero recoveries for market modified-gross leases.",
+      "action": "Expect no recoveries on market modified-gross leases, or choose a different market reimbursement structure."
+    },
+    {
+      "code": "renewal_option_multiple",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A renewal option has renewalCount above 1; the option terms apply to the first renewal only, then the market profile takes over.",
+      "action": "Model later renewals through the leasing profile, or accept the first-renewal-only treatment."
+    },
+    {
+      "code": "renewal_option_below_market",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A renewal option rent is below projected market rent at expiry, yet the renewal branch uses the market profile's renewal probability.",
+      "action": "Raise renewalProbabilityPercent in the leasing profile to reflect a likelier exercise."
+    },
+    {
+      "code": "market_fixed_amount_escalation",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A leasing profile uses a fixed_amount escalation; the engine models it as flat rent.",
+      "action": "Use fixed_percent escalation on market leasing profiles."
+    },
+    {
+      "code": "schedule_starts_late",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A lease rent schedule starts after the analysis start; the earliest step is used for the earlier months.",
+      "action": "Add a schedule step that covers the analysis start, or check the step dates."
+    },
+    {
+      "code": "tax_reassessment_skipped",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "valuation.taxReassessment is set but could not be applied (it needs valuation.purchasePrice and a real_estate_taxes expense or a matching expenseId).",
+      "action": "Provide purchasePrice and a real_estate_taxes expense, or name the right expenseId."
+    },
+    {
+      "code": "tax_rate_derived",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The reassessment tax rate was derived from current taxes divided by purchase price, which assumes current taxes already reflect the price.",
+      "action": "State valuation.taxReassessment.effectiveTaxRatePercent for a long-held asset."
+    },
+    {
+      "code": "tax_reassessment_reversion",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The terminal cap rate was loaded by the effective tax rate so the exit value reflects reassessment to the sale price.",
+      "action": "No action needed; it confirms the reassessment was applied to the exit value."
+    },
+    {
+      "code": "fee_simple_basis",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "interestAppraised is fee_simple, so in-place leases are replaced with market terms from the analysis start.",
+      "action": "No action needed; use leased_fee to keep in-place lease terms."
+    },
+    {
+      "code": "mg_stop_applied",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "An expense-stop recovery was computed for a modified-gross lease (share of recoverable expenses above the stop).",
+      "action": "No action needed; it records which method priced the recovery."
+    },
+    {
+      "code": "mg_base_year_estimated",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A modified-gross base-year expense was estimated by deflating current recoverable expenses at the expense growth rate.",
+      "action": "Provide reimbursement.baseYearExpenseAmount for precision."
+    },
+    {
+      "code": "mg_no_base",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A modified-gross lease has neither baseYear nor expenseStopPerSF, so zero recoveries are modeled.",
+      "action": "Add baseYear or expenseStopPerSF to the lease reimbursement."
+    },
+    {
+      "code": "expense_cap_applied",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "An expense cap was applied to recoverable controllable expenses (taxes, insurance and utilities are uncapped).",
+      "action": "No action needed; it records that the lease cap changed recoveries."
+    },
+    {
+      "code": "no_market_profile",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The file has no leasing profile, so expired space produces no rent after expiry.",
+      "action": "Add marketAssumptions.leasingProfiles to model rollover."
+    },
+    {
+      "code": "vacant_no_profile",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "A vacant suite has no leasing profile and is modeled as permanently vacant.",
+      "action": "Add a leasing profile that matches the suite spaceType."
+    },
+    {
+      "code": "exclusions_added_back",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "directCap.excludeExpenseIds expenses were added back to the direct-cap basis NOI; the recovery interaction is not re-solved.",
+      "action": "Check the direct-cap NOI if excluded expenses were recoverable."
+    },
+    {
+      "code": "direct_cap_incomputable",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The direct-cap NOI basis named in the file could not be computed, so no direct-cap value is reported.",
+      "action": "Choose a noiBasis the file can support, or supply the missing inputs."
+    },
+    {
+      "code": "terminal_incomputable",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The terminal NOI could not be computed (or grown_purchase_price lacks a purchasePrice), so the DCF is skipped.",
+      "action": "Set a computable terminal basis or add valuation.purchasePrice."
+    },
+    {
+      "code": "ltv_needs_price",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "debt.ltvPercent needs valuation.purchasePrice, so the debt is skipped.",
+      "action": "Add valuation.purchasePrice or size the loan another way."
+    },
+    {
+      "code": "loan_term_lt_hold",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The loan term ends before the hold period; payoff is assumed refinanced on identical terms.",
+      "action": "Lengthen termMonths or accept the identical-terms refinance assumption."
+    },
+    {
+      "code": "annual_timing",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "discountTiming is annual: cash flows are aggregated by year and discounted annually, as the file says.",
+      "action": "No action needed; use monthly timing for a monthly discount."
+    },
+    {
+      "code": "property_type_coverage",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "The property type has conventions the engine does not model yet; every lease is still computed as written.",
+      "action": "Review the named gap before relying on the result."
+    },
+    {
+      "code": "sf_mismatch",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "Leased SF plus vacant SF does not equal building SF.",
+      "action": "Correct the rent roll or the building SF."
+    },
+    {
+      "code": "start_dates_differ",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "Portfolio deals have different analysis start dates; combined cash flows are aligned by analysis year index, not calendar year.",
+      "action": "Align the analysis start dates across the deals."
+    },
+    {
+      "code": "returns_partial",
+      "kind": "engine",
+      "severity": "warning",
+      "meaning": "Portfolio returns cover only some deals; the rest lack a purchase price or a DCF.",
+      "action": "Add purchase prices and valuation to the excluded deals."
+    },
+    {
+      "code": "not_object",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "The file is not a JSON object.",
+      "action": "Make the top level a JSON object."
+    },
+    {
+      "code": "missing",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A required field or module is absent (formatVersion, property, buildingSF, rentRoll, asOfDate, or a required lease field).",
+      "action": "Add the field at the reported path."
+    },
+    {
+      "code": "version",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "formatVersion is not 0.1.x.",
+      "action": "Set formatVersion to a 0.1.x value."
+    },
+    {
+      "code": "lease_id_duplicate",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A leaseId repeats an earlier lease.",
+      "action": "Give each lease a unique leaseId."
+    },
+    {
+      "code": "expense_id_duplicate",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "An expenseId repeats an earlier expense item.",
+      "action": "Give each expense item a unique expenseId."
+    },
+    {
+      "code": "expense_ref_unknown",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "An excluded expense, excludeExpenseIds entry or taxReassessment.expenseId does not match any expenses.items expenseId.",
+      "action": "Fix the reference or add the expense item."
+    },
+    {
+      "code": "option_field_mismatch",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A renewal-only field is set on a non-renewal option, or terminationFee on a non-termination option.",
+      "action": "Move the field to a matching option type or remove it."
+    },
+    {
+      "code": "option_rent_incomplete",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A renewal option has rentBasis fixed without fixedRent, or percent_of_market without percentOfMarket.",
+      "action": "Add the missing rent field."
+    },
+    {
+      "code": "rent_steps_unordered",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A baseRent.schedule step startDate is not after the latest earlier step.",
+      "action": "Put the steps in strictly ascending date order."
+    },
+    {
+      "code": "rollover_profile_unknown",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A leasing profile rolloverProfile is not a key of marketAssumptions.leasingProfiles.",
+      "action": "Name an existing profile."
+    },
+    {
+      "code": "rollover_profile_chain",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A rolloverProfile names a profile that sets rolloverProfile itself.",
+      "action": "Point at a profile with no rolloverProfile."
+    },
+    {
+      "code": "space_type_unknown",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A lease or vacant-suite spaceType is not a key of marketAssumptions.leasingProfiles.",
+      "action": "Correct the spaceType or add the profile."
+    },
+    {
+      "code": "enum_value_unknown",
+      "kind": "lint",
+      "severity": "error",
+      "meaning": "A computed enum field holds a value its schema enum does not list.",
+      "action": "Use one of the allowed values named in the message."
+    },
+    {
+      "code": "space_type_without_profiles",
+      "kind": "lint",
+      "severity": "warning",
+      "meaning": "A spaceType is present but the file has no leasing profiles, so it is descriptive only.",
+      "action": "Add leasing profiles or drop the spaceType."
+    },
+    {
+      "code": "leasing_profile_unused",
+      "kind": "lint",
+      "severity": "warning",
+      "meaning": "A leasing profile prices no space and no profile names it as rolloverProfile.",
+      "action": "Check for a missing spaceType or rolloverProfile, or remove the profile."
+    },
+    {
+      "code": "advice",
+      "kind": "lint",
+      "severity": "warning",
+      "meaning": "The marketAssumptions or valuation module is absent, so rollover, lease-up and valuation outputs are limited.",
+      "action": "Add the module if those outputs are needed."
+    }
+  ]
+}

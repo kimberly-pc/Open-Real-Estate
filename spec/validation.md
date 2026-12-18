@@ -24,6 +24,9 @@ non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
 `rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
 field is present on a non-termination.
 
+Every code the engine can emit, lint and engine warnings alike, with what to do
+about each, is listed in [warnings.md](warnings.md).
+
 Conformance fixtures live in [`engine/golden/invalid/`](../engine/golden/invalid/).
 Most are invalid; a fixture whose expected issues are all warnings (e.g.
 `space-type-without-profiles`) locks a warning-level rule.
