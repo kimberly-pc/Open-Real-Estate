@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -72,4 +72,49 @@ test("the runner exits 2 on a missing --file value and on a list with no command
   const r = run("--file", empty);
   assert.equal(r.status, 2);
   assert.doesNotMatch(r.stdout, /passed/);
+});
+
+test("the runner exits 2 when the --file list does not exist", () => {
+  const runner = fileURLToPath(new URL("./run-tests.mjs", import.meta.url));
+  const r = spawnSync(process.execPath, [runner, "--file", join(tmpdir(), "ore-no-such-list.txt")], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /cannot read the list file/);
+  assert.doesNotMatch(r.stderr, /ENOENT[\s\S]*at /);
+});
+
+test("every `node --test <path>` entry names one existing file, with no glob characters", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  for (const cmd of readSuites().filter((c) => c.startsWith("node --test "))) {
+    const path = cmd.slice("node --test ".length).trim();
+    assert.doesNotMatch(path, /[*?[\]{}\s]/, `glob or extra args in: ${cmd}`);
+    assert.ok(existsSync(join(root, path)), `no such test file for: ${cmd}`);
+  }
+});
+
+// A test file may be left out of the list only with a reason written here.
+const UNLISTED_TESTS = {
+  // "path/to/file.test.mjs": "why it is not part of npm test",
+};
+
+test("every *.test.mjs in the repo is in the suite list or the allow-list with a reason", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const found = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name === ".git" || e.name.startsWith(".")) continue;
+      const rel = dir ? `${dir}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(rel);
+      else if (e.name.endsWith(".test.mjs")) found.push(rel);
+    }
+  };
+  walk("");
+  assert.ok(found.length >= 4, "the walk found no tests; the check itself is broken");
+  const listed = new Set(readSuites().filter((c) => c.startsWith("node --test ")).map((c) => c.slice(12).trim()));
+  for (const f of found) {
+    if (listed.has(f)) continue;
+    assert.ok(UNLISTED_TESTS[f], `${f} is not in tools/test-suites.txt; add a line there or list it in UNLISTED_TESTS with a reason`);
+  }
+  for (const [f, why] of Object.entries(UNLISTED_TESTS)) {
+    assert.ok(why && existsSync(join(root, f)), `stale or reasonless allow-list entry: ${f}`);
+  }
 });

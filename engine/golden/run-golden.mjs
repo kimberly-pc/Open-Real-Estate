@@ -122,7 +122,7 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
   }
   if (!existsSync(goldenPath)) {
     failures++;
-    console.error(`MISSING golden for ${f} (run with --update)`);
+    console.error(`MISSING golden for ${f} (run with --update --reason "<why>")`);
     continue;
   }
   const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
@@ -168,7 +168,7 @@ for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort(
     writeGolden(goldenPath, actual);
   } else if (!existsSync(goldenPath)) {
     failures++;
-    console.error("MISSING portfolio golden (run with --update)");
+    console.error("MISSING portfolio golden (run with --update --reason "<why>")");
   } else if (JSON.stringify(actual, null, 2) === JSON.stringify(JSON.parse(readFileSync(goldenPath, "utf8")), null, 2)) {
     console.log("PASS  portfolio (all examples combined)");
   } else {

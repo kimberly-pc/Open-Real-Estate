@@ -2,10 +2,14 @@
 // Only the refusal paths run here: they exit before any golden is touched.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const runner = fileURLToPath(new URL("./run-golden.mjs", import.meta.url));
+const here = dirname(runner);
 const run = (...args) => spawnSync(process.execPath, [runner, ...args], { encoding: "utf8" });
 
 for (const args of [
@@ -27,4 +31,45 @@ test("a plain check run needs no reason", () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /WROTE/);
+});
+
+// A throwaway tree shaped like the repo (engine/golden, engine/dist, examples) with a
+// stub engine, so the pre-write check and MISSING hint run without touching real goldens.
+function fakeTree(t, { goldens }) {
+  const dir = mkdtempSync(join(tmpdir(), "ore-golden-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const g = join(dir, "engine", "golden");
+  mkdirSync(g, { recursive: true });
+  mkdirSync(join(dir, "engine", "dist"));
+  mkdirSync(join(dir, "examples"));
+  for (const f of ["run-golden.mjs", "extensions.mjs"]) copyFileSync(join(here, f), join(g, f));
+  writeFileSync(join(dir, "package.json"), '{"type":"module"}');
+  writeFileSync(
+    join(dir, "engine", "dist", "index.js"),
+    "export const computeAll = (d) => ({ v: d.bad ? NaN : 1 });\nexport const computePortfolio = () => ({ ok: 1 });\n",
+  );
+  writeFileSync(join(dir, "examples", "a.ore"), "{}");
+  writeFileSync(join(dir, "examples", "b.ore"), '{"bad":true}');
+  if (goldens) {
+    writeFileSync(join(g, "a.golden.json"), '{"v":1}\n');
+    writeFileSync(join(g, "portfolio.golden.json"), '{"ok":1}\n');
+  }
+  return { g, script: join(g, "run-golden.mjs") };
+}
+
+test("--update with a non-finite output anywhere writes nothing at all", (t) => {
+  const { g, script } = fakeTree(t, { goldens: true });
+  const before = readFileSync(join(g, "a.golden.json"), "utf8");
+  const r = spawnSync(process.execPath, [script, "--update", "--reason", "test"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /Refusing to re-lock/);
+  assert.doesNotMatch(r.stdout, /WROTE/);
+  assert.equal(readFileSync(join(g, "a.golden.json"), "utf8"), before);
+  assert.equal(existsSync(join(g, "b.golden.json")), false);
+});
+
+test("a MISSING golden hint tells the reader to pass --reason", (t) => {
+  const { script } = fakeTree(t, { goldens: false });
+  const r = spawnSync(process.execPath, [script], { encoding: "utf8" });
+  assert.match(r.stderr, /MISSING golden for a\.ore.*--update --reason/);
 });

@@ -24,7 +24,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error("error: --file needs a path to a list file");
     process.exit(2);
   }
-  const suites = fileAt >= 0 ? readSuites(process.argv[fileAt + 1]) : readSuites();
+  let suites;
+  try {
+    suites = fileAt >= 0 ? readSuites(process.argv[fileAt + 1]) : readSuites();
+  } catch (e) {
+    console.error(`error: cannot read the list file: ${e.message}`);
+    process.exit(2);
+  }
   if (!suites.length) {
     console.error("error: no test commands in the list; refusing to report success");
     process.exit(2);
