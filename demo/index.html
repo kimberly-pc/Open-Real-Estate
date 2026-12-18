@@ -29,7 +29,7 @@
   nav { display: flex; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   nav button { border: none; background: none; padding: 9px 14px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
   nav button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
-  nav button .pill { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #fde8c8; color: var(--warn); font-size: 11px; font-weight: 700; }
+  nav button .pill { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #fde8c8; color: #7a5200; font-size: 11px; font-weight: 700; }
   section { display: none; }
   section.on { display: block; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 16px 0; }
@@ -72,7 +72,7 @@
   input.ed.num { text-align: right; font-variant-numeric: tabular-nums; }
   input.ed:hover, select.ed:hover { border-bottom-color: var(--accent); background: #f3f7ff; }
   input.ed:focus, select.ed:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: #fff; border-bottom-color: transparent; }
-  input.ed::placeholder { color: #b3bdc9; }
+  input.ed::placeholder { color: var(--muted); }
   input.ed[type=date] { width: 13ch; }
   select.ed { cursor: pointer; padding-right: 0; }
   .edbox { accent-color: var(--accent); cursor: pointer; }
@@ -94,50 +94,71 @@
   .card input.ed.num, h2 input.ed { text-align: left; }
   main section { overflow-x: auto; }
   @media (max-width: 700px) { #results { position: static; } table.form td:first-child { width: auto; white-space: normal; } }
-  #refreshflash { display: none; position: fixed; right: 18px; bottom: 18px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: .92; }
+  /* the flash stays rendered (opacity, not display) so its live region announces */
+  #refreshflash { position: fixed; right: 18px; bottom: 18px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; }
+  #refreshflash.show { opacity: .92; }
+  #refreshflash:empty { padding: 0; }
+  /* accessibility: focus ring, skip link, screen-reader-only text, keyboard-operable chips and drop-zone button */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .skip { position: absolute; left: -9999px; top: 8px; z-index: 20; padding: 8px 14px; background: var(--ink); color: #fff; border-radius: 6px; }
+  .skip:focus { left: 8px; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; }
+  #filebar button.chip, #filebar .chip button { font: inherit; font-size: 12px; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  #filebar button.chip { background: var(--bg); border: 1px solid var(--line); padding: 4px 10px; }
+  #filebar button.chip.on { background: #eef4ff; border-color: var(--accent); }
+  #filebar button.chip.action { border-style: dashed; }
+  #filebar span.chip { padding: 0; gap: 0; }
+  #filebar span.chip > button:first-child { padding: 4px 6px 4px 10px; border-radius: 14px 0 0 14px; }
+  #filebar span.chip > .x { padding: 4px 12px 4px 2px; border-radius: 0 14px 14px 0; color: var(--muted); font-weight: 700; }
+  #filebar span.chip > .x:hover { color: var(--bad); }
+  #choosebtn { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  button.linkbtn { font: inherit; color: inherit; background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
+  button.linkbtn:hover { color: var(--accent); text-decoration: underline; }
 </style>
 </head>
 <body>
+<a class="skip" href="#content">Skip to content</a>
 <header>
   <h1>ORE Viewer</h1>
   <span class="tag">Open Real Estate format — open a deal, change any number, see what it does, save the file. Runs entirely in your browser; nothing is uploaded.</span>
   <span class="links"><a href="../">About ORE</a><a href="https://github.com/graham1776/Open-Real-Estate">GitHub</a></span>
 </header>
 
-<div id="filebar"></div>
+<span id="content" tabindex="-1"></span>
+<div id="filebar" role="group" aria-label="Open files"></div>
 
-<div id="drop">
-  <strong>Drop <span class="code">.ore</span> files here</strong> or click to choose — one file shows the deal, several show the portfolio.<br>
+<div id="drop" role="group" aria-label="Open deal files">
+  <strong>Drop <span class="code">.ore</span> files here</strong> or <button type="button" id="choosebtn">click to choose</button> — one file shows the deal, several show the portfolio.<br>
   <span style="font-size:12px">A .ore file is standard JSON — property, rent roll, expenses, assumptions, and valuation in one self-contained file.</span>
   <input type="file" id="file" accept=".ore,.json" multiple hidden>
   <div id="examples">
     <div><strong>No file yet?</strong> Open a sample deal and see how it works.</div>
     <div class="row"><button class="btn primary" data-x="multi-tenant-infill">Try an example deal</button> <button class="btn" id="newdeal" style="padding:9px 18px;font-size:14px">Start a new deal</button> <button class="btn" id="pastebtn" style="padding:9px 18px;font-size:14px">Paste JSON</button></div>
     <div id="pastebox" hidden>
-      <textarea id="pastetext" rows="8" spellcheck="false" placeholder="Paste the contents of a .ore file (it is JSON), for example the output of an AI assistant." style="width:100%;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-top:8px"></textarea>
+      <textarea id="pastetext" aria-label="Pasted .ore JSON" rows="8" spellcheck="false" placeholder="Paste the contents of a .ore file (it is JSON), for example the output of an AI assistant." style="width:100%;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-top:8px"></textarea>
       <div class="row"><button class="btn primary" id="pasteopen">Open</button> <button class="btn" id="pastecancel">Cancel</button></div>
     </div>
     <div class="row" id="example-chips"></div>
-    <div id="examples-msg" class="muted"></div>
+    <div id="examples-msg" class="muted" role="status" aria-live="polite"></div>
   </div>
 </div>
 
-<main id="single">
-  <div id="results"></div>
-  <nav id="tabs"></nav>
-  <section id="tab-summary"></section>
-  <section id="tab-rentroll"></section>
-  <section id="tab-expenses"></section>
-  <section id="tab-market"></section>
-  <section id="tab-valuation"></section>
-  <section id="tab-outputs"></section>
-  <section id="tab-warnings"></section>
-  <section id="tab-json"></section>
+<main id="single" aria-label="Deal">
+  <div id="results" role="region" aria-label="Key results"></div>
+  <nav id="tabs" role="tablist" aria-label="Deal sections"></nav>
+  <section id="tab-summary" role="tabpanel" aria-labelledby="tabbtn-summary"></section>
+  <section id="tab-rentroll" role="tabpanel" aria-labelledby="tabbtn-rentroll"></section>
+  <section id="tab-expenses" role="tabpanel" aria-labelledby="tabbtn-expenses"></section>
+  <section id="tab-market" role="tabpanel" aria-labelledby="tabbtn-market"></section>
+  <section id="tab-valuation" role="tabpanel" aria-labelledby="tabbtn-valuation"></section>
+  <section id="tab-outputs" role="tabpanel" aria-labelledby="tabbtn-outputs"></section>
+  <section id="tab-warnings" role="tabpanel" aria-labelledby="tabbtn-warnings"></section>
+  <section id="tab-json" role="tabpanel" aria-labelledby="tabbtn-json"></section>
 </main>
 
-<main id="portfolio"></main>
+<main id="portfolio" aria-label="Portfolio"></main>
 
-<div id="refreshflash"></div>
+<div id="refreshflash" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <footer>
   ORE (Open Real Estate) — open format, open math. Outputs computed by the ORE reference engine; any simplification applied to a file is named in its Warnings tab.
@@ -264,9 +285,9 @@ let flashTimer = null;
 function flash(msg) {
   const el = $("refreshflash");
   el.textContent = msg;
-  el.style.display = "block";
+  el.classList.add("show");
   clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => { el.style.display = "none"; }, Math.max(1800, msg.length * 60));
+  flashTimer = setTimeout(() => { el.classList.remove("show"); el.textContent = ""; }, Math.max(1800, msg.length * 60));
 }
 
 // ---------------------------------------------------------------- render
@@ -288,22 +309,81 @@ function render() {
     $("single").style.display = "block";
     renderSingle(entry);
   }
+  labelFields(document.body);
+  a11yTables(document.body);
+}
+
+// Accessibility post-pass, run after every render so the form code stays untouched.
+// Fields get an accessible name from their row label and column header (or card
+// label); data tables get scope on their headers.
+function labelFields(root) {
+  const text = (n) => (n?.textContent ?? "").replace(/\s+/g, " ").trim();
+  root.querySelectorAll("input, select, textarea").forEach((el) => {
+    if (el.type === "hidden" || el.hidden || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.closest("label")) return;
+    const parts = [];
+    const cell = el.closest("td, th");
+    const row = cell?.parentElement;
+    const table = row?.closest("table");
+    if (cell && row && table) {
+      // row name: a plain-text cell to the left, else the first field's value (suite, item name)
+      for (const c of row.cells) {
+        if (c === cell) break;
+        const f = c.querySelector("input.ed:not([type=checkbox])");
+        const t = f ? f.value : c.querySelector("button, select") ? "" : text(c);
+        if (t) { parts.push(t); break; }
+      }
+      const head = table.tHead?.rows[0]?.cells[cell.cellIndex];
+      if (head && text(head)) parts.push(text(head));
+      if (!parts.length) {
+        // key/value form tables: the label is the previous cell in the row
+        const prev = [...row.cells].slice(0, cell.cellIndex).reverse().find((c) => text(c) && !c.querySelector("input, select"));
+        if (prev) parts.push(text(prev));
+      }
+    }
+    const card = el.closest(".card");
+    if (card) parts.push(text(card.querySelector(".k")));
+    const h2 = el.closest("h2");
+    if (h2 && !parts.length) parts.push(text(h2).replace(/\s*—.*$/, "") || "Value");
+    if (!parts.length && el.dataset.path) { try { parts.push(JSON.parse(el.dataset.path).filter((p) => typeof p === "string").join(" ")); } catch { /* keep going */ } }
+    if (el.matches?.("input.ed, select.ed")) {
+      const nearby = text(el.closest("td, .card, h2, div")?.previousElementSibling);
+      if (!parts.length && nearby) parts.push(nearby);
+    }
+    // two fields in one cell (start and end date, type and rate): tell them apart by key
+    if (cell && cell.querySelectorAll("input:not([type=checkbox]), select").length > 1 && el.dataset.path) {
+      try {
+        const key = String(JSON.parse(el.dataset.path).at(-1));
+        parts.push(key.replace(/([A-Z])/g, " $1").toLowerCase());
+      } catch { /* keep going */ }
+    }
+    const name = [...new Set(parts.filter(Boolean))].join(", ") || "Value";
+    el.setAttribute("aria-label", name);
+  });
+}
+function a11yTables(root) {
+  root.querySelectorAll("table").forEach((t) => {
+    t.querySelectorAll("thead th").forEach((th) => {
+      th.setAttribute("scope", "col");
+      if (!th.textContent.trim() && !th.getAttribute("aria-label")) th.setAttribute("aria-label", "Actions");
+    });
+  });
 }
 
 function renderChips() {
   const bits = [];
   if (state.files.length > 1) {
-    bits.push(`<span class="chip ${state.active === "portfolio" ? "on" : ""}" data-act="portfolio">Portfolio (${state.files.length})</span>`);
+    bits.push(`<button type="button" class="chip ${state.active === "portfolio" ? "on" : ""}" data-act="portfolio" aria-pressed="${state.active === "portfolio"}">Portfolio (${state.files.length})</button>`);
   }
   for (const f of state.files) {
     const bad = f.error || f.problems.some(lintError);
-    bits.push(`<span class="chip ${state.active === f.id ? "on" : ""}" data-act="file" data-id="${f.id}">${bad ? "⚠ " : ""}${hasUnsaved(f) ? `<span class="dirtydot" title="Unsaved changes">●</span> ` : ""}${esc(f.name)}<span class="x" data-act="remove" data-id="${f.id}" title="Remove">×</span></span>`);
+    // two sibling buttons in one chip (a button cannot contain a button)
+    bits.push(`<span class="chip ${state.active === f.id ? "on" : ""}"><button type="button" data-act="file" data-id="${f.id}" aria-pressed="${state.active === f.id}">${bad ? `<span aria-hidden="true">⚠ </span><span class="sr">Has problems: </span>` : ""}${hasUnsaved(f) ? `<span class="dirtydot" aria-hidden="true" title="Unsaved changes">●</span><span class="sr">Unsaved: </span> ` : ""}${esc(f.name)}</button><button type="button" class="x" data-act="remove" data-id="${f.id}" title="Remove" aria-label="Remove ${esc(f.name)}">×</button></span>`);
   }
-  bits.push(`<span class="chip action" data-act="add">+ Add files</span>`);
-  bits.push(`<span class="chip action" data-act="new">+ New deal</span>`);
+  bits.push(`<button type="button" class="chip action" data-act="add">+ Add files</button>`);
+  bits.push(`<button type="button" class="chip action" data-act="new">+ New deal</button>`);
   const loaded = new Set(state.files.filter((f) => f.source.kind === "fetch").map((f) => f.name.replace(/\.ore$/, "")));
-  bits.push(`<select class="chip action" id="expick" title="Open one of the sample deals"><option value="">+ Open an example…</option>${EXAMPLES.filter((n) => !loaded.has(n)).map((n) => `<option value="${n}">${EXAMPLE_LABELS[n]}</option>`).join("")}</select>`);
-  bits.push(`<span class="chip action" data-act="refresh" title="Re-read all files from source">↻ Refresh</span>`);
+  bits.push(`<select class="chip action" id="expick" aria-label="Open an example deal" title="Open one of the sample deals"><option value="">+ Open an example…</option>${EXAMPLES.filter((n) => !loaded.has(n)).map((n) => `<option value="${n}">${EXAMPLE_LABELS[n]}</option>`).join("")}</select>`);
+  bits.push(`<button type="button" class="chip action" data-act="refresh" title="Re-read all files from source">↻ Refresh</button>`);
   bits.push(`<span id="watchwrap"><label><input type="checkbox" id="watchbox" ${state.watch ? "checked" : ""}> watch files for changes</label></span>`);
   $("filebar").innerHTML = bits.join("");
   $("filebar").querySelectorAll("[data-act]").forEach((el) => {
@@ -344,7 +424,7 @@ const TABS = [
 function renderSingle(entry) {
   if (entry.error && !entry.deal) {
     // Not parseable as JSON: offer the editor so the file can be repaired in place.
-    $("tabs").innerHTML = `<button data-t="summary">Summary</button><button data-t="json">Edit JSON</button>`;
+    $("tabs").innerHTML = tabBtn("summary", "Summary") + tabBtn("json", "Edit JSON");
     TABS.forEach(([id]) => $("tab-" + id).innerHTML = "");
     $("tab-summary").innerHTML = `<div class="errbox">${esc(entry.error)}</div>
       <p class="muted">Fix the file in the Edit JSON tab, then Apply.</p>`;
@@ -358,7 +438,7 @@ function renderSingle(entry) {
   const { deal, out, problems, error } = entry;
   const warnCount = (out?.warnings.length ?? 0) + problems.length + (error ? 1 : 0);
   $("tabs").innerHTML = TABS.map(([id, label]) =>
-    `<button data-t="${id}">${label}${id === "warnings" && warnCount ? `<span class="pill">${warnCount}</span>` : ""}</button>`).join("");
+    tabBtn(id, label, id === "warnings" && warnCount ? `<span class="sr">, </span><span class="pill">${warnCount}<span class="sr"> flagged</span></span>` : "")).join("");
   $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { state.tab = b.dataset.t; activate(state.tab); });
 
   // A tab that can't render (file missing fields mid-edit) shows an error box
@@ -381,11 +461,33 @@ function renderSingle(entry) {
   activate(state.tab);
 }
 
+const tabBtn = (id, label, extra = "") =>
+  `<button type="button" role="tab" id="tabbtn-${id}" aria-controls="tab-${id}" aria-selected="false" tabindex="-1" data-t="${id}">${label}${extra}</button>`;
+
 function activate(t) {
   if (!TABS.some(([id]) => id === t)) t = "summary";
-  $("tabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  $("tabs").querySelectorAll("button").forEach((b) => {
+    const on = b.dataset.t === t;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.setAttribute("tabindex", on ? "0" : "-1");
+  });
   TABS.forEach(([id]) => $("tab-" + id).classList.toggle("on", id === t));
 }
+
+// Arrow keys, Home and End move between tabs (automatic activation: switching a
+// tab only toggles which panel shows, so it is cheap).
+$("tabs").addEventListener("keydown", (e) => {
+  const btns = [...$("tabs").querySelectorAll("button[role=tab]")];
+  const i = btns.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowRight: (i + 1) % btns.length, ArrowLeft: (i - 1 + btns.length) % btns.length, Home: 0, End: btns.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  state.tab = btns[next].dataset.t;
+  activate(state.tab);
+  btns[next].focus();
+});
 
 function card(k, v, s) { return `<div class="card"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`; }
 
@@ -1037,10 +1139,10 @@ function renderEditor(entry) {
       <button class="btn" id="ed-save">${canWriteInPlace(entry) ? "Save to disk" : "Save As…"}</button>
       <button class="btn" id="ed-download">Download copy</button>
       <button class="btn" id="ed-revert" ${dirty ? "" : "disabled"}>Revert</button>
-      <span class="muted" style="font-size:12px" id="ed-hint">${dirty ? "Unsaved edits" : "Edit below; Ctrl/⌘-S saves"}</span>
+      <span class="muted" style="font-size:12px" id="ed-hint" aria-live="polite">${dirty ? "Unsaved edits" : "Edit below; Ctrl/⌘-S saves"}</span>
     </div>
-    <div id="ed-msg"></div>
-    <textarea id="ed-text" spellcheck="false"></textarea>`;
+    <div id="ed-msg" role="status" aria-live="polite"></div>
+    <textarea id="ed-text" aria-label="Deal JSON" spellcheck="false"></textarea>`;
   const ta = $("ed-text");
   ta.value = entry.draft ?? entry.text;
   ta.oninput = () => {
@@ -1203,7 +1305,7 @@ function renderPortfolio() {
 
     <h2>Deals <span class="muted">(click a row to open the deal)</span></h2>
     <table><thead><tr><th>Deal</th><th>Location</th><th class="num">SF</th><th class="num">Occ %</th><th class="num">$/SF/mo</th><th class="num">Vs market</th><th class="num">Year-1 NOI</th><th class="num">Value</th><th class="num">$/SF</th><th class="num">Unlev IRR</th></tr></thead><tbody>
-      ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td>${esc(d.name)}<div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
+      ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td><button type="button" class="linkbtn" data-deal="${valid[i].id}">${esc(d.name)}</button><div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
     </tbody></table>
 
     ${p.returns ? `<h2>Portfolio returns <span class="muted">(${p.returns.includedDeals.length} of ${p.dealCount} deals${p.returns.excludedDeals.length ? "; excluded: " + p.returns.excludedDeals.map(esc).join(", ") : ""})</span></h2>
