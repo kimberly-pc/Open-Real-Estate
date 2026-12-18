@@ -10,7 +10,10 @@
 export function scanEmitted(text) {
   const engine = new Set();
   const lint = new Map(); // code -> Set(severity)
-  for (const m of text.matchAll(/\bwarnings\.add\(\s*"([a-z_]+)"/g)) engine.add(m[1]);
+  // Engine warnings go through one path, ctx.warnings.add(code, message, key).
+  // The scan matches `.add("code", ` on ANY receiver (a one-argument Set.add is
+  // not matched), so a warning raised through another variable is still seen.
+  for (const m of text.matchAll(/\.add\(\s*"([a-z_]+)"\s*,/g)) engine.add(m[1]);
   for (const m of text.matchAll(/\blintIssue\(\s*"(error|warning)",\s*"([a-z_]+)"/g)) {
     if (!lint.has(m[2])) lint.set(m[2], new Set());
     lint.get(m[2]).add(m[1]);
@@ -62,6 +65,20 @@ export function compareCatalogue(catalogue, scan) {
   }
   if (scan.nonLiteralEngine !== ALLOWED_NONLITERAL_ENGINE) problems.push(`found ${scan.nonLiteralEngine} engine warning emit sites with a computed code (expected ${ALLOWED_NONLITERAL_ENGINE}: the portfolio roll-up); add a literal or extend the scan`);
   if (scan.nonLiteralLint !== 0) problems.push(`found ${scan.nonLiteralLint} lintIssue calls with a computed code or severity`);
+  return problems;
+}
+
+/**
+ * Check spec/validation.md against the catalogue: every lint code has a table
+ * row whose second cell is the catalogued severity. Returns problem strings.
+ */
+export function checkValidationDoc(catalogue, doc) {
+  const problems = [];
+  for (const e of catalogue.codes.filter((x) => x.kind === "lint")) {
+    const m = new RegExp("^\\|\\s*`" + e.code + "`\\s*\\|\\s*([a-z]+)\\s*\\|", "m").exec(doc);
+    if (!m) problems.push(`${e.code} has no table row in spec/validation.md`);
+    else if (m[1] !== e.severity) problems.push(`${e.code}: spec/validation.md says ${m[1]}, catalogue says ${e.severity}`);
+  }
   return problems;
 }
 

@@ -62,7 +62,7 @@
       "code": "schedule_starts_late",
       "kind": "engine",
       "severity": "warning",
-      "meaning": "A lease rent schedule's first step starts after the lease's first modelled month; the earliest step is used for the earlier months.",
+      "meaning": "No step of a lease's rent schedule has started by an analysis month at or after the lease commencement; the earliest step is used for that month.",
       "action": "Add a schedule step that covers the analysis start, or check the step dates."
     },
     {

@@ -15,7 +15,8 @@ const target = join(here, "warnings.md");
 if (process.argv.includes("--check")) {
   let current = "";
   try { current = readFileSync(target, "utf8"); } catch { /* missing counts as stale */ }
-  if (current !== page) {
+  // A CRLF checkout (core.autocrlf) must not make the page look stale.
+  if (current.replace(/\r\n/g, "\n") !== page) {
     console.error("spec/warnings.md is stale. Run: npm run warnings");
     process.exit(1);
   }
