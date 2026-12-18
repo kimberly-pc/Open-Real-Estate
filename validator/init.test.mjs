@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createStarterDeal } from "./starter-deal.js";
 
 const cli = fileURLToPath(new URL("./cli.mjs", import.meta.url));
 
@@ -37,5 +38,34 @@ test("ore init creates a valid, computable deal and protects the output path", (
 
   for (const args of [[], ["starter.json"], ["--force", name], [name, "another.ore"]]) {
     assert.equal(run("init", ...args).status, 2);
+  }
+});
+
+// The CLI stamps the real clock, so the dates in a starter deal are pinned here by
+// injecting `now` into createStarterDeal and running the same CLI over the result.
+test("a starter deal built at a fixed instant has fixed dates and still validates and computes", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "ore-init-pinned-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const cases = [
+    // [now, first of month, lease expiration = last day of the month, five years on]
+    ["2026-01-31T23:59:59.000Z", "2026-01-01", "2030-12-31"],
+    ["2026-12-17T12:00:00.000Z", "2026-12-01", "2031-11-30"],
+    ["2027-03-01T00:00:00.000Z", "2027-03-01", "2032-02-29"],
+  ];
+  for (const [now, first, expiration] of cases) {
+    const deal = createStarterDeal(new Date(now));
+    const lease = deal.rentRoll.leases[0];
+    assert.equal(deal.rentRoll.asOfDate, first, now);
+    assert.equal(lease.commencementDate, first, now);
+    assert.equal(lease.baseRent.schedule[0].startDate, first, now);
+    assert.equal(lease.expirationDate, expiration, now);
+
+    const file = join(cwd, `pinned-${first}.ore`);
+    writeFileSync(file, JSON.stringify(deal, null, 2) + "\n");
+    const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" });
+    assert.equal(run("validate", file).status, 0, now);
+    const computed = run("compute", file);
+    assert.equal(computed.status, 0, computed.stderr);
+    assert.ok(Number.isFinite(JSON.parse(computed.stdout).noi.year1NOI), now);
   }
 });

@@ -1,0 +1,20 @@
+# One test command per line, run in order by `node tools/run-tests.mjs`
+# (`npm test`). The first failing line stops the run. Blank lines and lines
+# starting with # are ignored.
+#
+# To add a suite: append ONE line. This file merges with `merge=union`
+# (.gitattributes), so branches that each add a line do not conflict. Never
+# rewrite or reorder the lines below; tools/test-manifest.test.mjs fails if a
+# suite that main runs goes missing or out of order.
+npm run build
+npm run validate
+npm run golden
+npm run golden:fee-basis
+npm run lint:fixtures
+node --test validator/init.test.mjs
+node --test engine/golden/debt.test.mjs
+npm run test:standalone
+# --- suites added by later changes: one line each, append below ---
+node --test tools/test-manifest.test.mjs
+node --test engine/golden/sensitivity.test.mjs
+node --test engine/golden/update-guard.test.mjs

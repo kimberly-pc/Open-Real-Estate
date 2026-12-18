@@ -32,7 +32,7 @@ valuable artifact is a working demo that makes the standard obvious in 30 second
    which replaces it function-by-function under golden-file discipline.
 2. **Golden outputs now** — `engine/golden/*.golden.json`, one per example, narrow
    outputs, locked by `npm run golden`. Any change to computed outputs must
-   reproduce the goldens or consciously re-lock them (`npm run golden:update`)
+   reproduce the goldens or consciously re-lock them (`npm run golden:update -- --reason "..."`)
    with justification.
 3. **Warnings are a first-class output.** The kernel names every simplification it
    applied to the file at hand (zero MG recoveries, expected-value rollover
