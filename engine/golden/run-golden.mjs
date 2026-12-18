@@ -87,6 +87,25 @@ function writeGolden(goldenPath, actual) {
 if (update) console.log(`Re-locking goldens. Reason: ${reason}`);
 
 let failures = 0;
+
+// Before anything is written: every golden's output must be finite, so a bad
+// value cannot leave a half re-locked set of goldens.
+if (update) {
+  const pre = [];
+  const all = readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()
+    .map((f) => ({ label: basename(f, ".ore"), deal: JSON.parse(readFileSync(join(examplesDir, f), "utf8")) }));
+  for (const { label, deal } of all) {
+    const bad = nonFinitePaths(computeAll(deal));
+    if (bad.length) pre.push(`${label}: ${bad.slice(0, 5).join(", ")}`);
+  }
+  const badP = nonFinitePaths(computePortfolio(all));
+  if (badP.length) pre.push(`portfolio: ${badP.slice(0, 5).join(", ")}`);
+  if (pre.length) {
+    console.error("Refusing to re-lock: non-finite number(s) in engine output, nothing written:");
+    for (const p of pre) console.error("  " + p);
+    process.exit(1);
+  }
+}
 for (const f of readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort()) {
   const deal = JSON.parse(readFileSync(join(examplesDir, f), "utf8"));
   const actual = computeAll(deal);

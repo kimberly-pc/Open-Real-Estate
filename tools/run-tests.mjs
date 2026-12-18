@@ -20,7 +20,15 @@ export function readSuites(file = join(root, "tools", "test-suites.txt")) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const fileAt = process.argv.indexOf("--file");
+  if (fileAt >= 0 && (!process.argv[fileAt + 1] || process.argv[fileAt + 1].startsWith("--"))) {
+    console.error("error: --file needs a path to a list file");
+    process.exit(2);
+  }
   const suites = fileAt >= 0 ? readSuites(process.argv[fileAt + 1]) : readSuites();
+  if (!suites.length) {
+    console.error("error: no test commands in the list; refusing to report success");
+    process.exit(2);
+  }
   if (process.argv.includes("--list")) {
     console.log(suites.join("\n"));
     process.exit(0);

@@ -1,6 +1,7 @@
 // Every cell of every example's sensitivity grid must equal a full recompute
 // (computeAll) with the discount rate and exit cap overridden. The centre cell
-// matches the DCF by construction; the other 24 are checked here.
+// matches dcf.indicatedValue except where the known gap below applies; the
+// other 24 cells are checked against a recompute.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -61,3 +62,18 @@ test("the examples that carry a full 5x5 grid are covered", () => {
   }
   assert.ok(full >= 7, `expected at least 7 examples with a 25-cell grid, found ${full}`);
 });
+
+// Loud cleanup: when the engine gap closes, the todo cases above start passing
+// silently. This test then fails and says to remove the todo.
+for (const f of files) {
+  const out = computeAll(JSON.parse(readFileSync(new URL(f, dir), "utf8")));
+  if (!out.warnings.some((w) => w.code === KNOWN_GRID_GAP)) continue;
+  test(`${f}: the known sensitivity gap is still present`, () => {
+    const g = out.sensitivity;
+    const centre = g.values[2][g.exitCapRatesPercent ? 2 : 0];
+    assert.notEqual(
+      centre, out.dcf.indicatedValue,
+      "the sensitivity grid now equals the DCF for a " + KNOWN_GRID_GAP + " example: the gap is closed, remove the todo (and this guard) in engine/golden/sensitivity.test.mjs",
+    );
+  });
+}

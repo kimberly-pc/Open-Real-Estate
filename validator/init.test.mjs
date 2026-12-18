@@ -47,7 +47,8 @@ test("a starter deal built at a fixed instant has fixed dates and still validate
   const cwd = mkdtempSync(join(tmpdir(), "ore-init-pinned-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const cases = [
-    // [now, first of month, lease expiration = last day of the month, five years on]
+    // [now, first of month, lease expiration]. Expiration is Date.UTC(year + 5, month, 0):
+    // the last day of the month BEFORE the same month five years on.
     ["2026-01-31T23:59:59.000Z", "2026-01-01", "2030-12-31"],
     ["2026-12-17T12:00:00.000Z", "2026-12-01", "2031-11-30"],
     ["2027-03-01T00:00:00.000Z", "2027-03-01", "2032-02-29"],

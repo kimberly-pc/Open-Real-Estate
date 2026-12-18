@@ -60,3 +60,16 @@ test("the runner runs commands in order and stops at the first failure with its 
   assert.doesNotMatch(r.stdout, /RAN-THIRD/);
   assert.match(r.stderr, /FAILED/);
 });
+
+test("the runner exits 2 on a missing --file value and on a list with no commands", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-runner-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const runner = fileURLToPath(new URL("./run-tests.mjs", import.meta.url));
+  const run = (...args) => spawnSync(process.execPath, [runner, ...args], { encoding: "utf8" });
+  assert.equal(run("--file").status, 2);
+  const empty = join(dir, "empty.txt");
+  writeFileSync(empty, "# only a comment\n\n");
+  const r = run("--file", empty);
+  assert.equal(r.status, 2);
+  assert.doesNotMatch(r.stdout, /passed/);
+});
