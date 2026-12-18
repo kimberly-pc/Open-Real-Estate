@@ -62,9 +62,9 @@ test("every warning the engine produces on the examples is catalogued", () => {
   assert.ok(seen > 0, "no engine warnings were produced by the examples");
 });
 
-test("every lint code is documented in spec/validation.md", () => {
+test("every lint code has a table row in spec/validation.md", () => {
   const doc = readFileSync(join(root, "spec", "validation.md"), "utf8");
   for (const e of catalogue.codes.filter((x) => x.kind === "lint")) {
-    assert.ok(doc.includes("`" + e.code + "`"), `${e.code} is not mentioned in spec/validation.md`);
+    assert.ok(new RegExp("^\\|\\s*`" + e.code + "`\\s*\\|", "m").test(doc), `${e.code} has no table row in spec/validation.md`);
   }
 });

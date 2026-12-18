@@ -27,7 +27,7 @@
       "code": "profile_fallback",
       "kind": "engine",
       "severity": "warning",
-      "meaning": "The file has several leasing profiles and a lease names no spaceType; the first profile is used.",
+      "meaning": "The file has several leasing profiles and a lease or vacant suite names no spaceType; the first profile is used.",
       "action": "Set spaceType on the lease so the intended profile applies."
     },
     {
@@ -62,7 +62,7 @@
       "code": "schedule_starts_late",
       "kind": "engine",
       "severity": "warning",
-      "meaning": "A lease rent schedule starts after the analysis start; the earliest step is used for the earlier months.",
+      "meaning": "A lease rent schedule's first step starts after the lease's first modelled month; the earliest step is used for the earlier months.",
       "action": "Add a schedule step that covers the analysis start, or check the step dates."
     },
     {
@@ -188,7 +188,7 @@
       "code": "sf_mismatch",
       "kind": "engine",
       "severity": "warning",
-      "meaning": "Leased SF plus vacant SF does not equal building SF.",
+      "meaning": "Leased SF plus vacant SF differs from building SF by more than 0.5%.",
       "action": "Correct the rent roll or the building SF."
     },
     {

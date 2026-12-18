@@ -16,12 +16,12 @@ Two kinds of code exist:
 | `cpi_assumption_missing` | warning | A lease escalates on CPI but marketAssumptions.growth.cpi is absent, so 0% CPI growth is used. | Add marketAssumptions.growth.cpi, or change the lease escalation type. |
 | `cpi_curve_flattened` | warning | A CPI growth curve was given; the engine applies only the year-1 CPI rate to CPI escalations in every year. | Treat CPI-escalated rent as approximate beyond year 1, or state a flat CPI rate. |
 | `space_type_unmapped` | warning | A space has a spaceType with no matching leasing profile; the first profile is used instead. | Add a leasing profile keyed by that spaceType, or correct the spaceType. |
-| `profile_fallback` | warning | The file has several leasing profiles and a lease names no spaceType; the first profile is used. | Set spaceType on the lease so the intended profile applies. |
+| `profile_fallback` | warning | The file has several leasing profiles and a lease or vacant suite names no spaceType; the first profile is used. | Set spaceType on the lease so the intended profile applies. |
 | `market_mg_simplified` | warning | A market leasing profile uses the modified-gross structure with a first-calendar-year base year; the engine models zero recoveries for market modified-gross leases. | Expect no recoveries on market modified-gross leases, or choose a different market reimbursement structure. |
 | `renewal_option_multiple` | warning | A renewal option has renewalCount above 1; the option terms apply to the first renewal only, then the market profile takes over. | Model later renewals through the leasing profile, or accept the first-renewal-only treatment. |
 | `renewal_option_below_market` | warning | A renewal option rent is below projected market rent at expiry, yet the renewal branch uses the market profile's renewal probability. | Raise renewalProbabilityPercent in the leasing profile to reflect a likelier exercise. |
 | `market_fixed_amount_escalation` | warning | A leasing profile uses a fixed_amount escalation; the engine models it as flat rent. | Use fixed_percent escalation on market leasing profiles. |
-| `schedule_starts_late` | warning | A lease rent schedule starts after the analysis start; the earliest step is used for the earlier months. | Add a schedule step that covers the analysis start, or check the step dates. |
+| `schedule_starts_late` | warning | A lease rent schedule's first step starts after the lease's first modelled month; the earliest step is used for the earlier months. | Add a schedule step that covers the analysis start, or check the step dates. |
 | `tax_reassessment_skipped` | warning | valuation.taxReassessment is set but could not be applied (it needs valuation.purchasePrice and a real_estate_taxes expense or a matching expenseId). | Provide purchasePrice and a real_estate_taxes expense, or name the right expenseId. |
 | `tax_rate_derived` | warning | The reassessment tax rate was derived from current taxes divided by purchase price, which assumes current taxes already reflect the price. | State valuation.taxReassessment.effectiveTaxRatePercent for a long-held asset. |
 | `tax_reassessment_reversion` | warning | The terminal cap rate was loaded by the effective tax rate so the exit value reflects reassessment to the sale price. | No action needed; it confirms the reassessment was applied to the exit value. |
@@ -39,7 +39,7 @@ Two kinds of code exist:
 | `loan_term_lt_hold` | warning | The loan term ends before the hold period; payoff is assumed refinanced on identical terms. | Lengthen termMonths or accept the identical-terms refinance assumption. |
 | `annual_timing` | warning | discountTiming is annual: cash flows are aggregated by year and discounted annually, as the file says. | No action needed; use monthly timing for a monthly discount. |
 | `property_type_coverage` | warning | The property type has conventions the engine does not model yet; every lease is still computed as written. | Review the named gap before relying on the result. |
-| `sf_mismatch` | warning | Leased SF plus vacant SF does not equal building SF. | Correct the rent roll or the building SF. |
+| `sf_mismatch` | warning | Leased SF plus vacant SF differs from building SF by more than 0.5%. | Correct the rent roll or the building SF. |
 | `start_dates_differ` | warning | Portfolio deals have different analysis start dates; combined cash flows are aligned by analysis year index, not calendar year. | Align the analysis start dates across the deals. |
 | `returns_partial` | warning | Portfolio returns cover only some deals; the rest lack a purchase price or a DCF. | Add purchase prices and valuation to the excluded deals. |
 
