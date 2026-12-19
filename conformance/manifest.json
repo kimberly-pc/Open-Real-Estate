@@ -653,6 +653,13 @@
           "expectedSha256": "cbf1cf3d2512cd1bb3d056157cc4a78ad49d5af485b9314f968be683dd9328d2"
         },
         {
+          "id": "stress-vacancy-excluded",
+          "input": "../excel/fixtures/stress-vacancy-excluded.ore",
+          "inputSha256": "270ed8562791d5780092403a3c4e23bf02dd6317355aa141c51f36bca23d7567",
+          "expected": "expected/excel-stress/stress-vacancy-excluded.expected.json",
+          "expectedSha256": "14533aafe5ec00689f07be0d2c546dbc27402fc542730e2693e41246ac56460c"
+        },
+        {
           "id": "stress-value-add",
           "input": "../excel/fixtures/stress-value-add.ore",
           "inputSha256": "278ce2a8d889578028db0f02550e53977e42e7790888fe30e17adf3aec9d3e6c",

@@ -351,7 +351,7 @@ LEASE_FIELDS = [
     ("tiDate", "tenantImprovements.fundingDate"),
     ("lcPSF", "leasingCommissions.amountPerSF"), ("lcTot", "leasingCommissions.totalAmount"),
     ("lcPct", "leasingCommissions.percentOfTotalRent"), ("lcDate", "leasingCommissions.fundingDate"),
-    ("deposit", "securityDeposit.amount"), ("guarantor", "guarantor"), ("notes", "notes"),
+    ("deposit", "securityDeposit.amount"), ("guarantor", "guarantor"), ("gvEx", "excludeFromGeneralVacancy"), ("notes", "notes"),
 ]
 for k in range(MS):
     LEASE_FIELDS += [(f"st{k}", f"baseRent.schedule[{k}].startDate"), (f"amt{k}", f"baseRent.schedule[{k}].amount")]
@@ -886,7 +886,7 @@ def build_space_params(B):
 # SpaceCalc: per-space monthly streams
 # =====================================================================
 BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
-         "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM"]
+         "MGR", "GXP", "GXRF", "GXRD", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM"]
 BLOCK_DESC = {
     "EL": "rollover events after the first (probability mass)",
     "N": "new-tenant lease starts after the first event (mass)",
@@ -905,6 +905,9 @@ BLOCK_DESC = {
     "CTRL": "lease recoverable controllable expenses",
     "CEIL": "expense cap: annual ceiling",
     "MGR": "direct-dollar recoveries (MG, exclusions, admin fee, cap)",
+    "GXP": "OUT general-vacancy-excluded lease: potential rent",
+    "GXRF": "OUT general-vacancy-excluded lease: recovering SF fraction (x recoverable expenses)",
+    "GXRD": "OUT general-vacancy-excluded lease: direct-dollar recoveries",
     "POT": "OUT potential base rent",
     "SCHED": "OUT scheduled base rent collected",
     "FREE": "OUT free rent",
@@ -1031,8 +1034,13 @@ def build_space_calc(B, sp_ws):
                           f'-IF({P("hasCap")}=1,{P("share")}*MAX(0,{cell("CTRL")}-{cell("CEIL")}/12)*(1+{P("admin")}),0),0)'
                           f'+IF({P("mgOK")}=1,MAX(0,{P("share")}*({cell("RB")}-{P("mgBase")}))*(1+{P("admin")}),0),0)'))
                 rsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("isNNN")}=1,{P("hasExcl")}=0),{P("share")}*{BSF},0)')
+                # excludeFromGeneralVacancy: this lease's in-place rent and fixed recoveries leave the general-vacancy base
+                gx = f'IF(Data!${B["L_col"]["gvEx"]}${B["L_row0"]+s}=TRUE,1,0)'
+                W("GXP", f'{inH}*{gx}*{cell("CR")}*{cell("IP")}')
+                W("GXRF", f'{inH}*{gx}*IF(N({BSF})=0,0,{rsf_ip}/{BSF})')
+                W("GXRD", f'{gx}*{cell("MGR")}')
             else:
-                for k in ("CR", "IP", "ABR", "RB", "CTRL", "CEIL", "MGR"):
+                for k in ("CR", "IP", "ABR", "RB", "CTRL", "CEIL", "MGR", "GXP", "GXRF", "GXRD"):
                     W(k, "0")
                 W("AB", "1")
                 rsf_ip = "0"
@@ -1133,6 +1141,8 @@ CF_ROWS = [
     # key, label
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
+    ("GXP", "General-vacancy-excluded: potential rent"), ("GXRF", "General-vacancy-excluded: recovering SF fraction"),
+    ("GXRD", "General-vacancy-excluded: direct recoveries"), ("GVPOT", "General-vacancy base before fee recoveries"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
@@ -1202,7 +1212,7 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM"):
+        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "GXP", "GXRF", "GXRD", "TI", "LC", "CVM"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
         for k in ("ABOVE", "RECOV", "BELOW"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
@@ -1210,7 +1220,9 @@ def build_monthly(B):
         W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}')
-        W("KVAC", f'{gv}*{g("POT")}-{g("EXPVAC")}')
+        # base the general-vacancy allowance is charged on: potential rent less the excluded leases' rent and fixed recoveries
+        W("GVPOT", f'{g("POT")}-{g("GXP")}-({g("GXRF")}*{g("RECOV")}+{g("GXRD")})')
+        W("KVAC", f'{gv}*{g("GVPOT")}-{g("EXPVAC")}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
         def _rc(K, w, fe):
             den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
@@ -1222,10 +1234,10 @@ def build_monthly(B):
         W("RCB0", _rc("0", "1", "0"))
         # the egr fee is charged on MAX(0, EGR), so recoveries are the larger of the two solves
         # (with and without the recovered egr fee); see the engine's buildModel comment
-        _pick = lambda a, b: f'IF({gv}*({g("POT")}+{g(a)})-{g("EXPVAC")}<0,{g(b)},{g(a)})'
+        _pick = lambda a, b: f'IF({gv}*({g("GVPOT")}+{g(a)})-{g("EXPVAC")}<0,{g(b)},{g(a)})'
         W("RECOVERIES", f'MAX({_pick("RCA", "RCB")},{_pick("RCA0", "RCB0")})')
         W("EGRG", f'{g("SCHED")}+{g("RECOVERIES")}')
-        W("GV", f'{inH}*MAX(0,{gv}*({g("POT")}+{g("RECOVERIES")})-{g("EXPVAC")})')
+        W("GV", f'{inH}*MAX(0,{gv}*({g("GVPOT")}+{g("RECOVERIES")})-{g("EXPVAC")})')
         W("CL", f'{cl}*MAX(0,{g("EGRG")}-{g("GV")})')
         W("EGR", f'{g("EGRG")}-{g("GV")}-{g("CL")}')
         W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*{g("EGRG")})')

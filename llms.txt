@@ -237,6 +237,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].securityDeposit.amount` | number | yes |  |  | USD held as of asOfDate. |
 | `rentRoll.leases[].securityDeposit.form` | string |  | `cash`, `letter_of_credit` | `cash` |  |
 | `rentRoll.leases[].guarantor` | string |  |  |  | Name of any lease guarantor, if different from the tenant entity. |
+| `rentRoll.leases[].excludeFromGeneralVacancy` | boolean |  |  | `false` | When true, this lease's potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller's general vacancy excluded credit tenants. It applies to this lease's in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms). |
 | `rentRoll.leases[].sublease` | object |  |  |  | Disclosure that the prime tenant has sublet some or all of its space. The prime lease still drives every cash flow; nothing here changes a computed number. One object per lease: for several subtenants on one lease, describe the largest or the whole arrangement here and list the rest in notes. |
 | `rentRoll.leases[].sublease.subtenant` | object | yes |  |  |  |
 | `rentRoll.leases[].sublease.subtenant.name` | string | yes |  |  | Legal name of the subtenant. |
@@ -717,6 +718,7 @@ are provided it should equal their sum.
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
+| `excludeFromGeneralVacancy` | boolean | Default false. When true the lease's potential base rent and its expense recoveries are left out of the base the general-vacancy percent is charged on (the seller's general vacancy excluded credit tenants). In-place term only: re-let space after expiry is charged as usual. Credit loss, rent and recoveries are unchanged. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
 
@@ -1965,6 +1967,11 @@ These are authoritative; prose above is explanatory.
         "guarantor": {
           "type": "string",
           "description": "Name of any lease guarantor, if different from the tenant entity."
+        },
+        "excludeFromGeneralVacancy": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, this lease's potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller's general vacancy excluded credit tenants. It applies to this lease's in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms)."
         },
         "sublease": { "$ref": "#/$defs/sublease" },
         "notes": {

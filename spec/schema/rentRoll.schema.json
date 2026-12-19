@@ -155,6 +155,11 @@
           "type": "string",
           "description": "Name of any lease guarantor, if different from the tenant entity."
         },
+        "excludeFromGeneralVacancy": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, this lease's potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller's general vacancy excluded credit tenants. It applies to this lease's in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms)."
+        },
         "sublease": { "$ref": "#/$defs/sublease" },
         "notes": {
           "type": "string",

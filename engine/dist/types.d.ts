@@ -110,6 +110,8 @@ export interface Lease {
     };
     guarantor?: string;
     sublease?: Sublease;
+    /** Leave this lease's rent and recoveries out of the base the general-vacancy allowance is charged on. */
+    excludeFromGeneralVacancy?: boolean;
     notes?: string;
 }
 /** Disclosure only: the prime lease still drives every cash flow. */

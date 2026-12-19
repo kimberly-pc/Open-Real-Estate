@@ -211,4 +211,26 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Leases excluded from general vacancy (issue 132): tenant A (credit) is flagged, tenant B is not.
+#    A recoverable percent-of-EGR management fee, a vacant suite (explicit downtime) and a second excluded
+#    lease with an expense exclusion (direct-dollar recovery path) exercise the allowance base and the
+#    fee gross-up together.
+with open(os.path.join(ROOT, "engine", "golden", "coverage", "general-vacancy-excluded.ore")) as f:
+    d = json.load(f)
+d["property"]["physical"]["buildingSF"] = 12000
+d["rentRoll"]["vacantSuites"] = [{"suite": "V1", "sf": 1000, "spaceType": "unit"}]
+d["rentRoll"]["leases"].append({
+    "leaseId": "C", "tenant": {"name": "Tenant C"}, "suite": "C", "spaceType": "unit", "leasedSF": 1000,
+    "commencementDate": "2029-01-01", "expirationDate": "2049-12-31", "excludeFromGeneralVacancy": True,
+    "baseRent": {"unit": "per_sf_per_year", "schedule": [{"startDate": "2029-01-01", "amount": 10}]},
+    "escalation": {"type": "none"},
+    "reimbursement": {"structure": "nnn", "excludedExpenses": ["E-CAM2"]},
+})
+d["expenses"]["items"] += [
+    {"expenseId": "E-CAM2", "name": "Extra CAM", "category": "cam", "amount": 6000, "amountUnit": "total_per_year", "recoverable": True},
+    {"expenseId": "E-MGMT", "name": "Management fee", "category": "management_fee", "amount": 3, "amountUnit": "percent_of_egr", "recoverable": True},
+]
+d["marketAssumptions"]["leasingProfiles"]["unit"]["downtimeMonths"] = 4
+save("stress-vacancy-excluded", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

@@ -1152,6 +1152,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Name of any lease guarantor, if different from the tenant entity.</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].excludeFromGeneralVacancy</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>false</code></td>
+<td>When true, this lease&#39;s potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller&#39;s general vacancy excluded credit tenants. It applies to this lease&#39;s in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms).</td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].sublease</code></td>
 <td>object</td>
 <td></td>
@@ -3692,6 +3700,11 @@ are provided it should equal their sum.</p>
 <td><code>guarantor</code></td>
 <td>string</td>
 <td>Guarantor name, if any.</td>
+</tr>
+<tr>
+<td><code>excludeFromGeneralVacancy</code></td>
+<td>boolean</td>
+<td>Default false. When true the lease&#39;s potential base rent and its expense recoveries are left out of the base the general-vacancy percent is charged on (the seller&#39;s general vacancy excluded credit tenants). In-place term only: re-let space after expiry is charged as usual. Credit loss, rent and recoveries are unchanged.</td>
 </tr>
 <tr>
 <td><code>sublease</code></td>
@@ -9007,6 +9020,11 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;guarantor&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Name of any lease guarantor, if different from the tenant entity.&quot;
+        },
+        &quot;excludeFromGeneralVacancy&quot;: {
+          &quot;type&quot;: &quot;boolean&quot;,
+          &quot;default&quot;: false,
+          &quot;description&quot;: &quot;When true, this lease&#39;s potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller&#39;s general vacancy excluded credit tenants. It applies to this lease&#39;s in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms).&quot;
         },
         &quot;sublease&quot;: { &quot;$ref&quot;: &quot;#/$defs/sublease&quot; },
         &quot;notes&quot;: {

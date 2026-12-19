@@ -525,6 +525,12 @@ export function buildModel(deal, horizon, warnings) {
     const total = emptyStreams(horizon);
     const mgRecov = new Array(horizon).fill(0);
     const contractVsMarket = new Array(horizon).fill(0);
+    // Leases flagged excludeFromGeneralVacancy: their potential rent, and their expense recoveries
+    // (SF-fraction part and direct-dollar part, kept apart because the first scales with the month's
+    // recoverable expenses), come out of the base the general-vacancy allowance is charged on.
+    const gvExPot = new Array(horizon).fill(0);
+    const gvExRecFrac = new Array(horizon).fill(0);
+    const gvExRecDirect = new Array(horizon).fill(0);
     // --- in-place leases (or market terms throughout, if fee simple)
     for (const lease of deal.rentRoll.leases) {
         const profile = profileFor(ctx, lease.spaceType);
@@ -573,6 +579,7 @@ export function buildModel(deal, horizon, warnings) {
         for (let m = c0; m < Math.min(expiry, horizon); m++) {
             const rate = contractRate(lease, m, ctx);
             const ab = abatement(lease, m, ctx);
+            const recFrac0 = total.recovNNN[m], recDirect0 = mgRecov[m];
             total.pot[m] += rate;
             total.occSF[m] += lease.leasedSF;
             total.sched[m] += rate * ab.rentFactor;
@@ -610,6 +617,11 @@ export function buildModel(deal, horizon, warnings) {
             // reimbursement (an intentional $0 recovery, not a missing case).
             if (profile)
                 contractVsMarket[m] += rate - marketRate(profile, lease.leasedSF, m, ctx);
+            if (lease.excludeFromGeneralVacancy) {
+                gvExPot[m] += rate;
+                gvExRecFrac[m] += (total.recovNNN[m] - recFrac0) / ctx.buildingSF;
+                gvExRecDirect[m] += mgRecov[m] - recDirect0;
+            }
         }
         // unfunded in-place TI/LC obligations
         const tiAmt = lease.tenantImprovements
@@ -712,14 +724,17 @@ export function buildModel(deal, horizon, warnings) {
             const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
             return num / (den <= 0 ? 1 : den);
         };
+        // Base the general-vacancy allowance is charged on, before the recoverable-fee recoveries:
+        // potential rent less the excluded leases' potential rent and (fixed) recoveries.
+        const gvPot = total.pot[m] - gvExPot[m] - (gvExRecFrac[m] * e.recoverableFixed + gvExRecDirect[m]);
         const solveBranches = (pEr) => {
-            const rc = solveRc(gvPct * total.pot[m] - explicitVacancy, 1 - gvPct, pEr);
-            return gvPct * (total.pot[m] + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
+            const rc = solveRc(gvPct * gvPot - explicitVacancy, 1 - gvPct, pEr);
+            return gvPct * (gvPot + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
         };
         const recoveries = Math.max(solveBranches(e.pctRec.egr), solveBranches(0));
         const egr = rentCollected + recoveries;
         // general vacancy de-duplicated: allowance = max(0, gv% * potential gross − explicit vacancy already modeled)
-        const gvLoss = Math.max(0, gvPct * (total.pot[m] + recoveries) - explicitVacancy);
+        const gvLoss = Math.max(0, gvPct * (gvPot + recoveries) - explicitVacancy);
         const clLoss = clPct * Math.max(0, egr - gvLoss);
         const egrNet = egr - gvLoss - clLoss;
         const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
