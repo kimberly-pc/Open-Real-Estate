@@ -39,7 +39,7 @@
           "input": "../examples/multi-tenant-infill.ore",
           "inputSha256": "fc814c916fe238d5cb4960b36ae0c5137a37086edf6010678ac28ac8f8f81bda",
           "expected": "../engine/golden/multi-tenant-infill.golden.json",
-          "expectedSha256": "538886f4bcd9ac06ae9e4dda53c1285ba44885f7eef8e8f103e6a11320146405"
+          "expectedSha256": "7fd06e9fb396184f2e4b0b2e473acbcbb8a3eb0b8cfe2700f3761507428fdfed"
         },
         {
           "id": "single-tenant-nnn",
@@ -121,7 +121,7 @@
             }
           ],
           "expected": "../engine/golden/portfolio.golden.json",
-          "expectedSha256": "fa6bbb0acc6155982ca336664394b209b1be1cdb65dade0c78d9cb29c0508605"
+          "expectedSha256": "49263cda5ab9a7f116432778fe9e258adba45d918d24c616622839f34011af78"
         }
       ]
     },
@@ -615,7 +615,7 @@
           "input": "../excel/fixtures/stress-fee-basis.ore",
           "inputSha256": "8b8e88b5d09584667b11b740c28cc91d21bd35abb10e220cc5b58b62b9df9c69",
           "expected": "expected/excel-stress/stress-fee-basis.expected.json",
-          "expectedSha256": "d82a1d3e2850cd441847030f1a31f9f0ac296528550a6b1dc972150d7083992a"
+          "expectedSha256": "0d3f47ae252b4c3650c0a20c3b60e080a46c289cf965ea25c368d923818c079f"
         },
         {
           "id": "stress-fee-floor",
@@ -632,18 +632,25 @@
           "expectedSha256": "b0a5d55ba0ef526ecbc6a275eb348040fc10dd27a62d8e96491255939c50284f"
         },
         {
+          "id": "stress-mg-recoverable-fee",
+          "input": "../excel/fixtures/stress-mg-recoverable-fee.ore",
+          "inputSha256": "4510a1a4ebe1c47ad24af2aea1a449e773a1622ef0117cd7daf3af605405b66d",
+          "expected": "expected/excel-stress/stress-mg-recoverable-fee.expected.json",
+          "expectedSha256": "8ce100af614b472d69233b7ccd0ae47bca9bb1f3cae0335f5c681fd3373ff6e2"
+        },
+        {
           "id": "stress-multi-tenant",
           "input": "../excel/fixtures/stress-multi-tenant.ore",
           "inputSha256": "2509771bd710f77c580d860b8ad5310c552990122edf4fd7fa52a981ce10c8dc",
           "expected": "expected/excel-stress/stress-multi-tenant.expected.json",
-          "expectedSha256": "63fa16cbce6040c2512244afa90579c5cf31d270673509ce703da9c94ce8bd99"
+          "expectedSha256": "0ac2a38b98d4f682ed22a2a9646011d8c9a112be7e36880ba732cf42cef6459e"
         },
         {
           "id": "stress-rollover-profile",
           "input": "../excel/fixtures/stress-rollover-profile.ore",
           "inputSha256": "5da7c14f2aa6817ec84aed73c0d3151be3543af73aa1223895f787f829646e05",
           "expected": "expected/excel-stress/stress-rollover-profile.expected.json",
-          "expectedSha256": "0fb2c22e094d01ae6a1026564d2fc7fabfeee0d6bf8df9e9682f6abdfb6466bb"
+          "expectedSha256": "de1a6b6c850c6955c5bcb509ad15e6ab930fd698d5ec423a0e4779b0d8035e17"
         },
         {
           "id": "stress-single-tenant",

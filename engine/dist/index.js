@@ -524,6 +524,8 @@ export function buildModel(deal, horizon, warnings) {
     }
     const total = emptyStreams(horizon);
     const mgRecov = new Array(horizon).fill(0);
+    // pro-rata share (fraction of the building) of MG leases that also reimburse a recoverable percent fee
+    const mgFeeShare = new Array(horizon).fill(0);
     const contractVsMarket = new Array(horizon).fill(0);
     // --- in-place leases (or market terms throughout, if fee simple)
     for (const lease of deal.rentRoll.leases) {
@@ -561,6 +563,8 @@ export function buildModel(deal, horizon, warnings) {
                 warnings.add("mg_no_base", `Lease ${lease.leaseId}: MG lease has neither baseYear nor expenseStopPerSF; zero recoveries modeled.`, "mgnb:" + lease.leaseId);
             }
         }
+        // a lease that excludes a percent-of-EGR item does not reimburse the fee (the fee solve is building-wide)
+        const excludesPercentItem = (lease.reimbursement.excludedExpenses ?? []).some((id) => (deal.expenses?.items ?? []).some((it) => it.expenseId === id && it.amountUnit === "percent_of_egr"));
         // admin/management fee markup the lease lets the landlord add to recoveries
         const adminMarkup = 1 + (lease.reimbursement.adminFeePercent ?? 0) / 100;
         // controllable-expense cap: ceilings on the recoverable controllable expenses (NNN/NN)
@@ -605,6 +609,10 @@ export function buildModel(deal, horizon, warnings) {
             if (structure === "mg" && mgBaseMonthly != null && reimbursing) {
                 const recovNow = leaseRecovBase(ctx, m, lease);
                 mgRecov[m] += Math.max(0, share * (recovNow - mgBaseMonthly * growthFactor(0, m))) * adminMarkup;
+                // A recoverable percent fee is not part of the base-year or stop amount (those state fixed
+                // expenses), so the lease reimburses its share of the fee on top, as an NNN lease does.
+                if (!excludesPercentItem)
+                    mgFeeShare[m] += share;
             }
             // Gross: tenant pays gross rent, landlord absorbs operating expenses — no
             // reimbursement (an intentional $0 recovery, not a missing case).
@@ -683,6 +691,9 @@ export function buildModel(deal, horizon, warnings) {
     for (let m = 0; m < horizon; m++) {
         const e = expensesAt(ctx, m);
         const recovFrac = Math.min(1, total.recovNNN[m] / ctx.buildingSF);
+        // share of the building that reimburses a recoverable percent fee: NNN/NN leases on the
+        // aggregate path plus MG leases (which carry fixed recoveries as direct dollars)
+        const feeFrac = Math.min(1, total.recovNNN[m] / ctx.buildingSF + mgFeeShare[m]);
         // Percent fees are charged on a stated base, and a recoverable fee is itself recovered
         // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
         //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
@@ -692,7 +703,7 @@ export function buildModel(deal, horizon, warnings) {
         //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
         //     gvLoss = 0:    a = (1-c)*R,                       b = (1-c)
         //   Fee = pE*N + pR*R + pT*(R + Rc)        (pE: egr, pR: scheduled_rent, pT: scheduled_total)
-        //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the recovery
+        //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the fee-recovery
         //   fraction rf, on top of fixed recoveries Rfix:
         //     Rc = Rfix + rf*(pEr*(a + b*Rc) + pRr*R + pTr*(R + Rc))
         //     Rc * (1 - rf*(pEr*b + pTr)) = Rfix + rf*(pEr*a + (pRr + pTr)*R)
@@ -708,8 +719,8 @@ export function buildModel(deal, horizon, warnings) {
         const solveRc = (K, w, pEr) => {
             const a = (1 - clPct) * (rentCollected - K);
             const b = (1 - clPct) * w;
-            const den = 1 - recovFrac * (pEr * b + e.pctRec.total);
-            const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
+            const den = 1 - feeFrac * (pEr * b + e.pctRec.total);
+            const num = fixedRecov + feeFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
             return num / (den <= 0 ? 1 : den);
         };
         const solveBranches = (pEr) => {

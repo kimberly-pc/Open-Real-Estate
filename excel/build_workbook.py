@@ -886,7 +886,7 @@ def build_space_params(B):
 # SpaceCalc: per-space monthly streams
 # =====================================================================
 BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
-         "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM"]
+         "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM"]
 BLOCK_DESC = {
     "EL": "rollover events after the first (probability mass)",
     "N": "new-tenant lease starts after the first event (mass)",
@@ -910,6 +910,7 @@ BLOCK_DESC = {
     "FREE": "OUT free rent",
     "OCC": "OUT occupied SF",
     "RSF": "OUT SF recovering pro-rata (NNN aggregate)",
+    "FSF": "OUT SF of MG leases that also reimburse the percent fee",
     "TI": "OUT tenant improvements",
     "LC": "OUT leasing commissions",
     "CVM": "OUT contract minus market rent",
@@ -1031,11 +1032,16 @@ def build_space_calc(B, sp_ws):
                           f'-IF({P("hasCap")}=1,{P("share")}*MAX(0,{cell("CTRL")}-{cell("CEIL")}/12)*(1+{P("admin")}),0),0)'
                           f'+IF({P("mgOK")}=1,MAX(0,{P("share")}*({cell("RB")}-{P("mgBase")}))*(1+{P("admin")}),0),0)'))
                 rsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("isNNN")}=1,{P("hasExcl")}=0),{P("share")}*{BSF},0)')
+                # MG lease that also reimburses the recoverable percent fee (engine mgFeeShare): active MG
+                # recovery, and the lease excludes no percent-of-EGR item
+                fsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("mgOK")}=1,'
+                          f'SUMPRODUCT({B["E_isPct"]},1-Data!${incl}${e0}:${incl}${e1})=0),{P("share")}*{BSF},0)')
             else:
                 for k in ("CR", "IP", "ABR", "RB", "CTRL", "CEIL", "MGR"):
                     W(k, "0")
                 W("AB", "1")
                 rsf_ip = "0"
+                fsf_ip = "0"
             o0 = f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0},0)'
             on0 = f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),1-{p0},0)'
             free0 = f'IF({mm}-{t0}<{P("Fr0")},{cell("R0P")},0)'
@@ -1045,6 +1051,7 @@ def build_space_calc(B, sp_ws):
             W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
             W("FREE", f'{inH}*({cell("CR")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
             W("OCC", f'{inH}*{P("sf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
+            W("FSF", f'{inH}*{fsf_ip}')
             W("RSF", f'{inH}*({rsf_ip}+{P("sf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
             W("TI", (f'{inH}*({P("sf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
                      f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)'
@@ -1132,10 +1139,10 @@ def build_exp_calc(B):
 CF_ROWS = [
     # key, label
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
-    ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
+    ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("FSF", "SF of MG leases reimbursing the fee"), ("MGR", "Direct-dollar recoveries"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
-    ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
+    ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FFRAC", "Fee recovery fraction"), ("FIXREC", "Fixed recoveries"),
     ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
     ("RCB", "Recoveries, no vacancy allowance"),
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
@@ -1202,19 +1209,20 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM"):
+        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "MGR", "TI", "LC", "CVM"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
         for k in ("ABOVE", "RECOV", "BELOW"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
         W("RFRAC", f'IF(N({bsf})=0,0,MIN(1,{g("RSF")}/{bsf}))', NF_PCT)
+        W("FFRAC", f'IF(N({bsf})=0,0,MIN(1,({g("RSF")}+{g("FSF")})/{bsf}))', NF_PCT)
         W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}')
         W("KVAC", f'{gv}*{g("POT")}-{g("EXPVAC")}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
         def _rc(K, w, fe):
-            den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
-            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
+            den = f'(1-{g("FFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
+            num = f'({g("FIXREC")}+{g("FFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
             return f'{num}/IF({den}<=0,1,{den})'
         W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
         W("RCB", _rc("0", "1", _fe))

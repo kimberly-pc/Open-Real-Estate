@@ -211,4 +211,9 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 10. MG leases reimburse a recoverable percent fee (issue 121), one lease excluding the fee.
+with open(os.path.join(ROOT, "engine", "golden", "coverage", "mg-recoverable-egr-fee.ore")) as f:
+    d = json.load(f)
+save("stress-mg-recoverable-fee", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

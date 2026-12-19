@@ -33,7 +33,7 @@
     "managementFeePercentOfEGR": 3
   },
   "noi": {
-    "year1NOI": 842454,
+    "year1NOI": 847342,
     "stabilizedAtMarketNOI": 1356578
   },
   "noiBridgeYear1": {
@@ -42,17 +42,17 @@
     "scheduledBaseRent": 966316,
     "freeRent": -52326,
     "absorptionVacancy": -267855,
-    "expenseRecoveries": 208372,
+    "expenseRecoveries": 213437,
     "generalVacancy": 0,
-    "creditLoss": -5873,
-    "effectiveGrossRevenue": 1168814,
+    "creditLoss": -5899,
+    "effectiveGrossRevenue": 1173854,
     "operatingExpenses": -291296,
-    "managementFee": -35064,
-    "noi": 842454,
+    "managementFee": -35216,
+    "noi": 847342,
     "belowTheLine": -11760,
     "tiCosts": -30240,
     "lcCosts": -15653,
-    "cashFlow": 784800
+    "cashFlow": 789689
   },
   "cashFlows": {
     "annual": [
@@ -62,18 +62,18 @@
         "scheduledBaseRent": 966316,
         "freeRent": -52326,
         "absorptionVacancy": -267855,
-        "expenseRecoveries": 208372,
+        "expenseRecoveries": 213437,
         "generalVacancy": 0,
-        "creditLoss": -5873,
-        "effectiveGrossRevenue": 1168814,
+        "creditLoss": -5899,
+        "effectiveGrossRevenue": 1173854,
         "operatingExpenses": -291296,
-        "managementFee": -35064,
-        "noi": 842454,
+        "managementFee": -35216,
+        "noi": 847342,
         "belowTheLine": -11760,
         "tiCosts": -30240,
         "lcCosts": -15653,
-        "cashFlow": 784800,
-        "yieldOnCostPercent": 3.95,
+        "cashFlow": 789689,
+        "yieldOnCostPercent": 3.97,
         "marketYieldOnCostPercent": 6.35
       },
       {
@@ -232,25 +232,25 @@
     "holdMonths": 84,
     "discountRatePercent": 7.25,
     "reversionDiscountRatePercent": 7.25,
-    "pvOperating": 5706151,
+    "pvOperating": 5710929,
     "terminalGross": 26078410,
     "terminalNet": 25687234,
     "pvTerminal": 15737518,
-    "indicatedValue": 21443669,
-    "perSF": 273.52,
+    "indicatedValue": 21448447,
+    "perSF": 273.58,
     "unfundedObligationsDeducted": 27021
   },
   "debt": null,
   "returns": {
     "unlevered": {
-      "irrPercent": 7.36,
-      "npvAtDiscountRate": 137669,
+      "irrPercent": 7.37,
+      "npvAtDiscountRate": 142447,
       "equityMultiple": 1.55,
-      "totalProfit": 11798249
+      "totalProfit": 11803138
     },
     "levered": null,
     "yieldOnCost": {
-      "year1Percent": 3.95,
+      "year1Percent": 3.97,
       "year1MarketPercent": 6.35
     }
   },
@@ -271,39 +271,39 @@
     ],
     "values": [
       [
-        24237120,
-        23439263,
-        22707894,
-        22035034,
-        21413933
+        24241913,
+        23444056,
+        22712687,
+        22039827,
+        21418726
       ],
       [
-        23544270,
-        22772207,
-        22064483,
-        21413376,
-        20812355
+        23549055,
+        22776993,
+        22069268,
+        21418162,
+        20817141
       ],
       [
-        22875835,
-        22128618,
-        21443669,
-        20813516,
-        20231836
+        22880613,
+        22133396,
+        21448447,
+        20818294,
+        20236614
       ],
       [
-        22230832,
-        21507551,
-        20844544,
-        20234577,
-        19671531
+        22235603,
+        21512322,
+        20849315,
+        20239348,
+        19676302
       ],
       [
-        21608322,
-        20908105,
-        20266240,
-        19675724,
-        19130632
+        21613086,
+        20912869,
+        20271004,
+        19680488,
+        19135396
       ]
     ]
   },
