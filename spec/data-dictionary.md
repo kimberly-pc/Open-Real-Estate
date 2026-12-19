@@ -252,13 +252,14 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+| `growthStepMonth` | integer 1-12 | Calendar month (1 = January) in which this item's growth steps, overriding `marketAssumptions.growth.stepMonth`; for example 7 for property tax reassessed each July. Applies to the expense growth curve or to `growthOverridePercent`. Default: `growth.stepMonth`, else the analysis anniversary. No effect on `percent_of_egr` items. |
 
 ## `marketAssumptions`
 
 | Field | Type | Definition |
 |---|---|---|
 | `asOfDate` | date | When the assumptions were struck. Defaults to `rentRoll.asOfDate`. |
-| `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. |
+| `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. Optional `stepMonth` (integer 1-12, 1 = January): the calendar month in which the `marketRent` and `expenses` curves step. Default: the month of the analysis start, so growth compounds on each anniversary of the start. With `stepMonth` set, the first step falls the next time that month begins (1 to 12 months after the start; a start month equal to `stepMonth` waits a full year) and the k-th step applies the curve's rate for analysis year k, so a mid-year start gets a short first year at the unstepped level. Lease escalations, including CPI, keep their own anniversaries, as does the base-year deflation estimate. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0. |
 | `creditLossPercent` | number | Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0. |
 | `leasingProfiles` **(R)** | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. |

@@ -211,4 +211,14 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Growth step month (issue 126): market rent and expenses step in calendar months, not on
+# anniversaries of the analysis start (April). Reassessed property tax, so the reversion tax
+# load follows the item's own July step month.
+with open(os.path.join(ROOT, "engine", "golden", "coverage", "growth-step-month.ore")) as f:
+    d = json.load(f)
+d["valuation"]["purchasePrice"] = 4000000
+d["valuation"]["taxReassessment"] = {"effectiveTaxRatePercent": 1}
+d["valuation"]["dcf"]["terminalValue"] = {"method": "direct_cap", "capRatePercent": 7, "sellingCostsPercent": 0}
+save("stress-growth-step-month", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

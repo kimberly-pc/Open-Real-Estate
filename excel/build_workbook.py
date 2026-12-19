@@ -261,6 +261,7 @@ SCALARS = [
     ("asOf", "rentRoll.asOfDate", "d"),
     ("rrNotes", "rentRoll.notes", "t"),
     ("maAsOf", "marketAssumptions.asOfDate", "d"),
+    ("stepMonth", "marketAssumptions.growth.stepMonth", "n"),
     ("gvPct", "marketAssumptions.generalVacancyPercent", "n"),
     ("clPct", "marketAssumptions.creditLossPercent", "n"),
     ("maNotes", "marketAssumptions.notes", "t"),
@@ -367,7 +368,7 @@ for k in range(MO):
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
-              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("pof", "percentOf"), ("notes", "notes")]
+              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("gsm", "growthStepMonth"), ("pof", "percentOf"), ("notes", "notes")]
 
 PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term", "termMonths"),
                ("escType", "escalation.type"), ("escRate", "escalation.rate"),
@@ -423,6 +424,17 @@ def build_data(B):
         r += 1
     # startYear must use the effective start key
     ws[B["startYear"].split("!")[1].replace("$", "")].value = f'=IF({B["startK"]}="",0,INT(({B["startK"]}-1)/12))'
+    # calendar month (1-12) of the analysis start, and months to the first growth step (stepOffset):
+    # 12 (anniversary) with no stepMonth, else 1..12 until that calendar month next begins
+    ws.cell(row=r, column=1, value="startMo").font = F_BASE
+    ws.cell(row=r, column=3, value=f'=IF({B["startK"]}="",1,MOD({B["startK"]}-1,12)+1)').font = F_BASE
+    B.name("startMo", D, "C", r)
+    r += 1
+    ws.cell(row=r, column=1, value="stepM0").font = F_BASE
+    ws.cell(row=r, column=3, value=(f'=IF({B["stepMonth"]}="",12,IF(MOD({B["stepMonth"]}-{B["startMo"]},12)=0,12,'
+                                    f'MOD({B["stepMonth"]}-{B["startMo"]},12)))')).font = F_BASE
+    B.name("stepM0", D, "C", r)
+    r += 1
 
     # ---- growth curves: steps + per-year rates (rateForYear)
     r += 1
@@ -463,6 +475,16 @@ def build_data(B):
             f = (f'=IF(ISNUMBER({sc}),{sc},IF({f1}>={BIG},0,IF(A{r}<{f1},{r1},LOOKUP(A{r},{fr},{rt}))))')
             ws.cell(row=r, column=2 + j, value=f).font = F_BASE
         r += 1
+    # cumulative growth factor after k steps (k = 1..NY): product of (1 + rate_y), y = 1..k (growthFactor)
+    ws.cell(row=yfirst - 1, column=5, value="cumMarketRent").font = F_BASE
+    ws.cell(row=yfirst - 1, column=6, value="cumExpenses").font = F_BASE
+    for y in range(NY):
+        rr = yfirst + y
+        for col, src in ((5, "B"), (6, "C")):
+            prev = "1" if y == 0 else f"{CL(col)}{rr-1}"
+            ws.cell(row=rr, column=col, value=f"={prev}*(1+{src}{rr}/100)").font = F_BASE
+    B.n["cumMkt"] = f"{D}!$E${yfirst}:$E${r-1}"
+    B.n["cumExp"] = f"{D}!$F${yfirst}:$F${r-1}"
     B.n["yrMkt"] = f"{D}!$B${yfirst}:$B${r-1}"
     B.n["yrExp"] = f"{D}!$C${yfirst}:$C${r-1}"
     B.n["g1Exp"] = f"{D}!$C${yfirst}"
@@ -514,7 +536,7 @@ def build_data(B):
     put(ws, f"A{r}", "Expense items (expenses.items) + derived flags + per-lease inclusion masks", F_SUB)
     r += 1
     derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
-               "ctlAbove", "below", "dcExcl", "ctlFlag"]
+               "ctlAbove", "below", "dcExcl", "ctlFlag", "stepOff"]
     hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)]
     header_row(ws, r, 1, hdr)
     r += 1
@@ -553,6 +575,9 @@ def build_data(B):
         ws[f"{ecol['ctlFlag']}{r}"] = (f'=IF({e("ctl")}<>"",IF({e("ctl")}=TRUE,1,0),'
                                        f'IF(OR({e("cat")}="real_estate_taxes",{e("cat")}="insurance",{e("cat")}="utilities"),0,1))')
         ws[f"{ecol['ctlAbove']}{r}"] = f'={e("recAbove")}*{e("ctlFlag")}'
+        # months to this item's first growth step: its growthStepMonth, else the global one
+        ws[f"{ecol['stepOff']}{r}"] = (f'=IF({e("gsm")}="",{B["stepM0"]},'
+                                       f'IF(MOD({e("gsm")}-{B["startMo"]},12)=0,12,MOD({e("gsm")}-{B["startMo"]},12)))')
         ws[f"{ecol['dcExcl']}{r}"] = "=0"  # filled below
         r += 1
     elast = r - 1
@@ -1084,8 +1109,10 @@ def build_exp_calc(B):
         put(ws, f"B{r}", f"item {k+1}", F_NOTE)
         for m in range(MAXM):
             c = mcol(m)
-            ws[f"{c}{r}"] = (f'=IF({E("fixed")}=1,{E("annualModel")}/12*IF({E("ovr")}="",MonthlyCF!{c}$5,'
-                             f'(1+{E("ovr")}/100)^INT({c}$2/12)),0)')
+            # steps so far = 0 before the first step, else 1 + whole years since it (growthFactor)
+            k = f'IF({c}$2<{E("stepOff")},0,INT(({c}$2-{E("stepOff")})/12)+1)'
+            ws[f"{c}{r}"] = (f'=IF({E("fixed")}=1,{E("annualModel")}/12*IF({E("ovr")}="",'
+                             f'IF({k}=0,1,INDEX({B["cumExp"]},{k})),(1+{E("ovr")}/100)^{k}),0)')
             ws[f"{c}{r}"].font = F_BASE
             ws[f"{c}{r}"].number_format = NF_NUM2
     agg0 = e0 + NE + 2
@@ -1169,8 +1196,10 @@ def build_monthly(B):
             ws[f"{c}5"] = 1
         else:
             p = mcol(m - 1)
-            ws[f"{c}4"] = f'=IF(MOD({c}$2,12)=0,{p}4*(1+INDEX({B["yrMkt"]},{c}$2/12)/100),{p}4)'
-            ws[f"{c}5"] = f'=IF(MOD({c}$2,12)=0,{p}5*(1+INDEX({B["yrExp"]},{c}$2/12)/100),{p}5)'
+            # steps so far at the global step month: 0 before the first step, else 1 + whole years since it
+            k = f'IF({c}$2<{B["stepM0"]},0,INT(({c}$2-{B["stepM0"]})/12)+1)'
+            ws[f"{c}4"] = f'=IF({k}=0,1,INDEX({B["cumMkt"]},{k}))'
+            ws[f"{c}5"] = f'=IF({k}=0,1,INDEX({B["cumExp"]},{k}))'
         ws[f"{c}6"] = f"=INT({c}$2/12)+1"
         for rr in (4, 5, 6):
             ws[f"{c}{rr}"].font = F_BASE

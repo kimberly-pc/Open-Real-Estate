@@ -82,6 +82,12 @@
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
         },
+        "growthStepMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Calendar month (1 = January ... 12 = December) in which this item's growth steps, overriding marketAssumptions.growth.stepMonth (for example 7 for property tax under Prop 13-style July assessments). Applies to the growth curve or to growthOverridePercent. Default: growth.stepMonth, else the analysis anniversary. Has no effect on percent_of_egr items."
+        },
         "notes": { "type": "string" }
       },
       "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },

@@ -268,11 +268,12 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[].controllable` | boolean |  |  |  | Whether the expense is a controllable expense, subject to a lease's controllable-expense cap (reimbursement.expenseCap). When omitted, the engine defaults by category: real_estate_taxes, insurance, and utilities are non-controllable; all others are controllable. Only matters when a recovering lease carries an expenseCap. |
 | `expenses.items[].belowTheLine` | boolean |  |  | `false` | True for items excluded from NOI but included in cash flow (conventionally capital reserves). |
 | `expenses.items[].growthOverridePercent` | number |  |  |  | Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue. |
+| `expenses.items[].growthStepMonth` | integer |  |  |  | Calendar month (1 = January ... 12 = December) in which this item's growth steps, overriding marketAssumptions.growth.stepMonth (for example 7 for property tax under Prop 13-style July assessments). Applies to the growth curve or to growthOverridePercent. Default: growth.stepMonth, else the analysis anniversary. Has no effect on percent_of_egr items. |
 | `expenses.items[].notes` | string |  |  |  |  |
 | `expenses.notes` | string |  |  |  | Free-text notes on the expense schedule as a whole (source statements, normalization adjustments). |
 | `marketAssumptions` | object |  |  |  | Market rent, growth, and rollover assumptions. These travel with the file so any conforming engine reproduces identical lease-up and rollover cash flows. |
 | `marketAssumptions.asOfDate` | date |  |  |  | Date the market assumptions were struck. Defaults to rentRoll.asOfDate. |
-| `marketAssumptions.growth` | object | yes |  |  | Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start. |
+| `marketAssumptions.growth` | object | yes |  |  | Annual growth assumptions. Growth compounds once a year: on each anniversary of the analysis start, or, when stepMonth is set, in that calendar month. |
 | `marketAssumptions.growth.marketRent` | number or array | yes |  |  | Market rent growth. |
 | `marketAssumptions.growth.marketRent[]` | object |  |  |  |  |
 | `marketAssumptions.growth.marketRent[].fromYear` | integer | yes |  |  |  |
@@ -285,6 +286,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `marketAssumptions.growth.cpi[]` | object |  |  |  |  |
 | `marketAssumptions.growth.cpi[].fromYear` | integer | yes |  |  |  |
 | `marketAssumptions.growth.cpi[].annualPercent` | number | yes |  |  |  |
+| `marketAssumptions.growth.stepMonth` | integer |  |  |  | Calendar month (1 = January ... 12 = December) in which the marketRent and expenses curves step. Default: the month of the analysis start, which is the anniversary behavior. The first step falls the next time that month begins, 1 to 12 months after the analysis start (a start month equal to stepMonth waits a full year); the k-th step applies the curve's rate for analysis year k. An expense item can override it with growthStepMonth. Lease escalations, including CPI, keep their own anniversaries. |
 | `marketAssumptions.generalVacancyPercent` | number |  |  | `0` | General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime. Engines must not double-count: months absorbed by explicit downtime are excluded from the general vacancy base. |
 | `marketAssumptions.creditLossPercent` | number |  |  | `0` | Credit loss allowance as a percent of revenue remaining after the general vacancy allowance, so the two compound: effective gross revenue = gross x (1 - general vacancy) x (1 - credit loss). |
 | `marketAssumptions.leasingProfiles` | map | yes |  |  | Leasing profiles keyed by space type. Keys are matched by rentRoll.leases[].spaceType and rentRoll.vacantSuites[].spaceType; spaces without a spaceType use the file's first profile. |
@@ -850,13 +852,14 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+| `growthStepMonth` | integer 1-12 | Calendar month (1 = January) in which this item's growth steps, overriding `marketAssumptions.growth.stepMonth`; for example 7 for property tax reassessed each July. Applies to the expense growth curve or to `growthOverridePercent`. Default: `growth.stepMonth`, else the analysis anniversary. No effect on `percent_of_egr` items. |
 
 ## `marketAssumptions`
 
 | Field | Type | Definition |
 |---|---|---|
 | `asOfDate` | date | When the assumptions were struck. Defaults to `rentRoll.asOfDate`. |
-| `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. |
+| `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. Optional `stepMonth` (integer 1-12, 1 = January): the calendar month in which the `marketRent` and `expenses` curves step. Default: the month of the analysis start, so growth compounds on each anniversary of the start. With `stepMonth` set, the first step falls the next time that month begins (1 to 12 months after the start; a start month equal to `stepMonth` waits a full year) and the k-th step applies the curve's rate for analysis year k, so a mid-year start gets a short first year at the unstepped level. Lease escalations, including CPI, keep their own anniversaries, as does the base-year deflation estimate. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0. |
 | `creditLossPercent` | number | Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0. |
 | `leasingProfiles` **(R)** | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. |
@@ -1343,6 +1346,12 @@ These are authoritative; prose above is explanatory.
           "type": "number",
           "description": "Annual growth rate in percent for this item only, overriding marketAssumptions.growth.expenses. Has no effect on percent_of_egr items, which float with revenue."
         },
+        "growthStepMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Calendar month (1 = January ... 12 = December) in which this item's growth steps, overriding marketAssumptions.growth.stepMonth (for example 7 for property tax under Prop 13-style July assessments). Applies to the growth curve or to growthOverridePercent. Default: growth.stepMonth, else the analysis anniversary. Has no effect on percent_of_egr items."
+        },
         "notes": { "type": "string" }
       },
       "if": { "properties": { "amountUnit": { "const": "percent_of_egr" } }, "required": ["amountUnit"] },
@@ -1375,11 +1384,17 @@ These are authoritative; prose above is explanatory.
       "required": ["marketRent", "expenses"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Annual growth assumptions. Growth compounds annually on each anniversary of the analysis start.",
+      "description": "Annual growth assumptions. Growth compounds once a year: on each anniversary of the analysis start, or, when stepMonth is set, in that calendar month.",
       "properties": {
         "marketRent": { "$ref": "#/$defs/growthCurve", "description": "Market rent growth." },
         "expenses": { "$ref": "#/$defs/growthCurve", "description": "Operating expense growth (items may carry their own override)." },
-        "cpi": { "$ref": "#/$defs/growthCurve", "description": "CPI assumption used by leases with cpi escalations. Required if any lease escalates on CPI." }
+        "cpi": { "$ref": "#/$defs/growthCurve", "description": "CPI assumption used by leases with cpi escalations. Required if any lease escalates on CPI." },
+        "stepMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Calendar month (1 = January ... 12 = December) in which the marketRent and expenses curves step. Default: the month of the analysis start, which is the anniversary behavior. The first step falls the next time that month begins, 1 to 12 months after the analysis start (a start month equal to stepMonth waits a full year); the k-th step applies the curve's rate for analysis year k. An expense item can override it with growthStepMonth. Lease escalations, including CPI, keep their own anniversaries."
+        }
       }
     },
     "generalVacancyPercent": {
