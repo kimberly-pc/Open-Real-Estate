@@ -88,3 +88,39 @@ test("a percent-of-rent LC can be credited and leaves the hold", () => {
   assert.equal(r.closingCredits.total, 600);
   assert.ok(r.cashFlows.annual[0].lcCosts === 0); // -0 === 0
 });
+
+const oneLease = (extra) => {
+  const deal = fixture();
+  deal.rentRoll.leases = [{
+    leaseId: "Q", tenant: { name: "Tenant Q" }, leasedSF: 1000,
+    commencementDate: "2029-01-01", expirationDate: "2049-12-31",
+    baseRent: { unit: "total_per_month", schedule: [{ startDate: "2029-01-01", amount: 10000 }] },
+    escalation: { type: "none" }, reimbursement: { structure: "gross" }, ...extra,
+  }];
+  return deal;
+};
+
+test("overlapping abatements multiply: a credited 50% over a buyer-borne 50% in the same month", () => {
+  // Rent 10,000 in Jan 2030. The buyer bears 50%, so it collects 10,000 x 0.5 = 5,000. Both periods
+  // together leave 0.5 x 0.5 = 0.25 of the rent, so the credit is 10,000 x (0.5 - 0.25) = 2,500.
+  // (An additive rule, 1 - 0.5 - 0.5 = 0, would credit 5,000.)
+  const r = computeAll(oneLease({ freeRent: [
+    { startDate: "2030-01-01", endDate: "2030-01-31", percentAbated: 50, creditedAtClosing: true },
+    { startDate: "2030-01-01", endDate: "2030-01-31", percentAbated: 50 },
+  ] }));
+  assert.equal(r.closingCredits.freeRent, 2500);
+  const y1 = r.cashFlows.annual[0];
+  assert.equal(y1.freeRent, -5000);
+  assert.equal(y1.scheduledBaseRent, 115000); // 11 x 10,000 + 5,000
+});
+
+test("a TI funded beyond the modelled horizon is neither charged nor credited", () => {
+  // Hold 5 years, so the horizon is max(60 + 36, 48) = 96 months from 2030-01; 2040-01 is month 120.
+  const r = computeAll(oneLease({ tenantImprovements: { totalAmount: 50000, fundingDate: "2040-01-01", creditedAtClosing: true } }));
+  assert.equal(r.closingCredits, undefined);
+});
+
+test("an LC funded beyond the modelled horizon is neither charged nor credited", () => {
+  const r = computeAll(oneLease({ leasingCommissions: { totalAmount: 7000, fundingDate: "2040-01-01", creditedAtClosing: true } }));
+  assert.equal(r.closingCredits, undefined);
+});

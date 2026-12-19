@@ -3690,7 +3690,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>freeRent[]</code></td>
 <td>array</td>
-<td>Remaining abatement periods: <code>startDate</code> <strong>(R)</strong>, <code>endDate</code> <strong>(R)</strong> (inclusive), <code>percentAbated</code> (default 100), <code>abatesReimbursements</code> (default false), <code>creditedAtClosing</code> (default false: the seller credits the abatement to the buyer at closing, so the engine keeps it out of the hold cash flow and reports the abated base rent under <code>closingCredits</code>).</td>
+<td>Remaining abatement periods: <code>startDate</code> <strong>(R)</strong>, <code>endDate</code> <strong>(R)</strong> (inclusive), <code>percentAbated</code> (default 100), <code>abatesReimbursements</code> (default false), <code>creditedAtClosing</code> (default false: the seller credits the abatement to the buyer at closing, so the engine keeps it out of the hold cash flow and reports the abated base rent under <code>closingCredits</code>). Credits are counted over the engine&#39;s modelled horizon (the hold plus 36 months, at least 48): a free-rent period running past that is truncated, and free-rent months after the sale date but inside the horizon are credited in full. A TI or LC is credited only when its funding month is inside the horizon.</td>
 </tr>
 <tr>
 <td><code>tenantImprovements</code></td>
