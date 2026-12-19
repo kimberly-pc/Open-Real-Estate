@@ -1,0 +1,187 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic cap exclusion repro",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "description": "Fully synthetic. 10,000 SF, two NNN tenants of 5,000 SF each, both with a 5% cumulative cap on controllable expenses. Tenant A's cap lists the repairs item in expenseCap.excludedExpenseIds, so A's capped pool is common area maintenance only and repairs pass through uncapped. Tenant B's cap has no exclusion, so its pool is common area maintenance plus repairs. Common area maintenance is $60,000 in year 1 with a growth curve of 10%, 0%, 10% stepping in on the anniversaries into years 2, 3 and 4 (10% again from year 4 to 5); repairs are a flat $40,000; taxes are $30,000 growing 2%/yr and uncapped. Hand calculation is in engine/golden/coverage/check-coverage.mjs. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "A",
+        "tenant": {
+          "name": "Tenant A"
+        },
+        "suite": "A",
+        "spaceType": "unit",
+        "leasedSF": 5000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 5000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "expenseCap": {
+            "capPercent": 5,
+            "basis": "cumulative",
+            "excludedExpenseIds": [
+              "E-REP"
+            ]
+          },
+          "adminFeePercent": 8
+        }
+      },
+      {
+        "leaseId": "B",
+        "tenant": {
+          "name": "Tenant B"
+        },
+        "suite": "B",
+        "spaceType": "unit",
+        "leasedSF": 5000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 5000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "expenseCap": {
+            "capPercent": 5,
+            "basis": "cumulative"
+          }
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Common area maintenance",
+        "category": "cam",
+        "amount": 60000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-REP",
+        "name": "Repairs and maintenance",
+        "category": "repairs_maintenance",
+        "amount": 40000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "growthOverridePercent": 0
+      },
+      {
+        "expenseId": "E-TAX",
+        "name": "Taxes",
+        "category": "real_estate_taxes",
+        "amount": 30000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "growthOverridePercent": 2
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": [
+        {
+          "fromYear": 1,
+          "annualPercent": 10
+        },
+        {
+          "fromYear": 2,
+          "annualPercent": 0
+        },
+        {
+          "fromYear": 3,
+          "annualPercent": 10
+        }
+      ]
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 1,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "fixed_value",
+        "fixedValue": 1000000,
+        "sellingCostsPercent": 0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

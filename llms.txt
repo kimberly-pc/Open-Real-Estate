@@ -205,6 +205,8 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].reimbursement.expenseCap.capPercent` | number | yes |  |  | Annual cap on controllable-expense growth, in percent (e.g. 5 = 5% per year). |
 | `rentRoll.leases[].reimbursement.expenseCap.basis` | string |  | `non_cumulative`, `cumulative`, `cumulative_compounded` | `cumulative_compounded` | cumulative_compounded: ceiling = base × (1+cap)^(year−1) (unused room carries forward and compounds). cumulative: ceiling = base × (1 + cap×(year−1)) (linear, unused room carries forward). non_cumulative: ceiling = prior year's billed controllable × (1+cap) (no carry-forward — a low year lowers the future ceiling). |
 | `rentRoll.leases[].reimbursement.expenseCap.baseYearControllableAmount` | number |  |  |  | Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1). |
+| `rentRoll.leases[].reimbursement.expenseCap.excludedExpenseIds` | array |  |  |  | expenseIds from the expenses module that this lease's cap does not apply to. Each listed expense is taken out of this lease's controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether. |
+| `rentRoll.leases[].reimbursement.expenseCap.excludedExpenseIds[]` | string |  |  |  |  |
 | `rentRoll.leases[].reimbursement.notes` | string |  |  |  |  |
 | `rentRoll.leases[].freeRent` | array |  |  |  | Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted). |
 | `rentRoll.leases[].freeRent[]` | object |  |  |  |  |
@@ -795,7 +797,7 @@ authoritative over generated ones.
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
-| `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
+| `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base), optional `excludedExpenseIds[]` (`expenseId`s this lease's cap does not apply to: they leave this lease's controllable pool and pass through uncapped, so each lease can define controllable its own way; the base, the ceiling and the capped excess all use the same reduced pool). Non-controllable expenses are uncapped. |
 | `excludedExpenses[]` | string[] | `expenseId`s this lease excludes from recovery, overriding expense-level flags. |
 
 ### `lease.options[]`
@@ -1085,7 +1087,7 @@ error either: it defaults to the `real_estate_taxes` item.
 |---|---|---|
 | `space_type_unknown` | error | A lease or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
-| `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
+| `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.expenseCap.excludedExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
@@ -2148,6 +2150,11 @@ These are authoritative; prose above is explanatory.
               "type": "number",
               "minimum": 0,
               "description": "Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1)."
+            },
+            "excludedExpenseIds": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "expenseIds from the expenses module that this lease's cap does not apply to. Each listed expense is taken out of this lease's controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether."
             }
           }
         },

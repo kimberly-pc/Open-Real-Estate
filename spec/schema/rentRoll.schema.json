@@ -337,6 +337,11 @@
               "type": "number",
               "minimum": 0,
               "description": "Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1)."
+            },
+            "excludedExpenseIds": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "expenseIds from the expenses module that this lease's cap does not apply to. Each listed expense is taken out of this lease's controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether."
             }
           }
         },

@@ -896,6 +896,22 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1).</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].reimbursement.expenseCap.excludedExpenseIds</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>expenseIds from the expenses module that this lease&#39;s cap does not apply to. Each listed expense is taken out of this lease&#39;s controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].reimbursement.expenseCap.excludedExpenseIds[]</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].reimbursement.notes</code></td>
 <td>string</td>
 <td></td>
@@ -3876,7 +3892,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <tr>
 <td><code>expenseCap</code></td>
 <td>object</td>
-<td>Annual cap on growth of the tenant’s recoverable <strong>controllable</strong> expenses (NNN/NN): <code>capPercent</code> <strong>(R)</strong>, <code>basis</code> (<code>cumulative_compounded</code> default / <code>cumulative</code> / <code>non_cumulative</code>), optional <code>baseYearControllableAmount</code> (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped.</td>
+<td>Annual cap on growth of the tenant’s recoverable <strong>controllable</strong> expenses (NNN/NN): <code>capPercent</code> <strong>(R)</strong>, <code>basis</code> (<code>cumulative_compounded</code> default / <code>cumulative</code> / <code>non_cumulative</code>), optional <code>baseYearControllableAmount</code> (else the controllable level at analysis start is the base), optional <code>excludedExpenseIds[]</code> (<code>expenseId</code>s this lease&#39;s cap does not apply to: they leave this lease&#39;s controllable pool and pass through uncapped, so each lease can define controllable its own way; the base, the ceiling and the capped excess all use the same reduced pool). Non-controllable expenses are uncapped.</td>
 </tr>
 <tr>
 <td><code>excludedExpenses[]</code></td>
@@ -4681,7 +4697,7 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <tr>
 <td><code>expense_ref_unknown</code></td>
 <td>error</td>
-<td>A string in <code>reimbursement.excludedExpenses</code>, <code>valuation.directCap.excludeExpenseIds</code>, or <code>valuation.taxReassessment.expenseId</code> is not an <code>expenses.items[].expenseId</code>.</td>
+<td>A string in <code>reimbursement.excludedExpenses</code>, <code>reimbursement.expenseCap.excludedExpenseIds</code>, <code>valuation.directCap.excludeExpenseIds</code>, or <code>valuation.taxReassessment.expenseId</code> is not an <code>expenses.items[].expenseId</code>.</td>
 </tr>
 <tr>
 <td><code>lease_id_duplicate</code></td>
@@ -9190,6 +9206,11 @@ self-contained JSON document — every module travels in the one file.</p>
               &quot;type&quot;: &quot;number&quot;,
               &quot;minimum&quot;: 0,
               &quot;description&quot;: &quot;Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1).&quot;
+            },
+            &quot;excludedExpenseIds&quot;: {
+              &quot;type&quot;: &quot;array&quot;,
+              &quot;items&quot;: { &quot;type&quot;: &quot;string&quot; },
+              &quot;description&quot;: &quot;expenseIds from the expenses module that this lease&#39;s cap does not apply to. Each listed expense is taken out of this lease&#39;s controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether.&quot;
             }
           }
         },

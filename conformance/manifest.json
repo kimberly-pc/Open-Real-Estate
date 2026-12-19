@@ -154,9 +154,9 @@
         {
           "id": "expense-ref-unknown",
           "input": "../engine/golden/invalid/expense-ref-unknown.ore",
-          "inputSha256": "e9a5d942b455ec91072f4c4063295a624fb2ee970dd947352670cc0d3bbcb396",
+          "inputSha256": "81785c8b1f49148e6e3b9f8c21a2f5f412962f8acade39d6733896b6833b99b9",
           "expected": "../engine/golden/invalid/expense-ref-unknown.lint.json",
-          "expectedSha256": "8730db68badcbbd7f297132af3eb7a188ed5476de268efb904cef598926554f7"
+          "expectedSha256": "ad38dfae7405498f7db010e0de5243089e4a37ec8020dea9af6b6cce869e7d49"
         },
         {
           "id": "lease-id-duplicate",
@@ -610,6 +610,13 @@
       "mode": "engine",
       "description": "Synthetic stress fixtures built to reach every branch the workbook mirrors. Expected output is the reference engine's own output, locked (not independently derived).",
       "entries": [
+        {
+          "id": "stress-cap-excluded",
+          "input": "../excel/fixtures/stress-cap-excluded.ore",
+          "inputSha256": "35b4e9a30cf19c612a15d4b67b4cd355d38eaa3b404e521bb8076ff2fb3e0872",
+          "expected": "expected/excel-stress/stress-cap-excluded.expected.json",
+          "expectedSha256": "4d23505195b27e9707542b4b314e83294e7630638827cf319d15d6e1d718b4c0"
+        },
         {
           "id": "stress-fee-basis",
           "input": "../excel/fixtures/stress-fee-basis.ore",

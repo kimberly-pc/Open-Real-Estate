@@ -12,6 +12,7 @@
 //                              baseYearExpenseAmount (the engine deflates current expenses)
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
+//   expense-cap-excluded-ids   expenseCap.excludedExpenseIds (a per-lease controllable definition)
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
 
 import { readFileSync } from "node:fs";
@@ -80,6 +81,32 @@ function check(label, got, want) {
       check(`${basis} year ${y} recoveries`, row.expenseRecoveries, cam[y - 1] + tax - excess);
       check(`${basis} year ${y} NOI`, row.noi, 120000 - excess);
     }
+  }
+}
+
+// ---- 2b. Per-lease controllable definition (expenseCap.excludedExpenseIds) ---------------------
+// Building 10,000 SF; tenants A and B, 5,000 SF = 50% each, rent $60,000/yr each, 5% cumulative cap.
+// CAM (controllable) is 60,000 in year 1, then x1.10, x1.00, x1.10, x1.10: 60,000 / 66,000 / 66,000 / 72,600 / 79,860.
+// Repairs (also controllable by category) are a flat 40,000. Taxes 30,000 x 1.02^(y-1) are uncapped.
+//  A lists E-REP in expenseCap.excludedExpenseIds: its pool is CAM only, base 60,000,
+//    ceiling(y) = 60,000 x (1 + 0.05 x (y-1)), excess = max(0, CAM - ceiling); repairs pass through uncapped.
+//  B lists nothing: its pool is CAM + repairs, base 100,000, ceiling(y) = 100,000 x (1 + 0.05 x (y-1)),
+//    excess = max(0, CAM + 40,000 - ceiling).
+// Recoveries = CAM + repairs + taxes - 0.5 x excessA - 0.5 x excessB (each tenant pays half); NOI = 120,000 - the same
+// two halves, because opex equals CAM + repairs + taxes. Year 2: A ceiling 63,000, excess 3,000; B pool 106,000,
+// ceiling 105,000, excess 1,000.
+{
+  const r = load("expense-cap-excluded-ids");
+  const cam = [60000];
+  for (const g of [10, 0, 10, 10]) cam.push(cam.at(-1) * (1 + g / 100));
+  for (let y = 1; y <= 5; y++) {
+    const tax = 30000 * 1.02 ** (y - 1);
+    const exA = Math.max(0, cam[y - 1] - 60000 * (1 + 0.05 * (y - 1)));
+    const exB = Math.max(0, cam[y - 1] + 40000 - 100000 * (1 + 0.05 * (y - 1)));
+    const lost = 0.5 * exA + 0.5 * exB;
+    const row = r.cashFlows.annual[y - 1];
+    check(`excluded-ids year ${y} recoveries`, row.expenseRecoveries, cam[y - 1] + 40000 + tax - lost);
+    check(`excluded-ids year ${y} NOI`, row.noi, 120000 - lost);
   }
 }
 

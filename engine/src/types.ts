@@ -104,6 +104,8 @@ export interface ExpenseCap {
   capPercent: number;
   basis?: "non_cumulative" | "cumulative" | "cumulative_compounded";
   baseYearControllableAmount?: number;
+  /** expenseIds this lease's cap does not apply to: they pass through uncapped, as if non-controllable. */
+  excludedExpenseIds?: string[];
 }
 
 export interface VacantSuite {

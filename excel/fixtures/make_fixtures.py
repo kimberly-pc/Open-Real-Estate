@@ -211,4 +211,12 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Per-lease controllable definition (issue 131): lease A's cap lists the repairs item in
+#    expenseCap.excludedExpenseIds, so repairs leave A's capped pool; B's pool keeps it.
+#    A also carries an admin fee, which marks up the capped-out excess it gives back.
+with open(os.path.join(ROOT, "engine", "golden", "coverage", "expense-cap-excluded-ids.ore")) as f:
+    d = json.load(f)
+d["rentRoll"]["leases"][0]["reimbursement"]["adminFeePercent"] = 8
+save("stress-cap-excluded", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

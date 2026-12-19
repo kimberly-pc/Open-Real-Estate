@@ -26,7 +26,8 @@
         },
         "reimbursement": {
           "structure": "nnn",
-          "excludedExpenses": ["E-TAX", "E-NOPE"]
+          "excludedExpenses": ["E-TAX", "E-NOPE"],
+          "expenseCap": { "capPercent": 5, "excludedExpenseIds": ["E-TAX", "E-ALSO-NOPE"] }
         }
       }
     ]
