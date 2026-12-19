@@ -4205,7 +4205,7 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <tr>
 <td><code>taxReassessment</code></td>
 <td>object</td>
-<td>Opt-in property-tax reassessment on transfer (Prop 13). <code>effectiveTaxRatePercent</code> (else derived from current tax ÷ price), <code>reassessOnAcquisition</code> (default true — tax resets to price × rate from analysis start), <code>reassessAtReversion</code> (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), <code>expenseId</code> (default: the real_estate_taxes item). Needs <code>purchasePrice</code>.</td>
+<td>Opt-in property-tax reassessment on transfer (Prop 13). <code>effectiveTaxRatePercent</code> (else derived from current tax ÷ price), <code>reassessOnAcquisition</code> (default true — tax resets to price × rate from analysis start), <code>reassessAtReversion</code> (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), <code>expenseId</code> (default: the real_estate_taxes item). Needs <code>purchasePrice</code>. Only the one targeted line is reassessed: charges that do not reassess belong in their own expense item (see “Prop 13 with non-reassessed direct charges” below), and <code>reassessAtReversion</code> should be written out in the file, not left to its default.</td>
 </tr>
 <tr>
 <td><code>reconciliation</code></td>
@@ -4213,6 +4213,36 @@ inputs travel as structured, auditable disclosure until engine support lands.</p
 <td>Final conclusion across approaches — see below.</td>
 </tr>
 </tbody></table>
+<h3>Prop 13 with non-reassessed direct charges</h3>
+<p>A Prop 13 tax bill has two parts. The <strong>ad valorem</strong> part is levied on assessed value, so a sale reassesses it to price × levy rate. <strong>Direct charges</strong> (special assessments and similar line items on the same bill) are not levied on value and do not reassess. <code>taxReassessment</code> reassesses exactly one expense line, so model the two parts as two lines:</p>
+<pre><code class="language-json">&quot;expenses&quot;: {
+  &quot;items&quot;: [
+    { &quot;expenseId&quot;: &quot;E-TAX&quot;, &quot;name&quot;: &quot;Ad valorem property tax&quot;, &quot;category&quot;: &quot;real_estate_taxes&quot;,
+      &quot;amount&quot;: 300000, &quot;amountUnit&quot;: &quot;total_per_year&quot;, &quot;recoverable&quot;: true,
+      &quot;growthOverridePercent&quot;: 2 },
+    { &quot;expenseId&quot;: &quot;E-DIRECT&quot;, &quot;name&quot;: &quot;Direct charges&quot;, &quot;category&quot;: &quot;other&quot;,
+      &quot;amount&quot;: 60000, &quot;amountUnit&quot;: &quot;total_per_year&quot;, &quot;recoverable&quot;: true,
+      &quot;controllable&quot;: false, &quot;growthOverridePercent&quot;: 2 }
+  ]
+},
+&quot;valuation&quot;: {
+  &quot;purchasePrice&quot;: 40000000,
+  &quot;taxReassessment&quot;: {
+    &quot;expenseId&quot;: &quot;E-TAX&quot;,
+    &quot;effectiveTaxRatePercent&quot;: 1.1,
+    &quot;reassessOnAcquisition&quot;: true,
+    &quot;reassessAtReversion&quot;: true
+  }
+}
+</code></pre>
+<p>(The snippet shows only the fields that matter; the amounts are illustrative.) How each piece behaves on the engine today:</p>
+<ul>
+<li><strong><code>expenseId</code> targets the ad valorem line.</strong> <code>E-TAX</code> is replaced from the analysis start by price × rate: 40,000,000 × 1.10% = 440,000 in year 1, then grows at its own <code>growthOverridePercent</code> (2%). <code>E-DIRECT</code> is a separate item and stays at its stated 60,000, growing at 2%; the reassessment never touches it. Give <code>E-DIRECT</code> <code>category: other</code> (not <code>real_estate_taxes</code>, which is what the default target looks for) and <code>controllable: false</code> (a non-controllable item is outside a lease <code>expenseCap</code>; <code>other</code> would otherwise default to controllable). Whether either line is recoverable follows the leases, as for any expense.</li>
+<li><strong>Set <code>effectiveTaxRatePercent</code> to the full levy</strong>: the 1% basic rate plus voter-approved rates. Do not leave it to be derived. The derived rate is the targeted line’s current amount ÷ <code>purchasePrice</code>; for a long-held asset that is the old assessment over a new price, which is meaningless, and the engine says so with a <code>tax_rate_derived</code> warning. The rate is a levy rate on assessed value, so it covers the ad valorem part only: the direct charges stay out of it.</li>
+<li><strong><code>reassessAtReversion</code> is a choice; write it out.</strong> Default <code>true</code>: the direct-cap terminal value is <code>(terminal NOI + the seller’s tax on the targeted line) ÷ (exit cap + rate)</code>, which removes the seller’s tax and charges the buyer price × rate instead. <code>E-DIRECT</code> stays in terminal NOI and is capitalised as it is, which is the point of keeping it a separate line. <code>false</code>: the exit is plain terminal NOI ÷ exit cap, i.e. the buyer inherits the going-in reassessed tax and no second reassessment is assumed. The choice can move the exit value by a percent or two (a trial run on the multi-tenant example loaded to about 1.7% lower), so the file should say which it means. It applies to the <code>direct_cap</code> terminal method only, and with the default <code>true</code> the engine adds a <code>tax_reassessment_reversion</code> warning.</li>
+<li><strong>Growth steps on analysis anniversaries.</strong> Both lines compound each year on the anniversary of the analysis start. Practice often steps direct charges in January and the ad valorem tax in July.</li>
+</ul>
+<p><strong>What N4 (#126) adds once it lands.</strong> The proposal there is <code>growth.stepMonth</code> (1-12, default the analysis start month) and <code>expenses.items[].growthStepMonth</code>, so that <code>E-TAX</code> could step every July and <code>E-DIRECT</code> every January instead of both on the anniversary. Those fields are not on main yet, so do not put them in a file today: the schema rejects unknown fields. Nothing else in the pattern above changes when they arrive; the two-line split, the rate and <code>reassessAtReversion</code> stay as written, and only the step month of each line becomes settable.</p>
 <h3><code>valuation.dcf</code></h3>
 <table>
 <thead>
