@@ -141,6 +141,11 @@
           "description": "Tenant options under the lease.",
           "items": { "$ref": "#/$defs/leaseOption" }
         },
+        "landlordRights": {
+          "type": "array",
+          "description": "Rights the landlord holds under the lease: terminate for redevelopment or another reason, or relocate the tenant. Disclosure plus a terminable-SF schedule; no figure in the valuation uses them.",
+          "items": { "$ref": "#/$defs/landlordRight" }
+        },
         "securityDeposit": {
           "type": "object",
           "additionalProperties": false,
@@ -341,6 +346,25 @@
           }
         },
         "notes": { "type": "string" }
+      }
+    },
+    "landlordRight": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "A right held by the landlord, as opposed to the tenant options in leaseOption. Disclosure only: it changes no cash flow.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["termination_redevelopment", "termination_other", "relocation"],
+          "description": "termination_redevelopment: the landlord may end the lease to redevelop. termination_other: the landlord may end the lease for another stated reason (describe it in notes). relocation: the landlord may move the tenant to other space and the lease continues."
+        },
+        "noticeDays": { "type": "integer", "minimum": 0, "description": "Days of notice the landlord must give. The right takes effect noticeDays after it is exercised." },
+        "earliestExerciseDate": { "type": "string", "format": "date", "description": "Earliest date the landlord may give notice. When omitted the right may be exercised from the analysis start date." },
+        "terminationFee": { "type": "number", "minimum": 0, "description": "Fee the landlord pays the tenant on exercise, in USD for this lease. Omit when none is stated." },
+        "landlordPaysCosts": { "type": "boolean", "description": "True when the landlord pays the tenant's moving or relocation costs on exercise. Omit when the lease is silent." },
+        "notes": { "type": "string", "description": "Terms the structured fields cannot carry (reason, replacement-space standard, cost cap)." }
       }
     },
     "leaseOption": {

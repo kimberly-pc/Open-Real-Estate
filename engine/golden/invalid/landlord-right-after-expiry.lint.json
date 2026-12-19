@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "landlord_right_after_expiry",
+      "severity": "warning",
+      "path": "/rentRoll/leases/0/landlordRights/0/earliestExerciseDate"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Landlord right that cannot be exercised",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "description": "Fully synthetic lint fixture. The only right on lease A has an earliestExerciseDate after the lease expires.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "A",
+        "tenant": {
+          "name": "Tenant A"
+        },
+        "suite": "A",
+        "spaceType": "unit",
+        "leasedSF": 5000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 5000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "landlordRights": [
+          {
+            "type": "termination_redevelopment",
+            "noticeDays": 180,
+            "earliestExerciseDate": "2050-06-01"
+          }
+        ]
+      },
+      {
+        "leaseId": "D",
+        "tenant": {
+          "name": "Tenant D"
+        },
+        "suite": "D",
+        "spaceType": "unit",
+        "leasedSF": 5000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 5000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Operating expenses",
+        "category": "cam",
+        "amount": 20000,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 1,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "fixed_value",
+        "fixedValue": 1000000,
+        "sellingCostsPercent": 0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  }
+}

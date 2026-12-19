@@ -52,6 +52,7 @@ MS = 12      # rent schedule steps per lease
 MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
+MR = 4       # landlord rights per lease (disclosure only)
 NE = 25      # expense line items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
@@ -364,6 +365,11 @@ for k in range(MO):
     LEASE_FIELDS += [(f"ot{k}", f"options[{k}].type"), (f"ob{k}", f"options[{k}].rentBasis"),
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
                      (f"om{k}", f"options[{k}].renewalTermMonths"), (f"oc{k}", f"options[{k}].renewalCount")]
+# landlord rights are disclosure only: read onto the Data sheet, used by no formula
+for k in range(MR):
+    LEASE_FIELDS += [(f"lrt{k}", f"landlordRights[{k}].type"), (f"lrn{k}", f"landlordRights[{k}].noticeDays"),
+                     (f"lre{k}", f"landlordRights[{k}].earliestExerciseDate"), (f"lrf{k}", f"landlordRights[{k}].terminationFee"),
+                     (f"lrc{k}", f"landlordRights[{k}].landlordPaysCosts")]
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"),
@@ -643,7 +649,7 @@ def build_data(B):
     r += 1
 
     # leases (wide)
-    put(ws, f"A{r}", "Leases (rentRoll.leases) — one row per lease; schedule, free rent, exclusions, options inline", F_SUB)
+    put(ws, f"A{r}", "Leases (rentRoll.leases) — one row per lease; schedule, free rent, exclusions, options, landlord rights inline", F_SUB)
     r += 1
     header_row(ws, r, 1, ["#"] + [f for f, _ in LEASE_FIELDS])
     r += 1
@@ -2203,7 +2209,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Landlord rights per lease (disclosure)", MR), ("Expense items", NE), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)

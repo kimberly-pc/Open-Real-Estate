@@ -111,24 +111,41 @@ export interface LeaseMetrics {
     rollNext12ByRentPercent: number;
     rollNext12BySFPercent: number;
 }
+export interface LandlordRightsReport {
+    rightCount: number;
+    leaseCount: number;
+    rightsByType: {
+        termination_redevelopment: number;
+        termination_other: number;
+        relocation: number;
+    };
+    relocationLeaseCount: number;
+    relocationSF: number;
+    terminableLeaseCount: number;
+    terminableSF: number;
+    terminableAnnualRent: number;
+    terminablePercentOfLeasedSF: number;
+    terminablePercentOfInPlaceRent: number;
+    weightedAverageLeaseToBreakYearsByRent: number | null;
+    weightedAverageLeaseToBreakYearsBySF: number | null;
+    /** Cumulative terminable area and in-place rent by the end of each analysis year, to the last break. */
+    schedule: {
+        analysisYear: number;
+        cumulativeTerminableSF: number;
+        cumulativeTerminableAnnualRent: number;
+        percentOfLeasedSF: number;
+        percentOfInPlaceRent: number;
+    }[];
+    leases: {
+        leaseId: string;
+        tenant: string;
+        leasedSF: number;
+        annualRent: number;
+        rightCount: number;
+        earliestBreakDate: string | null;
+    }[];
+}
 export declare function computeAll(deal: OreFile): {
-    engineVersion: string;
-    property: {
-        name: string;
-        cityState: string;
-        market: string | null;
-        submarket: string | null;
-        buildingSF: number;
-        yearBuilt: number | null;
-        clearHeightFt: number | null;
-    };
-    occupancy: {
-        buildingSF: number;
-        occupiedSF: number;
-        vacantSF: number;
-        occupancyPercent: number;
-    };
-    leaseMetrics: LeaseMetrics;
     rent: {
         inPlaceAnnualBaseRent: number;
         inPlaceWARentPerSFPerMonth: number | null;
@@ -180,6 +197,24 @@ export declare function computeAll(deal: OreFile): {
         source: string | null;
     };
     warnings: Warning[];
+    landlordRights?: LandlordRightsReport | undefined;
+    engineVersion: string;
+    property: {
+        name: string;
+        cityState: string;
+        market: string | null;
+        submarket: string | null;
+        buildingSF: number;
+        yearBuilt: number | null;
+        clearHeightFt: number | null;
+    };
+    occupancy: {
+        buildingSF: number;
+        occupiedSF: number;
+        vacantSF: number;
+        occupancyPercent: number;
+    };
+    leaseMetrics: LeaseMetrics;
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {

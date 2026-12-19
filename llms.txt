@@ -233,6 +233,14 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].options[].percentOfMarket` | number |  |  |  | Percent of fair market rent when rentBasis is percent_of_market, e.g. 95. |
 | `rentRoll.leases[].options[].terminationFee` | number |  |  |  | Fee payable on exercise of a termination option, in USD. |
 | `rentRoll.leases[].options[].notes` | string |  |  |  | Terms the structured fields cannot carry (e.g. expansion premises description, ROFR trigger). |
+| `rentRoll.leases[].landlordRights` | array |  |  |  | Rights the landlord holds under the lease: terminate for redevelopment or another reason, or relocate the tenant. Disclosure plus a terminable-SF schedule; no figure in the valuation uses them. |
+| `rentRoll.leases[].landlordRights[]` | object |  |  |  | A right held by the landlord, as opposed to the tenant options in leaseOption. Disclosure only: it changes no cash flow. |
+| `rentRoll.leases[].landlordRights[].type` | string | yes | `termination_redevelopment`, `termination_other`, `relocation` |  | termination_redevelopment: the landlord may end the lease to redevelop. termination_other: the landlord may end the lease for another stated reason (describe it in notes). relocation: the landlord may move the tenant to other space and the lease continues. |
+| `rentRoll.leases[].landlordRights[].noticeDays` | integer |  |  |  | Days of notice the landlord must give. The right takes effect noticeDays after it is exercised. |
+| `rentRoll.leases[].landlordRights[].earliestExerciseDate` | date |  |  |  | Earliest date the landlord may give notice. When omitted the right may be exercised from the analysis start date. |
+| `rentRoll.leases[].landlordRights[].terminationFee` | number |  |  |  | Fee the landlord pays the tenant on exercise, in USD for this lease. Omit when none is stated. |
+| `rentRoll.leases[].landlordRights[].landlordPaysCosts` | boolean |  |  |  | True when the landlord pays the tenant's moving or relocation costs on exercise. Omit when the lease is silent. |
+| `rentRoll.leases[].landlordRights[].notes` | string |  |  |  | Terms the structured fields cannot carry (reason, replacement-space standard, cost cap). |
 | `rentRoll.leases[].securityDeposit` | object |  |  |  |  |
 | `rentRoll.leases[].securityDeposit.amount` | number | yes |  |  | USD held as of asOfDate. |
 | `rentRoll.leases[].securityDeposit.form` | string |  | `cash`, `letter_of_credit` | `cash` |  |
@@ -715,6 +723,7 @@ are provided it should equal their sum.
 | `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`). |
 | `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`. |
 | `options[]` | array | Tenant options — see below. |
+| `landlordRights[]` | array | Rights the landlord holds (terminate for redevelopment, relocate the tenant) — see below. Disclosure and a terminable-SF schedule; no valuation figure uses them. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
@@ -825,6 +834,34 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 | `percentOfMarket` | number | E.g. `95` (when `percent_of_market`). |
 | `terminationFee` | number | USD payable on exercise (termination only). |
 | `notes` | string | Terms structured fields cannot carry. |
+
+### `lease.landlordRights[]`
+
+Rights held by the landlord, as opposed to the tenant `options[]`. The reference
+engine reports them and a terminable-SF schedule (`landlordRights` in the engine
+output, present only when a lease declares a right). It does not assume a right is
+exercised: no rent, expense, vacancy, value or return changes whether or not
+`landlordRights` is present. Exercise scenarios are not modelled.
+
+| Field | Type | Definition |
+|---|---|---|
+| `type` **(R)** | enum | `termination_redevelopment` (landlord may end the lease to redevelop), `termination_other` (landlord may end the lease for another stated reason; say which in `notes`), `relocation` (landlord may move the tenant; the lease continues). |
+| `noticeDays` | integer | Days of notice. The right takes effect this many days after it is exercised. Default 0. |
+| `earliestExerciseDate` | date | Earliest date the landlord may give notice. When omitted, or before the analysis start, the right may be exercised from the analysis start. |
+| `terminationFee` | number | USD the landlord pays the tenant on exercise, for this lease. Omit when none is stated. |
+| `landlordPaysCosts` | boolean | True when the landlord pays the tenant's moving or relocation costs. Omit when the lease is silent. |
+| `notes` | string | Terms the structured fields cannot carry. |
+
+Engine report. A termination right takes effect at `earliestExerciseDate` (or the
+analysis start) plus `noticeDays`. A lease's **break date** is the earliest such date
+among its termination rights, and only when it falls before the lease's
+`expirationDate`; a right that would take effect on or after expiry never shortens
+the lease (lint warns when `earliestExerciseDate` itself is not before expiry).
+Relocation is counted but is not a break. The report gives rights by type, the
+leased SF and in-place rent that is terminable, a cumulative schedule by analysis
+year (month granularity, like every other date in the engine), and the **weighted
+average lease to break**, which is WALT with each break lease's remaining term cut
+at its break date.
 
 ## `expenses`
 
@@ -1055,7 +1092,7 @@ A result has:
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
 Results follow the file: structural checks, then each lease (required fields,
-duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
+duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, landlord rights, rent steps), then vacant
 suites, then duplicate `expenseId`s, then each leasing profile's
 `rolloverProfile` (in profile order), then `excludeExpenseIds`, then
 `taxReassessment.expenseId`, then unrecognised enum values (in the order of
@@ -1093,6 +1130,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `landlord_right_after_expiry` | warning | A `landlordRights[]` entry's `earliestExerciseDate` is not before the lease's `expirationDate`, so the lease ends before the right can be exercised. It changes no number. The pointer is the `earliestExerciseDate`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1118,17 +1156,18 @@ Fields checked, in result order:
 5. `rentRoll.leases[].reimbursement.expenseCap.basis`
 6. `rentRoll.leases[].options[].type`
 7. `rentRoll.leases[].options[].rentBasis`
-8. `expenses.items[].category`
-9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+8. `rentRoll.leases[].landlordRights[].type`
+9. `expenses.items[].category`
+10. `expenses.items[].amountUnit`
+11. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+12. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+13. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+14. `valuation.dcf.discountTiming`
+15. `valuation.dcf.periodConvention`
+16. `valuation.dcf.terminalValue.method`
+17. `valuation.dcf.terminalValue.noiBasis`
+18. `valuation.directCap.noiBasis`
+19. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -1952,6 +1991,11 @@ These are authoritative; prose above is explanatory.
           "description": "Tenant options under the lease.",
           "items": { "$ref": "#/$defs/leaseOption" }
         },
+        "landlordRights": {
+          "type": "array",
+          "description": "Rights the landlord holds under the lease: terminate for redevelopment or another reason, or relocate the tenant. Disclosure plus a terminable-SF schedule; no figure in the valuation uses them.",
+          "items": { "$ref": "#/$defs/landlordRight" }
+        },
         "securityDeposit": {
           "type": "object",
           "additionalProperties": false,
@@ -2152,6 +2196,25 @@ These are authoritative; prose above is explanatory.
           }
         },
         "notes": { "type": "string" }
+      }
+    },
+    "landlordRight": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "A right held by the landlord, as opposed to the tenant options in leaseOption. Disclosure only: it changes no cash flow.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["termination_redevelopment", "termination_other", "relocation"],
+          "description": "termination_redevelopment: the landlord may end the lease to redevelop. termination_other: the landlord may end the lease for another stated reason (describe it in notes). relocation: the landlord may move the tenant to other space and the lease continues."
+        },
+        "noticeDays": { "type": "integer", "minimum": 0, "description": "Days of notice the landlord must give. The right takes effect noticeDays after it is exercised." },
+        "earliestExerciseDate": { "type": "string", "format": "date", "description": "Earliest date the landlord may give notice. When omitted the right may be exercised from the analysis start date." },
+        "terminationFee": { "type": "number", "minimum": 0, "description": "Fee the landlord pays the tenant on exercise, in USD for this lease. Omit when none is stated." },
+        "landlordPaysCosts": { "type": "boolean", "description": "True when the landlord pays the tenant's moving or relocation costs on exercise. Omit when the lease is silent." },
+        "notes": { "type": "string", "description": "Terms the structured fields cannot carry (reason, replacement-space standard, cost cap)." }
       }
     },
     "leaseOption": {

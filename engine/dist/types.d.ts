@@ -104,12 +104,22 @@ export interface Lease {
         type: string;
         [k: string]: unknown;
     }[];
+    landlordRights?: LandlordRight[];
     securityDeposit?: {
         amount: number;
         form?: string;
     };
     guarantor?: string;
     sublease?: Sublease;
+    notes?: string;
+}
+/** A landlord-held right. Disclosure plus a terminable-SF schedule; no valuation figure uses it. */
+export interface LandlordRight {
+    type: "termination_redevelopment" | "termination_other" | "relocation";
+    noticeDays?: number;
+    earliestExerciseDate?: string;
+    terminationFee?: number;
+    landlordPaysCosts?: boolean;
     notes?: string;
 }
 /** Disclosure only: the prime lease still drives every cash flow. */

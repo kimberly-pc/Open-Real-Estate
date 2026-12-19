@@ -13,6 +13,7 @@
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
+//   landlord-rights            lease.landlordRights[]: terminable-SF schedule, lease to break
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,6 +110,44 @@ function check(label, got, want) {
   const row7 = s.discountRatesPercent.indexOf(7);
   const hand7 = [1, 2, 3].reduce((x, y) => x + 100000 / 1.07 ** y, 0) + 1300000 / 1.07 ** 3;
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
+}
+
+// ---- 4. Landlord rights: terminable-SF schedule and weighted average lease to break ------
+// Start 2030-01-01. Rents: A 4,000 SF at $1/SF/mo = 48,000/yr, B 3,000 SF = 36,000, C 2,000 SF = 24,000,
+// D 1,000 SF at $2/SF/mo = 24,000; in-place 132,000/yr on 10,000 SF. Leases A-D expire 2049-12-31.
+//  A: termination right, 180 days' notice, exercisable from 2032-03-01 -> effective 2032-08-28 (Mar 31 + Apr 30 + May 31
+//     + Jun 30 + Jul 31 + Aug 27 = 180 days after 03-01). Month index 31 -> analysis year 3. Relocation right is not a break.
+//  B: termination, 365 days' notice from the start -> effective 2031-01-01, month 12 -> analysis year 2.
+//  C: termination exercisable from 2049-10-15 + 120 days = 2050-02-12, after expiry: not a break.
+// Cumulative terminable: year 1 none; year 2 B = 3,000 SF / 36,000; year 3 A + B = 7,000 SF / 84,000.
+// WALT-style remaining term in months: A 32 (months 0..31), B 13, C and D 240. By rent:
+//   (48,000 x 32/12 + 36,000 x 13/12 + 24,000 x 20 + 24,000 x 20) / 132,000; by SF likewise on SF.
+{
+  const r = load("landlord-rights").landlordRights;
+  const days = (d, n) => new Date(Date.UTC(2032, 2, 1 + n)).toISOString().slice(0, 10);
+  check("rights count", r.rightCount, 4);
+  check("rights: relocation SF", r.relocationSF, 4000);
+  check("rights: terminable leases", r.terminableLeaseCount, 2);
+  check("rights: year 1 terminable SF", r.schedule[0].cumulativeTerminableSF, 0);
+  check("rights: year 2 terminable SF", r.schedule[1].cumulativeTerminableSF, 3000);
+  check("rights: year 2 terminable rent", r.schedule[1].cumulativeTerminableAnnualRent, 36000);
+  check("rights: year 3 terminable SF", r.schedule[2].cumulativeTerminableSF, 7000);
+  check("rights: year 3 terminable rent", r.schedule[2].cumulativeTerminableAnnualRent, 84000);
+  check("rights: year 3 percent of rent (x100)", r.schedule[2].percentOfInPlaceRent * 100, (84000 / 132000) * 10000);
+  check("rights: schedule length", r.schedule.length, 3);
+  if (r.leases[0].earliestBreakDate !== days("", 180)) { failures++; console.error(`FAIL  rights: A break date ${r.leases[0].earliestBreakDate} vs ${days("", 180)}`); }
+  else console.log(`PASS  rights: A break date ${r.leases[0].earliestBreakDate}`);
+  if (r.leases[2].earliestBreakDate !== null) { failures++; console.error("FAIL  rights: C must not be a break"); }
+  else console.log("PASS  rights: C right after expiry is not a break");
+  check("rights: WALB by rent (x100)", r.weightedAverageLeaseToBreakYearsByRent * 100, ((48000 * 32 / 12 + 36000 * 13 / 12 + 24000 * 20 + 24000 * 20) / 132000) * 100);
+  check("rights: WALB by SF (x100)", r.weightedAverageLeaseToBreakYearsBySF * 100, ((4000 * 32 / 12 + 3000 * 13 / 12 + 2000 * 20 + 1000 * 20) / 10000) * 100);
+  // the right is disclosure: stripping it moves no valuation figure
+  const withR = load("landlord-rights");
+  const bare = JSON.parse(readFileSync(join(here, "landlord-rights.ore"), "utf8"));
+  for (const l of bare.rentRoll.leases) delete l.landlordRights;
+  const b = computeAll(bare);
+  const same = JSON.stringify([withR.noi, withR.directCap, withR.dcf, withR.cashFlows, withR.concluded]) === JSON.stringify([b.noi, b.directCap, b.dcf, b.cashFlows, b.concluded]);
+  if (!same) { failures++; console.error("FAIL  rights: removing landlordRights moved a valuation figure"); } else console.log("PASS  rights: no valuation figure depends on landlordRights");
 }
 
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
