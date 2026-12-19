@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "expense_ref_unknown",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/reimbursement/baseYearExpenseIds/1"
+    },
+    {
+      "code": "expense_ref_unknown",
+      "severity": "error",
+      "path": "/marketAssumptions/leasingProfiles/small_bay/baseYearExpenseIds/0"
+    }
+  ]
+}

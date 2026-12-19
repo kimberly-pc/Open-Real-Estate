@@ -108,17 +108,18 @@ class Warnings {
 //   pot     — potential base rent if fully occupied (vacancy base)
 //   occSF   — expected occupied SF
 //   recovNNN— expected SF recovering pro-rata (NNN/NN structures)
-//   recovMG — direct recovery dollars (MG base-year / expense-stop leases)
+//   recovMG — direct recovery dollars (market MG leases that name base-year items)
+//   feeSF   — expected SF of those market MG leases, which also reimburse a recoverable percent fee
 //   ti, lc  — leasing costs (split)
 
 interface Streams {
   sched: number[]; free: number[]; pot: number[]; occSF: number[];
-  recovNNN: number[]; recovMG: number[]; ti: number[]; lc: number[];
+  recovNNN: number[]; recovMG: number[]; feeSF: number[]; ti: number[]; lc: number[];
 }
 
 function emptyStreams(h: number): Streams {
   const z = () => new Array<number>(h).fill(0);
-  return { sched: z(), free: z(), pot: z(), occSF: z(), recovNNN: z(), recovMG: z(), ti: z(), lc: z() };
+  return { sched: z(), free: z(), pot: z(), occSF: z(), recovNNN: z(), recovMG: z(), feeSF: z(), ti: z(), lc: z() };
 }
 
 function addInto(dst: Streams, src: Streams, weight: number, h: number) {
@@ -279,7 +280,8 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
   const T = profile.termMonths;
   const D = profile.downtimeMonths ?? 0;
   const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
-  if ((profile.reimbursementStructure ?? "nnn") === "mg") {
+  const hy = hybridIds(profile);
+  if ((profile.reimbursementStructure ?? "nnn") === "mg" && !hy) {
     ctx.warnings.add("market_mg_simplified", "MG leasing profile: first-calendar-year base year means near-zero recoveries early in each market lease; engine models zero recoveries for market MG leases.");
   }
 
@@ -288,7 +290,7 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
     const br = emptyStreams(h);
     const rate0 = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * marketRate(profile, sf, t, ctx);
     const Fr = profile.renewal?.freeRentMonths ?? 0;
-    leaseSegment(br, t, T, rate0, Fr, nnn, sf, profile.escalation, ctx);
+    leaseSegment(br, t, T, rate0, Fr, nnn, sf, profile.escalation, ctx, hy);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
     br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
     addInto(br, rolloverStreams(t + T, sf, next, ctx, memo), 1, h);
@@ -303,7 +305,7 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
     if (s < h || true) {
       const rate0 = marketRate(profile, sf, Math.min(s, h - 1), ctx);
       const Fn = profile.newTenant?.freeRentMonths ?? 0;
-      leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx);
+      leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx, hy);
       if (s < h) {
         bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * sf;
         bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
@@ -370,13 +372,14 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
   const T = profile.termMonths;
   const D = profile.downtimeMonths ?? 0;
   const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
+  const hy = hybridIds(profile);
 
   // renewal branch (weight p): tenant exercises the option — its rent and term
   if (p > 0) {
     const br = emptyStreams(h);
     const esc = ov.isFixed ? undefined : profile.escalation; // a fixed option holds flat over its term
     const Fr = profile.renewal?.freeRentMonths ?? 0;
-    leaseSegment(br, t, ov.termMonths, ov.rate0, Fr, nnn, sf, esc, ctx);
+    leaseSegment(br, t, ov.termMonths, ov.rate0, Fr, nnn, sf, esc, ctx, hy);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
     br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(ov.rate0, esc, ov.termMonths, ctx);
     addInto(br, rolloverStreams(t + ov.termMonths, sf, next, ctx, memo), 1, h);
@@ -389,7 +392,7 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
     const s = t + D;
     const rate0 = marketRate(profile, sf, Math.min(s, h - 1), ctx);
     const Fn = profile.newTenant?.freeRentMonths ?? 0;
-    leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx);
+    leaseSegment(bn, s, T, rate0, Fn, nnn, sf, profile.escalation, ctx, hy);
     if (s < h) {
       bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * sf;
       bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, T, ctx);
@@ -403,8 +406,33 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
   return out;
 }
 
-/** One occupied lease segment: rent with escalations, free rent at start, occupancy, NNN recovery share. */
-function leaseSegment(dst: Streams, start: number, term: number, rate0: number, freeMonths: number, nnn: boolean, sf: number, esc: Escalation | undefined, ctx: EngineCtx) {
+/**
+ * The base-year items of a market MG profile (hybrid recovery), or null. Only an MG profile that
+ * names at least one item is hybrid; every other MG profile stays at zero recoveries.
+ */
+function hybridIds(profile: LeasingProfile): string[] | null {
+  const ids = profile.baseYearExpenseIds;
+  return profile.reimbursementStructure === "mg" && ids && ids.length > 0 ? ids : null;
+}
+
+/** Recoverable fixed expenses (monthly, building level) split into the named base-year items and the rest, net of exclusions. */
+function hybridSplit(ctx: EngineCtx, m: number, ids: string[], excludeIds?: string[]): { net: number; base: number } {
+  const all = (ctx.deal.expenses?.items ?? []).map((it) => it.expenseId);
+  const notBase = all.filter((id) => !ids.includes(id));
+  return {
+    net: expensesAt(ctx, m, [...(excludeIds ?? []), ...ids]).recoverableFixed,
+    base: expensesAt(ctx, m, [...(excludeIds ?? []), ...notBase]).recoverableFixed,
+  };
+}
+
+/**
+ * One occupied lease segment: rent with escalations, free rent at start, occupancy, NNN recovery share.
+ * `hy` (market MG profile naming base-year items): the lease recovers its share of the net items, plus
+ * its share of the base-year items' increase over their level in the lease's first month, and
+ * also its share of a recoverable percent fee (feeSF).
+ */
+function leaseSegment(dst: Streams, start: number, term: number, rate0: number, freeMonths: number, nnn: boolean, sf: number, esc: Escalation | undefined, ctx: EngineCtx, hy: string[] | null = null) {
+  const base0 = hy ? hybridSplit(ctx, Math.max(0, start), hy).base : 0;
   for (let m = Math.max(0, start); m < Math.min(start + term, ctx.horizon); m++) {
     const t = m - start;
     let rate = rate0 * escalationFactor(esc, t, ctx);
@@ -412,6 +440,11 @@ function leaseSegment(dst: Streams, start: number, term: number, rate0: number, 
     dst.pot[m]! += rate;
     dst.occSF[m]! += sf;
     if (nnn) dst.recovNNN[m]! += sf;
+    if (hy) {
+      const sp = hybridSplit(ctx, m, hy);
+      dst.recovMG[m]! += (sf / ctx.buildingSF) * (sp.net + Math.max(0, sp.base - base0));
+      dst.feeSF[m]! += sf;
+    }
     if (t < freeMonths) dst.free[m]! += rate;
     else dst.sched[m]! += rate;
   }
@@ -593,6 +626,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
   const total = emptyStreams(horizon);
   const mgRecov = new Array<number>(horizon).fill(0);
+  // pro-rata share (fraction of the building) of hybrid MG leases, which also reimburse a recoverable percent fee
+  const hybFeeShare = new Array<number>(horizon).fill(0);
   const contractVsMarket = new Array<number>(horizon).fill(0);
 
   // --- in-place leases (or market terms throughout, if fee simple)
@@ -610,6 +645,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
     // MG / expense-stop base
     let mgBaseMonthly: number | null = null;
+    // Hybrid recovery: an MG lease that names base-year items recovers every other recoverable item net
+    const hyIds = structure === "mg" && lease.reimbursement.baseYearExpenseIds?.length ? lease.reimbursement.baseYearExpenseIds : null;
+    if (lease.reimbursement.baseYearExpenseIds?.length && structure !== "mg") {
+      warnings.add("base_year_ids_ignored", `Lease ${lease.leaseId}: baseYearExpenseIds applies to MG leases only; ignored on a ${structure} lease.`, "byi:" + lease.leaseId);
+    }
     if (structure === "mg") {
       const r = lease.reimbursement;
       if (r.expenseStopPerSF != null) {
@@ -621,13 +661,16 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       } else if (r.baseYear != null) {
         const yearsBack = yearOf(ctx.start) - r.baseYear;
         const g = rateForYear(deal.marketAssumptions?.growth.expenses ?? 0, 1);
-        const recovNow = expensesAt(ctx, 0, r.excludedExpenses).recoverableFixed;
+        const recovNow = hyIds ? hybridSplit(ctx, 0, hyIds, r.excludedExpenses).base : expensesAt(ctx, 0, r.excludedExpenses).recoverableFixed;
         mgBaseMonthly = recovNow / Math.pow(1 + g / 100, Math.max(0, yearsBack));
         warnings.add("mg_base_year_estimated", `Lease ${lease.leaseId}: ${r.baseYear} base-year expenses estimated by deflating current recoverable expenses at ${g}%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision.`, "mgest:" + lease.leaseId);
       } else {
         warnings.add("mg_no_base", `Lease ${lease.leaseId}: MG lease has neither baseYear nor expenseStopPerSF; zero recoveries modeled.`, "mgnb:" + lease.leaseId);
       }
     }
+    // a lease that excludes a percent-of-EGR item does not reimburse the fee (the fee solve is building-wide)
+    const excludesPercentItem = (lease.reimbursement.excludedExpenses ?? []).some((id) =>
+      (deal.expenses?.items ?? []).some((it) => it.expenseId === id && it.amountUnit === "percent_of_egr"));
     // admin/management fee markup the lease lets the landlord add to recoveries
     const adminMarkup = 1 + (lease.reimbursement.adminFeePercent ?? 0) / 100;
 
@@ -669,8 +712,15 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
         }
       }
       if (structure === "mg" && mgBaseMonthly != null && reimbursing) {
-        const recovNow = leaseRecovBase(ctx, m, lease);
-        mgRecov[m]! += Math.max(0, share * (recovNow - mgBaseMonthly * growthFactor(0, m))) * adminMarkup;
+        if (hyIds) {
+          // net items recovered in full; the named items only above their base
+          const sp = hybridSplit(ctx, m, hyIds, lease.reimbursement.excludedExpenses);
+          mgRecov[m]! += (share * sp.net + Math.max(0, share * (sp.base - mgBaseMonthly * growthFactor(0, m)))) * adminMarkup;
+          if (!excludesPercentItem) hybFeeShare[m]! += share;
+        } else {
+          const recovNow = leaseRecovBase(ctx, m, lease);
+          mgRecov[m]! += Math.max(0, share * (recovNow - mgBaseMonthly * growthFactor(0, m))) * adminMarkup;
+        }
       }
       // Gross: tenant pays gross rent, landlord absorbs operating expenses — no
       // reimbursement (an intentional $0 recovery, not a missing case).
@@ -719,10 +769,11 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const bn = emptyStreams(horizon);
     const D = profile.downtimeMonths ?? 0;
     const nnn = (profile.reimbursementStructure ?? "nnn") !== "mg" && (profile.reimbursementStructure ?? "nnn") !== "gross";
+    const hy = hybridIds(profile);
     for (let m = 0; m < Math.min(D, horizon); m++) bn.pot[m]! += marketRate(profile, suite.sf, m, ctx);
     const s = D;
     const rate0 = marketRate(profile, suite.sf, Math.min(s, horizon - 1), ctx);
-    leaseSegment(bn, s, profile.termMonths, rate0, profile.newTenant?.freeRentMonths ?? 0, nnn, suite.sf, profile.escalation, ctx);
+    leaseSegment(bn, s, profile.termMonths, rate0, profile.newTenant?.freeRentMonths ?? 0, nnn, suite.sf, profile.escalation, ctx, hy);
     if (s < horizon) {
       bn.ti[s]! += (profile.newTenant?.tiPerSF ?? 0) * suite.sf;
       bn.lc[s]! += ((profile.newTenant?.lcPercentOfRent ?? 0) / 100) * termRentTotal(rate0, profile.escalation, profile.termMonths, ctx);
@@ -748,6 +799,9 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   for (let m = 0; m < horizon; m++) {
     const e = expensesAt(ctx, m);
     const recovFrac = Math.min(1, total.recovNNN[m]! / ctx.buildingSF);
+    // share of the building that reimburses a recoverable percent fee: NNN/NN leases on the aggregate
+    // path, plus hybrid MG leases (in place and market), whose fixed recoveries are direct dollars
+    const feeFrac = Math.min(1, total.recovNNN[m]! / ctx.buildingSF + total.feeSF[m]! / ctx.buildingSF + hybFeeShare[m]!);
     // Percent fees are charged on a stated base, and a recoverable fee is itself recovered
     // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
     //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
@@ -757,7 +811,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
     //     gvLoss = 0:    a = (1-c)*R,                       b = (1-c)
     //   Fee = pE*N + pR*R + pT*(R + Rc)        (pE: egr, pR: scheduled_rent, pT: scheduled_total)
-    //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the recovery
+    //   Recovered fee uses the recoverable subsets (pEr, pRr, pTr), scaled by the fee-recovery
     //   fraction rf, on top of fixed recoveries Rfix:
     //     Rc = Rfix + rf*(pEr*(a + b*Rc) + pRr*R + pTr*(R + Rc))
     //     Rc * (1 - rf*(pEr*b + pTr)) = Rfix + rf*(pEr*a + (pRr + pTr)*R)
@@ -768,13 +822,13 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // f1 with pEr and f2 without; both are increasing with slope < 1, so that fixed point is
     // the larger of their two fixed points.
     const rentCollected = total.sched[m]!;
-    const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m]!;
+    const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m]! + total.recovMG[m]!;
     const explicitVacancy = total.pot[m]! - total.sched[m]! - total.free[m]!;
     const solveRc = (K: number, w: number, pEr: number): number => {
       const a = (1 - clPct) * (rentCollected - K);
       const b = (1 - clPct) * w;
-      const den = 1 - recovFrac * (pEr * b + e.pctRec.total);
-      const num = fixedRecov + recovFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
+      const den = 1 - feeFrac * (pEr * b + e.pctRec.total);
+      const num = fixedRecov + feeFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
       return num / (den <= 0 ? 1 : den);
     };
     const solveBranches = (pEr: number): number => {
@@ -820,7 +874,11 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   const rentM = blendedMarketMonthlyRent(ctx, atMonth) ?? marketRate(profile, ctx.buildingSF, atMonth, ctx);
   const e = expensesAt(ctx, atMonth);
   const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
-  const recovFrac = nnn ? 1 : 0;
+  // A market MG profile that names base-year items recovers the net items (its base year is the stabilized
+  // year itself, so the named items add nothing) and the recoverable percent fee.
+  const hy = hybridIds(profile);
+  const recovFrac = nnn || hy ? 1 : 0;
+  const recovFixed = hy ? hybridSplit(ctx, atMonth, hy).net : nnn ? e.recoverableFixed : 0;
   // Same fee bases as the monthly model. G = rent + recoveries before allowances; the allowance
   // here is the monthly model's: credit loss is taken on revenue after general vacancy, so
   // N = G*(1-g)*(1-c). There is no explicit vacancy to de-duplicate (the stabilized suite is fully
@@ -831,7 +889,7 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
   const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
   const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-  const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
+  const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFixed) / (den <= 0 ? 1 : den);
   const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
   return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
 }
@@ -1668,6 +1726,18 @@ export function lint(deal: unknown): LintProblem[] {
           ));
         });
       }
+      const baseIds = l.reimbursement?.baseYearExpenseIds;
+      if (Array.isArray(baseIds)) {
+        baseIds.forEach((id, j) => {
+          if (typeof id !== "string" || expenseIds.has(id)) return;
+          problems.push(lintIssue(
+            "error",
+            "expense_ref_unknown",
+            `baseYearExpenseIds "${id}" does not match an expenses.items expenseId.`,
+            jsonPointer(["rentRoll", "leases", i, "reimbursement", "baseYearExpenseIds", j]),
+          ));
+        });
+      }
       const options = l.options;
       if (Array.isArray(options)) {
         options.forEach((opt, j) => {
@@ -1758,6 +1828,20 @@ export function lint(deal: unknown): LintProblem[] {
   }
 
   problems.push(...rolloverProfileIssues(profiles));
+
+  for (const [key, prof] of Object.entries(profiles ?? {})) {
+    const ids = (prof as LeasingProfile | null)?.baseYearExpenseIds;
+    if (!Array.isArray(ids)) continue;
+    ids.forEach((id, j) => {
+      if (typeof id !== "string" || expenseIds.has(id)) return;
+      problems.push(lintIssue(
+        "error",
+        "expense_ref_unknown",
+        `baseYearExpenseIds "${id}" does not match an expenses.items expenseId.`,
+        jsonPointer(["marketAssumptions", "leasingProfiles", key, "baseYearExpenseIds", j]),
+      ));
+    });
+  }
 
   const excludeExpenseIds = d.valuation?.directCap?.excludeExpenseIds;
   if (Array.isArray(excludeExpenseIds)) {

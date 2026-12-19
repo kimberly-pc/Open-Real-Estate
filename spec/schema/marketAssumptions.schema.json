@@ -101,6 +101,12 @@
           "default": "nnn",
           "description": "Reimbursement structure for market leases. MG market leases use the first calendar year of the new lease as the base year."
         },
+        "baseYearExpenseIds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "description": "Hybrid recovery for an MG profile. expenseIds from the expenses module that the market lease's base year applies to: the tenant pays its share of their increase over their level in the lease's first month. Every other recoverable item, including a recoverable percent fee, is recovered net. Absent or empty on an MG profile: market MG leases recover nothing, unchanged. Ignored unless reimbursementStructure is mg."
+        },
         "downtimeMonths": {
           "type": "number",
           "minimum": 0,

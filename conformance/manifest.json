@@ -138,6 +138,13 @@
           "expectedSha256": "97679868c268e9c5e8c56029f3dbd674a6ba67aca03e8937d3abfdeab40eb084"
         },
         {
+          "id": "base-year-ids-unknown",
+          "input": "../engine/golden/invalid/base-year-ids-unknown.ore",
+          "inputSha256": "ed0466f442efd77da5c39a3842c5e374c312450648d518601eb0b027393e063d",
+          "expected": "../engine/golden/invalid/base-year-ids-unknown.lint.json",
+          "expectedSha256": "0a536e6782983d77c31c880f1500c86485bc40d2f6d0dbc237d36e222b3f095f"
+        },
+        {
           "id": "enum-value-unknown",
           "input": "../engine/golden/invalid/enum-value-unknown.ore",
           "inputSha256": "144d2c39b382b13f36225ba86df0e8d85edf4e5d57055a030f2c4ba11e4ed3b1",
@@ -630,6 +637,27 @@
           "inputSha256": "aa6550acf8e33015aee82924ccd815e1a1d9a534fe8b641341d98fc5ce01b426",
           "expected": "expected/excel-stress/stress-fee-simple.expected.json",
           "expectedSha256": "b0a5d55ba0ef526ecbc6a275eb348040fc10dd27a62d8e96491255939c50284f"
+        },
+        {
+          "id": "stress-hybrid-market",
+          "input": "../excel/fixtures/stress-hybrid-market.ore",
+          "inputSha256": "dadefd44d1ebfb3ef7810366d4da1bbed16e9726d264cd6e64554606422b6225",
+          "expected": "expected/excel-stress/stress-hybrid-market.expected.json",
+          "expectedSha256": "9fadfa968de533b8fc8b8489fe6548ec3e8d15e47fadaa3d6e0bf6e051e29fcb"
+        },
+        {
+          "id": "stress-hybrid-recovery",
+          "input": "../excel/fixtures/stress-hybrid-recovery.ore",
+          "inputSha256": "e96a2e30419d8c9c5e3bad51923de61801a53078fd7b4fcf3d897aba96b67dcb",
+          "expected": "expected/excel-stress/stress-hybrid-recovery.expected.json",
+          "expectedSha256": "be6bf6800c5024a8de2215a4b048229be35b273993c932c64117359d3995b993"
+        },
+        {
+          "id": "stress-hybrid-rent-roll",
+          "input": "../excel/fixtures/stress-hybrid-rent-roll.ore",
+          "inputSha256": "95e532040361e486eb4f843065d92d01ad2527e6d6a17c674e89ad7fc99b1d19",
+          "expected": "expected/excel-stress/stress-hybrid-rent-roll.expected.json",
+          "expectedSha256": "72f3a284b3fcbf63f00e508ec5b33bda1cfb06931953d48dd8b4387e724b6cee"
         },
         {
           "id": "stress-multi-tenant",

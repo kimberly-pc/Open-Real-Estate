@@ -211,4 +211,26 @@ d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
 
+# 9. Hybrid recovery (issue 123): an in-place MG lease whose base year applies to named items, and a market MG
+# profile that names its base-year items (issue 134). The focused golden fixtures, reused so the workbook is checked on them.
+for _name, _out in (("hybrid-recovery", "stress-hybrid-recovery"), ("hybrid-recovery-market", "stress-hybrid-market")):
+    with open(os.path.join(ROOT, "engine", "golden", "coverage", _name + ".ore")) as f:
+        save(_out, json.load(f))
+
+# 10. Hybrid recovery on a full rent roll: three hybrid leases (base-year amount with an admin markup; an
+# estimated base year with a percent-fee exclusion; an expense stop), a market MG profile naming two items with
+# renewals and downtime, stabilized-at-market direct cap on that profile, and a recoverable percent fee.
+d = load("multi-tenant-infill")
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["reimbursement"] = {"structure": "mg", "expenseStopPerSF": 1.0, "baseYearExpenseIds": ["E-CAM", "E-UTIL"],
+                         "excludedExpenses": ["E-RES"]}
+L200["reimbursement"] = {"structure": "mg", "baseYear": 2022, "baseYearExpenseAmount": 190000, "adminFeePercent": 5,
+                         "baseYearExpenseIds": ["E-TAX"]}
+L300["reimbursement"] = {"structure": "mg", "baseYear": 2024, "baseYearExpenseIds": ["E-TAX", "E-INS"],
+                         "excludedExpenses": ["E-MGMT"]}
+prof = d["marketAssumptions"]["leasingProfiles"]["small_bay"]
+prof["reimbursementStructure"] = "mg"
+prof["baseYearExpenseIds"] = ["E-TAX", "E-INS"]
+save("stress-hybrid-rent-roll", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

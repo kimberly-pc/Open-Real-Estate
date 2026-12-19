@@ -360,6 +360,8 @@ for k in range(MF):
                      (f"frp{k}", f"freeRent[{k}].percentAbated"), (f"frr{k}", f"freeRent[{k}].abatesReimbursements")]
 for k in range(MX):
     LEASE_FIELDS += [(f"x{k}", f"reimbursement.excludedExpenses[{k}]")]
+for k in range(MX):
+    LEASE_FIELDS += [(f"by{k}", f"reimbursement.baseYearExpenseIds[{k}]")]
 for k in range(MO):
     LEASE_FIELDS += [(f"ot{k}", f"options[{k}].type"), (f"ob{k}", f"options[{k}].rentBasis"),
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
@@ -377,6 +379,8 @@ PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term
                ("nTI", "newTenant.tiPerSF"), ("nLC", "newTenant.lcPercentOfRent"), ("nFree", "newTenant.freeRentMonths"),
                ("rTI", "renewal.tiPerSF"), ("rLC", "renewal.lcPercentOfRent"), ("rFree", "renewal.freeRentMonths"),
                ("renPct", "renewalRentPercentOfMarket"), ("roll", "rolloverProfile"), ("notes", "notes")]
+# hybrid recovery: an MG profile's base-year expense ids (marketAssumptions.leasingProfiles.<key>.baseYearExpenseIds)
+PROF_FIELDS += [(f"by{k}", f"baseYearExpenseIds[{k}]") for k in range(MX)]
 
 VAC_FIELDS = [("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("notes", "notes")]
 
@@ -493,7 +497,7 @@ def build_data(B):
     # ---- leasing profiles
     put(ws, f"A{r}", "Leasing profiles (marketAssumptions.leasingProfiles, in file order)", F_SUB)
     r += 1
-    header_row(ws, r, 1, ["#", "key"] + [f for f, _ in PROF_FIELDS])
+    header_row(ws, r, 1, ["#", "key"] + [f for f, _ in PROF_FIELDS] + ["hy"])
     r += 1
     pfirst = r
     for k in range(NP):
@@ -503,8 +507,17 @@ def build_data(B):
             ws.cell(row=r, column=3 + j, value=(
                 f'=IF($B{r}="","",{LK(S("marketAssumptions.leasingProfiles.") + f"&$B{r}&" + S("." + p))})'
             )).font = F_BASE
+        # hy: a market MG profile that names base-year items (hybrid recovery)
+        _pc = {f: CL(3 + j) for j, (f, _) in enumerate(PROF_FIELDS)}
+        ws.cell(row=r, column=3 + len(PROF_FIELDS), value=(
+            f'=IF($B{r}="","",IF(AND(${_pc["struct"]}{r}="mg",SUMPRODUCT(--(${_pc["by0"]}{r}:${_pc[f"by{MX-1}"]}{r}<>""))>0),1,0))'
+        )).font = F_BASE
         r += 1
     B.n["profKeys"] = f"{D}!$B${pfirst}:$B${r-1}"
+    B.n["P_hy"] = f"{D}!${CL(3 + len(PROF_FIELDS))}${pfirst}:${CL(3 + len(PROF_FIELDS))}${r-1}"
+    B.n["Pby_row0"] = pfirst
+    B.n["Pby_c0"] = _pc["by0"]
+    B.n["Pby_c1"] = _pc[f"by{MX-1}"]
     for j, (f, _) in enumerate(PROF_FIELDS):
         c = CL(3 + j)
         B.n["P_" + f] = f"{D}!${c}${pfirst}:${c}${r-1}"
@@ -515,7 +528,8 @@ def build_data(B):
     r += 1
     derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
                "ctlAbove", "below", "dcExcl", "ctlFlag"]
-    hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)]
+    hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)] \
+        + [f"byL L{i+1}" for i in range(NL)] + [f"byP P{j+1}" for j in range(NP)]
     header_row(ws, r, 1, hdr)
     r += 1
     efirst = r
@@ -527,6 +541,8 @@ def build_data(B):
         ecol[f] = CL(2 + len(EXP_FIELDS) + j)
     inc0 = 2 + len(EXP_FIELDS) + len(derived)
     B.n["E_inclCol0"] = inc0
+    B.n["E_byL0"] = inc0 + NL
+    B.n["E_byP0"] = inc0 + 2 * NL
     # tax item for reassessment: explicit expenseId, else first real_estate_taxes item
     for k in range(NE):
         ws.cell(row=r, column=1, value=k).font = F_BASE
@@ -663,6 +679,23 @@ def build_data(B):
         for k in range(NE):
             rr = efirst + k
             ws[f"{c}{rr}"] = f'=IF(COUNTIF({xr},${ecol["id"]}{rr})>0,0,1)'
+    # hybrid recovery masks: expense row k, lease i -> 1 when lease i names the item in baseYearExpenseIds;
+    # expense row k, profile j -> 1 when profile j names it
+    for i in range(NL):
+        lr = B["L_row0"] + i
+        br = f"{D}!${lcol['by0']}${lr}:${lcol[f'by{MX-1}']}${lr}"
+        c = CL(inc0 + NL + i)
+        for k in range(NE):
+            rr = efirst + k
+            ws[f"{c}{rr}"] = f'=IF(COUNTIF({br},${ecol["id"]}{rr})>0,1,0)'
+    for j in range(NP):
+        pr = B["Pby_row0"] + j
+        br = f"{D}!${B['Pby_c0']}${pr}:${B['Pby_c1']}${pr}"
+        c = CL(inc0 + 2 * NL + j)
+        for k in range(NE):
+            rr = efirst + k
+            ws[f"{c}{rr}"] = f'=IF(COUNTIF({br},${ecol["id"]}{rr})>0,1,0)'
+    B.n["E_byPmat"] = f"{D}!${CL(inc0 + 2 * NL)}${efirst}:${CL(inc0 + 2 * NL + NP - 1)}${efirst + NE - 1}"
     B.n["L_hasExcl"] = None
     for row in ws.iter_rows(min_row=3):
         for c in row:
@@ -678,7 +711,7 @@ def build_data(B):
 # Per-profile parameters SpaceParams derives twice: from the space's own profile,
 # which prices the first lease generated for the space, and (suffixed _r) from that
 # profile's rolloverProfile, which prices every rollover after it.
-PROF_PARAMS = ['mkt0', 'T', 'D', 'p', 'renPct', 'Fn', 'Fr', 'tiN', 'tiR', 'lcN', 'lcR', 'escR', 'freq', 'mktNNN', 'A']
+PROF_PARAMS = ['mkt0', 'T', 'D', 'p', 'renPct', 'Fn', 'Fr', 'tiN', 'tiR', 'lcN', 'lcR', 'escR', 'freq', 'mktNNN', 'A', 'hy']
 
 
 def build_space_params(B):
@@ -704,7 +737,7 @@ def build_space_params(B):
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}")] + [
         "isNNN", "isMG", "share", "admin", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
-        "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "inclCol",
+        "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "inclCol", "hybL",
     ]
     cols = keys
     col = {k: CL(1 + j) for j, k in enumerate(keys)}
@@ -779,6 +812,7 @@ def build_space_params(B):
             put_(K("freq"), f'=MAX(1,{PFn("escFreq", 12)})')
             put_(K("mktNNN"), f'=IF({P("hasProf")}=0,0,IF(OR({PF("struct")}="",{PF("struct")}="nnn",{PF("struct")}="nn"),1,0))')
             put_(K("A"), "=" + ANNUITY(Q("T"), Q("escR"), Q("freq")))
+            put_(K("hy"), f'=IF({P("hasProf")}=0,0,IF(INDEX({B["P_hy"]},{P(pk)})=1,1,0))')
         PF = lambda f: f'INDEX({B["P_" + f]},{P("prof")})'
         put_("feeS" if False else "isIP", f'=IF(AND({P("isLease")}=1,{P("exists")}=1,{B["feeSimple"]}=0),1,0)')
         if isL:
@@ -847,6 +881,8 @@ def build_space_params(B):
             put_("admin", f'=IF({L("admin")}="",0,{L("admin")}/100)')
             xr = f"{D}!${lc['x0']}${lr}:${lc[f'x{MX-1}']}${lr}"
             put_("hasExcl", f'=IF(SUMPRODUCT(--({xr}<>""))>0,1,0)')
+            byr = f"{D}!${lc['by0']}${lr}:${lc[f'by{MX-1}']}${lr}"
+            put_("hybL", f'=IF(AND({P("isMG")}=1,SUMPRODUCT(--({byr}<>""))>0),1,0)')
             put_("hasCap", f'=IF(AND({P("isIP")}=1,{P("isNNN")}=1,{L("capPct")}<>""),1,0)')
             put_("capC", f'=IF({L("capPct")}="",0,{L("capPct")}/100)')
             put_("capBasis", f'=IF({L("capBasis")}="non_cumulative",1,IF({L("capBasis")}="cumulative",2,3))')
@@ -871,6 +907,7 @@ def build_space_params(B):
             put_("tiFm", -1)
             put_("lcFm", -1)
             put_("inclCol", 0)
+            put_("hybL", 0)
             for k in range(MS):
                 put_(f"ss{k}", BIG)
                 put_(f"sa{k}", 0)
@@ -886,7 +923,7 @@ def build_space_params(B):
 # SpaceCalc: per-space monthly streams
 # =====================================================================
 BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
-         "MGR", "POT", "SCHED", "FREE", "OCC", "RSF", "TI", "LC", "CVM"]
+         "MGR", "RBY", "BYL", "BYLR", "MKR", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM"]
 BLOCK_DESC = {
     "EL": "rollover events after the first (probability mass)",
     "N": "new-tenant lease starts after the first event (mass)",
@@ -910,6 +947,11 @@ BLOCK_DESC = {
     "FREE": "OUT free rent",
     "OCC": "OUT occupied SF",
     "RSF": "OUT SF recovering pro-rata (NNN aggregate)",
+    "FSF": "OUT SF of hybrid MG leases that also reimburse the percent fee",
+    "RBY": "hybrid lease: recoverable base of the named base-year items (after exclusions)",
+    "BYL": "market hybrid: level of the base-year items of the space's own profile",
+    "BYLR": "market hybrid: level of the base-year items of the rolloverProfile",
+    "MKR": "OUT direct-dollar recoveries of market hybrid MG leases",
     "TI": "OUT tenant improvements",
     "LC": "OUT leasing commissions",
     "CVM": "OUT contract minus market rent",
@@ -970,7 +1012,7 @@ def build_space_calc(B, sp_ws):
             Lr = lambda f: f'Data!${B["L_col"][f]}${B["L_row0"]+s}'
             spc("mgBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("sf")}/12/{P("share")},'
                                    f'IF({Lr("baseAmt")}<>"",{Lr("baseAmt")}/12,'
-                                   f'SpaceCalc!$F${rw["RB"]}/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
+                                   f'IF({P("hybL")}=1,SpaceCalc!$F${rw["RBY"]},SpaceCalc!$F${rw["RB"]})/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
             spc("lcAmt").value = (f'=IF({P("isIP")}=0,0,IF({Lr("lcPct")}<>"",{Lr("lcPct")}/100*SUMPRODUCT(SpaceCalc!{RR("CR")},SpaceCalc!{RR("IP")}),'
                                   f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("sf")},0))))')
         incl = CL(B["E_inclCol0"] + s) if s < NL else None
@@ -1020,6 +1062,8 @@ def build_space_calc(B, sp_ws):
                 anyr = ",".join(f'AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")},{P(f"frr{k}")}=1)' for k in range(MF))
                 W("ABR", f'IF(AND({cell("IP")}=1,OR({anyr})),1,0)')
                 W("RB", f'IF({P("needRB")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},Data!${incl}${e0}:${incl}${e1}),0)')
+                byl = CL(B["E_byL0"] + s)
+                W("RBY", f'IF(AND({P("needRB")}=1,{P("hybL")}=1),SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},Data!${incl}${e0}:${incl}${e1},Data!${byl}${e0}:${byl}${e1}),0)')
                 W("CTRL", f'IF({P("hasCap")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{ctl_flag},Data!${incl}${e0}:${incl}${e1}),0)')
                 prev = f"{mcol(m-1)}{rw['CEIL']}" if m > 0 else "0"
                 W("CEIL", (f'IF({P("hasCap")}=0,0,IF({P("capBasis")}=1,IF({mm}<12,{P("capBase")},'
@@ -1029,13 +1073,19 @@ def build_space_calc(B, sp_ws):
                 W("MGR", (f'{inH}*IF(AND({cell("IP")}=1,{reimb}),'
                           f'IF({P("isNNN")}=1,IF({P("hasExcl")}=1,{P("share")}*{cell("RB")},0)+{P("admin")}*{P("share")}*{cell("RB")}'
                           f'-IF({P("hasCap")}=1,{P("share")}*MAX(0,{cell("CTRL")}-{cell("CEIL")}/12)*(1+{P("admin")}),0),0)'
-                          f'+IF({P("mgOK")}=1,MAX(0,{P("share")}*({cell("RB")}-{P("mgBase")}))*(1+{P("admin")}),0),0)'))
+                          f'+IF({P("mgOK")}=1,IF({P("hybL")}=1,(MAX(0,{P("share")}*({cell("RB")}-{cell("RBY")}))+MAX(0,{P("share")}*({cell("RBY")}-{P("mgBase")})))*(1+{P("admin")}),'
+                          f'MAX(0,{P("share")}*({cell("RB")}-{P("mgBase")}))*(1+{P("admin")})),0),0)'))
+                # hybrid MG lease that also reimburses the recoverable percent fee (engine hybFeeShare): active MG
+                # recovery, and the lease excludes no percent-of-EGR item
+                fsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("mgOK")}=1,{P("hybL")}=1,'
+                          f'SUMPRODUCT({B["E_isPct"]},1-Data!${incl}${e0}:${incl}${e1})=0),{P("share")}*{BSF},0)')
                 rsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("isNNN")}=1,{P("hasExcl")}=0),{P("share")}*{BSF},0)')
             else:
-                for k in ("CR", "IP", "ABR", "RB", "CTRL", "CEIL", "MGR"):
+                for k in ("CR", "IP", "ABR", "RB", "RBY", "CTRL", "CEIL", "MGR"):
                     W(k, "0")
                 W("AB", "1")
                 rsf_ip = "0"
+                fsf_ip = "0"
             o0 = f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0},0)'
             on0 = f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),1-{p0},0)'
             free0 = f'IF({mm}-{t0}<{P("Fr0")},{cell("R0P")},0)'
@@ -1045,6 +1095,20 @@ def build_space_calc(B, sp_ws):
             W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
             W("FREE", f'{inH}*({cell("CR")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
             W("OCC", f'{inH}*{P("sf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
+            # --- market hybrid (a market MG profile naming base-year items): levels, then recoveries
+            PMt = B["E_byPmat"]
+            ex_rec = f'ExpCalc!{c}${B["EX_RECOV"]}'
+            W("BYL", f'IF({P("hy")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},INDEX({PMt},0,{P("prof")})),0)')
+            W("BYLR", f'IF({P("hy_r")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},INDEX({PMt},0,{P("prof_r")})),0)')
+            sh = f'{P("sf")}/{BSF}'
+            net1 = f'({ex_rec}-{cell("BYL")})'
+            netR = f'({ex_rec}-{cell("BYLR")})'
+            first = (f'IF(AND({fOK}=1,{P("hy")}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0}*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{t0}+1))),0)'
+                     f'+IF(AND({fOK}=1,{P("hy")}=1,{mm}>={s0},{mm}<{s0}+{T1}),(1-{p0})*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{s0}+1))),0)')
+            later = (f'IF(AND({fOK}=1,{P("hy_r")}=1),{cell("OCCG")}*{netR}+SUMPRODUCT(({p}*{win("EL", a)}+{win("N", a)})'
+                     f'*({cell("BYLR")}-{win("BYLR", a)})*({cell("BYLR")}>{win("BYLR", a)})),0)')
+            W("MKR", f'{inH}*{sh}*({first}+{later})')
+            W("FSF", f'{inH}*({fsf_ip}+{P("sf")}*({P("hy")}*({o0}+{on0})+{P("hy_r")}*{cell("OCCG")}))')
             W("RSF", f'{inH}*({rsf_ip}+{P("sf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
             W("TI", (f'{inH}*({P("sf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
                      f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)'
@@ -1132,10 +1196,11 @@ def build_exp_calc(B):
 CF_ROWS = [
     # key, label
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
-    ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("MGR", "Direct-dollar recoveries"),
+    ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("FSF", "SF of hybrid MG leases reimbursing the fee"),
+    ("MGR", "Direct-dollar recoveries"), ("MKR", "Direct-dollar recoveries, market hybrid MG"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
-    ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FIXREC", "Fixed recoveries"),
+    ("BELOW", "Below-the-line items"), ("RFRAC", "Recovery fraction"), ("FFRAC", "Fee recovery fraction"), ("FIXREC", "Fixed recoveries"),
     ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
     ("RCB", "Recoveries, no vacancy allowance"),
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
@@ -1202,19 +1267,20 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "MGR", "TI", "LC", "CVM"):
+        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "TI", "LC", "CVM"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
         for k in ("ABOVE", "RECOV", "BELOW"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
         W("RFRAC", f'IF(N({bsf})=0,0,MIN(1,{g("RSF")}/{bsf}))', NF_PCT)
-        W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}')
+        W("FFRAC", f'IF(N({bsf})=0,0,MIN(1,({g("RSF")}+{g("FSF")})/{bsf}))', NF_PCT)
+        W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}+{g("MKR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}')
         W("KVAC", f'{gv}*{g("POT")}-{g("EXPVAC")}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
         def _rc(K, w, fe):
-            den = f'(1-{g("RFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
-            num = f'({g("FIXREC")}+{g("RFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
+            den = f'(1-{g("FFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
+            num = f'({g("FIXREC")}+{g("FFRAC")}*({fe}*(1-{cl})*({g("SCHED")}-{K})+({_fr}+{_ft})*{g("SCHED")}))'
             return f'{num}/IF({den}<=0,1,{den})'
         W("RCA", _rc(g("KVAC"), f'(1-{gv})', _fe))
         W("RCB", _rc("0", "1", _fe))
@@ -1319,6 +1385,9 @@ def build_valuation(B):
          f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'
     line("stabNNN", "First profile recovers NNN (1/0)", f'IF({B["nProf"]}=0,0,{p1nnn})', "0")
+    # a first profile that is a hybrid MG profile recovers its net items and the percent fee (engine stabilizedAnnualNOI)
+    line("stabHY", "First profile is a hybrid MG profile (1/0)", f'IF({B["nProf"]}=0,0,IF(INDEX({B["P_hy"]},1)=1,1,0))', "0")
+    line("stabF", "First profile recovers the fee (NNN or hybrid) (1/0)", f'IF(OR({B["stabNNN"]}=1,{B["stabHY"]}=1),1,0)', "0")
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
 
@@ -1327,8 +1396,10 @@ def build_valuation(B):
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI
-        den = (f'(1-{B["stabNNN"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
-        egr = (f'(({rent}*(1+{B["stabNNN"]}*{B["feeRentR"]})+{B["stabNNN"]}*{rec})/IF({den}<=0,1,{den}))')
+        den = (f'(1-{B["stabF"]}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))')
+        by1 = (f'SUMPRODUCT(INDEX(ExpCalc!$F${B["E_row0"]}:${LASTC}${B["E_row0"] + NE - 1},0,{mexpr}+1),{B["E_recAbove"]},INDEX({B["E_byPmat"]},0,1))')
+        fixr = f'IF({B["stabHY"]}=1,{rec}-{by1},{B["stabNNN"]}*{rec})'
+        egr = (f'(({rent}*(1+{B["stabF"]}*{B["feeRentR"]})+{fixr})/IF({den}<=0,1,{den}))')
         fee = f'({B["feeEgr"]}*{egr}*(1-{gvcl})+{B["feeRent"]}*{rent}+{B["feeTot"]}*{egr})'
         return f'IF({B["nProf"]}=0,"",({egr}*(1-{gvcl})-{abv}-{fee})*12)'
     B.stab = stab  # reused by the annual market yield-on-cost row

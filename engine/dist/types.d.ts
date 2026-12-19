@@ -138,6 +138,7 @@ export interface Reimbursement {
     proRataSharePercent?: number;
     baseYear?: number;
     baseYearExpenseAmount?: number;
+    baseYearExpenseIds?: string[];
     expenseStopPerSF?: number;
     adminFeePercent?: number;
     excludedExpenses?: string[];
@@ -193,6 +194,7 @@ export interface LeasingProfile {
     termMonths: number;
     escalation?: Escalation;
     reimbursementStructure?: ReimbursementStructure;
+    baseYearExpenseIds?: string[];
     downtimeMonths: number;
     renewalProbabilityPercent: number;
     newTenant?: LeasingCosts;
