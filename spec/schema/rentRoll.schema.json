@@ -34,12 +34,66 @@
         }
       }
     },
+    "otherIncome": {
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Holds `items[]`, one line per source.",
+      "properties": {
+        "items": {
+          "type": "array",
+          "description": "Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property.",
+          "items": { "$ref": "#/$defs/otherIncomeItem" }
+        },
+        "notes": { "type": "string", "description": "Free-text notes on the other-income section as a whole." }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on the rent roll as a whole (estoppel status, pending amendments, etc.)."
     }
   },
   "$defs": {
+    "otherIncomeItem": {
+      "type": "object",
+      "required": ["category", "amount", "amountUnit"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["laundry", "parking", "storage", "fee", "pass_through", "other"],
+          "description": "What the income is. Descriptive: the category changes no number."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Income for the whole property, in the unit given by amountUnit, as of the analysis start date."
+        },
+        "amountUnit": {
+          "type": "string",
+          "enum": ["total_per_year", "total_per_month"],
+          "description": "total_per_year is spread evenly over twelve months; total_per_month is taken as stated."
+        },
+        "growth": {
+          "type": "number",
+          "minimum": -100,
+          "description": "Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat."
+        },
+        "endsOn": {
+          "type": "string",
+          "format": "date",
+          "description": "Last day the income is received (ISO 8601). It is earned through the month containing this date. Omit for income that runs the whole analysis."
+        },
+        "subjectToGeneralVacancy": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether general vacancy reduces this line. Set false when the stated amount is already net of vacancy or is contracted regardless of occupancy (a billed-back amount stated after vacancy, a fixed fee). Credit loss and a percent-of-EGR management fee apply to every line."
+        },
+        "notes": { "type": "string" }
+      }
+    },
     "lease": {
       "type": "object",
       "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],

@@ -18,7 +18,7 @@
 
 import type {
   OreFile, Lease, LeasingProfile, Escalation, GrowthCurve, Warning, LintProblem,
-  DirectCap, Dcf, Debt, RentUnit, ExpenseItem,
+  DirectCap, Dcf, Debt, RentUnit, ExpenseItem, OtherIncome,
 } from "./types.js";
 
 export const ENGINE_VERSION = "0.1.0";
@@ -487,6 +487,30 @@ interface ExpenseMonth {
 /** Fee-base buckets (expense item `percentOf`): egr (default), scheduled_rent, scheduled_total. */
 interface FeePct { egr: number; rent: number; total: number }
 
+// ----------------------------------------------------------- other income
+//
+// rentRoll.otherIncome.items[]: income that is not lease rent (laundry, parking,
+// storage, fees, pass-throughs). Each line is an annual or monthly amount that
+// grows once a year on the analysis anniversary, like expenses, and stops after
+// the month containing endsOn. It adds no SF and never rolls over. A line that
+// is subject to general vacancy (the default) joins the base the general
+// vacancy percent is applied to; a line that is not skips that deduction. Credit
+// loss applies to both kinds. A percent fee is charged on other income on the base
+// it names (egr: after allowances; scheduled_total: before them; scheduled_rent:
+// never), but tenants do not reimburse a fee on it, so a recoverable fee is solved
+// on lease revenue alone.
+
+function otherIncomeAt(deal: OreFile, start: string, m: number): { subject: number; exempt: number } {
+  const out = { subject: 0, exempt: 0 };
+  for (const line of deal.rentRoll.otherIncome?.items ?? []) {
+    if (line.endsOn != null && m > monthIndex(line.endsOn, start)) continue;
+    const base = line.amountUnit === "total_per_month" ? line.amount : line.amount / 12;
+    const v = base * growthFactor(line.growth ?? 0, m);
+    if (line.subjectToGeneralVacancy === false) out.exempt += v; else out.subject += v;
+  }
+  return out;
+}
+
 /** Controllable classification: explicit flag, else category default (taxes/insurance/utilities are not controllable). */
 function isControllable(item: ExpenseItem): boolean {
   if (item.controllable != null) return item.controllable;
@@ -560,7 +584,7 @@ function capCeilingsAnnual(ctx: EngineCtx, lease: Lease, years: number): number[
 
 export interface MonthlyModel {
   sched: number[]; free: number[]; pot: number[]; occSF: number[];
-  recoveries: number[]; generalVacancyLoss: number[]; creditLoss: number[];
+  recoveries: number[]; otherIncome: number[]; generalVacancyLoss: number[]; creditLoss: number[];
   egr: number[]; opexFixed: number[]; mgmtFee: number[]; noi: number[];
   belowLine: number[]; ti: number[]; lc: number[]; cashFlow: number[];
   contractVsMarket: number[];
@@ -737,7 +761,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
   const model: MonthlyModel = {
     sched: total.sched, free: total.free, pot: total.pot, occSF: total.occSF,
-    recoveries: new Array(horizon).fill(0), generalVacancyLoss: new Array(horizon).fill(0),
+    recoveries: new Array(horizon).fill(0), otherIncome: new Array(horizon).fill(0), generalVacancyLoss: new Array(horizon).fill(0),
     creditLoss: new Array(horizon).fill(0), egr: new Array(horizon).fill(0),
     opexFixed: new Array(horizon).fill(0), mgmtFee: new Array(horizon).fill(0),
     noi: new Array(horizon).fill(0), belowLine: new Array(horizon).fill(0),
@@ -782,15 +806,20 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       return gvPct * (total.pot[m]! + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
     };
     const recoveries = Math.max(solveBranches(e.pctRec.egr), solveBranches(0));
-    const egr = rentCollected + recoveries;
-    // general vacancy de-duplicated: allowance = max(0, gv% * potential gross − explicit vacancy already modeled)
-    const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries) - explicitVacancy);
+    // Other income (S subject to general vacancy, X exempt) sits outside the recovery solve above:
+    // tenants do not reimburse a fee on it, so the recoverable fee is solved on lease revenue alone.
+    // The fee itself is charged on the full revenue: pE on max(0, N), pT on R + Rc + S + X.
+    const oi = otherIncomeAt(deal, start, m);
+    const egr = rentCollected + recoveries + oi.subject + oi.exempt;
+    // general vacancy de-duplicated: allowance = max(0, gv% * (potential + recoveries + S) − explicit vacancy already modeled)
+    const gvLoss = Math.max(0, gvPct * (total.pot[m]! + recoveries + oi.subject) - explicitVacancy);
     const clLoss = clPct * Math.max(0, egr - gvLoss);
     const egrNet = egr - gvLoss - clLoss;
     const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
     const noi = egrNet - e.aboveFixed - mgmt;
 
     model.recoveries[m] = recoveries;
+    model.otherIncome[m] = oi.subject + oi.exempt;
     model.generalVacancyLoss[m] = gvLoss;
     model.creditLoss[m] = clLoss;
     model.egr[m] = egrNet;
@@ -829,11 +858,19 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
   // G = rent + fixed + F_rec, with, writing k = (1-g)*(1-c),
   //   F_rec = (pEr*k + pTr)*G + pRr*rent
   //   G*(1 - (pEr*k + pTr)) = rent*(1 + pRr) + fixed
-  const gv = 1 - (1 - (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100) * (1 - (deal.marketAssumptions?.creditLossPercent ?? 0) / 100);
+  // Other income is added after the recovery solve (tenants do not reimburse a fee on it): with
+  // S subject to general vacancy and X exempt, N = (Gl + S)*(1-g)*(1-c) + X*(1-c) and the
+  // total-base fee is charged on G = Gl + S + X, where Gl is the lease-only gross solved below.
+  const gvPct = (deal.marketAssumptions?.generalVacancyPercent ?? 0) / 100;
+  const clPct = (deal.marketAssumptions?.creditLossPercent ?? 0) / 100;
+  const gv = 1 - (1 - gvPct) * (1 - clPct);
   const den = 1 - recovFrac * (e.pctRec.egr * (1 - gv) + e.pctRec.total);
-  const egr = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
-  const fee = e.pct.egr * egr * (1 - gv) + e.pct.rent * rentM + e.pct.total * egr;
-  return (egr * (1 - gv) - e.aboveFixed - fee) * 12;
+  const egrLease = (rentM * (1 + recovFrac * e.pctRec.rent) + recovFrac * e.recoverableFixed) / (den <= 0 ? 1 : den);
+  const oi = otherIncomeAt(deal, ctx.start, atMonth);
+  const egr = egrLease + oi.subject + oi.exempt;
+  const netRev = (egrLease + oi.subject) * (1 - gv) + oi.exempt * (1 - clPct);
+  const fee = e.pct.egr * netRev + e.pct.rent * rentM + e.pct.total * egr;
+  return (netRev - e.aboveFixed - fee) * 12;
 }
 
 function pvOf(cf: number[], from: number, to: number, annualRatePct: number, timing: "monthly" | "annual", convention: "end" | "mid"): number {
@@ -1178,13 +1215,16 @@ export function computeSensitivity(deal: OreFile, model: MonthlyModel, warnings:
 export interface AnnualRow {
   year: number; months: number;
   scheduledBaseRent: number; freeRent: number; absorptionVacancy: number;
-  expenseRecoveries: number; generalVacancy: number; creditLoss: number;
+  expenseRecoveries: number; otherIncome?: number; generalVacancy: number; creditLoss: number;
   effectiveGrossRevenue: number; operatingExpenses: number; managementFee: number;
   noi: number; belowTheLine: number; tiCosts: number; lcCosts: number; cashFlow: number;
 }
 
 export function annualTable(model: MonthlyModel, H: number): AnnualRow[] {
   const rows: AnnualRow[] = [];
+  // The otherIncome column appears only when the file earns other income, so a file without it
+  // prints the same table as before the field existed.
+  const hasOtherIncome = model.otherIncome.some((v) => v !== 0);
   for (let y = 0; y * 12 < H; y++) {
     const a = y * 12, b = Math.min(H, a + 12);
     rows.push({
@@ -1193,6 +1233,7 @@ export function annualTable(model: MonthlyModel, H: number): AnnualRow[] {
       freeRent: round0(-sum(model.free, a, b)),
       absorptionVacancy: round0(-(sum(model.pot, a, b) - sum(model.sched, a, b) - sum(model.free, a, b))),
       expenseRecoveries: round0(sum(model.recoveries, a, b)),
+      ...(hasOtherIncome ? { otherIncome: round0(sum(model.otherIncome, a, b)) } : {}),
       generalVacancy: round0(-sum(model.generalVacancyLoss, a, b)),
       creditLoss: round0(-sum(model.creditLoss, a, b)),
       effectiveGrossRevenue: round0(sum(model.egr, a, b)),
@@ -1437,7 +1478,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
     p.deal.valuation?.dcf ? (p.deal.valuation.dcf.holdPeriodMonths ?? p.deal.valuation.dcf.holdPeriodYears! * 12) : 12);
   const maxH = Math.max(...dealHs);
   const modelKeys = [
-    "sched", "free", "pot", "occSF", "recoveries", "generalVacancyLoss", "creditLoss",
+    "sched", "free", "pot", "occSF", "recoveries", "otherIncome", "generalVacancyLoss", "creditLoss",
     "egr", "opexFixed", "mgmtFee", "noi", "belowLine", "ti", "lc", "cashFlow", "contractVsMarket",
   ] as const;
   const combined = Object.fromEntries(modelKeys.map((k) => [k, new Array<number>(maxH).fill(0)])) as unknown as MonthlyModel;
@@ -1781,6 +1822,7 @@ export function lint(deal: unknown): LintProblem[] {
     ));
   }
 
+  problems.push(...otherIncomeIssues(d));
   problems.push(...enumIssues(d));
   problems.push(...unusedProfileIssues(d, profiles));
 
@@ -1803,6 +1845,8 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
   { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
+  { path: ["rentRoll", "otherIncome", "items", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "other"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/category" },
+  { path: ["rentRoll", "otherIncome", "items", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
@@ -1858,6 +1902,35 @@ function enumIssues(d: OreFile): LintProblem[] {
 // A profile's rolloverProfile must name another profile that does not itself
 // name one: the step from first-generation to general rollover terms is one
 // step, so a reader never has to follow a chain (and a cycle cannot exist).
+function otherIncomeIssues(d: OreFile): LintProblem[] {
+  const out: LintProblem[] = [];
+  const lines = d.rentRoll?.otherIncome?.items;
+  if (!Array.isArray(lines)) return out;
+  const start = d.valuation?.analysisStartDate ?? d.rentRoll.asOfDate;
+  lines.forEach((line, i) => {
+    if (line == null || typeof line !== "object") return;
+    if (typeof line.amount === "number" && line.amount <= 0) {
+      const at = jsonPointer(["rentRoll", "otherIncome", "items", i, "amount"]);
+      if (line.amount < 0) {
+        out.push(lintIssue("error", "other_income_amount",
+          `otherIncome.items[${i}] amount ${line.amount} is negative. Income is stated as a positive amount; put a cost in expenses.`, at));
+      } else {
+        out.push(lintIssue("warning", "other_income_amount",
+          `otherIncome.items[${i}] amount is zero, so the line adds nothing. Remove it or state the amount.`, at));
+      }
+    }
+    if (typeof line.endsOn === "string" && ISO_DATE.test(line.endsOn) && typeof start === "string" && ISO_DATE.test(start) && line.endsOn.slice(0, 7) < start.slice(0, 7)) {
+      out.push(lintIssue(
+        "warning",
+        "other_income_ended",
+        `otherIncome.items[${i}] endsOn ${line.endsOn} is before the analysis start ${start}, so the line contributes nothing. Remove it or correct the date.`,
+        jsonPointer(["rentRoll", "otherIncome", "items", i, "endsOn"]),
+      ));
+    }
+  });
+  return out;
+}
+
 function rolloverProfileIssues(profiles: Record<string, unknown> | null): LintProblem[] {
   const out: LintProblem[] = [];
   if (profiles == null) return out;

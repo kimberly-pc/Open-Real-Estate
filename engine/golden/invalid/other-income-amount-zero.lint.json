@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "other_income_amount",
+      "severity": "warning",
+      "path": "/rentRoll/otherIncome/items/0/amount"
+    }
+  ]
+}
