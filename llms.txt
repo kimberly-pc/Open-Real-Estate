@@ -824,7 +824,7 @@ diligence and do not yet affect cash flows. Renewal-only fields
 | `rentBasis` | enum | `market`, `fixed`, `percent_of_market`. |
 | `fixedRent` | number | Renewal rent in the lease's `baseRent.unit` (when `fixed`). |
 | `percentOfMarket` | number | E.g. `95` (when `percent_of_market`). |
-| `rentFloor` | `"last_payable_rent"` or number | A lease clause that renewal rent is "market, but not less than" a floor (renewal only). `last_payable_rent`: the lease's contract rent in its final month, before free-rent abatement. A number: a rent in the lease's `baseRent.unit`. The engine prices the renewal branch at max(floor, base), where base is market x the profile's `renewalRentPercentOfMarket` (`market` basis) or the option rent capped at market (`fixed`, `percent_of_market`); the floor is exact, not capped at market. The floor applies to the first renewal only and to the renewal branch only; the new-tenant branch is unchanged. When the floor binds the engine warns `renewal_floor_binds`: a rational tenant may not renew above market, so renewal probability may be overstated. |
+| `rentFloor` | `"last_payable_rent"` or number | A lease clause that renewal rent is "market, but not less than" a floor (renewal only). `last_payable_rent`: the lease's contract rent in its final month, before free-rent abatement. A number: a rent in the lease's `baseRent.unit`, from 0 to 1,000,000,000 (a larger or non-finite floor is rejected by the schema, and the engine ignores a floor that works out non-finite). The engine prices the renewal branch at max(floor, base), where base is market x the profile's `renewalRentPercentOfMarket` (`market` basis) or the option rent capped at market (`fixed`, `percent_of_market`); the floor is exact, not capped at market. The floor applies to the first renewal only and to the renewal branch only; the new-tenant branch is unchanged. When the floor binds the engine warns `renewal_floor_binds`: a rational tenant may not renew above market, so renewal probability may be overstated. |
 | `terminationFee` | number | USD payable on exercise (termination only). |
 | `notes` | string | Terms structured fields cannot carry. |
 
@@ -2184,7 +2184,7 @@ These are authoritative; prose above is explanatory.
           "description": "Lowest rent the renewal may be priced at, as a lease clause (\"market, but not less than the last payable rent\"). \"last_payable_rent\": the lease's contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease's baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile's renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only.",
           "oneOf": [
             { "const": "last_payable_rent" },
-            { "type": "number", "minimum": 0 }
+            { "type": "number", "minimum": 0, "maximum": 1000000000 }
           ]
         },
         "terminationFee": { "type": "number", "minimum": 0, "description": "Fee payable on exercise of a termination option, in USD." },

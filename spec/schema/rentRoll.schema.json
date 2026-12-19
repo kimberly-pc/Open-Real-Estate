@@ -370,7 +370,7 @@
           "description": "Lowest rent the renewal may be priced at, as a lease clause (\"market, but not less than the last payable rent\"). \"last_payable_rent\": the lease's contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease's baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile's renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only.",
           "oneOf": [
             { "const": "last_payable_rent" },
-            { "type": "number", "minimum": 0 }
+            { "type": "number", "minimum": 0, "maximum": 1000000000 }
           ]
         },
         "terminationFee": { "type": "number", "minimum": 0, "description": "Fee payable on exercise of a termination option, in USD." },

@@ -384,8 +384,10 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
     const floorRent = floor === "last_payable_rent"
       ? (expiry >= 1 ? contractRate(lease, expiry - 1, ctx) : 0)
       : monthlyTotal(floor, lease.baseRent.unit, lease.leasedSF);
-    if (floorRent > rate0 + 1e-6) {
-      ctx.warnings.add("renewal_floor_binds", `Lease ${lease.leaseId}: the renewal rent floor (${floor === "last_payable_rent" ? "last payable rent" : "stated floor"}) is above the market-based renewal rent at expiry, so the renewal branch is priced at the floor, above market. A rational tenant may not renew above market: consider lowering renewalProbabilityPercent.`, "rfloor:" + lease.leaseId);
+    // a non-finite floor (an absurd stated number) is ignored rather than priced as Infinity
+    if (Number.isFinite(floorRent) && floorRent > rate0 + 1e-6) {
+      // the warning is about a renewal that is modelled; with no renewal probability it is moot
+      if ((profile.renewalProbabilityPercent ?? 0) > 0) ctx.warnings.add("renewal_floor_binds", `Lease ${lease.leaseId}: the renewal rent floor (${floor === "last_payable_rent" ? "last payable rent" : "stated floor"}) is above the market-based renewal rent at expiry, so the renewal branch is priced at the floor, above market. A rational tenant may not renew above market: consider lowering renewalProbabilityPercent.`, "rfloor:" + lease.leaseId);
       rate0 = floorRent;
       belowMarket = false;
     }
@@ -1691,6 +1693,10 @@ function renewalBelowInPlaceIssue(d: OreFile, l: Lease, path: string): LintProbl
     };
     const expiry = mi(l.expirationDate) + 1;
     if (expiry < 1) return null; // expired before the analysis start: another rule's case
+    // beyond the modelled horizon (hold + 36 months, at least 48) the renewal is never priced
+    const dcf = d.valuation?.dcf;
+    const holdMonths = dcf ? (dcf.holdPeriodMonths ?? (dcf.holdPeriodYears ?? 1) * 12) : 12;
+    if (expiry >= Math.max(holdMonths + 36, 48)) return null;
     // market rent at the expiry month, grown on each anniversary of the analysis start
     const mr = profile.marketRent;
     if (mr == null || typeof mr.amount !== "number") return null;

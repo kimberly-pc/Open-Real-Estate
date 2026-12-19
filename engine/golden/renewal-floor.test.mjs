@@ -96,7 +96,7 @@ test("renewal_below_in_place fires exactly when the unfloored renewal is below t
 });
 
 test("mutants: dropping the floor, or ignoring a market-basis floor, fails these tests", async () => {
-  const noFloor = await loadMutant("if (floorRent > rate0 + 1e-6) {", "if (false) {");
+  const noFloor = await loadMutant("if (Number.isFinite(floorRent) && floorRent > rate0 + 1e-6) {", "if (false) {");
   assert.notEqual(year2Rent(noFloor, single({ option: { type: "renewal", rentFloor: "last_payable_rent" } })), 240000);
   const noMarketBasis = await loadMutant('if (basis === "market" && floor == null)', 'if (basis === "market")');
   assert.notEqual(year2Rent(noMarketBasis, single({ option: { type: "renewal", rentFloor: 1.8 } })), 216000);
@@ -106,4 +106,48 @@ test("mutants: dropping the floor, or ignoring a market-basis floor, fails these
   assert.ok(Math.abs(year2Rent(wrongMonth, d) - 12 * 22050) > 1);
   const lintOff = await loadMutant("if (!(renewalRent < lastRent - 0.005))", "if (true)");
   assert.equal(lintOff.lint(single({})).some((p) => p.code === "renewal_below_in_place"), false);
+});
+
+test("renewal_floor_binds is silent when the profile never renews (probability 0)", () => {
+  const codes = (d) => engine.computeAll(d).warnings.map((w) => w.code);
+  const d = single({ option: { type: "renewal", rentFloor: "last_payable_rent" } });
+  assert.ok(codes(d).includes("renewal_floor_binds"));                 // p = 100: the floor binds and warns
+  d.marketAssumptions.leasingProfiles.warehouse.renewalProbabilityPercent = 0;
+  assert.ok(!codes(d).includes("renewal_floor_binds"));                // p = 0: no renewal branch, no warning
+});
+
+test("renewal_below_in_place skips a lease that expires past the modelled horizon", () => {
+  const fires = (d) => engine.lint(d).some((p) => p.code === "renewal_below_in_place");
+  // Analysis starts 2026-06-01; hold 5 years = 60 months, horizon = max(60 + 36, 48) = 96 months,
+  // so months 0..95 run to 2034-05. Expiry month = (months from start) + 1.
+  // 2033-05-31 -> index 83, expiry 84 < 96: inside the horizon, fires.
+  // 2040-05-31 -> index 167, expiry 168 >= 96: beyond it, silent.
+  const inside = single({}); inside.rentRoll.leases[0].expirationDate = "2033-05-31";
+  const beyond = single({}); beyond.rentRoll.leases[0].expirationDate = "2040-05-31";
+  assert.equal(inside.valuation.dcf.holdPeriodYears, 5);
+  assert.equal(fires(inside), true);
+  assert.equal(fires(beyond), false);
+});
+
+test("a non-finite rentFloor is ignored by the engine and capped by the schema", () => {
+  const d = single({ option: { type: "renewal", rentFloor: 1e308 } });
+  const rent = year2Rent(engine, d);
+  assert.ok(Number.isFinite(rent));
+  assert.equal(rent, 180000);                                          // same as no floor: 12 x 15,000
+  const schema = JSON.parse(readFileSync(join(here, "..", "..", "spec", "schema", "rentRoll.schema.json"), "utf8"));
+  const num = schema.$defs.leaseOption.properties.rentFloor.oneOf.find((b) => b.type === "number");
+  assert.ok(Number.isFinite(num.maximum) && num.maximum < 1e308);
+});
+
+test("mutants: the probability, horizon and finiteness guards are each load-bearing", async () => {
+  const codes = (e, d) => e.computeAll(d).warnings.map((w) => w.code);
+  const noP = await loadMutant("if ((profile.renewalProbabilityPercent ?? 0) > 0)\n                ctx.warnings.add(\"renewal_floor_binds\"", "if (true)\n                ctx.warnings.add(\"renewal_floor_binds\"");
+  const zero = single({ option: { type: "renewal", rentFloor: "last_payable_rent" } });
+  zero.marketAssumptions.leasingProfiles.warehouse.renewalProbabilityPercent = 0;
+  assert.ok(codes(noP, zero).includes("renewal_floor_binds"));
+  const noHorizon = await loadMutant("if (expiry >= Math.max(holdMonths + 36, 48))\n            return null;", "");
+  const beyond = single({}); beyond.rentRoll.leases[0].expirationDate = "2040-05-31";
+  assert.equal(noHorizon.lint(beyond).some((p) => p.code === "renewal_below_in_place"), true);
+  const noFinite = await loadMutant("Number.isFinite(floorRent) && floorRent > rate0", "floorRent > rate0");
+  assert.ok(!Number.isFinite(year2Rent(noFinite, single({ option: { type: "renewal", rentFloor: 1e308 } }))));
 });
