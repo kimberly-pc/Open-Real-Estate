@@ -21,7 +21,7 @@ suites, then duplicate `expenseId`s, then each leasing profile's
 the [enum table](#enum-values), and within a row in file order), then unused
 leasing profiles (in profile order), then warning-level advice. Option fields on a
 non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
-`rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
+`rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`, then `terminationFee` when that
 field is present on a non-termination.
 
 Conformance fixtures live in [`engine/golden/invalid/`](../engine/golden/invalid/).
@@ -47,11 +47,12 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
-| `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
+| `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
+| `renewal_below_in_place` | warning | A lease with an expiry on or after the analysis start renews through a leasing profile (`renewalProbabilityPercent` above 0) at `renewalRentPercentOfMarket` x projected market at expiry, which is below the contract rent the lease pays in its last month, and the lease has no renewal option with a `rentFloor` (nor a stated-rent option: `fixed`, `percent_of_market`). Market is priced as the engine does, from the profile the space maps to; not reported under `interestAppraised` `fee_simple`. The pointer is the lease's `expirationDate`. If the lease floors renewal rent at the expiring rent, add `rentFloor`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values

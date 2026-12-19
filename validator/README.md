@@ -1,5 +1,8 @@
 # ORE Validator CLI
 
+**No network or install needed:** the [standalone validator](#standalone-single-file-validator-zero-dependencies)
+runs with `node` alone. The CLI below needs `npm install` first, for `ajv`.
+
 `@ore-format/cli` — check, summarize, and compute `.ore` files from the shell.
 It packages the same checks the browser viewer runs: JSON Schema validation
 (against [`/spec/schema`](../spec/schema)) plus the reference engine's

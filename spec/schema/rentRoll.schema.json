@@ -348,7 +348,7 @@
       "required": ["type"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.",
+      "description": "Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket, rentFloor) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.",
       "properties": {
         "type": {
           "type": "string",
@@ -366,6 +366,13 @@
         },
         "fixedRent": { "type": "number", "minimum": 0, "description": "Renewal rent when rentBasis is fixed, in the lease's baseRent.unit." },
         "percentOfMarket": { "type": "number", "exclusiveMinimum": 0, "description": "Percent of fair market rent when rentBasis is percent_of_market, e.g. 95." },
+        "rentFloor": {
+          "description": "Lowest rent the renewal may be priced at, as a lease clause (\"market, but not less than the last payable rent\"). \"last_payable_rent\": the lease's contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease's baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile's renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only.",
+          "oneOf": [
+            { "const": "last_payable_rent" },
+            { "type": "number", "minimum": 0 }
+          ]
+        },
         "terminationFee": { "type": "number", "minimum": 0, "description": "Fee payable on exercise of a termination option, in USD." },
         "notes": { "type": "string", "description": "Terms the structured fields cannot carry (e.g. expansion premises description, ROFR trigger)." }
       },
@@ -383,7 +390,8 @@
               "renewalCount": false,
               "rentBasis": false,
               "fixedRent": false,
-              "percentOfMarket": false
+              "percentOfMarket": false,
+              "rentFloor": false
             }
           }
         },

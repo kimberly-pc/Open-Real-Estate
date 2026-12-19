@@ -215,6 +215,13 @@
           "expectedSha256": "8ad4db080c1dd5a9107073ba4291168bf549b3105bacd305dfb8311ea0f3a767"
         },
         {
+          "id": "renewal-below-in-place",
+          "input": "../engine/golden/invalid/renewal-below-in-place.ore",
+          "inputSha256": "97e0a25012400aec7035f217c8e4ba9cdf1d03d8abba45f2d4c4ab2c7693375e",
+          "expected": "../engine/golden/invalid/renewal-below-in-place.lint.json",
+          "expectedSha256": "1b56717a4b5cd6f78d416eedad7d50497916c6cd5ff87802a3256dd229467b07"
+        },
+        {
           "id": "rent-steps-unordered",
           "input": "../engine/golden/invalid/rent-steps-unordered.ore",
           "inputSha256": "001ce915f4d489cf0a9d58e804b1d970be203223bbc15fcc3b98cf8df2ecc9c9",
@@ -637,6 +644,13 @@
           "inputSha256": "2509771bd710f77c580d860b8ad5310c552990122edf4fd7fa52a981ce10c8dc",
           "expected": "expected/excel-stress/stress-multi-tenant.expected.json",
           "expectedSha256": "63fa16cbce6040c2512244afa90579c5cf31d270673509ce703da9c94ce8bd99"
+        },
+        {
+          "id": "stress-renewal-floor",
+          "input": "../excel/fixtures/stress-renewal-floor.ore",
+          "inputSha256": "97e0a25012400aec7035f217c8e4ba9cdf1d03d8abba45f2d4c4ab2c7693375e",
+          "expected": "expected/excel-stress/stress-renewal-floor.expected.json",
+          "expectedSha256": "2b521a2a1316a8f05600397e58c95d31d460de9391cebcd0cc6b07d101528a65"
         },
         {
           "id": "stress-rollover-profile",

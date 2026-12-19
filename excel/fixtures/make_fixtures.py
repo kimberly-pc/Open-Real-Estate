@@ -212,3 +212,60 @@ d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interest
 save("stress-zero-rate", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
+
+# 9. Renewal rent floor (N2, issue 124): four 30,000 SF NNN leases that all expire
+#    2028-08-31, flat rents, flat market (1.50), a profile that always renews
+#    at 100% of market with no downtime costs, no vacancy or loss, no growth.
+#    Written here for the workbook and copied to engine/golden/coverage/ as the
+#    golden fixture (hand calculations in that folder's check-coverage.mjs).
+#      L-A rent 1.60, market renewal, floor last_payable_rent  -> renews 1.60 (floor binds)
+#      L-B rent 1.40, market renewal, floor 1.45 per SF/mo     -> renews 1.50 (floor does not bind)
+#      L-C rent 1.70, no option                                -> renews 1.50 (no floor)
+#      L-D rent 1.60, fixed renewal 1.20, floor 1.55           -> renews 1.55 (floor binds, flat 60 months)
+d = load("single-tenant-nnn")
+d["property"]["physical"]["buildingSF"] = 120000
+base_lease = d["rentRoll"]["leases"][0]
+
+
+def mk(lease_id, suite, rent, options):
+    ls = copy.deepcopy(base_lease)
+    ls.update({"leaseId": lease_id, "suite": suite, "leasedSF": 30000, "commencementDate": "2023-09-01",
+               "expirationDate": "2028-08-31"})
+    ls["tenant"] = {"name": "Tenant " + suite}
+    ls["baseRent"] = {"unit": "per_sf_per_month", "schedule": [{"startDate": "2023-09-01", "amount": rent}]}
+    ls["escalation"] = {"type": "none"}
+    ls["reimbursement"] = {"structure": "nnn"}
+    ls.pop("securityDeposit", None)
+    ls.pop("notes", None)
+    if options is None:
+        ls.pop("options", None)
+    else:
+        ls["options"] = options
+    return ls
+
+
+d["rentRoll"]["leases"] = [
+    mk("L-A", "A", 1.60, [{"type": "renewal", "rentBasis": "market", "rentFloor": "last_payable_rent"}]),
+    mk("L-B", "B", 1.40, [{"type": "renewal", "rentBasis": "market", "rentFloor": 1.45}]),
+    mk("L-C", "C", 1.70, None),
+    mk("L-D", "D", 1.60, [{"type": "renewal", "renewalTermMonths": 60, "rentBasis": "fixed", "fixedRent": 1.20, "rentFloor": 1.55}]),
+]
+d["rentRoll"]["vacantSuites"] = []
+d["rentRoll"]["notes"] = "Synthetic renewal-floor fixture."
+d["expenses"]["items"] = [{"expenseId": "E-CAM", "name": "CAM", "category": "cam", "amount": 0.5, "amountUnit": "per_sf_per_year", "recoverable": True}]
+ma = d["marketAssumptions"]
+ma["growth"] = {"marketRent": 0, "expenses": 0}
+ma["generalVacancyPercent"] = 0
+ma["creditLossPercent"] = 0
+ma["leasingProfiles"] = {"warehouse": {
+    "marketRent": {"amount": 1.50, "unit": "per_sf_per_month"}, "termMonths": 60,
+    "escalation": {"type": "none"}, "reimbursementStructure": "nnn", "downtimeMonths": 0,
+    "renewalProbabilityPercent": 100, "renewalRentPercentOfMarket": 100,
+}}
+d["valuation"]["dcf"]["holdPeriodYears"] = 5
+d["valuation"]["purchasePrice"] = 14000000
+d.pop("debt", None)
+save("stress-renewal-floor", d)
+with open(os.path.join(HERE, "stress-renewal-floor.ore")) as src, \
+        open(os.path.join(ROOT, "engine", "golden", "coverage", "renewal-floor.ore"), "w") as dst:
+    dst.write(src.read())

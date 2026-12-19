@@ -1,0 +1,261 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "14250 Marigold Avenue",
+    "propertyType": "industrial",
+    "propertySubtype": "warehouse_distribution",
+    "tenancy": "single",
+    "description": "Synthetic example: single-tenant infill distribution building on a fenced 2.1-acre site. All data in this file is fictional.",
+    "address": {
+      "street1": "14250 Marigold Ave",
+      "city": "Santa Fe Springs",
+      "state": "CA",
+      "postalCode": "90670",
+      "county": "Los Angeles",
+      "country": "US"
+    },
+    "location": {
+      "latitude": 33.9325,
+      "longitude": -118.0631,
+      "market": "Los Angeles",
+      "submarket": "Mid-Counties"
+    },
+    "parcels": [
+      {
+        "apn": "8888-001-002",
+        "landAcres": 2.1,
+        "zoning": "M-2"
+      }
+    ],
+    "siteAreaAcres": 2.1,
+    "physical": {
+      "buildingSF": 120000,
+      "officeSF": 3800,
+      "clearHeightFt": 24,
+      "dockHighDoors": 6,
+      "gradeLevelDoors": 2,
+      "railServed": false,
+      "yearBuilt": 1988,
+      "yearRenovated": 2019,
+      "stories": 1,
+      "construction": "tilt_up",
+      "sprinkler": "wet",
+      "powerAmps": 1200,
+      "powerVolts": "277/480V 3-phase",
+      "truckCourtDepthFt": 110,
+      "autoParkingStalls": 42,
+      "coverageRatio": 0.49,
+      "fencedYard": true
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-A",
+        "tenant": {
+          "name": "Tenant A"
+        },
+        "leasedSF": 30000,
+        "commencementDate": "2023-09-01",
+        "expirationDate": "2028-08-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2023-09-01",
+              "amount": 1.6
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "rentBasis": "market",
+            "rentFloor": "last_payable_rent"
+          }
+        ],
+        "suite": "A"
+      },
+      {
+        "leaseId": "L-B",
+        "tenant": {
+          "name": "Tenant B"
+        },
+        "leasedSF": 30000,
+        "commencementDate": "2023-09-01",
+        "expirationDate": "2028-08-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2023-09-01",
+              "amount": 1.4
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "rentBasis": "market",
+            "rentFloor": 1.45
+          }
+        ],
+        "suite": "B"
+      },
+      {
+        "leaseId": "L-C",
+        "tenant": {
+          "name": "Tenant C"
+        },
+        "leasedSF": 30000,
+        "commencementDate": "2023-09-01",
+        "expirationDate": "2028-08-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2023-09-01",
+              "amount": 1.7
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "suite": "C"
+      },
+      {
+        "leaseId": "L-D",
+        "tenant": {
+          "name": "Tenant D"
+        },
+        "leasedSF": 30000,
+        "commencementDate": "2023-09-01",
+        "expirationDate": "2028-08-31",
+        "baseRent": {
+          "unit": "per_sf_per_month",
+          "schedule": [
+            {
+              "startDate": "2023-09-01",
+              "amount": 1.6
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "renewalTermMonths": 60,
+            "rentBasis": "fixed",
+            "fixedRent": 1.2,
+            "rentFloor": 1.55
+          }
+        ],
+        "suite": "D"
+      }
+    ],
+    "vacantSuites": [],
+    "notes": "Synthetic renewal-floor fixture."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "CAM",
+        "category": "cam",
+        "amount": 0.5,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "warehouse": {
+        "marketRent": {
+          "amount": 1.5,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100,
+        "renewalRentPercentOfMarket": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 14000000,
+    "acquisitionCostsPercent": 0.5,
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 6.75,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 5.75,
+        "noiBasis": "forward_year",
+        "deductBelowTheLineItems": false,
+        "sellingCostsPercent": 1.5
+      }
+    },
+    "directCap": {
+      "capRatePercent": 5.45,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

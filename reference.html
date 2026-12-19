@@ -1037,7 +1037,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
-<td>Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.</td>
+<td>Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket, rentFloor) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].options[].type</code></td>
@@ -1102,6 +1102,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Percent of fair market rent when rentBasis is percent_of_market, e.g. 95.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].options[].rentFloor</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>Lowest rent the renewal may be priced at, as a lease clause (&quot;market, but not less than the last payable rent&quot;). &quot;last_payable_rent&quot;: the lease&#39;s contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease&#39;s baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile&#39;s renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].options[].terminationFee</code></td>
@@ -3889,12 +3897,12 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 branch of rollover uses the option&#39;s stated rent (<code>fixed</code> or <code>percent_of_market</code>,
 capped at market — a rational tenant won&#39;t renew above market) and <code>renewalTermMonths</code>,
 instead of the generic market-leasing assumptions. A <code>market</code>-basis renewal stays on
-the generic path. Renewal <em>probability</em> remains the market profile&#39;s
+the generic path unless it carries a <code>rentFloor</code> (below). Renewal <em>probability</em> remains the market profile&#39;s
 <code>renewalProbabilityPercent</code>; when an option is below market the engine warns that real
 exercise is likely higher. termination/expansion/purchase/ROFR/ROFO are carried for
 diligence and do not yet affect cash flows. Renewal-only fields
-(<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>)
-are rejected on any other option type, and <code>terminationFee</code> is rejected except on
+(<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>,
+<code>rentFloor</code>) are rejected on any other option type, and <code>terminationFee</code> is rejected except on
 <code>termination</code>. <code>fixedRent</code> is required when <code>rentBasis</code> is <code>fixed</code>;
 <code>percentOfMarket</code> is required when <code>rentBasis</code> is <code>percent_of_market</code>.</p>
 <table>
@@ -3944,6 +3952,11 @@ are rejected on any other option type, and <code>terminationFee</code> is reject
 <td><code>percentOfMarket</code></td>
 <td>number</td>
 <td>E.g. <code>95</code> (when <code>percent_of_market</code>).</td>
+</tr>
+<tr>
+<td><code>rentFloor</code></td>
+<td><code>&quot;last_payable_rent&quot;</code> or number</td>
+<td>A lease clause that renewal rent is &quot;market, but not less than&quot; a floor (renewal only). <code>last_payable_rent</code>: the lease&#39;s contract rent in its final month, before free-rent abatement. A number: a rent in the lease&#39;s <code>baseRent.unit</code>. The engine prices the renewal branch at max(floor, base), where base is market x the profile&#39;s <code>renewalRentPercentOfMarket</code> (<code>market</code> basis) or the option rent capped at market (<code>fixed</code>, <code>percent_of_market</code>); the floor is exact, not capped at market. The floor applies to the first renewal only and to the renewal branch only; the new-tenant branch is unchanged. When the floor binds the engine warns <code>renewal_floor_binds</code>: a rational tenant may not renew above market, so renewal probability may be overstated.</td>
 </tr>
 <tr>
 <td><code>terminationFee</code></td>
@@ -4645,7 +4658,7 @@ suites, then duplicate <code>expenseId</code>s, then each leasing profile&#39;s
 the <a href="#enum-values">enum table</a>, and within a row in file order), then unused
 leasing profiles (in profile order), then warning-level advice. Option fields on a
 non-renewal are reported in the order <code>renewalTermMonths</code>, <code>renewalCount</code>,
-<code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>, then <code>terminationFee</code> when that
+<code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>, <code>rentFloor</code>, then <code>terminationFee</code> when that
 field is present on a non-termination.</p>
 <p>Conformance fixtures live in <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/engine/golden/invalid/"><code>engine/golden/invalid/</code></a>.
 Most are invalid; a fixture whose expected issues are all warnings (e.g.
@@ -4696,7 +4709,7 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <tr>
 <td><code>option_field_mismatch</code></td>
 <td>error</td>
-<td>A renewal-only field (<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>) is set on an option whose <code>type</code> is not <code>renewal</code>, or <code>terminationFee</code> is set on an option whose <code>type</code> is not <code>termination</code>.</td>
+<td>A renewal-only field (<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>, <code>rentFloor</code>) is set on an option whose <code>type</code> is not <code>renewal</code>, or <code>terminationFee</code> is set on an option whose <code>type</code> is not <code>termination</code>.</td>
 </tr>
 <tr>
 <td><code>option_rent_incomplete</code></td>
@@ -4717,6 +4730,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>leasing_profile_unused</code></td>
 <td>warning</td>
 <td>A leasing profile prices no space: no lease or vacant suite has its key as <code>spaceType</code> (or, for the first profile, omits <code>spaceType</code>), and no profile in use names it as <code>rolloverProfile</code>. It changes no number, which usually means a missing <code>spaceType</code> or <code>rolloverProfile</code>. Not reported when the file has one profile.</td>
+</tr>
+<tr>
+<td><code>renewal_below_in_place</code></td>
+<td>warning</td>
+<td>A lease with an expiry on or after the analysis start renews through a leasing profile (<code>renewalProbabilityPercent</code> above 0) at <code>renewalRentPercentOfMarket</code> x projected market at expiry, which is below the contract rent the lease pays in its last month, and the lease has no renewal option with a <code>rentFloor</code> (nor a stated-rent option: <code>fixed</code>, <code>percent_of_market</code>). Market is priced as the engine does, from the profile the space maps to; not reported under <code>interestAppraised</code> <code>fee_simple</code>. The pointer is the lease&#39;s <code>expirationDate</code>. If the lease floors renewal rent at the expiring rent, add <code>rentFloor</code>.</td>
 </tr>
 <tr>
 <td><code>rent_steps_unordered</code></td>
@@ -9201,7 +9219,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;required&quot;: [&quot;type&quot;],
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
-      &quot;description&quot;: &quot;Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.&quot;,
+      &quot;description&quot;: &quot;Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket, rentFloor) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.&quot;,
       &quot;properties&quot;: {
         &quot;type&quot;: {
           &quot;type&quot;: &quot;string&quot;,
@@ -9219,6 +9237,13 @@ self-contained JSON document — every module travels in the one file.</p>
         },
         &quot;fixedRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Renewal rent when rentBasis is fixed, in the lease&#39;s baseRent.unit.&quot; },
         &quot;percentOfMarket&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Percent of fair market rent when rentBasis is percent_of_market, e.g. 95.&quot; },
+        &quot;rentFloor&quot;: {
+          &quot;description&quot;: &quot;Lowest rent the renewal may be priced at, as a lease clause (\&quot;market, but not less than the last payable rent\&quot;). \&quot;last_payable_rent\&quot;: the lease&#39;s contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease&#39;s baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile&#39;s renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only.&quot;,
+          &quot;oneOf&quot;: [
+            { &quot;const&quot;: &quot;last_payable_rent&quot; },
+            { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0 }
+          ]
+        },
         &quot;terminationFee&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Fee payable on exercise of a termination option, in USD.&quot; },
         &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Terms the structured fields cannot carry (e.g. expansion premises description, ROFR trigger).&quot; }
       },
@@ -9236,7 +9261,8 @@ self-contained JSON document — every module travels in the one file.</p>
               &quot;renewalCount&quot;: false,
               &quot;rentBasis&quot;: false,
               &quot;fixedRent&quot;: false,
-              &quot;percentOfMarket&quot;: false
+              &quot;percentOfMarket&quot;: false,
+              &quot;rentFloor&quot;: false
             }
           }
         },

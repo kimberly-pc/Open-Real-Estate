@@ -111,5 +111,27 @@ function check(label, got, want) {
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
 }
 
+// ---- renewal-floor (N2): max(floor, market x renewal %) on the renewal branch ---------
+// Four 30,000 SF leases, all expiring 2028-08-31; analysis starts 2026-06-01, so the last
+// contract month is month 26 (Aug 2028) and renewals start in month 27. Rents flat, market
+// flat $1.50/SF/month, profile renews 100% at 100% of market, no vacancy/loss/growth.
+// Monthly rent = $/SF x 30,000.
+//  L-A  contract $1.60, floor last_payable_rent: max(1.60, 1.50) = 1.60 -> 48,000
+//  L-B  contract $1.40, floor $1.45:            max(1.45, 1.50) = 1.50 -> 45,000
+//  L-C  contract $1.70, no floor (generic):     market 1.50            -> 45,000
+//  L-D  contract $1.60, fixed 1.20 + floor 1.55: max(1.55, min(1.20, 1.50)) = 1.55 -> 46,500
+// Contract months: (1.60 + 1.40 + 1.70 + 1.60) x 30,000 = 189,000/month.
+// Renewed months: (48,000 + 45,000 + 45,000 + 46,500) = 184,500/month.
+// Year 1, 2: 12 x 189,000 = 2,268,000.  Year 3 (months 24-35): 3 x 189,000 + 9 x 184,500 = 2,227,500.
+// Year 4, 5: 12 x 184,500 = 2,214,000.  Without any floor year 4 would be 4 x 45,000 x 12 = 2,160,000.
+{
+  const r = load("renewal-floor");
+  const want = [12 * 189000, 12 * 189000, 3 * 189000 + 9 * 184500, 12 * 184500, 12 * 184500];
+  want.forEach((w, i) => check(`renewal-floor year ${i + 1} scheduled base rent`, r.cashFlows.annual[i].scheduledBaseRent, w));
+  const codes = r.warnings.filter((w) => w.code === "renewal_floor_binds").map((w) => w.message.match(/Lease (L-\w)/)[1]).sort();
+  if (codes.join() !== "L-A,L-D") { failures++; console.error(`FAIL  renewal-floor warns for ${codes.join()}, want L-A,L-D (the leases whose floor binds)`); }
+  else console.log("PASS  renewal-floor_binds fires for L-A and L-D only");
+}
+
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
 console.log("all hand-calculation checks passed");

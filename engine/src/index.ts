@@ -317,42 +317,80 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
 
 /**
  * Resolve a lease's renewal option into a renewal-branch override, or null.
- * Only options with a *stated* rent (fixed / percent_of_market) differ from the
- * generic market rollover; a "market" option is the generic case and stays on the
- * profile path. The renewal rent is capped at market — a rational tenant will not
- * renew above market, so an out-of-the-money option is ignored, and an in-the-money
- * (below-market) option correctly lowers the renewal-branch rent.
+ * Only options with a *stated* rent (fixed / percent_of_market) or a rentFloor
+ * differ from the generic market rollover; a "market" option without a floor is
+ * the generic case and stays on the profile path. A stated option rent is capped
+ * at market — a rational tenant will not renew above market, so an
+ * out-of-the-money option is ignored, and an in-the-money (below-market) option
+ * correctly lowers the renewal-branch rent.
+ *
+ * rentFloor (N2): the renewal rent is never less than the floor, so the branch
+ * is priced at max(floor, base) where base is market x renewalRentPercentOfMarket
+ * (market basis) or the capped option rent (fixed / percent_of_market). The
+ * floor is "last_payable_rent" (the lease's contract rent in its final month,
+ * before free-rent abatement) or a number in the lease's baseRent.unit. When the
+ * floor binds the renewal is priced above market, so a warning says the tenant
+ * may rationally decline.
  */
 interface RenewalOverride { leaseId: string; rate0: number; termMonths: number; isFixed: boolean; belowMarket: boolean; }
 
+type RentFloor = "last_payable_rent" | number;
+
+function renewalFloorOf(opt: { rentFloor?: unknown }): RentFloor | null {
+  const f = opt.rentFloor;
+  if (f === "last_payable_rent") return f;
+  if (typeof f === "number" && Number.isFinite(f) && f >= 0) return f;
+  return null;
+}
+
 function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: number, ctx: EngineCtx): RenewalOverride | null {
   const opt = (lease.options ?? []).find((o) => o.type === "renewal") as
-    | { type: string; rentBasis?: string; fixedRent?: number; percentOfMarket?: number; renewalTermMonths?: number; renewalCount?: number }
+    | { type: string; rentBasis?: string; fixedRent?: number; percentOfMarket?: number; renewalTermMonths?: number; renewalCount?: number; rentFloor?: unknown }
     | undefined;
   if (!opt) return null;
   const basis = opt.rentBasis ?? "market";
-  if (basis === "market") return null;
+  const floor = renewalFloorOf(opt);
+  if (basis === "market" && floor == null) return null;
   const market = marketRate(profile, lease.leasedSF, expiry, ctx);
   let optRent: number;
+  let rate0: number;
+  let isFixed = false;
+  let termMonths = profile.termMonths;
+  let belowMarket = false;
   if (basis === "fixed") {
     if (opt.fixedRent == null) return null;
     optRent = monthlyTotal(opt.fixedRent, lease.baseRent.unit, lease.leasedSF);
   } else if (basis === "percent_of_market") {
     if (opt.percentOfMarket == null) return null;
     optRent = (opt.percentOfMarket / 100) * market;
+  } else if (basis === "market") {
+    optRent = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * market; // the generic renewal rent
   } else {
     return null;
   }
-  if ((opt.renewalCount ?? 1) > 1) {
-    ctx.warnings.add("renewal_option_multiple", `Lease ${lease.leaseId}: renewal option has renewalCount > 1; the engine applies the option terms to the first renewal only, then reverts to market.`, "ropt-mult:" + lease.leaseId);
+  if (basis === "market") {
+    rate0 = optRent; // a floor-only option: the profile's term and escalation, the rent floored below
+  } else {
+    rate0 = Math.min(optRent, market);
+    isFixed = basis === "fixed";
+    termMonths = opt.renewalTermMonths ?? profile.termMonths;
+    belowMarket = optRent < market - 1e-6;
+    if ((opt.renewalCount ?? 1) > 1) {
+      ctx.warnings.add("renewal_option_multiple", `Lease ${lease.leaseId}: renewal option has renewalCount > 1; the engine applies the option terms to the first renewal only, then reverts to market.`, "ropt-mult:" + lease.leaseId);
+    }
   }
-  return {
-    leaseId: lease.leaseId,
-    rate0: Math.min(optRent, market),
-    termMonths: opt.renewalTermMonths ?? profile.termMonths,
-    isFixed: basis === "fixed",
-    belowMarket: optRent < market - 1e-6,
-  };
+  if (floor != null) {
+    // last payable rent: the contract rent in the lease's final month (expiry is the first month after it)
+    const floorRent = floor === "last_payable_rent"
+      ? (expiry >= 1 ? contractRate(lease, expiry - 1, ctx) : 0)
+      : monthlyTotal(floor, lease.baseRent.unit, lease.leasedSF);
+    if (floorRent > rate0 + 1e-6) {
+      ctx.warnings.add("renewal_floor_binds", `Lease ${lease.leaseId}: the renewal rent floor (${floor === "last_payable_rent" ? "last payable rent" : "stated floor"}) is above the market-based renewal rent at expiry, so the renewal branch is priced at the floor, above market. A rational tenant may not renew above market: consider lowering renewalProbabilityPercent.`, "rfloor:" + lease.leaseId);
+      rate0 = floorRent;
+      belowMarket = false;
+    }
+  }
+  return { leaseId: lease.leaseId, rate0, termMonths, isFixed, belowMarket };
 }
 
 /**
@@ -1588,7 +1626,7 @@ export type PortfolioOutput = ReturnType<typeof computePortfolio>;
 // JSON Schema cannot express them. Ids, severities, and JSON Pointers are the
 // conformance contract in spec/validation.md, locked by engine/golden/invalid/.
 
-const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket"] as const;
+const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket", "rentFloor"] as const;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1607,6 +1645,101 @@ function leasingProfilesOf(deal: OreFile): Record<string, unknown> | null {
   const profiles = deal.marketAssumptions?.leasingProfiles;
   if (profiles == null || typeof profiles !== "object" || Array.isArray(profiles)) return null;
   return profiles as Record<string, unknown>;
+}
+
+// A lease that renews through the leasing profile is repriced at market x
+// renewalRentPercentOfMarket with no floor. When that is below the rent the
+// lease pays in its last month, the renewal branch gives rent back; a
+// rentFloor on the renewal option (N2) states the clause that prevents it.
+// Skipped when a stated-rent option (fixed / percent_of_market) already prices
+// the renewal, when the profile never renews, and for a fee simple valuation
+// (in-place leases are replaced by market terms there). The check prices
+// market at the expiry month on the profile that the engine would pick.
+function renewalBelowInPlaceIssue(d: OreFile, l: Lease, path: string): LintProblem | null {
+  // Self-contained on purpose (the standalone validator bundles only this section):
+  // the date, growth, market-rent and contract-rent arithmetic below restates the
+  // engine's monthIndex, growthFactor, marketRate and contractRate for one lease.
+  try {
+    if (d.valuation?.interestAppraised === "fee_simple") return null;
+    const profiles = d.marketAssumptions?.leasingProfiles;
+    if (profiles == null || typeof profiles !== "object") return null;
+    const keys = Object.keys(profiles);
+    if (keys.length === 0) return null;
+    const profile = (l.spaceType && profiles[l.spaceType]) || profiles[keys[0]!]!;
+    if (!(((profile.renewalProbabilityPercent ?? 0) as number) > 0)) return null;
+    const opt = (l.options ?? []).find((o) => o.type === "renewal") as { rentBasis?: string; rentFloor?: unknown } | undefined;
+    if (opt && (opt.rentFloor === "last_payable_rent" || (typeof opt.rentFloor === "number" && opt.rentFloor >= 0))) return null;
+    if (opt && (opt.rentBasis === "fixed" || opt.rentBasis === "percent_of_market")) return null;
+    const start = String(d.valuation?.analysisStartDate ?? d.rentRoll.asOfDate);
+    const schedule = l.baseRent?.schedule;
+    if (!ISO_DATE.test(start) || !ISO_DATE.test(String(l.expirationDate))) return null;
+    if (!Array.isArray(schedule) || schedule.length === 0) return null;
+    if (!schedule.every((st) => ISO_DATE.test(String(st?.startDate)) && typeof st.amount === "number")) return null;
+    if (typeof l.leasedSF !== "number" || !(l.leasedSF > 0)) return null;
+    const mi = (date: string) => {
+      const [y, m] = date.split("-").map(Number) as [number, number];
+      const [sy, sm] = start.split("-").map(Number) as [number, number];
+      return (y - sy) * 12 + (m - sm);
+    };
+    const toMonthly = (amount: number) => {
+      switch (l.baseRent.unit) {
+        case "per_sf_per_month": return amount * l.leasedSF;
+        case "per_sf_per_year": return (amount * l.leasedSF) / 12;
+        case "total_per_month": return amount;
+        default: return amount / 12;
+      }
+    };
+    const expiry = mi(l.expirationDate) + 1;
+    if (expiry < 1) return null; // expired before the analysis start: another rule's case
+    // market rent at the expiry month, grown on each anniversary of the analysis start
+    const mr = profile.marketRent;
+    if (mr == null || typeof mr.amount !== "number") return null;
+    const curve = d.marketAssumptions?.growth?.marketRent;
+    let growth = 1;
+    for (let y = 1; y <= Math.floor(expiry / 12); y++) {
+      let rate = 0;
+      if (typeof curve === "number") rate = curve;
+      else if (Array.isArray(curve) && curve.length > 0) {
+        rate = curve[0]!.annualPercent;
+        for (const st of curve) if (st.fromYear <= y) rate = st.annualPercent;
+      }
+      growth *= 1 + rate / 100;
+    }
+    const mAmount = mr.unit === "per_sf_per_month" ? mr.amount * l.leasedSF : (mr.amount * l.leasedSF) / 12;
+    const renewalRent = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * mAmount * growth;
+    // contract rent in the final month: the last step that has started, then escalation from the last step
+    const lastMonth = expiry - 1;
+    let step = schedule[0]!;
+    for (const st of schedule) if (mi(st.startDate) <= lastMonth) step = st;
+    let lastRent = toMonthly(step.amount);
+    const esc = l.escalation;
+    const last = schedule[schedule.length - 1]!;
+    const sinceLast = lastMonth - mi(last.startDate);
+    if (esc && esc.type !== "none" && sinceLast >= 0) {
+      const k = Math.floor(sinceLast / (esc.frequencyMonths ?? 12));
+      if (esc.type === "fixed_amount") lastRent = toMonthly(last.amount) + toMonthly(esc.amount ?? 0) * k;
+      else {
+        let r = esc.rate ?? 0;
+        if (esc.type === "cpi") {
+          const cpi = d.marketAssumptions?.growth?.cpi;
+          r = typeof cpi === "number" ? cpi : Array.isArray(cpi) && cpi.length > 0 ? cpi[0]!.annualPercent : 0;
+          if (esc.cpiFloorPercent != null) r = Math.max(r, esc.cpiFloorPercent);
+          if (esc.cpiCapPercent != null) r = Math.min(r, esc.cpiCapPercent);
+        }
+        lastRent = toMonthly(last.amount) * Math.pow(1 + r / 100, k);
+      }
+    }
+    if (!(renewalRent < lastRent - 0.005)) return null;
+    const pct = Math.round((renewalRent / lastRent - 1) * 1000) / 10;
+    return lintIssue(
+      "warning",
+      "renewal_below_in_place",
+      `Lease ${l.leaseId}: the leasing profile renews at $${Math.round(renewalRent)} per month, ${Math.abs(pct)}% below the $${Math.round(lastRent)} per month the lease pays in its last month, and the lease has no renewal option with a rentFloor. Add a renewal option with rentFloor "last_payable_rent" if the lease floors renewal rent at the expiring rent.`,
+      path,
+    );
+  } catch {
+    return null;
+  }
 }
 
 function expenseIdsOf(deal: OreFile): Set<string> {
@@ -1711,6 +1844,10 @@ export function lint(deal: unknown): LintProblem[] {
             ));
           }
         });
+      }
+      {
+        const issue = renewalBelowInPlaceIssue(d, l, jsonPointer(["rentRoll", "leases", i, "expirationDate"]));
+        if (issue) problems.push(issue);
       }
       // contractRate() takes the last step whose startDate has passed, in array
       // order, so an out-of-order schedule silently prices the wrong rent.
