@@ -968,9 +968,15 @@ def build_space_calc(B, sp_ws):
             spc("capBase").value = (f'=IF({P("hasCap")}=0,0,IF(Data!${B["L_col"]["capBase"]}${B["L_row0"]+s}<>"",'
                                     f'Data!${B["L_col"]["capBase"]}${B["L_row0"]+s},SpaceCalc!$F${rw["CTRL"]}*12))')
             Lr = lambda f: f'Data!${B["L_col"][f]}${B["L_row0"]+s}'
+            # The estimated base year predates the sale: take the reassessed tax back out of the month-0
+            # recoverable base (engine: expensesAt with taxOverride unset). Zero unless the tax item is
+            # recoverable, included for this lease, and reassessed on acquisition (annualModel > annualCur).
+            incl_s = CL(B["E_inclCol0"] + s)
+            tax_up = (f'IF({B["TR_IDX"]}=0,0,INDEX({B["E_recAbove"]},{B["TR_IDX"]})*INDEX(Data!${incl_s}${B["E_row0"]}:${incl_s}${B["E_row0"] + NE - 1},{B["TR_IDX"]})'
+                      f'*(INDEX({B["E_annualModel"]},{B["TR_IDX"]})-INDEX({B["E_annualCur"]},{B["TR_IDX"]}))/12)')
             spc("mgBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("sf")}/12/{P("share")},'
                                    f'IF({Lr("baseAmt")}<>"",{Lr("baseAmt")}/12,'
-                                   f'SpaceCalc!$F${rw["RB"]}/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
+                                   f'(SpaceCalc!$F${rw["RB"]}-{tax_up})/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
             spc("lcAmt").value = (f'=IF({P("isIP")}=0,0,IF({Lr("lcPct")}<>"",{Lr("lcPct")}/100*SUMPRODUCT(SpaceCalc!{RR("CR")},SpaceCalc!{RR("IP")}),'
                                   f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("sf")},0))))')
         incl = CL(B["E_inclCol0"] + s) if s < NL else None

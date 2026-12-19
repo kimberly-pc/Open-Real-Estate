@@ -1,0 +1,237 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic MG base year with tax reassessment",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 10000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 20,
+    "waltYearsBySF": 20,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 120000,
+    "inPlaceWARentPerSFPerMonth": 1,
+    "marketRentPerSFPerMonth": 1,
+    "inPlaceVsMarketPercent": 0
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 100000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 19790,
+    "stabilizedAtMarketNOI": 5000
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 120000,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 14790,
+    "generalVacancy": 0,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 134790,
+    "operatingExpenses": -115000,
+    "managementFee": 0,
+    "noi": 19790,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 19790
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 14790,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 134790,
+        "operatingExpenses": -115000,
+        "managementFee": 0,
+        "noi": 19790,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 19790,
+        "yieldOnCostPercent": 0.4,
+        "marketYieldOnCostPercent": 0.1
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 17915,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 137915,
+        "operatingExpenses": -120750,
+        "managementFee": 0,
+        "noi": 17165,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 17165,
+        "yieldOnCostPercent": 0.34,
+        "marketYieldOnCostPercent": -0.01
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 21196,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 141196,
+        "operatingExpenses": -126787,
+        "managementFee": 0,
+        "noi": 14409,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 14409,
+        "yieldOnCostPercent": 0.29,
+        "marketYieldOnCostPercent": -0.14
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 24642,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 144642,
+        "operatingExpenses": -133127,
+        "managementFee": 0,
+        "noi": 11515,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 11515,
+        "yieldOnCostPercent": 0.23,
+        "marketYieldOnCostPercent": -0.26
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 28259,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 148259,
+        "operatingExpenses": -139783,
+        "managementFee": 0,
+        "noi": 8476,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 8476,
+        "yieldOnCostPercent": 0.17,
+        "marketYieldOnCostPercent": -0.4
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 19790,
+    "capRatePercent": 6,
+    "grossValue": 329837,
+    "adjustmentsApplied": [],
+    "indicatedValue": 329837,
+    "perSF": 32.98
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 60834,
+    "terminalGross": 1000000,
+    "terminalNet": 1000000,
+    "pvTerminal": 680583,
+    "indicatedValue": 741418,
+    "perSF": 74.14,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": -27.06,
+      "npvAtDiscountRate": -4258582,
+      "equityMultiple": 0.21,
+      "totalProfit": -3928644
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 0.4,
+      "year1MarketPercent": 0.1
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": null,
+    "values": [
+      [
+        774969
+      ],
+      [
+        757962
+      ],
+      [
+        741418
+      ],
+      [
+        725321
+      ],
+      [
+        709659
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 741418,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "mg_base_year_estimated",
+      "message": "Lease B: 2028 base-year expenses estimated by deflating current recoverable expenses at 5%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision. Property tax is taken at the file's stated amount, before the valuation.taxReassessment increase."
+    },
+    {
+      "code": "mg_base_year_estimated",
+      "message": "Lease D: 2029 base-year expenses estimated by deflating current recoverable expenses at 5%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision. Property tax is taken at the file's stated amount, before the valuation.taxReassessment increase."
+    }
+  ]
+}

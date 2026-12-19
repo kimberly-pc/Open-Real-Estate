@@ -632,6 +632,13 @@
           "expectedSha256": "b0a5d55ba0ef526ecbc6a275eb348040fc10dd27a62d8e96491255939c50284f"
         },
         {
+          "id": "stress-mg-base-reassess",
+          "input": "../excel/fixtures/stress-mg-base-reassess.ore",
+          "inputSha256": "1f5f0f4c23c52a6010381894f2f41ee6e0db48870879a413b048673b0c4c9a38",
+          "expected": "expected/excel-stress/stress-mg-base-reassess.expected.json",
+          "expectedSha256": "e3d2f1b0f1e5a08f7839a624588f9f9cb29421fd09ed7f0f74d3261acdba4538"
+        },
+        {
           "id": "stress-multi-tenant",
           "input": "../excel/fixtures/stress-multi-tenant.ore",
           "inputSha256": "2509771bd710f77c580d860b8ad5310c552990122edf4fd7fa52a981ce10c8dc",

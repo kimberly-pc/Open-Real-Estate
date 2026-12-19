@@ -10,6 +10,7 @@
 // Paths covered (no file under examples/ reaches them):
 //   mg-stop-and-base-year      reimbursement.expenseStopPerSF; reimbursement.baseYear without
 //                              baseYearExpenseAmount (the engine deflates current expenses)
+//   mg-base-year-tax-reassessment  the same deflation with valuation.taxReassessment on (issue 120)
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
@@ -48,6 +49,31 @@ function check(label, got, want) {
     check(`mg year ${y} NOI`, row.noi, 120000 + rec - E);
   }
   check("mg direct cap (year-1 NOI / 6%)", r.directCap.indicatedValue, (120000 + 0.4 * 50000 + 0.4 * (100000 - baseB) - 100000) / 0.06);
+}
+
+// ---- 1b. Estimated MG base year with a property-tax reassessment (issue 120) ----------------
+// Building 10,000 SF. CAM 60,000 and taxes 40,000 as the file states them, both +5%/yr. The valuation
+// reassesses the tax on acquisition to price x rate = 5,000,000 x 1.1% = 55,000 (still +5%/yr), so the
+// operating expenses of year y are E(y) = (60,000 + 55,000) x 1.05^(y-1).
+// The base year predates the sale, so each estimated base is deflated from the STATED tax:
+//  B: 4,000 SF = 40% share, baseYear 2028, start 2030: base = (60,000 + 40,000) / 1.05^2 = 90,702.95.
+//     Recovery = 0.40 x max(0, E - base).   (Deflating the reassessed 115,000 would give 104,308.20.)
+//  D: 3,000 SF = 30% share, baseYear 2029, CAM excluded: only the tax is recoverable.
+//     base = 40,000 / 1.05 = 38,095.24. Recovery = 0.30 x max(0, 55,000 x 1.05^(y-1) - base).
+//  C: 3,000 SF gross. Rent is B 4,000 + D 3,000 + C 3,000 = 10,000/month = 120,000/yr.
+//  NOI = 120,000 + recoveries - E.
+{
+  const r = load("mg-base-year-tax-reassessment");
+  const baseB = 100000 / 1.05 ** 2;
+  const baseD = 40000 / 1.05;
+  for (let y = 1; y <= 5; y++) {
+    const g = 1.05 ** (y - 1);
+    const E = 115000 * g;
+    const rec = 0.4 * Math.max(0, E - baseB) + 0.3 * Math.max(0, 55000 * g - baseD);
+    const row = r.cashFlows.annual[y - 1];
+    check(`mg reassessed year ${y} recoveries`, row.expenseRecoveries, rec);
+    check(`mg reassessed year ${y} NOI`, row.noi, 120000 + rec - E);
+  }
 }
 
 // ---- 2. Expense-cap bases -----------------------------------------------------------------
