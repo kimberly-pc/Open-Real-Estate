@@ -667,6 +667,13 @@
           "expectedSha256": "63fa16cbce6040c2512244afa90579c5cf31d270673509ce703da9c94ce8bd99"
         },
         {
+          "id": "stress-premises",
+          "input": "../excel/fixtures/stress-premises.ore",
+          "inputSha256": "35f65c400236438500ba74422f60771871fff36dcb5d066173fe2609e70dbfb0",
+          "expected": "expected/excel-stress/stress-premises.expected.json",
+          "expectedSha256": "1f5ffa8024b17ac0a59c3e830ee5cc0d8af1225607baae75ae1afeeca73fb54f"
+        },
+        {
           "id": "stress-rollover-profile",
           "input": "../excel/fixtures/stress-rollover-profile.ore",
           "inputSha256": "5da7c14f2aa6817ec84aed73c0d3151be3543af73aa1223895f787f829646e05",

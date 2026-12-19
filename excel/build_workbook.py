@@ -52,6 +52,7 @@ MS = 12      # rent schedule steps per lease
 MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
+MP = 6       # premises per lease
 NE = 25      # expense line items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
@@ -337,7 +338,7 @@ SCALARS = [
 LEASE_FIELDS = [
     ("id", "leaseId"), ("tenant", "tenant.name"), ("dba", "tenant.dba"), ("parent", "tenant.parentCompany"),
     ("industry", "tenant.industry"), ("credit", "tenant.creditNotes"),
-    ("suite", "suite"), ("spaceType", "spaceType"), ("sf", "leasedSF"),
+    ("suite", "suite"), ("spaceTypeRaw", "spaceType"), ("sfRaw", "leasedSF"),
     ("comm", "commencementDate"), ("exp", "expirationDate"), ("unit", "baseRent.unit"),
     ("escType", "escalation.type"), ("escRate", "escalation.rate"), ("escAmt", "escalation.amount"),
     ("escFreq", "escalation.frequencyMonths"), ("cpiFloor", "escalation.cpiFloorPercent"),
@@ -360,6 +361,15 @@ for k in range(MF):
                      (f"frp{k}", f"freeRent[{k}].percentAbated"), (f"frr{k}", f"freeRent[{k}].abatesReimbursements")]
 for k in range(MX):
     LEASE_FIELDS += [(f"x{k}", f"reimbursement.excludedExpenses[{k}]")]
+# lease.premises[]: SF and space type per premises. psf*/pst* are each contiguous so a SUM / SUMPRODUCT
+# reads the block. The effective SF ("sf") and space type ("spaceType") are computed after the tape
+# columns (see build_data): they are what every other sheet reads, as engine leaseSF() and
+# effectiveSpaceType do.
+for k in range(MP):
+    LEASE_FIELDS += [(f"psf{k}", f"premises[{k}].leasedSF")]
+for k in range(MP):
+    LEASE_FIELDS += [(f"pst{k}", f"premises[{k}].spaceType")]
+LEASE_COMPUTED = ["sf", "spaceType", "nPrem", "pSF", "nPTyp", "pTyp1", "pOne"]
 for k in range(MO):
     LEASE_FIELDS += [(f"ot{k}", f"options[{k}].type"), (f"ob{k}", f"options[{k}].rentBasis"),
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
@@ -645,15 +655,33 @@ def build_data(B):
     # leases (wide)
     put(ws, f"A{r}", "Leases (rentRoll.leases) — one row per lease; schedule, free rent, exclusions, options inline", F_SUB)
     r += 1
-    header_row(ws, r, 1, ["#"] + [f for f, _ in LEASE_FIELDS])
+    header_row(ws, r, 1, ["#"] + [f for f, _ in LEASE_FIELDS] + LEASE_COMPUTED)
     r += 1
     B.n["L_row0"] = r
     lcol = {f: CL(2 + j) for j, (f, _) in enumerate(LEASE_FIELDS)}
+    for j, f in enumerate(LEASE_COMPUTED):
+        lcol[f] = CL(2 + len(LEASE_FIELDS) + j)
     B.n["L_col"] = lcol
     for i in range(NL):
         ws.cell(row=r, column=1, value=i).font = F_BASE
         for f, p in LEASE_FIELDS:
             ws[f"{lcol[f]}{r}"] = f'={LK(S(f"rentRoll.leases[{i}].{p}"))}'
+        # premises: effective SF = leasedSF when stated, else the sum of premises[].leasedSF (engine leaseSF);
+        # effective space type = lease.spaceType, else the one distinct premises space type (engine
+        # effectiveSpaceType: undefined, so the first profile, when the premises name two or more).
+        c_ = lambda f: f"${lcol[f]}{r}"
+        psf_rng = f"${lcol['psf0']}{r}:${lcol[f'psf{MP-1}']}{r}"
+        pst_rng = f"${lcol['pst0']}{r}:${lcol[f'pst{MP-1}']}{r}"
+        ws[f"{lcol['nPrem']}{r}"] = f'=COUNT({psf_rng})'
+        ws[f"{lcol['pSF']}{r}"] = f'=SUM({psf_rng})'
+        ws[f"{lcol['nPTyp']}{r}"] = f'=IF({c_("nPrem")}=0,0,SUMPRODUCT(--({pst_rng}<>"")))'
+        first = '""'
+        for k in reversed(range(MP)):
+            first = f'IF({c_(f"pst{k}")}<>"",{c_(f"pst{k}")},{first})'
+        ws[f"{lcol['pTyp1']}{r}"] = f'={first}'
+        ws[f"{lcol['pOne']}{r}"] = (f'=IF({c_("nPTyp")}=0,0,IF(SUMPRODUCT(({pst_rng}<>"")*({pst_rng}<>{c_("pTyp1")}))=0,1,0))')
+        ws[f"{lcol['sf']}{r}"] = f'=IF({c_("sfRaw")}<>"",{c_("sfRaw")},IF({c_("nPrem")}>0,{c_("pSF")},""))'
+        ws[f"{lcol['spaceType']}{r}"] = f'=IF({c_("spaceTypeRaw")}<>"",{c_("spaceTypeRaw")},IF({c_("pOne")}=1,{c_("pTyp1")},""))'
         r += 1
     # inclusion masks: expense row k, lease i -> 1 unless lease i excludes the item
     for i in range(NL):
@@ -696,7 +724,7 @@ def build_space_params(B):
         "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
         # profile: the space's own (first lease generated) and, suffixed _r, its rolloverProfile (every later rollover)
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
-        "s0",
+        "s0", "bMkt", "bSF",
         # in-place lease
         "mult", "commIdx", "expIdx", "c0", "expiry", "isIP", "t0", "fOK", "p0",
         "optJ", "ov", "mktT0", "optRent", "rate0", "T0", "esc0R", "Fr0", "A0",
@@ -754,6 +782,26 @@ def build_space_params(B):
         # unmatched key is a lint error, so the IFERROR fallback only serves invalid files.
         put_("prof", f'=IF(OR({P("exists")}=0,{B["nProf"]}=0),0,IF({P("spaceType")}="",1,IFERROR(MATCH({P("spaceType")},{B["profKeys"]},0),1)))')
         put_("hasProf", f'=IF({P("prof")}>0,1,0)')
+        # Blended market rent (engine blendedMarketMonthlyRent): a lease whose premises name a space
+        # type is priced premises by premises, each on its own profile (premises type, else the lease's
+        # own spaceType, else the first profile) over the premises' own SF; every other space is priced
+        # whole on its own profile. bMkt / bSF feed the building-level blend; rollover, expiry and
+        # contract-vs-market still use the whole lease on its effective profile.
+        if isL:
+            Lq = lambda f: L(f)
+            terms = []
+            for k in range(MP):
+                ty = f'IF({Lq(f"pst{k}")}<>"",{Lq(f"pst{k}")},{Lq("spaceTypeRaw")})'
+                ix = f'IF({ty}="",1,IFERROR(MATCH({ty},{B["profKeys"]},0),1))'
+                amt = f'INDEX({B["P_amt"]},{ix})'
+                un = f'INDEX({B["P_unit"]},{ix})'
+                terms.append(f'IF({Lq(f"psf{k}")}="",0,IF({un}="per_sf_per_month",{amt},{amt}/12)*{Lq(f"psf{k}")})')
+            pany = f'AND({P("exists")}=1,{B["nProf"]}>0,{Lq("nPTyp")}>0)'
+            put_("bMkt", f'=IF({pany},' + "+".join(terms) + f',{P("mkt0")}*{P("hasProf")})')
+            put_("bSF", f'=IF({pany},{Lq("pSF")},{P("sf")}*{P("hasProf")})')
+        else:
+            put_("bMkt", f'={P("mkt0")}*{P("hasProf")}')
+            put_("bSF", f'={P("sf")}*{P("hasProf")}')
         # rolloverProfile (engine rolloverProfileOf): the named profile, else the space's own.
         # An unknown key is a lint error, so the IFERROR fallback only serves invalid files.
         roll = f'INDEX({B["P_roll"]},{P("prof")})'
@@ -1313,8 +1361,8 @@ def build_valuation(B):
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NS - 1
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
     line("mktSum0", "Market rent, all spaces at own profiles ($/mo, month 0)",
-         f"SUMPRODUCT({spr('mkt0')},{spr('hasProf')})")
-    line("mktSF", "SF priced at market", f"SUMPRODUCT({spr('sf')},{spr('hasProf')})", NF_NUM)
+         f"SUM({spr('bMkt')})")
+    line("mktSF", "SF priced at market", f"SUM({spr('bSF')})", NF_NUM)
     line("blend0", "Blended market rent, building ($/mo, month 0)",
          f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'
@@ -2105,7 +2153,7 @@ def build_check(B):
     ws[pass_cell] = f'=IF(HAS_ENGINE=0,"",(COUNTIF({rng},"PASS")+COUNTIF({rng},"PASS~*"))&" / "&(COUNTIF({rng},"PASS")+COUNTIF({rng},"PASS~*")+COUNTIF({rng},"FAIL")))'
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
-            f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
+            f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),SUMPRODUCT(--ISNUMBER(SEARCH("].premises[{MP}]",TapeP)))>0,ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
             f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),{B["nProf"]}>{NP}),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
@@ -2203,7 +2251,7 @@ def build_start(B, macro):
     section(ws, r, 2, "Capacity", 2)
     r += 1
     caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
-            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Expense items", NE), ("Leasing profiles", NP),
+            ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Premises per lease", MP), ("Expense items", NE), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:
         put(ws, f"B{r}", a)

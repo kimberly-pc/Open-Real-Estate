@@ -11,7 +11,8 @@ annual and mid-period discounting, every terminal-value method, trailing and
 in-place NOI bases, custom NOI, direct-cap exclusions and lump-sum adjustments,
 derived-rate tax reassessment, LTV debt with amortization, growth curves, and
 rollover profiles (first-generation terms that differ from later rollovers),
-and fully abated months where the percent fee floors at zero.
+and fully abated months where the percent fee floors at zero, and leases
+over several premises (stress-premises).
 
 They are test inputs, not examples: values are arbitrary and unrealistic in
 places on purpose, but every fixture must pass `ore validate`: there is no
@@ -210,5 +211,31 @@ save("stress-fee-floor", d)
 d = load("single-tenant-nnn")
 d["debt"].update({"interestRatePercent": 0, "amortizationMonths": 360, "interestOnlyMonths": 0})
 save("stress-zero-rate", d)
+
+# 9. Premises (issue 22): a lease over several premises. L-100 has no leasedSF and two premises on
+#    two space types with different market rents (small_bay $1.50/SF/mo, flex_office $22/SF/yr);
+#    L-200 has two premises on one space type and no lease spaceType (so the lease takes that type);
+#    L-300 states leasedSF and a spaceType, with one premises that names its own type and one that
+#    falls back to the lease's. Every lease rolls inside the hold, so the blended market rent, the
+#    stabilized NOI at reversion and the rollover pricing all depend on the premises.
+d = load("multi-tenant-infill")
+profs = d["marketAssumptions"]["leasingProfiles"]
+flex = copy.deepcopy(profs["small_bay"])
+flex["marketRent"] = {"amount": 22.0, "unit": "per_sf_per_year"}
+flex["termMonths"] = 48
+flex["downtimeMonths"] = 5
+flex["renewalProbabilityPercent"] = 60
+profs["flex_office"] = flex
+L100, L200, L300 = d["rentRoll"]["leases"]
+del L100["leasedSF"]
+L100["premises"] = [{"suite": "100A", "leasedSF": 15000, "spaceType": "small_bay"},
+                    {"suite": "100B", "leasedSF": 9600, "spaceType": "flex_office"}]
+del L200["leasedSF"]
+L200["premises"] = [{"suite": "200A", "leasedSF": 11400, "spaceType": "flex_office"},
+                    {"suite": "200B", "leasedSF": 7500, "spaceType": "flex_office"}]
+L300["spaceType"] = "small_bay"
+L300["premises"] = [{"suite": "300A", "leasedSF": 12000, "spaceType": "flex_office"},
+                    {"suite": "300B", "leasedSF": 8700}]
+save("stress-premises", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
