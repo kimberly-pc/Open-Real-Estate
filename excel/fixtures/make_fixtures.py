@@ -11,8 +11,8 @@ annual and mid-period discounting, every terminal-value method, trailing and
 in-place NOI bases, custom NOI, direct-cap exclusions and lump-sum adjustments,
 derived-rate tax reassessment, LTV debt with amortization, growth curves, and
 rollover profiles (first-generation terms that differ from later rollovers),
-and fully abated months where the percent fee floors at zero, and leases
-over several premises (stress-premises).
+and fully abated months where the percent fee floors at zero, leases
+over several premises (stress-premises), and recovery pools (stress-pools).
 
 They are test inputs, not examples: values are arbitrary and unrealistic in
 places on purpose, but every fixture must pass `ore validate`: there is no
@@ -237,5 +237,41 @@ L300["spaceType"] = "small_bay"
 L300["premises"] = [{"suite": "300A", "leasedSF": 12000, "spaceType": "flex_office"},
                     {"suite": "300B", "leasedSF": 8700}]
 save("stress-premises", d)
+
+# 10. Recovery pools (N8, #130): three buildings on two parcels and three pools with different
+#     denominators. TAX covers the whole property (78,400 SF); CAM covers buildings A and B
+#     (64,200 SF); INS covers parcel P2, so buildings B and C (34,900 SF). L-100 (building A) states
+#     30% of TAX, excludes E-CAM and carries a 15% admin fee; L-200 (building A) is modified gross on
+#     a stated base-year amount, so its pooled billing is compared with a tenant-level base; L-300
+#     (building B) states 40% of INS and has an expense cap (it covers only the unpooled items).
+#     Suite 400 (building C) is vacant. L-100 and L-200 roll inside the hold, so the rollover
+#     recovery fractions per pool matter.
+d = load("multi-tenant-infill")
+d["property"]["parcels"] = [{"apn": "P1", "landAcres": 2.0, "zoning": "M-1"}, {"apn": "P2", "landAcres": 1.6, "zoning": "M-1"}]
+d["property"]["buildings"] = [
+    {"buildingId": "A", "name": "Building A", "buildingSF": 43500, "parcelApn": "P1"},
+    {"buildingId": "B", "name": "Building B", "buildingSF": 20700, "parcelApn": "P2"},
+    {"buildingId": "C", "name": "Building C", "buildingSF": 14200, "parcelApn": "P2"},
+]
+d["property"]["recoveryPools"] = [
+    {"poolId": "TAX", "areaSF": 78400},
+    {"poolId": "CAM", "areaSF": 64200, "buildings": ["A", "B"]},
+    {"poolId": "INS", "areaSF": 34900, "parcels": ["P2"]},
+]
+for it in d["expenses"]["items"]:
+    if it["expenseId"] in ("TAX", "CAM", "INS"):
+        pass
+pool_of = {"E-TAX": "TAX", "E-CAM": "CAM", "E-INS": "INS"}
+for it in d["expenses"]["items"]:
+    if it["expenseId"] in pool_of:
+        it["poolId"] = pool_of[it["expenseId"]]
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["buildingId"] = "A"
+L100["reimbursement"].update({"shares": {"TAX": 30}, "excludedExpenses": ["E-CAM"]})
+L200["buildingId"] = "A"
+L300["buildingId"] = "B"
+L300["reimbursement"]["shares"] = {"INS": 40}
+d["rentRoll"]["vacantSuites"][0]["buildingId"] = "C"
+save("stress-pools", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
