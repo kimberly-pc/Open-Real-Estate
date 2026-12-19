@@ -27,6 +27,7 @@
         "additionalProperties": false,
         "patternProperties": { "^x-": true },
         "properties": {
+          "buildingId": { "type": "string", "minLength": 1, "description": "Optional reference to property.buildings[].buildingId for multi-building properties." },
           "suite": { "type": "string", "description": "Suite or unit identifier." },
           "sf": { "type": "number", "exclusiveMinimum": 0, "description": "Vacant area in square feet." },
           "spaceType": { "type": "string", "description": "Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property." },
@@ -42,7 +43,11 @@
   "$defs": {
     "lease": {
       "type": "object",
-      "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],
+      "required": ["leaseId", "tenant", "commencementDate", "expirationDate", "baseRent", "reimbursement"],
+      "anyOf": [
+        { "required": ["leasedSF"] },
+        { "required": ["premises"] }
+      ],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
       "properties": {
@@ -52,6 +57,11 @@
           "description": "Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules."
         },
         "tenant": { "$ref": "#/$defs/tenant" },
+        "buildingId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional reference to property.buildings[].buildingId for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify buildingId per entry in premises[] instead)."
+        },
         "suite": {
           "type": "string",
           "description": "Suite or unit identifier. Optional for single-tenant properties."
@@ -63,7 +73,42 @@
         "leasedSF": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Leased area in square feet. The denominator for this lease's per-SF rent and the numerator for its pro-rata share."
+          "description": "Leased area in square feet. Required unless premises[] is provided. The denominator for this lease's per-SF rent and the numerator for its pro-rata share."
+        },
+        "premises": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Individual suites or spaces covered by a multi-suite or multi-building lease. When omitted, flat suite and leasedSF describe the single premises. When present alongside leasedSF, the sum of premises[].leasedSF should match leasedSF.",
+          "items": {
+            "type": "object",
+            "required": ["suite", "leasedSF"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "buildingId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Optional reference to property.buildings[].buildingId for this premises."
+              },
+              "suite": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Suite or unit identifier for this premises."
+              },
+              "leasedSF": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Leased area of this premises in square feet."
+              },
+              "spaceType": {
+                "type": "string",
+                "description": "Space type key matching an entry in marketAssumptions.leasingProfiles for this premises."
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
         },
         "commencementDate": {
           "type": "string",
