@@ -337,7 +337,7 @@ SCALARS = [
 LEASE_FIELDS = [
     ("id", "leaseId"), ("tenant", "tenant.name"), ("dba", "tenant.dba"), ("parent", "tenant.parentCompany"),
     ("industry", "tenant.industry"), ("credit", "tenant.creditNotes"),
-    ("suite", "suite"), ("spaceType", "spaceType"), ("sf", "leasedSF"),
+    ("suite", "suite"), ("spaceType", "spaceType"), ("status", "status"), ("sf", "leasedSF"),
     ("comm", "commencementDate"), ("exp", "expirationDate"), ("unit", "baseRent.unit"),
     ("escType", "escalation.type"), ("escRate", "escalation.rate"), ("escAmt", "escalation.amount"),
     ("escFreq", "escalation.frequencyMonths"), ("cpiFloor", "escalation.cpiFloorPercent"),

@@ -107,6 +107,7 @@ are provided it should equal their sum.
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
+| `status` | enum | `executed` (default), `out_for_signature`, `in_negotiation`, `speculative` — see below. Reporting only. |
 | `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
 | `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
@@ -121,6 +122,20 @@ are provided it should equal their sum.
 | `guarantor` | string | Guarantor name, if any. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
+
+### `lease.status`
+
+Says where the lease stands. `executed` (the default) is signed by both parties;
+`out_for_signature` is agreed and circulating, or signed by one party only;
+`in_negotiation` is not yet agreed (for example a renewal under discussion);
+`speculative` is assumed with no counterparty commitment. It is a **reporting**
+field: the engine computes every lease as written, so no rent, occupancy,
+recovery, NOI or value changes with `status`. When any lease is not executed the
+engine output carries `leaseStatus`: lease count, leased SF, in-place annual rent
+and their shares of the total, for each status, plus the non-executed lease count
+and non-executed share of in-place rent. A file in which every lease is executed
+(or states no status) has no `leaseStatus` block. `lint()` warns
+(`lease_not_executed`) for each lease that is not executed.
 
 ### `lease.sublease`
 

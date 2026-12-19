@@ -1024,6 +1024,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].status</code></td>
+<td>string</td>
+<td></td>
+<td><code>executed</code>, <code>out_for_signature</code>, <code>in_negotiation</code>, <code>speculative</code></td>
+<td><code>executed</code></td>
+<td>Where the lease stands. executed (default): signed by both parties. out_for_signature: terms agreed and the document is circulating, or signed by one party only. in_negotiation: terms not yet agreed (for example a renewal under discussion). speculative: assumed, with no counterparty commitment. Reporting only: every lease is computed as written whatever its status.</td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].options</code></td>
 <td>array</td>
 <td></td>
@@ -3634,6 +3642,11 @@ are provided it should equal their sum.</p>
 <td>Key into <code>marketAssumptions.leasingProfiles</code>, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide.</td>
 </tr>
 <tr>
+<td><code>status</code></td>
+<td>enum</td>
+<td><code>executed</code> (default), <code>out_for_signature</code>, <code>in_negotiation</code>, <code>speculative</code> — see below. Reporting only.</td>
+</tr>
+<tr>
 <td><code>leasedSF</code> <strong>(R)</strong></td>
 <td>number</td>
 <td>Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share.</td>
@@ -3704,6 +3717,18 @@ are provided it should equal their sum.</p>
 <td>Anything a re-underwriter must know that structured fields cannot carry.</td>
 </tr>
 </tbody></table>
+<h3><code>lease.status</code></h3>
+<p>Says where the lease stands. <code>executed</code> (the default) is signed by both parties;
+<code>out_for_signature</code> is agreed and circulating, or signed by one party only;
+<code>in_negotiation</code> is not yet agreed (for example a renewal under discussion);
+<code>speculative</code> is assumed with no counterparty commitment. It is a <strong>reporting</strong>
+field: the engine computes every lease as written, so no rent, occupancy,
+recovery, NOI or value changes with <code>status</code>. When any lease is not executed the
+engine output carries <code>leaseStatus</code>: lease count, leased SF, in-place annual rent
+and their shares of the total, for each status, plus the non-executed lease count
+and non-executed share of in-place rent. A file in which every lease is executed
+(or states no status) has no <code>leaseStatus</code> block. <code>lint()</code> warns
+(<code>lease_not_executed</code>) for each lease that is not executed.</p>
 <h3><code>lease.sublease</code></h3>
 <p>Disclosure fields, not cash-flow drivers: the prime lease still drives rent,
 recoveries, rollover, and every output. Adding or removing a <code>sublease</code> object
@@ -4638,7 +4663,7 @@ implementation — including a Python port — produces the same results.</p>
 </tr>
 </tbody></table>
 <p>Results follow the file: structural checks, then each lease (required fields,
-duplicate <code>leaseId</code>, <code>spaceType</code>, <code>excludedExpenses</code>, options, rent steps), then vacant
+duplicate <code>leaseId</code>, <code>spaceType</code>, <code>status</code>, <code>excludedExpenses</code>, options, rent steps), then vacant
 suites, then duplicate <code>expenseId</code>s, then each leasing profile&#39;s
 <code>rolloverProfile</code> (in profile order), then <code>excludeExpenseIds</code>, then
 <code>taxReassessment.expenseId</code>, then unrecognised enum values (in the order of
@@ -4682,6 +4707,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>expense_ref_unknown</code></td>
 <td>error</td>
 <td>A string in <code>reimbursement.excludedExpenses</code>, <code>valuation.directCap.excludeExpenseIds</code>, or <code>valuation.taxReassessment.expenseId</code> is not an <code>expenses.items[].expenseId</code>.</td>
+</tr>
+<tr>
+<td><code>lease_not_executed</code></td>
+<td>warning</td>
+<td>A lease&#39;s <code>status</code> is <code>out_for_signature</code>, <code>in_negotiation</code> or <code>speculative</code>. The lease is still computed as written, so it changes no number; the warning lists each lease whose rent is not yet contractually fixed. The pointer is the lease&#39;s <code>status</code>. One warning per such lease, in file order.</td>
 </tr>
 <tr>
 <td><code>lease_id_duplicate</code></td>
@@ -4753,6 +4783,7 @@ the schema.</p>
 <li><code>rentRoll.leases[].escalation.type</code></li>
 <li><code>rentRoll.leases[].reimbursement.structure</code></li>
 <li><code>rentRoll.leases[].reimbursement.expenseCap.basis</code></li>
+<li><code>rentRoll.leases[].status</code></li>
 <li><code>rentRoll.leases[].options[].type</code></li>
 <li><code>rentRoll.leases[].options[].rentBasis</code></li>
 <li><code>expenses.items[].category</code></li>
@@ -8988,6 +9019,12 @@ self-contained JSON document — every module travels in the one file.</p>
             &quot;percentOfTotalRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;description&quot;: &quot;Percentage of total scheduled base rent over the lease term.&quot; },
             &quot;fundingDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.&quot; }
           }
+        },
+        &quot;status&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;executed&quot;, &quot;out_for_signature&quot;, &quot;in_negotiation&quot;, &quot;speculative&quot;],
+          &quot;default&quot;: &quot;executed&quot;,
+          &quot;description&quot;: &quot;Where the lease stands. executed (default): signed by both parties. out_for_signature: terms agreed and the document is circulating, or signed by one party only. in_negotiation: terms not yet agreed (for example a renewal under discussion). speculative: assumed, with no counterparty commitment. Reporting only: every lease is computed as written whatever its status.&quot;
         },
         &quot;options&quot;: {
           &quot;type&quot;: &quot;array&quot;,

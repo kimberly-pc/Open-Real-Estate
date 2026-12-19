@@ -111,24 +111,20 @@ export interface LeaseMetrics {
     rollNext12ByRentPercent: number;
     rollNext12BySFPercent: number;
 }
+export declare const LEASE_STATUSES: readonly ["executed", "out_for_signature", "in_negotiation", "speculative"];
+export interface LeaseStatusReport {
+    nonExecutedLeaseCount: number;
+    nonExecutedPercentOfInPlaceRent: number;
+    byStatus: {
+        status: string;
+        leaseCount: number;
+        leasedSF: number;
+        annualRent: number;
+        percentOfLeasedSF: number;
+        percentOfInPlaceRent: number;
+    }[];
+}
 export declare function computeAll(deal: OreFile): {
-    engineVersion: string;
-    property: {
-        name: string;
-        cityState: string;
-        market: string | null;
-        submarket: string | null;
-        buildingSF: number;
-        yearBuilt: number | null;
-        clearHeightFt: number | null;
-    };
-    occupancy: {
-        buildingSF: number;
-        occupiedSF: number;
-        vacantSF: number;
-        occupancyPercent: number;
-    };
-    leaseMetrics: LeaseMetrics;
     rent: {
         inPlaceAnnualBaseRent: number;
         inPlaceWARentPerSFPerMonth: number | null;
@@ -180,6 +176,24 @@ export declare function computeAll(deal: OreFile): {
         source: string | null;
     };
     warnings: Warning[];
+    leaseStatus?: LeaseStatusReport | undefined;
+    engineVersion: string;
+    property: {
+        name: string;
+        cityState: string;
+        market: string | null;
+        submarket: string | null;
+        buildingSF: number;
+        yearBuilt: number | null;
+        clearHeightFt: number | null;
+    };
+    occupancy: {
+        buildingSF: number;
+        occupiedSF: number;
+        vacantSF: number;
+        occupancyPercent: number;
+    };
+    leaseMetrics: LeaseMetrics;
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {

@@ -136,6 +136,12 @@
             "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." }
           }
         },
+        "status": {
+          "type": "string",
+          "enum": ["executed", "out_for_signature", "in_negotiation", "speculative"],
+          "default": "executed",
+          "description": "Where the lease stands. executed (default): signed by both parties. out_for_signature: terms agreed and the document is circulating, or signed by one party only. in_negotiation: terms not yet agreed (for example a renewal under discussion). speculative: assumed, with no counterparty commitment. Reporting only: every lease is computed as written whatever its status."
+        },
         "options": {
           "type": "array",
           "description": "Tenant options under the lease.",

@@ -53,6 +53,8 @@ export interface Lease {
   tenant: { name: string; dba?: string; parentCompany?: string; industry?: string; creditNotes?: string };
   suite?: string;
   spaceType?: string;
+  /** Reporting only; default "executed". Every lease is computed as written. */
+  status?: "executed" | "out_for_signature" | "in_negotiation" | "speculative";
   leasedSF: number;
   commencementDate: string;
   expirationDate: string;

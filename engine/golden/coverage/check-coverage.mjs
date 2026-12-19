@@ -13,6 +13,7 @@
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
+//   lease-status               lease.status: rent and area by status, no figure moves
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,6 +110,33 @@ function check(label, got, want) {
   const row7 = s.discountRatesPercent.indexOf(7);
   const hand7 = [1, 2, 3].reduce((x, y) => x + 100000 / 1.07 ** y, 0) + 1300000 / 1.07 ** 3;
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
+}
+
+// ---- 5. Lease status: rent by status, no figure moves --------------------------------------
+// Same four-lease shape as the rights fixture: A 4,000 SF at $1/SF/mo = 48,000/yr (no status, so executed),
+// B 3,000 SF = 36,000 out_for_signature, C 2,000 SF = 24,000 in_negotiation, D 1,000 SF at $2 = 24,000
+// in_negotiation. Total 10,000 SF and 132,000/yr. By status: executed 4,000 SF / 48,000; out_for_signature
+// 3,000 / 36,000; in_negotiation 3,000 / 48,000; speculative none. Non-executed rent = 84,000 = 63.64%.
+{
+  const withS = load("lease-status");
+  const r = withS.leaseStatus;
+  const row = (s) => r.byStatus.find((x) => x.status === s);
+  check("status: executed SF", row("executed").leasedSF, 4000);
+  check("status: executed rent", row("executed").annualRent, 48000);
+  check("status: out_for_signature rent", row("out_for_signature").annualRent, 36000);
+  check("status: in_negotiation leases", row("in_negotiation").leaseCount, 2);
+  check("status: in_negotiation SF", row("in_negotiation").leasedSF, 3000);
+  check("status: in_negotiation rent", row("in_negotiation").annualRent, 48000);
+  check("status: speculative SF", row("speculative").leasedSF, 0);
+  check("status: non-executed leases", r.nonExecutedLeaseCount, 3);
+  check("status: non-executed share of rent (x100)", r.nonExecutedPercentOfInPlaceRent * 100, (84000 / 132000) * 10000);
+  check("status: in_negotiation share of SF (x100)", row("in_negotiation").percentOfLeasedSF * 100, 3000 / 10000 * 10000);
+  // status is reporting only: stating none gives the same valuation figures
+  const bare = JSON.parse(readFileSync(join(here, "lease-status.ore"), "utf8"));
+  for (const l of bare.rentRoll.leases) delete l.status;
+  const b = computeAll(bare);
+  const same = JSON.stringify([withS.noi, withS.directCap, withS.dcf, withS.cashFlows, withS.concluded, withS.rent, withS.occupancy]) === JSON.stringify([b.noi, b.directCap, b.dcf, b.cashFlows, b.concluded, b.rent, b.occupancy]);
+  if (!same) { failures++; console.error("FAIL  status: removing lease.status moved a figure"); } else console.log("PASS  status: no figure depends on lease.status");
 }
 
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
