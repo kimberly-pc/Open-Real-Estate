@@ -674,6 +674,13 @@
           "expectedSha256": "63fa16cbce6040c2512244afa90579c5cf31d270673509ce703da9c94ce8bd99"
         },
         {
+          "id": "stress-pools",
+          "input": "../excel/fixtures/stress-pools.ore",
+          "inputSha256": "a9b6025cc14b128a705f0588a12aa60b19d386d06c1043983159025ddc3f9780",
+          "expected": "expected/excel-stress/stress-pools.expected.json",
+          "expectedSha256": "af5b84c6c527b3483048812f13faa9518feb603305bba453f9eefb181a9c83f8"
+        },
+        {
           "id": "stress-premises",
           "input": "../excel/fixtures/stress-premises.ore",
           "inputSha256": "35f65c400236438500ba74422f60771871fff36dcb5d066173fe2609e70dbfb0",
