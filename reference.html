@@ -552,6 +552,150 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Usable yard area in acres, if a meaningful component of value (IOS or excess land).</td>
 </tr>
 <tr>
+<td><code>property.buildings</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Buildings comprising the property, for multi-building campuses or business parks. Omit for single-building properties.</td>
+</tr>
+<tr>
+<td><code>property.buildings[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.buildings[].buildingId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Stable identifier for this building, unique within the property. Referenced by rentRoll.leases[].buildingId, rentRoll.leases[].premises[].buildingId, and rentRoll.vacantSuites[].buildingId.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].name</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Display name of the building, e.g. &quot;Building A&quot; or &quot;North Warehouse&quot;.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].buildingSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Rentable area of this building in square feet.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].unitCount</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Number of rentable units in this building.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].yearBuilt</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.buildings[].yearRenovated</code></td>
+<td>integer</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.buildings[].parcelApn</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional reference to a parcel APN in property.parcels[].apn.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional partial or full situs address override for multi-address sites. Omitted fields inherit from property.address.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.street1</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Primary street address line.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.street2</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Secondary address line (suite, building, etc.).</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.city</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.state</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Two-letter USPS state code, e.g. &quot;CA&quot;.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.postalCode</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>5-digit ZIP or ZIP+4.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.county</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>County name, without the word &quot;County&quot;.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].address.country</code></td>
+<td>const</td>
+<td></td>
+<td><code>US</code></td>
+<td><code>US</code></td>
+<td>ISO 3166-1 alpha-2. v0.1 is US-only.</td>
+</tr>
+<tr>
+<td><code>property.buildings[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Free-text notes on this building.</td>
+</tr>
+<tr>
 <td><code>property.notes</code></td>
 <td>string</td>
 <td></td>
@@ -648,6 +792,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Free-text credit color: public/private, rating if any, years in occupancy.</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].buildingId</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional reference to property.buildings[].buildingId for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify buildingId per entry in premises[] instead).</td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].suite</code></td>
 <td>string</td>
 <td></td>
@@ -666,10 +818,66 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <tr>
 <td><code>rentRoll.leases[].leasedSF</code></td>
 <td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Leased area in square feet. Required unless premises[] is provided. The denominator for this lease&#39;s per-SF rent and the numerator for its pro-rata share.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Individual suites or spaces covered by a multi-suite or multi-building lease. When omitted, flat suite and leasedSF describe the single premises. When present alongside leasedSF, the sum of premises[].leasedSF should match leasedSF.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises[].buildingId</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional reference to property.buildings[].buildingId for this premises.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises[].suite</code></td>
+<td>string</td>
 <td>yes</td>
 <td></td>
 <td></td>
-<td>Leased area in square feet. The denominator for this lease&#39;s per-SF rent and the numerator for its pro-rata share.</td>
+<td>Suite or unit identifier for this premises.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises[].leasedSF</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Leased area of this premises in square feet.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises[].spaceType</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Space type key matching an entry in marketAssumptions.leasingProfiles for this premises.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].premises[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].commencementDate</code></td>
@@ -1254,6 +1462,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td></td>
+</tr>
+<tr>
+<td><code>rentRoll.vacantSuites[].buildingId</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional reference to property.buildings[].buildingId for multi-building properties.</td>
 </tr>
 <tr>
 <td><code>rentRoll.vacantSuites[].suite</code></td>
@@ -3574,6 +3790,57 @@ are provided it should equal their sum.</p>
 <td>Usable yard area, acres, when a meaningful component of value.</td>
 </tr>
 </tbody></table>
+<h3><code>property.buildings[]</code></h3>
+<p>Optional list of buildings comprising a multi-building campus or business park. Omit for single-building properties.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>buildingId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Stable identifier, unique within the property. Referenced by <code>rentRoll.leases[].buildingId</code>, <code>rentRoll.leases[].premises[].buildingId</code>, and <code>rentRoll.vacantSuites[].buildingId</code>.</td>
+</tr>
+<tr>
+<td><code>name</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Display name of the building, e.g. <code>&quot;Building A&quot;</code> or <code>&quot;North Warehouse&quot;</code>.</td>
+</tr>
+<tr>
+<td><code>buildingSF</code></td>
+<td>number</td>
+<td>Rentable area of this building, SF. When set on all buildings, the sum should match <code>property.physical.buildingSF</code> (lint warns above 1% variance).</td>
+</tr>
+<tr>
+<td><code>unitCount</code></td>
+<td>integer</td>
+<td>Number of rentable units in this building.</td>
+</tr>
+<tr>
+<td><code>yearBuilt</code> / <code>yearRenovated</code></td>
+<td>integer</td>
+<td>Calendar years.</td>
+</tr>
+<tr>
+<td><code>parcelApn</code></td>
+<td>string</td>
+<td>Optional reference to a parcel APN in <code>property.parcels[].apn</code>.</td>
+</tr>
+<tr>
+<td><code>address</code></td>
+<td>object</td>
+<td>Optional partial or full situs address override for multi-address sites (same fields as <code>property.address</code>, all optional; omitted fields inherit from <code>property.address</code>).</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free-text notes on this building.</td>
+</tr>
+</tbody></table>
 <h2><code>rentRoll</code></h2>
 <table>
 <thead>
@@ -3596,7 +3863,7 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>vacantSuites[]</code></td>
 <td>array</td>
-<td>Vacant space available for lease-up: <code>suite</code>, <code>sf</code> <strong>(R)</strong>, <code>spaceType</code> (keys into <code>marketAssumptions.leasingProfiles</code>), <code>notes</code>.</td>
+<td>Vacant space available for lease-up: <code>buildingId</code> (optional reference to <code>property.buildings[].buildingId</code>), <code>suite</code>, <code>sf</code> <strong>(R)</strong>, <code>spaceType</code> (keys into <code>marketAssumptions.leasingProfiles</code>), <code>notes</code>.</td>
 </tr>
 <tr>
 <td><code>notes</code></td>
@@ -3624,6 +3891,11 @@ are provided it should equal their sum.</p>
 <td><code>name</code> <strong>(R)</strong>, <code>dba</code>, <code>parentCompany</code>, <code>industry</code>, <code>creditNotes</code>.</td>
 </tr>
 <tr>
+<td><code>buildingId</code></td>
+<td>string</td>
+<td>Optional reference to <code>property.buildings[].buildingId</code> for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify <code>buildingId</code> per entry in <code>premises[]</code> instead).</td>
+</tr>
+<tr>
 <td><code>suite</code></td>
 <td>string</td>
 <td>Suite/unit identifier; optional for single-tenant.</td>
@@ -3634,9 +3906,14 @@ are provided it should equal their sum.</p>
 <td>Key into <code>marketAssumptions.leasingProfiles</code>, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide.</td>
 </tr>
 <tr>
-<td><code>leasedSF</code> <strong>(R)</strong></td>
+<td><code>leasedSF</code></td>
 <td>number</td>
-<td>Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share.</td>
+<td>Leased area, SF. Required unless <code>premises[]</code> is provided. Denominator for per-SF rent; numerator for pro-rata share.</td>
+</tr>
+<tr>
+<td><code>premises[]</code></td>
+<td>array</td>
+<td>Individual suites or spaces covered by a multi-suite or multi-building lease — see below. Omit for single-suite leases (use flat <code>suite</code> and <code>leasedSF</code>).</td>
 </tr>
 <tr>
 <td><code>commencementDate</code> <strong>(R)</strong></td>
@@ -3756,6 +4033,42 @@ Where the prime tenant is not the occupant, a reader should flag the lease for
 diligence (is the prime tenant&#39;s credit what carries the rent, and what happens
 at the prime expiration if the subtenant stays?) rather than treat the space as
 vacant.</p>
+<h3><code>lease.premises[]</code></h3>
+<p>Individual suites or spaces under a single lease (multi-suite or multi-building). When present alongside <code>lease.leasedSF</code>, the sum of <code>premises[].leasedSF</code> should match <code>lease.leasedSF</code> (lint warns above 0.5% variance). When <code>lease.leasedSF</code> is omitted, engines sum <code>premises[].leasedSF</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>buildingId</code></td>
+<td>string</td>
+<td>Optional reference to <code>property.buildings[].buildingId</code> for this premises.</td>
+</tr>
+<tr>
+<td><code>suite</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Suite or unit identifier for this premises.</td>
+</tr>
+<tr>
+<td><code>leasedSF</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Leased area of this premises, SF.</td>
+</tr>
+<tr>
+<td><code>spaceType</code></td>
+<td>string</td>
+<td>Optional key into <code>marketAssumptions.leasingProfiles</code> for this premises.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free-text notes on this premises.</td>
+</tr>
+</tbody></table>
 <h3><code>lease.baseRent</code></h3>
 <p>Contractual base rent as a stepped schedule. Each step applies from its <code>startDate</code>
 until the next step&#39;s <code>startDate</code>, or until <code>expirationDate</code> for the last step.
@@ -4637,16 +4950,19 @@ implementation — including a Python port — produces the same results.</p>
 <td>Human-readable detail. Wording is not part of the conformance contract.</td>
 </tr>
 </tbody></table>
-<p>Results follow the file: structural checks, then each lease (required fields,
-duplicate <code>leaseId</code>, <code>spaceType</code>, <code>excludedExpenses</code>, options, rent steps), then vacant
-suites, then duplicate <code>expenseId</code>s, then each leasing profile&#39;s
-<code>rolloverProfile</code> (in profile order), then <code>excludeExpenseIds</code>, then
-<code>taxReassessment.expenseId</code>, then unrecognised enum values (in the order of
-the <a href="#enum-values">enum table</a>, and within a row in file order), then unused
-leasing profiles (in profile order), then warning-level advice. Option fields on a
-non-renewal are reported in the order <code>renewalTermMonths</code>, <code>renewalCount</code>,
-<code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>, then <code>terminationFee</code> when that
-field is present on a non-termination.</p>
+<p>Results follow the file: structural checks, then <code>property.buildings[]</code>
+(duplicate <code>buildingId</code>, <code>building_sf_mismatch</code>), then each lease (required
+fields, duplicate <code>leaseId</code>, <code>buildingId</code>, <code>premises[]</code> (<code>buildingId</code>,
+<code>spaceType</code>, <code>premises_sf_mismatch</code>), <code>spaceType</code>, <code>excludedExpenses</code>, options,
+rent steps), then vacant suites (<code>buildingId</code>, <code>spaceType</code>), then duplicate
+<code>expenseId</code>s, then each leasing profile&#39;s <code>rolloverProfile</code> (in profile order),
+then <code>excludeExpenseIds</code>, then <code>taxReassessment.expenseId</code>, then unrecognised
+enum values (in the order of the <a href="#enum-values">enum table</a>, and within a row
+in file order), then unused leasing profiles (in profile order), then
+warning-level advice. Option fields on a non-renewal are reported in the order
+<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>,
+<code>percentOfMarket</code>, then <code>terminationFee</code> when that field is present on a
+non-termination.</p>
 <p>Conformance fixtures live in <a href="https://github.com/graham1776/Open-Real-Estate/blob/main/engine/golden/invalid/"><code>engine/golden/invalid/</code></a>.
 Most are invalid; a fixture whose expected issues are all warnings (e.g.
 <code>space-type-without-profiles</code>) locks a warning-level rule.
@@ -4669,14 +4985,34 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 </tr>
 </thead>
 <tbody><tr>
+<td><code>building_id_duplicate</code></td>
+<td>error</td>
+<td><code>property.buildings[].buildingId</code> repeats an earlier building. The pointer is the later occurrence.</td>
+</tr>
+<tr>
+<td><code>building_id_unknown</code></td>
+<td>error</td>
+<td><code>lease.buildingId</code>, <code>lease.premises[].buildingId</code>, or <code>vacantSuites[].buildingId</code> references a <code>buildingId</code> not in <code>property.buildings[]</code>.</td>
+</tr>
+<tr>
+<td><code>building_sf_mismatch</code></td>
+<td>warning</td>
+<td>When <code>buildingSF</code> is set on every item of <code>property.buildings[]</code>, their sum differs from <code>property.physical.buildingSF</code> by more than 1%. The pointer is <code>/property/buildings</code>.</td>
+</tr>
+<tr>
+<td><code>premises_sf_mismatch</code></td>
+<td>warning</td>
+<td>When <code>lease.premises[]</code> is present alongside <code>lease.leasedSF</code>, the sum of <code>premises[].leasedSF</code> differs from <code>lease.leasedSF</code> by more than 0.5%. The pointer is the lease&#39;s <code>premises</code> array.</td>
+</tr>
+<tr>
 <td><code>space_type_unknown</code></td>
 <td>error</td>
-<td>A lease or vacant-suite <code>spaceType</code> is not a key of <code>marketAssumptions.leasingProfiles</code>.</td>
+<td>A lease, lease-premises, or vacant-suite <code>spaceType</code> is not a key of <code>marketAssumptions.leasingProfiles</code>.</td>
 </tr>
 <tr>
 <td><code>space_type_without_profiles</code></td>
 <td>warning</td>
-<td>A lease or vacant-suite <code>spaceType</code> is present but the file has no leasing profiles (<code>marketAssumptions</code> omitted). Nothing is priced from it, so it is descriptive only; the file stays valid.</td>
+<td>A lease, lease-premises, or vacant-suite <code>spaceType</code> is present but the file has no leasing profiles (<code>marketAssumptions</code> omitted). Nothing is priced from it, so it is descriptive only; the file stays valid.</td>
 </tr>
 <tr>
 <td><code>expense_ref_unknown</code></td>
@@ -8744,6 +9080,77 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;yardAcres&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Usable yard area in acres, if a meaningful component of value (IOS or excess land).&quot; }
       }
     },
+    &quot;buildings&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;minItems&quot;: 1,
+      &quot;description&quot;: &quot;Buildings comprising the property, for multi-building campuses or business parks. Omit for single-building properties.&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;buildingId&quot;, &quot;name&quot;],
+        &quot;additionalProperties&quot;: false,
+        &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+        &quot;properties&quot;: {
+          &quot;buildingId&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;minLength&quot;: 1,
+            &quot;description&quot;: &quot;Stable identifier for this building, unique within the property. Referenced by rentRoll.leases[].buildingId, rentRoll.leases[].premises[].buildingId, and rentRoll.vacantSuites[].buildingId.&quot;
+          },
+          &quot;name&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;minLength&quot;: 1,
+            &quot;description&quot;: &quot;Display name of the building, e.g. \&quot;Building A\&quot; or \&quot;North Warehouse\&quot;.&quot;
+          },
+          &quot;buildingSF&quot;: {
+            &quot;type&quot;: &quot;number&quot;,
+            &quot;exclusiveMinimum&quot;: 0,
+            &quot;description&quot;: &quot;Rentable area of this building in square feet.&quot;
+          },
+          &quot;unitCount&quot;: {
+            &quot;type&quot;: &quot;integer&quot;,
+            &quot;minimum&quot;: 0,
+            &quot;description&quot;: &quot;Number of rentable units in this building.&quot;
+          },
+          &quot;yearBuilt&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1800, &quot;maximum&quot;: 2100 },
+          &quot;yearRenovated&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1800, &quot;maximum&quot;: 2100 },
+          &quot;parcelApn&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;minLength&quot;: 1,
+            &quot;description&quot;: &quot;Optional reference to a parcel APN in property.parcels[].apn.&quot;
+          },
+          &quot;address&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;additionalProperties&quot;: false,
+            &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+            &quot;description&quot;: &quot;Optional partial or full situs address override for multi-address sites. Omitted fields inherit from property.address.&quot;,
+            &quot;properties&quot;: {
+              &quot;street1&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Primary street address line.&quot; },
+              &quot;street2&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Secondary address line (suite, building, etc.).&quot; },
+              &quot;city&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1 },
+              &quot;state&quot;: {
+                &quot;type&quot;: &quot;string&quot;,
+                &quot;pattern&quot;: &quot;^[A-Z]{2}$&quot;,
+                &quot;description&quot;: &quot;Two-letter USPS state code, e.g. \&quot;CA\&quot;.&quot;
+              },
+              &quot;postalCode&quot;: {
+                &quot;type&quot;: &quot;string&quot;,
+                &quot;pattern&quot;: &quot;^\\d{5}(-\\d{4})?$&quot;,
+                &quot;description&quot;: &quot;5-digit ZIP or ZIP+4.&quot;
+              },
+              &quot;county&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;County name, without the word \&quot;County\&quot;.&quot; },
+              &quot;country&quot;: {
+                &quot;const&quot;: &quot;US&quot;,
+                &quot;default&quot;: &quot;US&quot;,
+                &quot;description&quot;: &quot;ISO 3166-1 alpha-2. v0.1 is US-only.&quot;
+              }
+            }
+          },
+          &quot;notes&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;description&quot;: &quot;Free-text notes on this building.&quot;
+          }
+        }
+      }
+    },
     &quot;notes&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;description&quot;: &quot;Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly.&quot;
@@ -8880,6 +9287,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;additionalProperties&quot;: false,
         &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
         &quot;properties&quot;: {
+          &quot;buildingId&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1, &quot;description&quot;: &quot;Optional reference to property.buildings[].buildingId for multi-building properties.&quot; },
           &quot;suite&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Suite or unit identifier.&quot; },
           &quot;sf&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Vacant area in square feet.&quot; },
           &quot;spaceType&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property.&quot; },
@@ -8895,7 +9303,11 @@ self-contained JSON document — every module travels in the one file.</p>
   &quot;$defs&quot;: {
     &quot;lease&quot;: {
       &quot;type&quot;: &quot;object&quot;,
-      &quot;required&quot;: [&quot;leaseId&quot;, &quot;tenant&quot;, &quot;leasedSF&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],
+      &quot;required&quot;: [&quot;leaseId&quot;, &quot;tenant&quot;, &quot;commencementDate&quot;, &quot;expirationDate&quot;, &quot;baseRent&quot;, &quot;reimbursement&quot;],
+      &quot;anyOf&quot;: [
+        { &quot;required&quot;: [&quot;leasedSF&quot;] },
+        { &quot;required&quot;: [&quot;premises&quot;] }
+      ],
       &quot;additionalProperties&quot;: false,
       &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
       &quot;properties&quot;: {
@@ -8905,6 +9317,11 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;description&quot;: &quot;Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules.&quot;
         },
         &quot;tenant&quot;: { &quot;$ref&quot;: &quot;#/$defs/tenant&quot; },
+        &quot;buildingId&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Optional reference to property.buildings[].buildingId for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify buildingId per entry in premises[] instead).&quot;
+        },
         &quot;suite&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Suite or unit identifier. Optional for single-tenant properties.&quot;
@@ -8916,7 +9333,42 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;leasedSF&quot;: {
           &quot;type&quot;: &quot;number&quot;,
           &quot;exclusiveMinimum&quot;: 0,
-          &quot;description&quot;: &quot;Leased area in square feet. The denominator for this lease&#39;s per-SF rent and the numerator for its pro-rata share.&quot;
+          &quot;description&quot;: &quot;Leased area in square feet. Required unless premises[] is provided. The denominator for this lease&#39;s per-SF rent and the numerator for its pro-rata share.&quot;
+        },
+        &quot;premises&quot;: {
+          &quot;type&quot;: &quot;array&quot;,
+          &quot;minItems&quot;: 1,
+          &quot;description&quot;: &quot;Individual suites or spaces covered by a multi-suite or multi-building lease. When omitted, flat suite and leasedSF describe the single premises. When present alongside leasedSF, the sum of premises[].leasedSF should match leasedSF.&quot;,
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [&quot;suite&quot;, &quot;leasedSF&quot;],
+            &quot;additionalProperties&quot;: false,
+            &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+            &quot;properties&quot;: {
+              &quot;buildingId&quot;: {
+                &quot;type&quot;: &quot;string&quot;,
+                &quot;minLength&quot;: 1,
+                &quot;description&quot;: &quot;Optional reference to property.buildings[].buildingId for this premises.&quot;
+              },
+              &quot;suite&quot;: {
+                &quot;type&quot;: &quot;string&quot;,
+                &quot;minLength&quot;: 1,
+                &quot;description&quot;: &quot;Suite or unit identifier for this premises.&quot;
+              },
+              &quot;leasedSF&quot;: {
+                &quot;type&quot;: &quot;number&quot;,
+                &quot;exclusiveMinimum&quot;: 0,
+                &quot;description&quot;: &quot;Leased area of this premises in square feet.&quot;
+              },
+              &quot;spaceType&quot;: {
+                &quot;type&quot;: &quot;string&quot;,
+                &quot;description&quot;: &quot;Space type key matching an entry in marketAssumptions.leasingProfiles for this premises.&quot;
+              },
+              &quot;notes&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              }
+            }
+          }
         },
         &quot;commencementDate&quot;: {
           &quot;type&quot;: &quot;string&quot;,

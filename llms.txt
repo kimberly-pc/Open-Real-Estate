@@ -162,6 +162,24 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.physical.coverageRatio` | number |  |  |  | Building footprint divided by site area (floor-area ratio for single-story industrial), expressed as a decimal, e.g. 0.45. |
 | `property.physical.fencedYard` | boolean |  |  |  | Whether the property has a secured/fenced yard area. |
 | `property.physical.yardAcres` | number |  |  |  | Usable yard area in acres, if a meaningful component of value (IOS or excess land). |
+| `property.buildings` | array |  |  |  | Buildings comprising the property, for multi-building campuses or business parks. Omit for single-building properties. |
+| `property.buildings[]` | object |  |  |  |  |
+| `property.buildings[].buildingId` | string | yes |  |  | Stable identifier for this building, unique within the property. Referenced by rentRoll.leases[].buildingId, rentRoll.leases[].premises[].buildingId, and rentRoll.vacantSuites[].buildingId. |
+| `property.buildings[].name` | string | yes |  |  | Display name of the building, e.g. "Building A" or "North Warehouse". |
+| `property.buildings[].buildingSF` | number |  |  |  | Rentable area of this building in square feet. |
+| `property.buildings[].unitCount` | integer |  |  |  | Number of rentable units in this building. |
+| `property.buildings[].yearBuilt` | integer |  |  |  |  |
+| `property.buildings[].yearRenovated` | integer |  |  |  |  |
+| `property.buildings[].parcelApn` | string |  |  |  | Optional reference to a parcel APN in property.parcels[].apn. |
+| `property.buildings[].address` | object |  |  |  | Optional partial or full situs address override for multi-address sites. Omitted fields inherit from property.address. |
+| `property.buildings[].address.street1` | string |  |  |  | Primary street address line. |
+| `property.buildings[].address.street2` | string |  |  |  | Secondary address line (suite, building, etc.). |
+| `property.buildings[].address.city` | string |  |  |  |  |
+| `property.buildings[].address.state` | string |  |  |  | Two-letter USPS state code, e.g. "CA". |
+| `property.buildings[].address.postalCode` | string |  |  |  | 5-digit ZIP or ZIP+4. |
+| `property.buildings[].address.county` | string |  |  |  | County name, without the word "County". |
+| `property.buildings[].address.country` | const |  | `US` | `US` | ISO 3166-1 alpha-2. v0.1 is US-only. |
+| `property.buildings[].notes` | string |  |  |  | Free-text notes on this building. |
 | `property.notes` | string |  |  |  | Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly. |
 | `rentRoll` | object | yes |  |  | The in-place rent roll: every lease encumbering the property as of `asOfDate`, plus vacant suites available for lease-up. Covers NNN, NN, modified gross, and gross structures. Unit-based property (apartments, storage) can be written one unit per lease today; a compact unit mix is proposed. |
 | `rentRoll.asOfDate` | date | yes |  |  | Date the rent roll was struck (ISO 8601, YYYY-MM-DD). All leases and vacancies reflect this date. |
@@ -174,9 +192,17 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].tenant.parentCompany` | string |  |  |  | Parent or credit entity, if rent is supported above the lease entity. |
 | `rentRoll.leases[].tenant.industry` | string |  |  |  | Tenant's business / use of the space, e.g. "third-party logistics". |
 | `rentRoll.leases[].tenant.creditNotes` | string |  |  |  | Free-text credit color: public/private, rating if any, years in occupancy. |
+| `rentRoll.leases[].buildingId` | string |  |  |  | Optional reference to property.buildings[].buildingId for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify buildingId per entry in premises[] instead). |
 | `rentRoll.leases[].suite` | string |  |  |  | Suite or unit identifier. Optional for single-tenant properties. |
 | `rentRoll.leases[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles, used to price this space at rollover (market rent, downtime, renewal terms). Omit when a single profile applies to the whole property. |
-| `rentRoll.leases[].leasedSF` | number | yes |  |  | Leased area in square feet. The denominator for this lease's per-SF rent and the numerator for its pro-rata share. |
+| `rentRoll.leases[].leasedSF` | number |  |  |  | Leased area in square feet. Required unless premises[] is provided. The denominator for this lease's per-SF rent and the numerator for its pro-rata share. |
+| `rentRoll.leases[].premises` | array |  |  |  | Individual suites or spaces covered by a multi-suite or multi-building lease. When omitted, flat suite and leasedSF describe the single premises. When present alongside leasedSF, the sum of premises[].leasedSF should match leasedSF. |
+| `rentRoll.leases[].premises[]` | object |  |  |  |  |
+| `rentRoll.leases[].premises[].buildingId` | string |  |  |  | Optional reference to property.buildings[].buildingId for this premises. |
+| `rentRoll.leases[].premises[].suite` | string | yes |  |  | Suite or unit identifier for this premises. |
+| `rentRoll.leases[].premises[].leasedSF` | number | yes |  |  | Leased area of this premises in square feet. |
+| `rentRoll.leases[].premises[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles for this premises. |
+| `rentRoll.leases[].premises[].notes` | string |  |  |  |  |
 | `rentRoll.leases[].commencementDate` | date | yes |  |  | Lease commencement date (ISO 8601). May be later than rentRoll.asOfDate for a signed-but-not-yet-commenced lease: the space produces no rent, occupancy, or recoveries before commencement. |
 | `rentRoll.leases[].expirationDate` | date | yes |  |  | Current lease expiration date (ISO 8601), reflecting any executed amendments or exercised options. |
 | `rentRoll.leases[].baseRent` | object | yes |  |  | Contractual base rent as a stepped schedule. Each step applies from its startDate until the next step's startDate, or until expirationDate for the last step. Steps must be in ascending startDate order. Historical steps before asOfDate may be omitted. |
@@ -250,6 +276,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].notes` | string |  |  |  | Free-text notes: co-tenancy quirks, pending amendments, anything a re-underwriter must know that the structured fields cannot carry. |
 | `rentRoll.vacantSuites` | array |  |  |  | Suites vacant as of asOfDate, available for lease-up at market assumptions. |
 | `rentRoll.vacantSuites[]` | object |  |  |  |  |
+| `rentRoll.vacantSuites[].buildingId` | string |  |  |  | Optional reference to property.buildings[].buildingId for multi-building properties. |
 | `rentRoll.vacantSuites[].suite` | string |  |  |  | Suite or unit identifier. |
 | `rentRoll.vacantSuites[].sf` | number | yes |  |  | Vacant area in square feet. |
 | `rentRoll.vacantSuites[].spaceType` | string |  |  |  | Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property. |
@@ -688,13 +715,28 @@ are provided it should equal their sum.
 | `fencedYard` | boolean | Secured yard present. |
 | `yardAcres` | number | Usable yard area, acres, when a meaningful component of value. |
 
+### `property.buildings[]`
+
+Optional list of buildings comprising a multi-building campus or business park. Omit for single-building properties.
+
+| Field | Type | Definition |
+|---|---|---|
+| `buildingId` **(R)** | string | Stable identifier, unique within the property. Referenced by `rentRoll.leases[].buildingId`, `rentRoll.leases[].premises[].buildingId`, and `rentRoll.vacantSuites[].buildingId`. |
+| `name` **(R)** | string | Display name of the building, e.g. `"Building A"` or `"North Warehouse"`. |
+| `buildingSF` | number | Rentable area of this building, SF. When set on all buildings, the sum should match `property.physical.buildingSF` (lint warns above 1% variance). |
+| `unitCount` | integer | Number of rentable units in this building. |
+| `yearBuilt` / `yearRenovated` | integer | Calendar years. |
+| `parcelApn` | string | Optional reference to a parcel APN in `property.parcels[].apn`. |
+| `address` | object | Optional partial or full situs address override for multi-address sites (same fields as `property.address`, all optional; omitted fields inherit from `property.address`). |
+| `notes` | string | Free-text notes on this building. |
+
 ## `rentRoll`
 
 | Field | Type | Definition |
 |---|---|---|
 | `asOfDate` **(R)** | date | Date the rent roll was struck. All leases and vacancies reflect this date. |
 | `leases` **(R)** | array | All leases in place. Empty array = fully vacant building. |
-| `vacantSuites[]` | array | Vacant space available for lease-up: `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
+| `vacantSuites[]` | array | Vacant space available for lease-up: `buildingId` (optional reference to `property.buildings[].buildingId`), `suite`, `sf` **(R)**, `spaceType` (keys into `marketAssumptions.leasingProfiles`), `notes`. |
 | `notes` | string | Rent-roll-level notes (estoppel status, pending amendments). |
 
 ### `rentRoll.leases[]`
@@ -703,9 +745,11 @@ are provided it should equal their sum.
 |---|---|---|
 | `leaseId` **(R)** | string | Stable identifier, unique within the file. |
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
+| `buildingId` | string | Optional reference to `property.buildings[].buildingId` for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify `buildingId` per entry in `premises[]` instead). |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
-| `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
+| `leasedSF` | number | Leased area, SF. Required unless `premises[]` is provided. Denominator for per-SF rent; numerator for pro-rata share. |
+| `premises[]` | array | Individual suites or spaces covered by a multi-suite or multi-building lease — see below. Omit for single-suite leases (use flat `suite` and `leasedSF`). |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
 | `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
@@ -744,6 +788,18 @@ Where the prime tenant is not the occupant, a reader should flag the lease for
 diligence (is the prime tenant's credit what carries the rent, and what happens
 at the prime expiration if the subtenant stays?) rather than treat the space as
 vacant.
+
+### `lease.premises[]`
+
+Individual suites or spaces under a single lease (multi-suite or multi-building). When present alongside `lease.leasedSF`, the sum of `premises[].leasedSF` should match `lease.leasedSF` (lint warns above 0.5% variance). When `lease.leasedSF` is omitted, engines sum `premises[].leasedSF`.
+
+| Field | Type | Definition |
+|---|---|---|
+| `buildingId` | string | Optional reference to `property.buildings[].buildingId` for this premises. |
+| `suite` **(R)** | string | Suite or unit identifier for this premises. |
+| `leasedSF` **(R)** | number | Leased area of this premises, SF. |
+| `spaceType` | string | Optional key into `marketAssumptions.leasingProfiles` for this premises. |
+| `notes` | string | Free-text notes on this premises. |
 
 ### `lease.baseRent`
 
@@ -1054,16 +1110,19 @@ A result has:
 | `path` | JSON Pointer (RFC 6901) to the offending value. Omitted only when the whole document is the problem and no pointer applies; `not_object` uses `/`. |
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
-Results follow the file: structural checks, then each lease (required fields,
-duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
-suites, then duplicate `expenseId`s, then each leasing profile's
-`rolloverProfile` (in profile order), then `excludeExpenseIds`, then
-`taxReassessment.expenseId`, then unrecognised enum values (in the order of
-the [enum table](#enum-values), and within a row in file order), then unused
-leasing profiles (in profile order), then warning-level advice. Option fields on a
-non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
-`rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
-field is present on a non-termination.
+Results follow the file: structural checks, then `property.buildings[]`
+(duplicate `buildingId`, `building_sf_mismatch`), then each lease (required
+fields, duplicate `leaseId`, `buildingId`, `premises[]` (`buildingId`,
+`spaceType`, `premises_sf_mismatch`), `spaceType`, `excludedExpenses`, options,
+rent steps), then vacant suites (`buildingId`, `spaceType`), then duplicate
+`expenseId`s, then each leasing profile's `rolloverProfile` (in profile order),
+then `excludeExpenseIds`, then `taxReassessment.expenseId`, then unrecognised
+enum values (in the order of the [enum table](#enum-values), and within a row
+in file order), then unused leasing profiles (in profile order), then
+warning-level advice. Option fields on a non-renewal are reported in the order
+`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`,
+`percentOfMarket`, then `terminationFee` when that field is present on a
+non-termination.
 
 Conformance fixtures live in [`engine/golden/invalid/`](https://github.com/graham1776/Open-Real-Estate/blob/main/engine/golden/invalid/).
 Most are invalid; a fixture whose expected issues are all warnings (e.g.
@@ -1083,8 +1142,12 @@ error either: it defaults to the `real_estate_taxes` item.
 
 | Id | Severity | Rule |
 |---|---|---|
-| `space_type_unknown` | error | A lease or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
-| `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
+| `building_id_duplicate` | error | `property.buildings[].buildingId` repeats an earlier building. The pointer is the later occurrence. |
+| `building_id_unknown` | error | `lease.buildingId`, `lease.premises[].buildingId`, or `vacantSuites[].buildingId` references a `buildingId` not in `property.buildings[]`. |
+| `building_sf_mismatch` | warning | When `buildingSF` is set on every item of `property.buildings[]`, their sum differs from `property.physical.buildingSF` by more than 1%. The pointer is `/property/buildings`. |
+| `premises_sf_mismatch` | warning | When `lease.premises[]` is present alongside `lease.leasedSF`, the sum of `premises[].leasedSF` differs from `lease.leasedSF` by more than 0.5%. The pointer is the lease's `premises` array. |
+| `space_type_unknown` | error | A lease, lease-premises, or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
+| `space_type_without_profiles` | warning | A lease, lease-premises, or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
@@ -1696,6 +1759,77 @@ These are authoritative; prose above is explanatory.
         "yardAcres": { "type": "number", "minimum": 0, "description": "Usable yard area in acres, if a meaningful component of value (IOS or excess land)." }
       }
     },
+    "buildings": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Buildings comprising the property, for multi-building campuses or business parks. Omit for single-building properties.",
+      "items": {
+        "type": "object",
+        "required": ["buildingId", "name"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "buildingId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable identifier for this building, unique within the property. Referenced by rentRoll.leases[].buildingId, rentRoll.leases[].premises[].buildingId, and rentRoll.vacantSuites[].buildingId."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Display name of the building, e.g. \"Building A\" or \"North Warehouse\"."
+          },
+          "buildingSF": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Rentable area of this building in square feet."
+          },
+          "unitCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of rentable units in this building."
+          },
+          "yearBuilt": { "type": "integer", "minimum": 1800, "maximum": 2100 },
+          "yearRenovated": { "type": "integer", "minimum": 1800, "maximum": 2100 },
+          "parcelApn": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional reference to a parcel APN in property.parcels[].apn."
+          },
+          "address": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "description": "Optional partial or full situs address override for multi-address sites. Omitted fields inherit from property.address.",
+            "properties": {
+              "street1": { "type": "string", "minLength": 1, "description": "Primary street address line." },
+              "street2": { "type": "string", "description": "Secondary address line (suite, building, etc.)." },
+              "city": { "type": "string", "minLength": 1 },
+              "state": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$",
+                "description": "Two-letter USPS state code, e.g. \"CA\"."
+              },
+              "postalCode": {
+                "type": "string",
+                "pattern": "^\\d{5}(-\\d{4})?$",
+                "description": "5-digit ZIP or ZIP+4."
+              },
+              "county": { "type": "string", "description": "County name, without the word \"County\"." },
+              "country": {
+                "const": "US",
+                "default": "US",
+                "description": "ISO 3166-1 alpha-2. v0.1 is US-only."
+              }
+            }
+          },
+          "notes": {
+            "type": "string",
+            "description": "Free-text notes on this building."
+          }
+        }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly."
@@ -1838,6 +1972,7 @@ These are authoritative; prose above is explanatory.
         "additionalProperties": false,
         "patternProperties": { "^x-": true },
         "properties": {
+          "buildingId": { "type": "string", "minLength": 1, "description": "Optional reference to property.buildings[].buildingId for multi-building properties." },
           "suite": { "type": "string", "description": "Suite or unit identifier." },
           "sf": { "type": "number", "exclusiveMinimum": 0, "description": "Vacant area in square feet." },
           "spaceType": { "type": "string", "description": "Space type key matching an entry in marketAssumptions.leasingProfiles, used to price lease-up. Omit when a single profile applies to the whole property." },
@@ -1853,7 +1988,11 @@ These are authoritative; prose above is explanatory.
   "$defs": {
     "lease": {
       "type": "object",
-      "required": ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"],
+      "required": ["leaseId", "tenant", "commencementDate", "expirationDate", "baseRent", "reimbursement"],
+      "anyOf": [
+        { "required": ["leasedSF"] },
+        { "required": ["premises"] }
+      ],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
       "properties": {
@@ -1863,6 +2002,11 @@ These are authoritative; prose above is explanatory.
           "description": "Stable identifier for this lease, unique within the file. Referenced by calculation outputs and other modules."
         },
         "tenant": { "$ref": "#/$defs/tenant" },
+        "buildingId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional reference to property.buildings[].buildingId for multi-building properties. Omit on single-building properties or when a lease spans multiple buildings (specify buildingId per entry in premises[] instead)."
+        },
         "suite": {
           "type": "string",
           "description": "Suite or unit identifier. Optional for single-tenant properties."
@@ -1874,7 +2018,42 @@ These are authoritative; prose above is explanatory.
         "leasedSF": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Leased area in square feet. The denominator for this lease's per-SF rent and the numerator for its pro-rata share."
+          "description": "Leased area in square feet. Required unless premises[] is provided. The denominator for this lease's per-SF rent and the numerator for its pro-rata share."
+        },
+        "premises": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Individual suites or spaces covered by a multi-suite or multi-building lease. When omitted, flat suite and leasedSF describe the single premises. When present alongside leasedSF, the sum of premises[].leasedSF should match leasedSF.",
+          "items": {
+            "type": "object",
+            "required": ["suite", "leasedSF"],
+            "additionalProperties": false,
+            "patternProperties": { "^x-": true },
+            "properties": {
+              "buildingId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Optional reference to property.buildings[].buildingId for this premises."
+              },
+              "suite": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Suite or unit identifier for this premises."
+              },
+              "leasedSF": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Leased area of this premises in square feet."
+              },
+              "spaceType": {
+                "type": "string",
+                "description": "Space type key matching an entry in marketAssumptions.leasingProfiles for this premises."
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
         },
         "commencementDate": {
           "type": "string",
