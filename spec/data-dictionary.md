@@ -236,6 +236,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | Field | Type | Definition |
 |---|---|---|
 | `items[]` **(R)** | array | Expense items — see below. Min 1. |
+| `capitalItems[]` | array | One-time or dated capital expenditures — see below. Excluded from NOI and tenant recoveries and deducted below NOI in cash flows and DCF, unless an item sets `amortizationYears` (then an operating expense, optionally recoverable). |
 | `notes` | string | Schedule-level notes (source statements, normalization adjustments). |
 
 ### `expenses.items[]`
@@ -252,6 +253,29 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |
 | `growthOverridePercent` | number | Item-specific annual growth, percent. No effect on `percent_of_egr` items, which float with revenue. |
+
+### `expenses.capitalItems[]`
+
+One-time or multi-month dated capital expenditures (roof replacement, HVAC, exterior renovation, sitework). Excluded from NOI, recoveries, direct-cap basis NOI, and terminal NOI; deducted below NOI in cash flows, DCF, returns, and cumulative yield on cost.
+
+An item with `amortizationYears` is the exception: it is charged straight-line as an operating expense (in NOI, and in the direct-cap year-1 basis while it amortizes), and with `recoverable: true` tenants reimburse it through their recovery structure. It is not also deducted below NOI.
+
+**Direct capitalization does not deduct them.** If a direct cap value should reflect a capital project, add a `valuation.directCap.adjustments[]` entry (category `capital_costs`). Timing is by calendar month: an item dated before the analysis start month is in no cash flow (`capital_item_before_start`), without a DCF only the first 12 months are reported (`capital_item_after_horizon`), and with a DCF an item running past the hold period is excluded from the DCF cash flows (`capital_item_after_hold`). Each case produces a warning; an item whose timing cannot be read is modeled as $0 and the engine says so (`capital_item_unreadable_span`).
+
+| Field | Type | Definition |
+|---|---|---|
+| `itemId` **(R)** | string | Stable identifier, unique within `expenses.capitalItems`. |
+| `name` **(R)** | string | Display name, e.g. "Full Roof Replacement" or "Parking Lot Repave". |
+| `category` | enum | `roof`, `hvac`, `exterior`, `interior_renovation`, `structural`, `sitework`, `seismic`, `tenant_base_building`, `other`. |
+| `startMonth` | integer | 1-indexed analysis month when expenditure starts (month 1 = `valuation.analysisStartDate`). Provide `startMonth` (with optional `endMonth`) OR `date`, not both. |
+| `endMonth` | integer | 1-indexed inclusive final analysis month (`>= startMonth`). Defaults to `startMonth`. When `> startMonth`, the base amount is spread evenly across months `[startMonth..endMonth]`. |
+| `date` | date | ISO date (`YYYY-MM-DD`) for a single-month capital outlay, mapped to its analysis month relative to `valuation.analysisStartDate`. Provide `date` OR `startMonth`, not both. |
+| `amount` **(R)** | number | Capital expenditure amount (`>= 0`) in `amountUnit`, in today's dollars as of `analysisStartDate`. |
+| `amountUnit` | enum | `total` (USD lump sum, default), `per_sf` (USD per `property.physical.buildingSF`), `per_unit` (USD per `property.physical.unitCount`; a file that uses it without `unitCount` is invalid). |
+| `escalate` | boolean | When `true`, each monthly outlay grows with `marketAssumptions.growth.expenses` (annual compounding on anniversaries) to the month incurred. Default `false`. |
+| `amortizationYears` | number | `> 0`. Spread the amount straight-line over this many years as an operating expense instead of a below-NOI outlay: `amount / (years x 12)` a month from the item's first month. The item is then in NOI (and in the direct-cap year-1 basis while it amortizes) and is not also deducted below NOI. `escalate` is ignored. Omit for a below-NOI outlay. |
+| `recoverable` | boolean | Only with `amortizationYears`. `true`: the amortized charge joins the recoverable pool and tenants reimburse it through their recovery structure (never cap-eligible). Default `false`. |
+| `notes` | string | Free-text notes on scope, bid source, or timing. |
 
 ## `marketAssumptions`
 

@@ -162,7 +162,7 @@ for (const path of files) {
       b.scheduledBaseRent + b.expenseRecoveries + b.generalVacancy + b.creditLoss,
       b.effectiveGrossRevenue, 3, "collected rent + recoveries - vacancy - credit loss vs effectiveGrossRevenue");
     near(b.effectiveGrossRevenue + b.operatingExpenses + b.managementFee, b.noi, 2, "EGR minus opex minus fee vs NOI");
-    near(b.noi + b.belowTheLine + b.tiCosts + b.lcCosts, b.cashFlow, 2, "NOI after below-the-line, TI, LC vs cash flow");
+    near(b.noi + b.belowTheLine + (b.capitalItems ?? 0) + b.tiCosts + b.lcCosts, b.cashFlow, 2, "NOI after below-the-line, TI, LC vs cash flow");
     near(b.noi, out.noi.year1NOI, 1, "bridge NOI vs noi.year1NOI");
     for (const k of Object.keys(b)) assert.equal(b[k], out.cashFlows.annual[0][k], `bridge ${k} vs annual row 1`);
   });

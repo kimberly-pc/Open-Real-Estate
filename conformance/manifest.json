@@ -138,6 +138,41 @@
           "expectedSha256": "97679868c268e9c5e8c56029f3dbd674a6ba67aca03e8937d3abfdeab40eb084"
         },
         {
+          "id": "capital-item-after-horizon",
+          "input": "../engine/golden/invalid/capital-item-after-horizon.ore",
+          "inputSha256": "f467bc344a95a0763e24ee72916a2c835358340a34f561edf0d5dd8d39c4505f",
+          "expected": "../engine/golden/invalid/capital-item-after-horizon.lint.json",
+          "expectedSha256": "eb354b7998fee70e13430c5f56695e051769910b7d6d8cf6b9d021563be8f547"
+        },
+        {
+          "id": "capital-item-id-duplicate",
+          "input": "../engine/golden/invalid/capital-item-id-duplicate.ore",
+          "inputSha256": "1e18f838455f2f6fcdac0b27d1f073e0f562737ee2742f28b64cf1da849094a4",
+          "expected": "../engine/golden/invalid/capital-item-id-duplicate.lint.json",
+          "expectedSha256": "6d1a2f0e6428d3d3d55074b103a2503de873f486ea58b7b9da0f94dd7b85c8a8"
+        },
+        {
+          "id": "capital-item-recoverable-unamortized",
+          "input": "../engine/golden/invalid/capital-item-recoverable-unamortized.ore",
+          "inputSha256": "8293e6c30224d5ed315371eccfe39c1c28d6c2251698a578a751e8ffc694f47c",
+          "expected": "../engine/golden/invalid/capital-item-recoverable-unamortized.lint.json",
+          "expectedSha256": "e2f24b3421891b8aabddd3b0b64aec6b3a214b4bb989e75768bda67b60fdbf36"
+        },
+        {
+          "id": "capital-item-unit-count-missing",
+          "input": "../engine/golden/invalid/capital-item-unit-count-missing.ore",
+          "inputSha256": "c46dfb465cc2b08da391572b64744bd9e74f5703d5965f118cfd4dc4ebf7f97b",
+          "expected": "../engine/golden/invalid/capital-item-unit-count-missing.lint.json",
+          "expectedSha256": "bb9a3150ab89fdf3eeb89a445e0a7f7567a964da282b04a5d7178dc2f1bc4529"
+        },
+        {
+          "id": "capital-item-warnings",
+          "input": "../engine/golden/invalid/capital-item-warnings.ore",
+          "inputSha256": "6defb97ee9a7efc8374645ab804b2fc1e4a3d728e912bee6e5863786c36f7605",
+          "expected": "../engine/golden/invalid/capital-item-warnings.lint.json",
+          "expectedSha256": "b4609cac078f5eac2fd65e38dab1c66732447edef0142728da3c304061f70613"
+        },
+        {
           "id": "enum-value-unknown",
           "input": "../engine/golden/invalid/enum-value-unknown.ore",
           "inputSha256": "144d2c39b382b13f36225ba86df0e8d85edf4e5d57055a030f2c4ba11e4ed3b1",
@@ -610,6 +645,20 @@
       "mode": "engine",
       "description": "Synthetic stress fixtures built to reach every branch the workbook mirrors. Expected output is the reference engine's own output, locked (not independently derived).",
       "entries": [
+        {
+          "id": "stress-capex-amortized",
+          "input": "../excel/fixtures/stress-capex-amortized.ore",
+          "inputSha256": "278dee00c2d98346be9939dbd03e893096c121548a636b91be45b9cf95a7623d",
+          "expected": "expected/excel-stress/stress-capex-amortized.expected.json",
+          "expectedSha256": "0c12020dee7e06ad5323528d3a1373194a73fbc778b50b75ef43e89663a8016e"
+        },
+        {
+          "id": "stress-dated-capex",
+          "input": "../excel/fixtures/stress-dated-capex.ore",
+          "inputSha256": "249b84806a07489d3b1947f473dd6090d24838894b60304dada1291ed2d09f36",
+          "expected": "expected/excel-stress/stress-dated-capex.expected.json",
+          "expectedSha256": "ee97d82746b31f1538fd6d5e3e8f571717708af4139b1020287849cb0017c40e"
+        },
         {
           "id": "stress-fee-basis",
           "input": "../excel/fixtures/stress-fee-basis.ore",

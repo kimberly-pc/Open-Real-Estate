@@ -29,6 +29,7 @@ export interface Property {
   siteAreaAcres?: number;
   physical: {
     buildingSF: number;
+    unitCount?: number;
     officeSF?: number;
     clearHeightFt?: number;
     dockHighDoors?: number;
@@ -115,6 +116,37 @@ export interface VacantSuite {
 
 export interface Expenses {
   items: ExpenseItem[];
+  capitalItems?: CapitalItem[];
+  notes?: string;
+}
+
+export type CapitalItemCategory =
+  | "roof"
+  | "hvac"
+  | "exterior"
+  | "interior_renovation"
+  | "structural"
+  | "sitework"
+  | "seismic"
+  | "tenant_base_building"
+  | "other";
+
+export type CapitalItemAmountUnit = "total" | "per_sf" | "per_unit";
+
+export interface CapitalItem {
+  itemId: string;
+  name: string;
+  category?: CapitalItemCategory;
+  startMonth?: number;
+  endMonth?: number;
+  date?: string;
+  amount: number;
+  amountUnit?: CapitalItemAmountUnit;
+  escalate?: boolean;
+  /** Spread the amount straight-line over this many years as an operating expense instead of a below-NOI outlay. */
+  amortizationYears?: number;
+  /** With amortizationYears: tenants reimburse the amortized charge through their recovery structure. Default false. */
+  recoverable?: boolean;
   notes?: string;
 }
 

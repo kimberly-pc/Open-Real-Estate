@@ -1,0 +1,20 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "capital_item_id_duplicate",
+      "severity": "error",
+      "path": "/expenses/capitalItems/1/itemId"
+    },
+    {
+      "code": "capital_item_month_range",
+      "severity": "error",
+      "path": "/expenses/capitalItems/1/endMonth"
+    },
+    {
+      "code": "capital_item_after_horizon",
+      "severity": "warning",
+      "path": "/expenses/capitalItems/1"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Lint fixture — capital item warnings",
+    "propertyType": "industrial",
+    "address": {
+      "street1": "1 Fixture St",
+      "city": "Santa Fe Springs",
+      "state": "CA",
+      "postalCode": "90670"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "leases": [
+      {
+        "leaseId": "L-1",
+        "tenant": {
+          "name": "Fixture Tenant"
+        },
+        "leasedSF": 10000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2031-01-01",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2026-01-01",
+              "amount": 12
+            }
+          ]
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "amount": 10000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      }
+    ],
+    "capitalItems": [
+      {
+        "itemId": "CX-EARLY",
+        "name": "Work dated before the analysis start",
+        "category": "exterior",
+        "date": "2025-11-15",
+        "amount": 40000,
+        "amountUnit": "total"
+      },
+      {
+        "itemId": "CX-LATE",
+        "name": "Post-hold roof",
+        "category": "roof",
+        "startMonth": 72,
+        "amount": 100000,
+        "amountUnit": "total"
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 3,
+      "expenses": 3
+    },
+    "leasingProfiles": {
+      "small_bay": {
+        "marketRent": {
+          "amount": 12,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "downtimeMonths": 3,
+        "renewalProbabilityPercent": 75
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "methods": [
+      "dcf"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 7,
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6
+      }
+    }
+  }
+}

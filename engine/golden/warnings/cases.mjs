@@ -264,6 +264,20 @@ export const CASES = [
     sections: ["dcf", "returns"],
   },
   {
+    code: "capital_item_before_start", base: "single-tenant-nnn",
+    triggerText: "capital item dated before the analysis start",
+    trigger: (d) => { d.expenses.capitalItems = [{ itemId: "CX-1", name: "Item", date: "2000-01-01", amount: 5000 }]; },
+    clean: (d) => { d.expenses.capitalItems[0].date = d.valuation.analysisStartDate; },
+    expect: "none", claim: "outlays before the start are in no cash flow; disclosure",
+  },
+  {
+    code: "capital_item_after_horizon", base: "single-tenant-nnn",
+    triggerText: "capital item past month 12 in a file with no DCF",
+    trigger: (d) => { d.valuation.methods = ["direct_cap"]; delete d.valuation.dcf; d.expenses.capitalItems = [{ itemId: "CX-1", name: "Item", startMonth: 20, amount: 5000 }]; },
+    clean: (d) => { d.expenses.capitalItems[0].startMonth = 3; },
+    expect: "none", claim: "later outlays are in no output; disclosure",
+  },
+  {
     code: "property_type_coverage", base: "single-tenant-nnn",
     triggerText: "propertyType retail (percentage rent not modeled)",
     trigger: (d) => { d.property.propertyType = "retail"; },
@@ -313,6 +327,9 @@ function loadExampleFor(name) {
 }
 
 // Codes that no valid file can trigger in isolation. Empty until a run proves one.
-export const UNPAIRED = {};
+export const UNPAIRED = {
+  capital_item_unit_count_missing: "unreachable from a valid file: lint rejects a per_unit capital item without unitCount (capital_item_unit_count_missing, error), so the engine's $0 fallback only runs on a file already marked invalid.",
+  capital_item_unreadable_span: "unreachable from a valid file: lint rejects an endMonth before its startMonth (capital_item_month_range, error); the engine's $0 fallback only runs on a file already marked invalid.",
+};
 
 void get;
