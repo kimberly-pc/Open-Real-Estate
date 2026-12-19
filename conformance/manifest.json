@@ -138,6 +138,27 @@
           "expectedSha256": "97679868c268e9c5e8c56029f3dbd674a6ba67aca03e8937d3abfdeab40eb084"
         },
         {
+          "id": "building-id-duplicate",
+          "input": "../engine/golden/invalid/building-id-duplicate.ore",
+          "inputSha256": "e5d4aac7e1d84d099ad186f94fc68f13375d53ce5235c29449805d6004dd5f8d",
+          "expected": "../engine/golden/invalid/building-id-duplicate.lint.json",
+          "expectedSha256": "2e9631d249fe47a891ce295568f0c883a447441341ce6386695ebe2d14a4c361"
+        },
+        {
+          "id": "building-id-unknown",
+          "input": "../engine/golden/invalid/building-id-unknown.ore",
+          "inputSha256": "680e91a0eeb540ace5c8d9e9ccd553157a0259d3133309479212bab8044a0a58",
+          "expected": "../engine/golden/invalid/building-id-unknown.lint.json",
+          "expectedSha256": "cde09e530cb3a2384afd4ba6b053fd1b25ea0b807c3d4e55cec46de96974a10b"
+        },
+        {
+          "id": "building-sf-mismatch",
+          "input": "../engine/golden/invalid/building-sf-mismatch.ore",
+          "inputSha256": "2a25d30784516251809fe64aba2c3dc757eaaa9fae8164b58fa51e054fd49449",
+          "expected": "../engine/golden/invalid/building-sf-mismatch.lint.json",
+          "expectedSha256": "b1035a2fabd80d5df2f0438b367e3c0fe4459d67c055ecdefdc496c00fd37a3c"
+        },
+        {
           "id": "enum-value-unknown",
           "input": "../engine/golden/invalid/enum-value-unknown.ore",
           "inputSha256": "144d2c39b382b13f36225ba86df0e8d85edf4e5d57055a030f2c4ba11e4ed3b1",
@@ -213,6 +234,13 @@
           "inputSha256": "8b568629da73e1f95ec2614c3b48b619254f9e6040d4674dafa8bcecc45afb63",
           "expected": "../engine/golden/invalid/percent-of-on-dollar-item.lint.json",
           "expectedSha256": "8ad4db080c1dd5a9107073ba4291168bf549b3105bacd305dfb8311ea0f3a767"
+        },
+        {
+          "id": "premises-sf-mismatch",
+          "input": "../engine/golden/invalid/premises-sf-mismatch.ore",
+          "inputSha256": "491feada0f90557bde29d56054012227d0aa4ba49e50d22c1c910e4f3c12c7ab",
+          "expected": "../engine/golden/invalid/premises-sf-mismatch.lint.json",
+          "expectedSha256": "7b0fcdd5c5d28ab732aec479ecc1dfc9d7378415816e81aaeccda85616537f0e"
         },
         {
           "id": "rent-steps-unordered",
