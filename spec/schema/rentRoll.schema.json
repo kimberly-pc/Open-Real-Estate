@@ -155,6 +155,11 @@
           "type": "string",
           "description": "Name of any lease guarantor, if different from the tenant entity."
         },
+        "outdoorAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease's premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes."
+        },
         "sublease": { "$ref": "#/$defs/sublease" },
         "notes": {
           "type": "string",
@@ -356,6 +361,8 @@
           "description": "Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence."
         },
         "noticeMonths": { "type": "number", "minimum": 0, "description": "Required notice period in months before the option date." },
+        "noticeDaysMin": { "type": "number", "minimum": 0, "description": "Least notice, in days, the tenant must give before the option date. With noticeDaysMax it states the notice window as a range: notice given no more than 270 and no less than 180 days before the option date is noticeDaysMin 180, noticeDaysMax 270. Disclosure only: no figure uses it. Must not exceed noticeDaysMax (lint rule option_notice_range_inverted). Independent of noticeMonths, which stays for a single notice period." },
+        "noticeDaysMax": { "type": "number", "minimum": 0, "description": "Most notice, in days, the tenant may give before the option date: the earliest the window opens. Disclosure only: no figure uses it." },
         "earliestExerciseDate": { "type": "string", "format": "date", "description": "Earliest date the option may take effect (e.g. termination effective date)." },
         "renewalTermMonths": { "type": "integer", "exclusiveMinimum": 0, "description": "Length of the renewal term in months. Renewal options only." },
         "renewalCount": { "type": "integer", "minimum": 1, "default": 1, "description": "Number of successive renewal options on these terms." },

@@ -1573,6 +1573,9 @@ export function lint(deal) {
                             problems.push(lintIssue("error", "option_rent_incomplete", `rentBasis "percent_of_market" requires percentOfMarket.`, jsonPointer([...base, "percentOfMarket"])));
                         }
                     }
+                    if (typeof opt.noticeDaysMin === "number" && typeof opt.noticeDaysMax === "number" && opt.noticeDaysMin > opt.noticeDaysMax) {
+                        problems.push(lintIssue("error", "option_notice_range_inverted", `noticeDaysMin (${opt.noticeDaysMin}) is greater than noticeDaysMax (${opt.noticeDaysMax}).`, jsonPointer([...base, "noticeDaysMin"])));
+                    }
                     if (opt.type !== "termination" && opt.terminationFee != null) {
                         problems.push(lintIssue("error", "option_field_mismatch", `terminationFee is only valid on a termination option (type is "${opt.type ?? "missing"}").`, jsonPointer([...base, "terminationFee"])));
                     }

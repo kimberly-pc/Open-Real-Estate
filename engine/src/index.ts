@@ -1702,6 +1702,14 @@ export function lint(deal: unknown): LintProblem[] {
               ));
             }
           }
+          if (typeof opt.noticeDaysMin === "number" && typeof opt.noticeDaysMax === "number" && opt.noticeDaysMin > opt.noticeDaysMax) {
+            problems.push(lintIssue(
+              "error",
+              "option_notice_range_inverted",
+              `noticeDaysMin (${opt.noticeDaysMin}) is greater than noticeDaysMax (${opt.noticeDaysMax}).`,
+              jsonPointer([...base, "noticeDaysMin"]),
+            ));
+          }
           if (opt.type !== "termination" && opt.terminationFee != null) {
             problems.push(lintIssue(
               "error",

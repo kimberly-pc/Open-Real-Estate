@@ -225,6 +225,8 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].options[]` | object |  |  |  | Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market. |
 | `rentRoll.leases[].options[].type` | string | yes | `renewal`, `termination`, `purchase`, `expansion`, `right_of_first_refusal`, `right_of_first_offer` |  | Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence. |
 | `rentRoll.leases[].options[].noticeMonths` | number |  |  |  | Required notice period in months before the option date. |
+| `rentRoll.leases[].options[].noticeDaysMin` | number |  |  |  | Least notice, in days, the tenant must give before the option date. With noticeDaysMax it states the notice window as a range: notice given no more than 270 and no less than 180 days before the option date is noticeDaysMin 180, noticeDaysMax 270. Disclosure only: no figure uses it. Must not exceed noticeDaysMax (lint rule option_notice_range_inverted). Independent of noticeMonths, which stays for a single notice period. |
+| `rentRoll.leases[].options[].noticeDaysMax` | number |  |  |  | Most notice, in days, the tenant may give before the option date: the earliest the window opens. Disclosure only: no figure uses it. |
 | `rentRoll.leases[].options[].earliestExerciseDate` | date |  |  |  | Earliest date the option may take effect (e.g. termination effective date). |
 | `rentRoll.leases[].options[].renewalTermMonths` | integer |  |  |  | Length of the renewal term in months. Renewal options only. |
 | `rentRoll.leases[].options[].renewalCount` | integer |  |  | `1` | Number of successive renewal options on these terms. |
@@ -237,6 +239,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].securityDeposit.amount` | number | yes |  |  | USD held as of asOfDate. |
 | `rentRoll.leases[].securityDeposit.form` | string |  | `cash`, `letter_of_credit` | `cash` |  |
 | `rentRoll.leases[].guarantor` | string |  |  |  | Name of any lease guarantor, if different from the tenant entity. |
+| `rentRoll.leases[].outdoorAreaSF` | number |  |  |  | Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease's premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes. |
 | `rentRoll.leases[].sublease` | object |  |  |  | Disclosure that the prime tenant has sublet some or all of its space. The prime lease still drives every cash flow; nothing here changes a computed number. One object per lease: for several subtenants on one lease, describe the largest or the whole arrangement here and list the rest in notes. |
 | `rentRoll.leases[].sublease.subtenant` | object | yes |  |  |  |
 | `rentRoll.leases[].sublease.subtenant.name` | string | yes |  |  | Legal name of the subtenant. |
@@ -717,6 +720,7 @@ are provided it should equal their sum.
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
+| `outdoorAreaSF` | number | Outdoor area (yard, truck court, parking, storage) attached to the premises and not in `leasedSF`. Disclosure only: no figure uses it. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
 
@@ -817,6 +821,7 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 |---|---|---|
 | `type` **(R)** | enum | `renewal`, `termination`, `purchase`, `expansion`, `right_of_first_refusal`, `right_of_first_offer`. Renewal options carry modelable economics (above); the rest are disclosed for diligence. |
 | `noticeMonths` | number | Required notice before the option date. |
+| `noticeDaysMin` / `noticeDaysMax` | number | Notice window as a range in days before the option date: `noticeDaysMin` is the least notice the tenant must give, `noticeDaysMax` the most it may give (180 and 270: no less than 180 and no more than 270 days before). Disclosure only; `noticeDaysMin` must not exceed `noticeDaysMax` (`option_notice_range_inverted`). Independent of `noticeMonths`. |
 | `earliestExerciseDate` | date | Earliest effective date. |
 | `renewalTermMonths` | integer | Renewal term length (renewal only). |
 | `renewalCount` | integer | Successive renewals on these terms, default 1. |
@@ -1089,6 +1094,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
+| `option_notice_range_inverted` | error | An option's `noticeDaysMin` is greater than its `noticeDaysMax`. The pointer is `noticeDaysMin`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
@@ -1966,6 +1972,11 @@ These are authoritative; prose above is explanatory.
           "type": "string",
           "description": "Name of any lease guarantor, if different from the tenant entity."
         },
+        "outdoorAreaSF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease's premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes."
+        },
         "sublease": { "$ref": "#/$defs/sublease" },
         "notes": {
           "type": "string",
@@ -2167,6 +2178,8 @@ These are authoritative; prose above is explanatory.
           "description": "Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence."
         },
         "noticeMonths": { "type": "number", "minimum": 0, "description": "Required notice period in months before the option date." },
+        "noticeDaysMin": { "type": "number", "minimum": 0, "description": "Least notice, in days, the tenant must give before the option date. With noticeDaysMax it states the notice window as a range: notice given no more than 270 and no less than 180 days before the option date is noticeDaysMin 180, noticeDaysMax 270. Disclosure only: no figure uses it. Must not exceed noticeDaysMax (lint rule option_notice_range_inverted). Independent of noticeMonths, which stays for a single notice period." },
+        "noticeDaysMax": { "type": "number", "minimum": 0, "description": "Most notice, in days, the tenant may give before the option date: the earliest the window opens. Disclosure only: no figure uses it." },
         "earliestExerciseDate": { "type": "string", "format": "date", "description": "Earliest date the option may take effect (e.g. termination effective date)." },
         "renewalTermMonths": { "type": "integer", "exclusiveMinimum": 0, "description": "Length of the renewal term in months. Renewal options only." },
         "renewalCount": { "type": "integer", "minimum": 1, "default": 1, "description": "Number of successive renewal options on these terms." },

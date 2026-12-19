@@ -1056,6 +1056,22 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Required notice period in months before the option date.</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].options[].noticeDaysMin</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Least notice, in days, the tenant must give before the option date. With noticeDaysMax it states the notice window as a range: notice given no more than 270 and no less than 180 days before the option date is noticeDaysMin 180, noticeDaysMax 270. Disclosure only: no figure uses it. Must not exceed noticeDaysMax (lint rule option_notice_range_inverted). Independent of noticeMonths, which stays for a single notice period.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].options[].noticeDaysMax</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Most notice, in days, the tenant may give before the option date: the earliest the window opens. Disclosure only: no figure uses it.</td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].options[].earliestExerciseDate</code></td>
 <td>date</td>
 <td></td>
@@ -1150,6 +1166,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Name of any lease guarantor, if different from the tenant entity.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].outdoorAreaSF</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease&#39;s premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].sublease</code></td>
@@ -3694,6 +3718,11 @@ are provided it should equal their sum.</p>
 <td>Guarantor name, if any.</td>
 </tr>
 <tr>
+<td><code>outdoorAreaSF</code></td>
+<td>number</td>
+<td>Outdoor area (yard, truck court, parking, storage) attached to the premises and not in <code>leasedSF</code>. Disclosure only: no figure uses it.</td>
+</tr>
+<tr>
 <td><code>sublease</code></td>
 <td>object</td>
 <td>The prime tenant has sublet space — see below. Disclosure only.</td>
@@ -3914,6 +3943,11 @@ are rejected on any other option type, and <code>terminationFee</code> is reject
 <td><code>noticeMonths</code></td>
 <td>number</td>
 <td>Required notice before the option date.</td>
+</tr>
+<tr>
+<td><code>noticeDaysMin</code> / <code>noticeDaysMax</code></td>
+<td>number</td>
+<td>Notice window as a range in days before the option date: <code>noticeDaysMin</code> is the least notice the tenant must give, <code>noticeDaysMax</code> the most it may give (180 and 270: no less than 180 and no more than 270 days before). Disclosure only; <code>noticeDaysMin</code> must not exceed <code>noticeDaysMax</code> (<code>option_notice_range_inverted</code>). Independent of <code>noticeMonths</code>.</td>
 </tr>
 <tr>
 <td><code>earliestExerciseDate</code></td>
@@ -4697,6 +4731,11 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>option_field_mismatch</code></td>
 <td>error</td>
 <td>A renewal-only field (<code>renewalTermMonths</code>, <code>renewalCount</code>, <code>rentBasis</code>, <code>fixedRent</code>, <code>percentOfMarket</code>) is set on an option whose <code>type</code> is not <code>renewal</code>, or <code>terminationFee</code> is set on an option whose <code>type</code> is not <code>termination</code>.</td>
+</tr>
+<tr>
+<td><code>option_notice_range_inverted</code></td>
+<td>error</td>
+<td>An option&#39;s <code>noticeDaysMin</code> is greater than its <code>noticeDaysMax</code>. The pointer is <code>noticeDaysMin</code>.</td>
 </tr>
 <tr>
 <td><code>option_rent_incomplete</code></td>
@@ -9008,6 +9047,11 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;type&quot;: &quot;string&quot;,
           &quot;description&quot;: &quot;Name of any lease guarantor, if different from the tenant entity.&quot;
         },
+        &quot;outdoorAreaSF&quot;: {
+          &quot;type&quot;: &quot;number&quot;,
+          &quot;exclusiveMinimum&quot;: 0,
+          &quot;description&quot;: &quot;Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease&#39;s premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes.&quot;
+        },
         &quot;sublease&quot;: { &quot;$ref&quot;: &quot;#/$defs/sublease&quot; },
         &quot;notes&quot;: {
           &quot;type&quot;: &quot;string&quot;,
@@ -9209,6 +9253,8 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;description&quot;: &quot;Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence.&quot;
         },
         &quot;noticeMonths&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Required notice period in months before the option date.&quot; },
+        &quot;noticeDaysMin&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Least notice, in days, the tenant must give before the option date. With noticeDaysMax it states the notice window as a range: notice given no more than 270 and no less than 180 days before the option date is noticeDaysMin 180, noticeDaysMax 270. Disclosure only: no figure uses it. Must not exceed noticeDaysMax (lint rule option_notice_range_inverted). Independent of noticeMonths, which stays for a single notice period.&quot; },
+        &quot;noticeDaysMax&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Most notice, in days, the tenant may give before the option date: the earliest the window opens. Disclosure only: no figure uses it.&quot; },
         &quot;earliestExerciseDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Earliest date the option may take effect (e.g. termination effective date).&quot; },
         &quot;renewalTermMonths&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;description&quot;: &quot;Length of the renewal term in months. Renewal options only.&quot; },
         &quot;renewalCount&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;default&quot;: 1, &quot;description&quot;: &quot;Number of successive renewal options on these terms.&quot; },

@@ -102,6 +102,8 @@ export interface Lease {
     };
     options?: {
         type: string;
+        noticeDaysMin?: number;
+        noticeDaysMax?: number;
         [k: string]: unknown;
     }[];
     securityDeposit?: {
@@ -109,6 +111,8 @@ export interface Lease {
         form?: string;
     };
     guarantor?: string;
+    /** Disclosure only: outside area (yard, parking, storage) attached to the premises and not in leasedSF. */
+    outdoorAreaSF?: number;
     sublease?: Sublease;
     notes?: string;
 }
