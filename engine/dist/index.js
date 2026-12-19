@@ -412,18 +412,25 @@ function contractRate(lease, m, ctx) {
     }
     return rate;
 }
+// rentFactor: the share of base rent the tenant still owes in the hold cash flow, counting only
+// periods the buyer bears. creditedFactor: the same with seller-credited periods (creditedAtClosing)
+// also applied; the gap between the two, times the contract rent, is that month's closing credit.
+// abatesReimb is read over every period, credited or not: the credit covers base rent only.
 function abatement(lease, m, ctx) {
     let factor = 1;
+    let all = 1;
     let abatesReimb = false;
     for (const fr of lease.freeRent ?? []) {
         if (monthIndex(fr.startDate, ctx.start) <= m && m <= monthIndex(fr.endDate, ctx.start)) {
             const pct = (fr.percentAbated ?? 100) / 100;
-            factor *= 1 - pct;
+            all *= 1 - pct;
+            if (!fr.creditedAtClosing)
+                factor *= 1 - pct;
             if (fr.abatesReimbursements)
                 abatesReimb = true;
         }
     }
-    return { rentFactor: factor, abatesReimb };
+    return { rentFactor: factor, creditedFactor: all, abatesReimb };
 }
 /** Controllable classification: explicit flag, else category default (taxes/insurance/utilities are not controllable). */
 function isControllable(item) {
@@ -525,6 +532,7 @@ export function buildModel(deal, horizon, warnings) {
     const total = emptyStreams(horizon);
     const mgRecov = new Array(horizon).fill(0);
     const contractVsMarket = new Array(horizon).fill(0);
+    const closingCredits = [];
     // --- in-place leases (or market terms throughout, if fee simple)
     for (const lease of deal.rentRoll.leases) {
         const profile = profileFor(ctx, lease.spaceType);
@@ -570,14 +578,16 @@ export function buildModel(deal, horizon, warnings) {
         if (cap && capCeil) {
             ctx.warnings.add("expense_cap_applied", `Lease ${lease.leaseId}: ${cap.capPercent}% ${cap.basis ?? "cumulative_compounded"} cap applied to recoverable controllable expenses (taxes/insurance/utilities uncapped).`, "cap:" + lease.leaseId);
         }
+        let creditedFree = 0;
         for (let m = c0; m < Math.min(expiry, horizon); m++) {
             const rate = contractRate(lease, m, ctx);
             const ab = abatement(lease, m, ctx);
+            creditedFree += rate * (ab.rentFactor - ab.creditedFactor);
             total.pot[m] += rate;
             total.occSF[m] += lease.leasedSF;
             total.sched[m] += rate * ab.rentFactor;
             total.free[m] += rate * (1 - ab.rentFactor);
-            const reimbursing = !(ab.abatesReimb && ab.rentFactor < 1);
+            const reimbursing = !(ab.abatesReimb && ab.creditedFactor < 1);
             if ((structure === "nnn" || structure === "nn") && reimbursing) {
                 // Base recovery: an exclusion list forces the direct-dollar path (the
                 // aggregate SF-fraction path can't carry it); otherwise stay aggregate so
@@ -614,10 +624,17 @@ export function buildModel(deal, horizon, warnings) {
         // unfunded in-place TI/LC obligations
         const tiAmt = lease.tenantImprovements
             ? (lease.tenantImprovements.totalAmount ?? (lease.tenantImprovements.amountPerSF ?? 0) * lease.leasedSF) : 0;
+        if (creditedFree > 0)
+            closingCredits.push({ leaseId: lease.leaseId, kind: "freeRent", amount: creditedFree });
         if (tiAmt > 0) {
             const fm = lease.tenantImprovements.fundingDate ? Math.max(0, monthIndex(lease.tenantImprovements.fundingDate, ctx.start)) : Math.max(1, c0);
-            if (fm < horizon)
-                total.ti[fm] += tiAmt;
+            if (fm < horizon) {
+                // credited at closing: the buyer is made whole by the seller, so the outflow leaves the hold cash flow
+                if (lease.tenantImprovements.creditedAtClosing)
+                    closingCredits.push({ leaseId: lease.leaseId, kind: "tenantImprovements", amount: tiAmt });
+                else
+                    total.ti[fm] += tiAmt;
+            }
         }
         const lcObj = lease.leasingCommissions;
         if (lcObj) {
@@ -629,8 +646,12 @@ export function buildModel(deal, horizon, warnings) {
                 lcAmt = (lcObj.percentOfTotalRent / 100) * totRent;
             }
             const fm = lcObj.fundingDate ? Math.max(0, monthIndex(lcObj.fundingDate, ctx.start)) : Math.max(1, c0);
-            if (lcAmt > 0 && fm < horizon)
-                total.lc[fm] += lcAmt;
+            if (lcAmt > 0 && fm < horizon) {
+                if (lcObj.creditedAtClosing)
+                    closingCredits.push({ leaseId: lease.leaseId, kind: "leasingCommissions", amount: lcAmt });
+                else
+                    total.lc[fm] += lcAmt;
+            }
         }
         // rollover after expiry — honor a stated-rent renewal option at this lease's expiry
         if (!feeSimple && expiry < horizon) {
@@ -678,7 +699,7 @@ export function buildModel(deal, horizon, warnings) {
         opexFixed: new Array(horizon).fill(0), mgmtFee: new Array(horizon).fill(0),
         noi: new Array(horizon).fill(0), belowLine: new Array(horizon).fill(0),
         ti: total.ti, lc: total.lc, cashFlow: new Array(horizon).fill(0),
-        contractVsMarket,
+        contractVsMarket, closingCredits,
     };
     for (let m = 0; m < horizon; m++) {
         const e = expensesAt(ctx, m);
@@ -1161,6 +1182,22 @@ function computeLeaseMetrics(deal, start, ctx0) {
     };
 }
 // ------------------------------------------------------------- computeAll
+/**
+ * Seller closing credits (`creditedAtClosing`): amounts moved out of the hold cash flow and paid to
+ * the buyer at closing. Reported only when at least one item is flagged. Whole dollars; `total` is the
+ * rounded sum of the unrounded items. The hold cash flow, returns and valuation already exclude these
+ * amounts, so the credit is not applied to them a second time.
+ */
+function closingCreditsOutput(items) {
+    const sumKind = (k) => items.filter((i) => i.kind === k).reduce((t, i) => t + i.amount, 0);
+    return {
+        total: round0(items.reduce((t, i) => t + i.amount, 0)),
+        freeRent: round0(sumKind("freeRent")),
+        tenantImprovements: round0(sumKind("tenantImprovements")),
+        leasingCommissions: round0(sumKind("leasingCommissions")),
+        items: items.map((i) => ({ leaseId: i.leaseId, kind: i.kind, amount: round0(i.amount) })),
+    };
+}
 export function computeAll(deal) {
     const warnings = new Warnings();
     const start = deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate;
@@ -1246,6 +1283,7 @@ export function computeAll(deal) {
         },
         noiBridgeYear1: annualTable(model, 12)[0],
         cashFlows: { annual },
+        ...(model.closingCredits.length ? { closingCredits: closingCreditsOutput(model.closingCredits) } : {}),
         directCap, dcf, debt: debt ? {
             loanAmount: debt.loanAmount, netProceeds: debt.netProceeds,
             year1DebtService: debt.year1DebtService, dscrYear1: debt.dscrYear1,

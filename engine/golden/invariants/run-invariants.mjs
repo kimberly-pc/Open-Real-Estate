@@ -62,6 +62,7 @@ const BRIDGE_NOT_FOOTING = [
   "examples/multi-tenant-infill.ore",
   "examples/small-multifamily.ore",
   "examples/vacant-lease-up.ore",
+  "excel/fixtures/stress-closing-credits.ore",
   "excel/fixtures/stress-fee-basis.ore",
   "excel/fixtures/stress-fee-floor.ore",
   "excel/fixtures/stress-fee-simple.ore",

@@ -611,6 +611,13 @@
       "description": "Synthetic stress fixtures built to reach every branch the workbook mirrors. Expected output is the reference engine's own output, locked (not independently derived).",
       "entries": [
         {
+          "id": "stress-closing-credits",
+          "input": "../excel/fixtures/stress-closing-credits.ore",
+          "inputSha256": "02a86ec954dcfc8210cb8f922b385cb12d45da292c6697433a6d289cdfc85be8",
+          "expected": "expected/excel-stress/stress-closing-credits.expected.json",
+          "expectedSha256": "18c61a3ab9371d5ce3656e96c6010f24d00654dc5bbd108a4f30e854d9c2a3af"
+        },
+        {
           "id": "stress-fee-basis",
           "input": "../excel/fixtures/stress-fee-basis.ore",
           "inputSha256": "8b8e88b5d09584667b11b740c28cc91d21bd35abb10e220cc5b58b62b9df9c69",

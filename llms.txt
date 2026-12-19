@@ -212,15 +212,18 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].freeRent[].endDate` | date | yes |  |  | Inclusive last day of the abatement period. |
 | `rentRoll.leases[].freeRent[].percentAbated` | number |  |  | `100` | Percentage of base rent abated during the period. 100 = fully free. |
 | `rentRoll.leases[].freeRent[].abatesReimbursements` | boolean |  |  | `false` | Whether expense reimbursements are also abated during the period. |
+| `rentRoll.leases[].freeRent[].creditedAtClosing` | boolean |  |  | `false` | True when the seller credits this abatement to the buyer at closing. Engines then keep the period out of the hold cash flow (base rent is treated as collected) and report the abated base rent as a closing credit. Reimbursement abatement (abatesReimbursements) is not credited. |
 | `rentRoll.leases[].tenantImprovements` | object |  |  |  | Unfunded landlord TI obligations remaining as of asOfDate. Provide exactly one of amountPerSF or totalAmount. |
 | `rentRoll.leases[].tenantImprovements.amountPerSF` | number |  |  |  | USD per leased square foot. |
 | `rentRoll.leases[].tenantImprovements.totalAmount` | number |  |  |  | Total USD. |
 | `rentRoll.leases[].tenantImprovements.fundingDate` | date |  |  |  | Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted. |
+| `rentRoll.leases[].tenantImprovements.creditedAtClosing` | boolean |  |  | `false` | True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit. |
 | `rentRoll.leases[].leasingCommissions` | object |  |  |  | Unpaid leasing commissions remaining as of asOfDate. Provide exactly one of amountPerSF, totalAmount, or percentOfTotalRent. |
 | `rentRoll.leases[].leasingCommissions.amountPerSF` | number |  |  |  | USD per leased square foot. |
 | `rentRoll.leases[].leasingCommissions.totalAmount` | number |  |  |  | Total USD. |
 | `rentRoll.leases[].leasingCommissions.percentOfTotalRent` | number |  |  |  | Percentage of total scheduled base rent over the lease term. |
 | `rentRoll.leases[].leasingCommissions.fundingDate` | date |  |  |  | Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted. |
+| `rentRoll.leases[].leasingCommissions.creditedAtClosing` | boolean |  |  | `false` | True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit. |
 | `rentRoll.leases[].options` | array |  |  |  | Tenant options under the lease. |
 | `rentRoll.leases[].options[]` | object |  |  |  | Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market. |
 | `rentRoll.leases[].options[].type` | string | yes | `renewal`, `termination`, `purchase`, `expansion`, `right_of_first_refusal`, `right_of_first_offer` |  | Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence. |
@@ -711,9 +714,9 @@ are provided it should equal their sum.
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
 | `escalation` | object | Rule generating steps beyond the enumerated schedule — see below. |
 | `reimbursement` **(R)** | object | Expense recovery structure — see below. |
-| `freeRent[]` | array | Remaining abatement periods: `startDate` **(R)**, `endDate` **(R)** (inclusive), `percentAbated` (default 100), `abatesReimbursements` (default false). |
-| `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`). |
-| `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`. |
+| `freeRent[]` | array | Remaining abatement periods: `startDate` **(R)**, `endDate` **(R)** (inclusive), `percentAbated` (default 100), `abatesReimbursements` (default false), `creditedAtClosing` (default false: the seller credits the abatement to the buyer at closing, so the engine keeps it out of the hold cash flow and reports the abated base rent under `closingCredits`). |
+| `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`); optional `creditedAtClosing` (default false: the seller credits the obligation to the buyer at closing; it leaves the hold cash flow and is reported under `closingCredits`). |
+| `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`; optional `creditedAtClosing` (default false; as for `tenantImprovements`). |
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
@@ -1911,6 +1914,11 @@ These are authoritative; prose above is explanatory.
                 "type": "boolean",
                 "default": false,
                 "description": "Whether expense reimbursements are also abated during the period."
+              },
+              "creditedAtClosing": {
+                "type": "boolean",
+                "default": false,
+                "description": "True when the seller credits this abatement to the buyer at closing. Engines then keep the period out of the hold cash flow (base rent is treated as collected) and report the abated base rent as a closing credit. Reimbursement abatement (abatesReimbursements) is not credited."
               }
             }
           }
@@ -1927,7 +1935,8 @@ These are authoritative; prose above is explanatory.
           "properties": {
             "amountPerSF": { "type": "number", "minimum": 0, "description": "USD per leased square foot." },
             "totalAmount": { "type": "number", "minimum": 0, "description": "Total USD." },
-            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted." }
+            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted." },
+            "creditedAtClosing": { "type": "boolean", "default": false, "description": "True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit." }
           }
         },
         "leasingCommissions": {
@@ -1944,7 +1953,8 @@ These are authoritative; prose above is explanatory.
             "amountPerSF": { "type": "number", "minimum": 0, "description": "USD per leased square foot." },
             "totalAmount": { "type": "number", "minimum": 0, "description": "Total USD." },
             "percentOfTotalRent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Percentage of total scheduled base rent over the lease term." },
-            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." }
+            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." },
+            "creditedAtClosing": { "type": "boolean", "default": false, "description": "True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit." }
           }
         },
         "options": {

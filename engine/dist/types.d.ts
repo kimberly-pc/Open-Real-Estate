@@ -88,17 +88,20 @@ export interface Lease {
         endDate: string;
         percentAbated?: number;
         abatesReimbursements?: boolean;
+        creditedAtClosing?: boolean;
     }[];
     tenantImprovements?: {
         amountPerSF?: number;
         totalAmount?: number;
         fundingDate?: string;
+        creditedAtClosing?: boolean;
     };
     leasingCommissions?: {
         amountPerSF?: number;
         totalAmount?: number;
         percentOfTotalRent?: number;
         fundingDate?: string;
+        creditedAtClosing?: boolean;
     };
     options?: {
         type: string;

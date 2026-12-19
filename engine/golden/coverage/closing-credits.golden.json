@@ -1,0 +1,251 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic closing credits repro",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 10000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 20,
+    "waltYearsBySF": 20,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 120000,
+    "inPlaceWARentPerSFPerMonth": 1,
+    "marketRentPerSFPerMonth": 1,
+    "inPlaceVsMarketPercent": 0
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 40000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 76000,
+    "stabilizedAtMarketNOI": 80000
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 116000,
+    "freeRent": -4000,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 0,
+    "generalVacancy": 0,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 116000,
+    "operatingExpenses": -40000,
+    "managementFee": 0,
+    "noi": 76000,
+    "belowTheLine": 0,
+    "tiCosts": -10000,
+    "lcCosts": -3000,
+    "cashFlow": 63000
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 116000,
+        "freeRent": -4000,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 116000,
+        "operatingExpenses": -40000,
+        "managementFee": 0,
+        "noi": 76000,
+        "belowTheLine": 0,
+        "tiCosts": -10000,
+        "lcCosts": -3000,
+        "cashFlow": 63000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 120000,
+        "operatingExpenses": -40000,
+        "managementFee": 0,
+        "noi": 80000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 80000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 120000,
+        "operatingExpenses": -40000,
+        "managementFee": 0,
+        "noi": 80000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 80000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 120000,
+        "operatingExpenses": -40000,
+        "managementFee": 0,
+        "noi": 80000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 80000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 120000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 120000,
+        "operatingExpenses": -40000,
+        "managementFee": 0,
+        "noi": 80000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 80000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      }
+    ]
+  },
+  "closingCredits": {
+    "total": 44000,
+    "freeRent": 18000,
+    "tenantImprovements": 20000,
+    "leasingCommissions": 6000,
+    "items": [
+      {
+        "leaseId": "A",
+        "kind": "freeRent",
+        "amount": 12000
+      },
+      {
+        "leaseId": "A",
+        "kind": "tenantImprovements",
+        "amount": 20000
+      },
+      {
+        "leaseId": "A",
+        "kind": "leasingCommissions",
+        "amount": 6000
+      },
+      {
+        "leaseId": "B",
+        "kind": "freeRent",
+        "amount": 6000
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 76000,
+    "capRatePercent": 6,
+    "grossValue": 1266667,
+    "adjustmentsApplied": [],
+    "indicatedValue": 1266667,
+    "perSF": 126.67
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 314346,
+    "terminalGross": 1000000,
+    "terminalNet": 1000000,
+    "pvTerminal": 680583,
+    "indicatedValue": 994929,
+    "perSF": 99.49,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": null,
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": null,
+      "year1MarketPercent": null
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": null,
+    "values": [
+      [
+        1034732
+      ],
+      [
+        1014568
+      ],
+      [
+        994929
+      ],
+      [
+        975800
+      ],
+      [
+        957165
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 994929,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": []
+}

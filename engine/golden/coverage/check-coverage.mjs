@@ -12,6 +12,8 @@
 //                              baseYearExpenseAmount (the engine deflates current expenses)
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
+//   closing-credits            creditedAtClosing on freeRent, tenantImprovements and leasingCommissions;
+//                              the closingCredits output
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
 
 import { readFileSync } from "node:fs";
@@ -109,6 +111,37 @@ function check(label, got, want) {
   const row7 = s.discountRatesPercent.indexOf(7);
   const hand7 = [1, 2, 3].reduce((x, y) => x + 100000 / 1.07 ** y, 0) + 1300000 / 1.07 ** 3;
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
+}
+
+// ---- 4. Seller closing credits (creditedAtClosing) -------------------------------------------
+// 10,000 SF, three gross leases, no vacancy or recoveries, operating expenses $40,000/yr flat.
+//  A (4,000 SF, $4,000/mo): free rent Jan-Mar 2030 at 100%, TI $20,000 and LC $1.50/SF x 4,000 = $6,000,
+//    all creditedAtClosing. Credit: free rent 3 x 4,000 = 12,000; TI 20,000; LC 6,000. None of it reaches the hold.
+//  B (4,000 SF, $4,000/mo): a 50% abatement Jan-Apr 2030 creditedAtClosing, overlapping a 100% abatement
+//    in March that the buyer bears. March: the buyer-borne 100% leaves nothing to credit (rent factor 0
+//    with or without the 50%), so the March rent of 4,000 is lost in the hold. Jan, Feb, Apr: the 50%
+//    is credited, 3 x 4,000 x 0.50 = 6,000, and rent is collected in full. TI $10,000 (Mar), buyer-funded.
+//  C (2,000 SF, $2,000/mo): LC $3,000 (Jun), buyer-paid.
+// Year 1: scheduled rent = A 48,000 + B (48,000 - 4,000) + C 24,000 = 116,000; free rent in the hold = 4,000;
+//   NOI = 116,000 - 40,000 = 76,000; TI 10,000, LC 3,000; cash flow = 76,000 - 13,000 = 63,000.
+// Years 2-5: rent 120,000, NOI 80,000. Direct cap on year-1 NOI at 6% = 76,000 / 0.06.
+{
+  const r = load("closing-credits");
+  const c = r.closingCredits;
+  check("closing credits: free rent", c.freeRent, 3 * 4000 + 3 * 4000 * 0.5);
+  check("closing credits: TI", c.tenantImprovements, 20000);
+  check("closing credits: LC", c.leasingCommissions, 1.5 * 4000);
+  check("closing credits: total", c.total, 18000 + 20000 + 6000);
+  check("closing credits: item count (A free, A TI, A LC, B free)", c.items.length, 4);
+  const y1 = r.cashFlows.annual[0];
+  check("closing credits year 1 scheduled rent", y1.scheduledBaseRent, 48000 + 44000 + 24000);
+  check("closing credits year 1 free rent in the hold", y1.freeRent, -4000);
+  check("closing credits year 1 NOI", y1.noi, 76000);
+  check("closing credits year 1 TI", y1.tiCosts, -10000);
+  check("closing credits year 1 LC", y1.lcCosts, -3000);
+  check("closing credits year 1 cash flow", y1.cashFlow, 63000);
+  check("closing credits year 2 NOI", r.cashFlows.annual[1].noi, 80000);
+  check("closing credits direct cap", r.directCap.indicatedValue, 76000 / 0.06);
 }
 
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
