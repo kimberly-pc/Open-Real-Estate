@@ -39,6 +39,19 @@ export interface Property {
     [k: string]: unknown;
   };
   buildings?: Building[];
+  /** Recovery pools: named expense groups with their own denominator (areaSF). N8, #130. */
+  recoveryPools?: RecoveryPool[];
+  notes?: string;
+}
+
+export interface RecoveryPool {
+  poolId: string;
+  /** Denominator of the pool's pro-rata shares, in square feet. */
+  areaSF: number;
+  /** property.parcels[].apn values the pool covers. */
+  parcels?: string[];
+  /** property.buildings[].buildingId values the pool covers. */
+  buildings?: string[];
   notes?: string;
 }
 
@@ -122,6 +135,8 @@ export interface Escalation {
 export interface Reimbursement {
   structure: ReimbursementStructure;
   proRataSharePercent?: number;
+  /** Per-pool pro-rata shares in percent, keyed by property.recoveryPools[].poolId. */
+  shares?: Record<string, number>;
   baseYear?: number;
   baseYearExpenseAmount?: number;
   expenseStopPerSF?: number;
@@ -159,6 +174,8 @@ export interface ExpenseItem {
   /** Fee base for a percent item; default "egr". Only valid with amountUnit "percent_of_egr". */
   percentOf?: "egr" | "scheduled_rent" | "scheduled_total";
   recoverable: boolean;
+  /** property.recoveryPools[].poolId: the pool whose shares recover this item. Absent: the lease's proRataSharePercent. */
+  poolId?: string;
   controllable?: boolean;
   belowTheLine?: boolean;
   growthOverridePercent?: number;

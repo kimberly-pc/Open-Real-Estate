@@ -105,6 +105,20 @@ Optional list of buildings comprising a multi-building campus or business park. 
 | `address` | object | Optional partial or full situs address override for multi-address sites (same fields as `property.address`, all optional; omitted fields inherit from `property.address`). |
 | `notes` | string | Free-text notes on this building. |
 
+### `property.recoveryPools[]`
+
+Optional. A recovery pool groups recoverable expenses that share one denominator, so each lease can carry a different pro-rata share per pool (taxes by parcel, common-area costs by building group, insurance across the property). An expense joins a pool with `expenses.items[].poolId`; a lease states its share with `reimbursement.shares`. Expenses with no `poolId` keep the lease's single `proRataSharePercent`. A file with no pools is computed as before.
+
+| Field | Type | Definition |
+|---|---|---|
+| `poolId` **(R)** | string | Stable identifier, unique within the property. Referenced by `expenses.items[].poolId` and the keys of `reimbursement.shares`. |
+| `areaSF` **(R)** | number | Denominator of the pool's shares, SF. A lease with no stated share takes its SF inside the pool divided by this. |
+| `parcels` | string[] | Optional `property.parcels[].apn` values the pool covers; a building whose `parcelApn` is listed is inside the pool. |
+| `buildings` | string[] | Optional `property.buildings[].buildingId` values the pool covers. With neither `parcels` nor `buildings`, the pool covers every space. |
+| `notes` | string | Free-text notes on this pool. |
+
+Engine rules: a lease's share of a pool is `reimbursement.shares[poolId] / 100`, else (its SF in the pool) / `areaSF`, where a premises (or the lease) is in the pool when its building is. The same pool shares apply to market-let and vacant space, by SF. A lease's exclusions and admin fee apply to pooled items. A modified-gross lease compares its pooled billing with a tenant-level base (its stop, or its share of the base-year amount). `expenseCap` does not reach pooled items (the engine warns `pool_cap_not_applied`). Occupancy gross-up (#20) is not modeled; it attaches to the pool.
+
 ## `rentRoll`
 
 | Field | Type | Definition |
@@ -221,7 +235,8 @@ authoritative over generated ones.
 | Field | Type | Definition |
 |---|---|---|
 | `structure` **(R)** | enum | `nnn` — tenant reimburses pro-rata share of all recoverable expenses. `nn` — as `nnn`, except landlord retains roof/structure. `mg` — tenant reimburses increases over a base year or expense stop. `gross` — no reimbursement. |
-| `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
+| `proRataSharePercent` | number | Tenant's share, percent, of every expense that names no pool. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
+| `shares` | object | Tenant's share in percent of each recovery pool, keyed by `property.recoveryPools[].poolId`. A pool with no entry takes the lease's SF in the pool over the pool's `areaSF`. |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
@@ -277,6 +292,7 @@ per `marketAssumptions.growth.expenses` unless an item carries its own override.
 | `amount` **(R)** | number | Annual amount in `amountUnit`, as of `rentRoll.asOfDate`. |
 | `amountUnit` **(R)** | enum | `total_per_year` (USD/yr), `per_sf_per_year` (USD per `buildingSF` per yr), `percent_of_egr` (a percent fee, the conventional management fee; `amount` is the percent value, e.g. `2.5`; the base is `percentOf`, by default effective gross revenue after general vacancy and credit loss). |
 | `percentOf` | enum | Base a `percent_of_egr` item is charged on; only valid with that `amountUnit`. `egr` (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as `effectiveGrossRevenue`. `scheduled_rent`: scheduled base rent, before vacancy and credit loss. `scheduled_total`: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A `recoverable` fee is recovered from tenants on top of the base it is charged on. |
+| `poolId` | string | Optional reference to `property.recoveryPools[].poolId`. A pooled recoverable item is recovered at each lease's share of the pool (`reimbursement.shares`), not at `proRataSharePercent`. Ignored on a `percent_of_egr` item. |
 | `recoverable` **(R)** | boolean | Recoverable from tenants, subject to each lease's reimbursement structure and exclusions. |
 | `controllable` | boolean | Whether the item is a controllable expense (cap-eligible). Default by category when omitted: taxes/insurance/utilities non-controllable, all else controllable. Only matters with a lease `expenseCap`. |
 | `belowTheLine` | boolean | Excluded from NOI but included in cash flow (conventionally capital reserves). Default false. |

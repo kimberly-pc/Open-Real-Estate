@@ -26,3 +26,4 @@ npm run conformance
 node --test tools/test-manifest.test.mjs
 node --test engine/golden/sensitivity.test.mjs
 node --test engine/golden/update-guard.test.mjs
+node --test engine/golden/recovery-pools.test.mjs

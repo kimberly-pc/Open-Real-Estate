@@ -236,6 +236,13 @@
           "expectedSha256": "8ad4db080c1dd5a9107073ba4291168bf549b3105bacd305dfb8311ea0f3a767"
         },
         {
+          "id": "pool-id-unknown",
+          "input": "../engine/golden/invalid/pool-id-unknown.ore",
+          "inputSha256": "99fd845313d6ee07dcacbbfacdff79dfecb525e9f514d437c89e9b551f15e587",
+          "expected": "../engine/golden/invalid/pool-id-unknown.lint.json",
+          "expectedSha256": "0456372f1c9fb29f5593177b453ae14fd9e4c0438725bf461e48fbfd2d1aed5a"
+        },
+        {
           "id": "premises-sf-mismatch",
           "input": "../engine/golden/invalid/premises-sf-mismatch.ore",
           "inputSha256": "491feada0f90557bde29d56054012227d0aa4ba49e50d22c1c910e4f3c12c7ab",

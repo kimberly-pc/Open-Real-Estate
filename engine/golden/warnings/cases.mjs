@@ -313,6 +313,9 @@ function loadExampleFor(name) {
 }
 
 // Codes that no valid file can trigger in isolation. Empty until a run proves one.
-export const UNPAIRED = {};
+export const UNPAIRED = {
+  pool_share_defaulted: "needs a file with property.recoveryPools[]; no shipped example has one (pairing bases are examples). Asserted, with the share arithmetic, in engine/golden/recovery-pools.test.mjs (N8, #130).",
+  pool_cap_not_applied: "needs a file with a recovery pool and an expenseCap together; no shipped example has pools. Asserted in engine/golden/recovery-pools.test.mjs (N8, #130).",
+};
 
 void get;

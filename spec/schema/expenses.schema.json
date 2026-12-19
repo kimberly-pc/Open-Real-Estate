@@ -65,6 +65,11 @@
           "enum": ["egr", "scheduled_rent", "scheduled_total"],
           "description": "Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr."
         },
+        "poolId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional reference to property.recoveryPools[].poolId. A pooled recoverable item is recovered at each lease's share of that pool (reimbursement.shares), not at its proRataSharePercent. Omit for an item recovered at the lease's single pro-rata share. Ignored on a percent_of_egr item, which is recovered through the lease's overall share."
+        },
         "recoverable": {
           "type": "boolean",
           "description": "Whether the expense is recoverable from tenants, subject to each lease's reimbursement structure and exclusions."

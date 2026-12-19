@@ -111,5 +111,17 @@ function check(label, got, want) {
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
 }
 
+// recovery-pools (N8, #130): hand calculation, year 1. Building A 60,000 SF, B 40,000 SF.
+//   TAX pool  100,000/yr, areaSF 100,000: L1 states 25%, L2 30,000 SF -> 30%, L3 40,000 SF -> 40%: 95% recovered = 95,000
+//   CAM pool   60,000/yr, areaSF  60,000, building A only: L1 50%, L2 50%, L3 0%: 60,000
+//   insurance  20,000/yr, unpooled, SF / 100,000 = 30% + 30% + 40%: 20,000
+//   recoveries 95,000 + 60,000 + 20,000 = 175,000; rent 3 x 10,000 x 12 = 360,000; expenses 180,000;
+//   no vacancy, no fee: NOI = 360,000 + 175,000 - 180,000 = 355,000
+{
+  const b = load("recovery-pools").noiBridgeYear1;
+  check("recovery-pools expense recoveries", b.expenseRecoveries, 95000 + 60000 + 20000);
+  check("recovery-pools NOI", b.noi, 360000 + 175000 - 180000);
+}
+
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
 console.log("all hand-calculation checks passed");

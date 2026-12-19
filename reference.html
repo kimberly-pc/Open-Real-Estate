@@ -696,6 +696,78 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Free-text notes on this building.</td>
 </tr>
 <tr>
+<td><code>property.recoveryPools</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Recovery pools: groups of recoverable expenses that share one denominator, so a lease can carry a different pro-rata share per pool (taxes by parcel, common-area costs by building group, insurance across the whole property). An expense joins a pool through expenses.items[].poolId; a lease states its share of each pool in rentRoll.leases[].reimbursement.shares. Omit when every lease uses one share for all expenses.</td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[]</code></td>
+<td>object</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].poolId</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Stable identifier for this pool, unique within the property. Referenced by expenses.items[].poolId and by the keys of rentRoll.leases[].reimbursement.shares.</td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].areaSF</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+<td></td>
+<td>Area in square feet that is the denominator of this pool&#39;s pro-rata shares. A lease with no stated share in the pool takes its square feet inside the pool divided by this area.</td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].parcels</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional. property.parcels[].apn values the pool covers. A building whose parcelApn is listed is inside the pool.</td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].parcels[]</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].buildings</code></td>
+<td>array</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional. property.buildings[].buildingId values the pool covers. With neither parcels nor buildings the pool covers every space.</td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].buildings[]</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>property.recoveryPools[].notes</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>property.notes</code></td>
 <td>string</td>
 <td></td>
@@ -1022,6 +1094,22 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Tenant&#39;s share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].reimbursement.shares</code></td>
+<td>map</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Tenant&#39;s share of each recovery pool in percent, keyed by property.recoveryPools[].poolId. A pool with no entry takes the lease&#39;s square feet inside the pool divided by the pool&#39;s areaSF. Applies to expenses.items[] that name the pool; every other item uses proRataSharePercent.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].reimbursement.shares.&lt;key&gt;</code></td>
+<td>number</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].reimbursement.baseYear</code></td>
@@ -1582,6 +1670,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td><code>egr</code>, <code>scheduled_rent</code>, <code>scheduled_total</code></td>
 <td></td>
 <td>Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month&#39;s revenue), the fee is zero. Only valid with amountUnit percent_of_egr.</td>
+</tr>
+<tr>
+<td><code>expenses.items[].poolId</code></td>
+<td>string</td>
+<td></td>
+<td></td>
+<td></td>
+<td>Optional reference to property.recoveryPools[].poolId. A pooled recoverable item is recovered at each lease&#39;s share of that pool (reimbursement.shares), not at its proRataSharePercent. Omit for an item recovered at the lease&#39;s single pro-rata share. Ignored on a percent_of_egr item, which is recovered through the lease&#39;s overall share.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].recoverable</code></td>
@@ -3841,6 +3937,43 @@ are provided it should equal their sum.</p>
 <td>Free-text notes on this building.</td>
 </tr>
 </tbody></table>
+<h3><code>property.recoveryPools[]</code></h3>
+<p>Optional. A recovery pool groups recoverable expenses that share one denominator, so each lease can carry a different pro-rata share per pool (taxes by parcel, common-area costs by building group, insurance across the property). An expense joins a pool with <code>expenses.items[].poolId</code>; a lease states its share with <code>reimbursement.shares</code>. Expenses with no <code>poolId</code> keep the lease&#39;s single <code>proRataSharePercent</code>. A file with no pools is computed as before.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>poolId</code> <strong>(R)</strong></td>
+<td>string</td>
+<td>Stable identifier, unique within the property. Referenced by <code>expenses.items[].poolId</code> and the keys of <code>reimbursement.shares</code>.</td>
+</tr>
+<tr>
+<td><code>areaSF</code> <strong>(R)</strong></td>
+<td>number</td>
+<td>Denominator of the pool&#39;s shares, SF. A lease with no stated share takes its SF inside the pool divided by this.</td>
+</tr>
+<tr>
+<td><code>parcels</code></td>
+<td>string[]</td>
+<td>Optional <code>property.parcels[].apn</code> values the pool covers; a building whose <code>parcelApn</code> is listed is inside the pool.</td>
+</tr>
+<tr>
+<td><code>buildings</code></td>
+<td>string[]</td>
+<td>Optional <code>property.buildings[].buildingId</code> values the pool covers. With neither <code>parcels</code> nor <code>buildings</code>, the pool covers every space.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string</td>
+<td>Free-text notes on this pool.</td>
+</tr>
+</tbody></table>
+<p>Engine rules: a lease&#39;s share of a pool is <code>reimbursement.shares[poolId] / 100</code>, else (its SF in the pool) / <code>areaSF</code>, where a premises (or the lease) is in the pool when its building is. The same pool shares apply to market-let and vacant space, by SF. A lease&#39;s exclusions and admin fee apply to pooled items. A modified-gross lease compares its pooled billing with a tenant-level base (its stop, or its share of the base-year amount). <code>expenseCap</code> does not reach pooled items (the engine warns <code>pool_cap_not_applied</code>). Occupancy gross-up (#20) is not modeled; it attaches to the pool.</p>
 <h2><code>rentRoll</code></h2>
 <table>
 <thead>
@@ -4164,7 +4297,12 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <tr>
 <td><code>proRataSharePercent</code></td>
 <td>number</td>
-<td>Tenant&#39;s share, percent. Defaults to <code>leasedSF / property.physical.buildingSF × 100</code>.</td>
+<td>Tenant&#39;s share, percent, of every expense that names no pool. Defaults to <code>leasedSF / property.physical.buildingSF × 100</code>.</td>
+</tr>
+<tr>
+<td><code>shares</code></td>
+<td>object</td>
+<td>Tenant&#39;s share in percent of each recovery pool, keyed by <code>property.recoveryPools[].poolId</code>. A pool with no entry takes the lease&#39;s SF in the pool over the pool&#39;s <code>areaSF</code>.</td>
 </tr>
 <tr>
 <td><code>baseYear</code></td>
@@ -4329,6 +4467,11 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <td><code>percentOf</code></td>
 <td>enum</td>
 <td>Base a <code>percent_of_egr</code> item is charged on; only valid with that <code>amountUnit</code>. <code>egr</code> (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as <code>effectiveGrossRevenue</code>. <code>scheduled_rent</code>: scheduled base rent, before vacancy and credit loss. <code>scheduled_total</code>: scheduled base rent plus expense recoveries, before vacancy and credit loss; other income joins this base once the format models it. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month&#39;s revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A <code>recoverable</code> fee is recovered from tenants on top of the base it is charged on.</td>
+</tr>
+<tr>
+<td><code>poolId</code></td>
+<td>string</td>
+<td>Optional reference to <code>property.recoveryPools[].poolId</code>. A pooled recoverable item is recovered at each lease&#39;s share of the pool (<code>reimbursement.shares</code>), not at <code>proRataSharePercent</code>. Ignored on a <code>percent_of_egr</code> item.</td>
 </tr>
 <tr>
 <td><code>recoverable</code> <strong>(R)</strong></td>
@@ -5003,6 +5146,21 @@ error either: it defaults to the <code>real_estate_taxes</code> item.</p>
 <td><code>premises_sf_mismatch</code></td>
 <td>warning</td>
 <td>When <code>lease.premises[]</code> is present alongside <code>lease.leasedSF</code>, the sum of <code>premises[].leasedSF</code> differs from <code>lease.leasedSF</code> by more than 0.5%. The pointer is the lease&#39;s <code>premises</code> array.</td>
+</tr>
+<tr>
+<td><code>pool_id_duplicate</code></td>
+<td>error</td>
+<td>Two <code>property.recoveryPools[]</code> entries share a <code>poolId</code>. The pointer is the second entry&#39;s <code>poolId</code>.</td>
+</tr>
+<tr>
+<td><code>pool_id_unknown</code></td>
+<td>error</td>
+<td><code>expenses.items[].poolId</code>, or a key of <code>rentRoll.leases[].reimbursement.shares</code>, names a <code>poolId</code> not in <code>property.recoveryPools[]</code>.</td>
+</tr>
+<tr>
+<td><code>pool_building_unknown</code></td>
+<td>error</td>
+<td><code>property.recoveryPools[].buildings[]</code> names a <code>buildingId</code> not in <code>property.buildings[]</code>.</td>
 </tr>
 <tr>
 <td><code>space_type_unknown</code></td>
@@ -8716,6 +8874,11 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;enum&quot;: [&quot;egr&quot;, &quot;scheduled_rent&quot;, &quot;scheduled_total&quot;],
           &quot;description&quot;: &quot;Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, before vacancy and credit loss (other income joins this base once it is modeled). A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month&#39;s revenue), the fee is zero. Only valid with amountUnit percent_of_egr.&quot;
         },
+        &quot;poolId&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;minLength&quot;: 1,
+          &quot;description&quot;: &quot;Optional reference to property.recoveryPools[].poolId. A pooled recoverable item is recovered at each lease&#39;s share of that pool (reimbursement.shares), not at its proRataSharePercent. Omit for an item recovered at the lease&#39;s single pro-rata share. Ignored on a percent_of_egr item, which is recovered through the lease&#39;s overall share.&quot;
+        },
         &quot;recoverable&quot;: {
           &quot;type&quot;: &quot;boolean&quot;,
           &quot;description&quot;: &quot;Whether the expense is recoverable from tenants, subject to each lease&#39;s reimbursement structure and exclusions.&quot;
@@ -9148,6 +9311,42 @@ self-contained JSON document — every module travels in the one file.</p>
             &quot;type&quot;: &quot;string&quot;,
             &quot;description&quot;: &quot;Free-text notes on this building.&quot;
           }
+        }
+      }
+    },
+    &quot;recoveryPools&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;minItems&quot;: 1,
+      &quot;description&quot;: &quot;Recovery pools: groups of recoverable expenses that share one denominator, so a lease can carry a different pro-rata share per pool (taxes by parcel, common-area costs by building group, insurance across the whole property). An expense joins a pool through expenses.items[].poolId; a lease states its share of each pool in rentRoll.leases[].reimbursement.shares. Omit when every lease uses one share for all expenses.&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [&quot;poolId&quot;, &quot;areaSF&quot;],
+        &quot;additionalProperties&quot;: false,
+        &quot;patternProperties&quot;: { &quot;^x-&quot;: true },
+        &quot;properties&quot;: {
+          &quot;poolId&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;minLength&quot;: 1,
+            &quot;description&quot;: &quot;Stable identifier for this pool, unique within the property. Referenced by expenses.items[].poolId and by the keys of rentRoll.leases[].reimbursement.shares.&quot;
+          },
+          &quot;areaSF&quot;: {
+            &quot;type&quot;: &quot;number&quot;,
+            &quot;exclusiveMinimum&quot;: 0,
+            &quot;description&quot;: &quot;Area in square feet that is the denominator of this pool&#39;s pro-rata shares. A lease with no stated share in the pool takes its square feet inside the pool divided by this area.&quot;
+          },
+          &quot;parcels&quot;: {
+            &quot;type&quot;: &quot;array&quot;,
+            &quot;minItems&quot;: 1,
+            &quot;items&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1 },
+            &quot;description&quot;: &quot;Optional. property.parcels[].apn values the pool covers. A building whose parcelApn is listed is inside the pool.&quot;
+          },
+          &quot;buildings&quot;: {
+            &quot;type&quot;: &quot;array&quot;,
+            &quot;minItems&quot;: 1,
+            &quot;items&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1 },
+            &quot;description&quot;: &quot;Optional. property.buildings[].buildingId values the pool covers. With neither parcels nor buildings the pool covers every space.&quot;
+          },
+          &quot;notes&quot;: { &quot;type&quot;: &quot;string&quot; }
         }
       }
     },
@@ -9593,6 +9792,11 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;exclusiveMinimum&quot;: 0,
           &quot;maximum&quot;: 100,
           &quot;description&quot;: &quot;Tenant&#39;s share of recoverable expenses in percent. Defaults to leasedSF / property.physical.buildingSF × 100 when omitted.&quot;
+        },
+        &quot;shares&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;description&quot;: &quot;Tenant&#39;s share of each recovery pool in percent, keyed by property.recoveryPools[].poolId. A pool with no entry takes the lease&#39;s square feet inside the pool divided by the pool&#39;s areaSF. Applies to expenses.items[] that name the pool; every other item uses proRataSharePercent.&quot;,
+          &quot;additionalProperties&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;exclusiveMinimum&quot;: 0, &quot;maximum&quot;: 100 }
         },
         &quot;baseYear&quot;: {
           &quot;type&quot;: &quot;integer&quot;,

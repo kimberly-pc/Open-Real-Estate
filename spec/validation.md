@@ -49,6 +49,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `building_id_unknown` | error | `lease.buildingId`, `lease.premises[].buildingId`, or `vacantSuites[].buildingId` references a `buildingId` not in `property.buildings[]`. |
 | `building_sf_mismatch` | warning | When `buildingSF` is set on every item of `property.buildings[]`, their sum differs from `property.physical.buildingSF` by more than 1%. The pointer is `/property/buildings`. |
 | `premises_sf_mismatch` | warning | When `lease.premises[]` is present alongside `lease.leasedSF`, the sum of `premises[].leasedSF` differs from `lease.leasedSF` by more than 0.5%. The pointer is the lease's `premises` array. |
+| `pool_id_duplicate` | error | Two `property.recoveryPools[]` entries share a `poolId`. The pointer is the second entry's `poolId`. |
+| `pool_id_unknown` | error | `expenses.items[].poolId`, or a key of `rentRoll.leases[].reimbursement.shares`, names a `poolId` not in `property.recoveryPools[]`. |
+| `pool_building_unknown` | error | `property.recoveryPools[].buildings[]` names a `buildingId` not in `property.buildings[]`. |
 | `space_type_unknown` | error | A lease, lease-premises, or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
 | `space_type_without_profiles` | warning | A lease, lease-premises, or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
