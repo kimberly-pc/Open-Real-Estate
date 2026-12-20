@@ -82,6 +82,13 @@ export const CASES = [
     expect: "moves", claim: "renewal branch modeled at the option rent: all outputs",
   },
   {
+    code: "renewal_floor_binds", base: "single-tenant-nnn",
+    triggerText: "renewal option with a rentFloor of 2.50 above the market renewal rent",
+    trigger: (d) => { d.rentRoll.leases[0].options = [{ type: "renewal", rentBasis: "market", rentFloor: 2.5 }]; },
+    clean: (d) => { d.rentRoll.leases[0].options = [{ type: "renewal", rentBasis: "market", rentFloor: 0.5 }]; },
+    expect: "moves", claim: "renewal branch priced at the floor, above market: all outputs",
+  },
+  {
     code: "market_fixed_amount_escalation", base: "multi-tenant-infill",
     triggerText: "leasing-profile escalation type fixed_amount",
     trigger: (d) => { d.marketAssumptions.leasingProfiles.small_bay.escalation = { type: "fixed_amount", amount: 0.05, frequencyMonths: 12 }; },

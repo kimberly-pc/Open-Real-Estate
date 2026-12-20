@@ -240,12 +240,12 @@ The reference engine models **renewal** options: at the lease's expiry the renew
 branch of rollover uses the option's stated rent (`fixed` or `percent_of_market`,
 capped at market — a rational tenant won't renew above market) and `renewalTermMonths`,
 instead of the generic market-leasing assumptions. A `market`-basis renewal stays on
-the generic path. Renewal *probability* remains the market profile's
+the generic path unless it carries a `rentFloor` (below). Renewal *probability* remains the market profile's
 `renewalProbabilityPercent`; when an option is below market the engine warns that real
 exercise is likely higher. termination/expansion/purchase/ROFR/ROFO are carried for
 diligence and do not yet affect cash flows. Renewal-only fields
-(`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`)
-are rejected on any other option type, and `terminationFee` is rejected except on
+(`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`,
+`rentFloor`) are rejected on any other option type, and `terminationFee` is rejected except on
 `termination`. `fixedRent` is required when `rentBasis` is `fixed`;
 `percentOfMarket` is required when `rentBasis` is `percent_of_market`.
 
@@ -260,6 +260,7 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 | `rentBasis` | enum | `market`, `fixed`, `percent_of_market`. |
 | `fixedRent` | number | Renewal rent in the lease's `baseRent.unit` (when `fixed`). |
 | `percentOfMarket` | number | E.g. `95` (when `percent_of_market`). |
+| `rentFloor` | `"last_payable_rent"` or number | A lease clause that renewal rent is "market, but not less than" a floor (renewal only). `last_payable_rent`: the lease's contract rent in its final month, before free-rent abatement. A number: a rent in the lease's `baseRent.unit`, from 0 to 1,000,000,000 (a larger or non-finite floor is rejected by the schema, and the engine ignores a floor that works out non-finite). The engine prices the renewal branch at max(floor, base), where base is market x the profile's `renewalRentPercentOfMarket` (`market` basis) or the option rent capped at market (`fixed`, `percent_of_market`); the floor is exact, not capped at market. The floor applies to the first renewal only and to the renewal branch only; the new-tenant branch is unchanged. When the floor binds the engine warns `renewal_floor_binds`: a rational tenant may not renew above market, so renewal probability may be overstated. |
 | `terminationFee` | number | USD payable on exercise (termination only). |
 | `notes` | string | Terms structured fields cannot carry. |
 

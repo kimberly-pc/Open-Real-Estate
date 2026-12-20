@@ -22,7 +22,7 @@ suites, then duplicate `expenseId`s, then each leasing profile's
 the [enum table](#enum-values), and within a row in file order), then unused
 leasing profiles (in profile order), then warning-level advice. Option fields on a
 non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
-`rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
+`rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`, then `terminationFee` when that
 field is present on a non-termination.
 
 Conformance fixtures live in [`engine/golden/invalid/`](../engine/golden/invalid/).
@@ -58,6 +58,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `capital_item_recoverable_unamortized` | warning | A capital item sets `recoverable: true` without `amortizationYears`. Only an amortized item is charged as an operating expense, so the flag does nothing. The pointer is `recoverable`. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_notice_range_inverted` | error | An option's `noticeDaysMin` is greater than its `noticeDaysMax`. The pointer is `noticeDaysMin`. |
+| `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
@@ -65,6 +66,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `other_income_ended` | warning | An `otherIncome.items[]` line's `endsOn` falls in a month before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`). The line contributes nothing. The pointer is `endsOn`. |
 | `other_income_amount` | error or warning | An `otherIncome.items[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
 | `landlord_right_after_expiry` | warning | A `landlordRights[]` entry's `earliestExerciseDate` is not before the lease's `expirationDate`, so the lease ends before the right can be exercised. It changes no number. The pointer is the `earliestExerciseDate`. |
+| `renewal_below_in_place` | warning | A lease with an expiry on or after the analysis start renews through a leasing profile (`renewalProbabilityPercent` above 0) at `renewalRentPercentOfMarket` x projected market at expiry, which is below the contract rent the lease pays in its last month, and the lease has no renewal option with a `rentFloor` (nor a stated-rent option: `fixed`, `percent_of_market`). Market is priced as the engine does, from the profile the space maps to; not reported under `interestAppraised` `fee_simple`. The pointer is the lease's `expirationDate`. If the lease floors renewal rent at the expiring rent, add `rentFloor`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values

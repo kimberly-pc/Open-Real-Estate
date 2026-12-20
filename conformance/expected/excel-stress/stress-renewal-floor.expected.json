@@ -1,0 +1,263 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "14250 Marigold Avenue",
+    "cityState": "Santa Fe Springs, CA",
+    "market": "Los Angeles",
+    "submarket": "Mid-Counties",
+    "buildingSF": 120000,
+    "yearBuilt": 1988,
+    "clearHeightFt": 24
+  },
+  "occupancy": {
+    "buildingSF": 120000,
+    "occupiedSF": 120000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 2.25,
+    "waltYearsBySF": 2.25,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 2268000,
+    "inPlaceWARentPerSFPerMonth": 1.58,
+    "marketRentPerSFPerMonth": 1.5,
+    "inPlaceVsMarketPercent": 5
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 60000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 2268000,
+    "stabilizedAtMarketNOI": 2160000
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 2268000,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 60000,
+    "generalVacancy": 0,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 2328000,
+    "operatingExpenses": -60000,
+    "managementFee": 0,
+    "noi": 2268000,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 2268000
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 2268000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 60000,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 2328000,
+        "operatingExpenses": -60000,
+        "managementFee": 0,
+        "noi": 2268000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2268000,
+        "yieldOnCostPercent": 16.12,
+        "marketYieldOnCostPercent": 15.35
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 2268000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 60000,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 2328000,
+        "operatingExpenses": -60000,
+        "managementFee": 0,
+        "noi": 2268000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2268000,
+        "yieldOnCostPercent": 16.12,
+        "marketYieldOnCostPercent": 15.35
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 2227500,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 60000,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 2287500,
+        "operatingExpenses": -60000,
+        "managementFee": 0,
+        "noi": 2227500,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2227500,
+        "yieldOnCostPercent": 15.83,
+        "marketYieldOnCostPercent": 15.35
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 2214000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 60000,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 2274000,
+        "operatingExpenses": -60000,
+        "managementFee": 0,
+        "noi": 2214000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2214000,
+        "yieldOnCostPercent": 15.74,
+        "marketYieldOnCostPercent": 15.35
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 2214000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 60000,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 2274000,
+        "operatingExpenses": -60000,
+        "managementFee": 0,
+        "noi": 2214000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2214000,
+        "yieldOnCostPercent": 15.74,
+        "marketYieldOnCostPercent": 15.35
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 2268000,
+    "capRatePercent": 5.45,
+    "grossValue": 41614679,
+    "adjustmentsApplied": [],
+    "indicatedValue": 41614679,
+    "perSF": 346.79
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 6.75,
+    "reversionDiscountRatePercent": 6.75,
+    "pvOperating": 9531015,
+    "terminalGross": 38504348,
+    "terminalNet": 37926783,
+    "pvTerminal": 27359401,
+    "indicatedValue": 36890416,
+    "perSF": 307.42,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 35.35,
+      "npvAtDiscountRate": 22820416,
+      "equityMultiple": 3.49,
+      "totalProfit": 35048283
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 16.12,
+      "year1MarketPercent": 15.35
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      5.75,
+      6.25,
+      6.75,
+      7.25,
+      7.75
+    ],
+    "exitCapRatesPercent": [
+      5.25,
+      5.5,
+      5.75,
+      6,
+      6.25
+    ],
+    "values": [
+      [
+        41157709,
+        39730032,
+        38426501,
+        37231597,
+        36132286
+      ],
+      [
+        40315607,
+        38921208,
+        37648061,
+        36481009,
+        35407322
+      ],
+      [
+        39496073,
+        38134025,
+        36890416,
+        35750441,
+        34701664
+      ],
+      [
+        38698391,
+        37367797,
+        36152908,
+        35039259,
+        34014702
+      ],
+      [
+        37921871,
+        36621864,
+        35434902,
+        34346853,
+        33345848
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 36890416,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "renewal_floor_binds",
+      "message": "Lease L-A: the renewal rent floor (last payable rent) is above the market-based renewal rent at expiry, so the renewal branch is priced at the floor, above market. A rational tenant may not renew above market: consider lowering renewalProbabilityPercent."
+    },
+    {
+      "code": "renewal_floor_binds",
+      "message": "Lease L-D: the renewal rent floor (stated floor) is above the market-based renewal rent at expiry, so the renewal branch is priced at the floor, above market. A rational tenant may not renew above market: consider lowering renewalProbabilityPercent."
+    }
+  ]
+}

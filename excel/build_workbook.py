@@ -374,7 +374,8 @@ for k in range(MX):
 for k in range(MO):
     LEASE_FIELDS += [(f"ot{k}", f"options[{k}].type"), (f"ob{k}", f"options[{k}].rentBasis"),
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
-                     (f"om{k}", f"options[{k}].renewalTermMonths"), (f"oc{k}", f"options[{k}].renewalCount")]
+                     (f"om{k}", f"options[{k}].renewalTermMonths"), (f"oc{k}", f"options[{k}].renewalCount"),
+                     (f"ofl{k}", f"options[{k}].rentFloor")]
 # landlord rights are disclosure only: read onto the Data sheet, used by no formula
 for k in range(MR):
     LEASE_FIELDS += [(f"lrt{k}", f"landlordRights[{k}].type"), (f"lrn{k}", f"landlordRights[{k}].noticeDays"),
@@ -871,7 +872,7 @@ def build_space_params(B):
         "s0",
         # in-place lease
         "mult", "commIdx", "expIdx", "c0", "expiry", "isIP", "t0", "fOK", "p0",
-        "optJ", "ov", "oc", "mktT0", "optRent", "optFixedM", "optPctM", "rate0", "T0", "esc0R", "Fr0", "A0",
+        "optJ", "ov", "oc", "flK", "ovM", "floorOn", "lastPay", "floorM", "mktT0", "optRent", "optFixedM", "optPctM", "rate0", "T0", "esc0R", "Fr0", "A0",
         "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "cEscRm", "addM", "cf", "cr0m",
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}", f"frc{k}")] + [
@@ -981,15 +982,25 @@ def build_space_params(B):
             put_("optPctM", f'=IF({P("ov")}=2,{OPT("op")}/100,0)')
             put_("optRent", f'=IF({P("ov")}=1,{P("optFixedM")},IF({P("ov")}=2,{P("optPctM")}*{P("mktT0")},0))')
             put_("T0", f'=IF({P("ov")}>0,MAX(1,IF({OPT("om")}="",{P("T")},{OPT("om")})),{P("T")})')
+            # rentFloor (resolveRenewalOption): "last_payable_rent" -> flK 1, a number -> flK 2.
+            # A market-basis option with a floor is an override too (ovM): the profile's term and
+            # escalation, the rent floored. The floor only applies when the option resolves (ov or ovM).
+            put_("flK", f'=IF({P("optJ")}=0,0,IF({OPT("ofl")}="last_payable_rent",1,IF(IFERROR(VALUE({OPT("ofl")})>=0,FALSE),2,0)))')
+            put_("ovM", f'=IF(OR({P("ov")}>0,{P("flK")}=0),0,IF(OR({OPT("ob")}="",{OPT("ob")}="market"),1,0))')
+            put_("floorOn", f'=IF(AND(OR({P("ov")}>0,{P("ovM")}=1),{P("flK")}>0),1,0)')
+            put_("lastPay", 0)  # wired from the CR row by the SpaceCalc builder (contract rent in the final month)
+            put_("floorM", f'=IF({P("floorOn")}=0,0,IF({P("flK")}=1,{P("lastPay")},VALUE({OPT("ofl")})*{P("mult")}))')
         else:
             put_("optJ", 0)
             put_("ov", 0)
             put_("oc", 1)
             put_("optFixedM", 0)
             put_("optPctM", 0)
+            for k in ("flK", "ovM", "floorOn", "lastPay", "floorM"):
+                put_(k, 0)
             put_("optRent", 0)
             put_("T0", f'={P("T")}')
-        put_("rate0", f'=IF({P("ov")}>0,MIN({P("optRent")},{P("mktT0")}),{P("renPct")}*{P("mktT0")})')
+        put_("rate0", f'=MAX({P("floorM")},IF({P("ov")}>0,MIN({P("optRent")},{P("mktT0")}),{P("renPct")}*{P("mktT0")}))')
         put_("esc0R", f'=IF({P("ov")}=1,0,{P("escR")})')
         put_("Fr0", f'=MIN(IF({P("hasProf")}=0,0,IF({PF("rFree")}="",0,{PF("rFree")})),{P("T0")})')
         put_("A0", "=" + ANNUITY(P("T0"), P("esc0R"), P("freq")))
@@ -1174,6 +1185,9 @@ def build_space_calc(B, sp_ws):
             incl_s = CL(B["E_inclCol0"] + s)
             tax_up = (f'IF({B["TR_IDX"]}=0,0,INDEX({B["E_recAbove"]},{B["TR_IDX"]})*INDEX(Data!${incl_s}${B["E_row0"]}:${incl_s}${B["E_row0"] + NE - 1},{B["TR_IDX"]})'
                       f'*(INDEX({B["E_annualModel"]},{B["TR_IDX"]})-INDEX({B["E_annualCur"]},{B["TR_IDX"]}))/12)')
+            # last payable rent: the CR (contract rent) row in the month before expiry
+            spc("lastPay").value = (f'=IF(AND({P("flK")}=1,{P("floorOn")}=1,{P("expiry")}>=1,{P("expiry")}<={MAXM}),'
+                                    f'INDEX(SpaceCalc!{RR("CR")},{P("expiry")}),0)')
             spc("mgBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("sf")}/12/{P("share")},'
                                    f'IF({Lr("baseAmt")}<>"",{Lr("baseAmt")}/12,'
                                    f'IF({P("hybL")}=1,SpaceCalc!$F${rw["RBY"]},SpaceCalc!$F${rw["RB"]}-{tax_up})/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
@@ -2154,7 +2168,8 @@ def build_rent_roll(B):
         free = (f'IF({L("frs0")}="","",TEXT({DATEV(L("frs0"))},"mmm yy")&" – "&TEXT({DATEV(L("fre0"))},"mmm yy")'
                 f'&IF({L("frp0")}="",""," @"&{L("frp0")}&"%")&IF({L("frs1")}<>""," +more",""))')
         opt = (f'IF({oj}=0,"",IF({OPT("om")}="","",ROUND({OPT("om")}/12,1)&" yr @ ")&'
-               f'IF({OPT("ob")}="fixed","$"&{OPT("of")},IF({OPT("ob")}="percent_of_market",{OPT("op")}&"% mkt","market")))')
+               f'IF({OPT("ob")}="fixed","$"&{OPT("of")},IF({OPT("ob")}="percent_of_market",{OPT("op")}&"% mkt","market"))&'
+               f'IF({P("floorOn")}=1," floor "&IF({OPT("ofl")}="last_payable_rent","last payable","$"&{OPT("ofl")}),""))')
         tilc = f'IF({P("tiAmt")}+{P("lcAmt")}=0,"",{P("tiAmt")}+{P("lcAmt")})'
         bsf = B["bsf"]
         vals = [
