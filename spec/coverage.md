@@ -180,6 +180,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Element | Spec | Engine | Target | Standard / notes |
 |---|---|---|---|---|
 | Single fixed-rate loan (amount or LTV), IO, amortization, DSCR | ✅ | ✅ | | |
+| Lender sizing constraints (LTV, DSCR, debt yield) with the binding constraint | ✅ | ✅ | | `debt.sizing`; lender NOI adjustments not modeled |
 | Floating / SOFR+spread, mezz / multiple tranches | ✗ | — | scope | |
 | Prepayment penalty / defeasance / yield maintenance | ✗ | — | scope | |
 | Assumable existing (in-place) debt | ✗ | — | v0.x | |

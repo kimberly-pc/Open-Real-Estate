@@ -67,7 +67,10 @@ error either: it defaults to the `real_estate_taxes` item.
 | `other_income_amount` | error or warning | An `otherIncome.items[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
 | `landlord_right_after_expiry` | warning | A `landlordRights[]` entry's `earliestExerciseDate` is not before the lease's `expirationDate`, so the lease ends before the right can be exercised. It changes no number. The pointer is the `earliestExerciseDate`. |
 | `renewal_below_in_place` | warning | A lease with an expiry on or after the analysis start renews through a leasing profile (`renewalProbabilityPercent` above 0) at `renewalRentPercentOfMarket` x projected market at expiry, which is below the contract rent the lease pays in its last month, and the lease has no renewal option with a `rentFloor` (nor a stated-rent option: `fixed`, `percent_of_market`). Market is priced as the engine does, from the profile the space maps to; not reported under `interestAppraised` `fee_simple`. The pointer is the lease's `expirationDate`. If the lease floors renewal rent at the expiring rent, add `rentFloor`. |
+| `sizing_amortization_missing` | error | `debt.sizing.minDSCR` is set with `dscrDebtService` `amortizing`, and neither `debt.sizing.dscrAmortizationMonths` nor `debt.amortizationMonths` is present. The pointer is `/debt/sizing/dscrAmortizationMonths`. JSON Schema cannot see across the two objects. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
+
+A sized loan above the purchase price is not a lint rule, because finding it needs the computed loan. The engine reports it as the warning `sized_loan_above_price` (see `debt.sizing` in the data dictionary).
 
 ## Enum values
 
@@ -107,6 +110,9 @@ Fields checked, in result order:
 15. `valuation.dcf.terminalValue.noiBasis`
 16. `valuation.directCap.noiBasis`
 17. `valuation.directCap.adjustments[].type`
+18. `debt.sizing.noiBasis`
+19. `debt.sizing.valueBasis`
+20. `debt.sizing.dscrDebtService`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

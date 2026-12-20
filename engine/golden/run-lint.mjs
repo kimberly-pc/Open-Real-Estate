@@ -72,6 +72,7 @@ for (const f of readdirSync(invalidDir).filter((f) => f.endsWith(".ore")).sort()
 const exampleDirs = [
   { dir: examplesDir, prefix: "" },
   { dir: join(examplesDir, "property-types"), prefix: "property-types/" },
+  { dir: join(examplesDir, "lender-view"), prefix: "lender-view/" },
 ];
 for (const { dir, prefix } of exampleDirs) {
   if (!existsSync(dir)) continue;

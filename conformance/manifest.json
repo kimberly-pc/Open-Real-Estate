@@ -332,6 +332,13 @@
           "expectedSha256": "037e29271e09c42ab7d96fca2e7d0d59643cf7682224adf2284c34b540e12e84"
         },
         {
+          "id": "sizing-amortization-missing",
+          "input": "../engine/golden/invalid/sizing-amortization-missing.ore",
+          "inputSha256": "827d35f608944f2f2fea8c18ad9cb20bb4b0e62010977ac8b3cc48f2a44379ba",
+          "expected": "../engine/golden/invalid/sizing-amortization-missing.lint.json",
+          "expectedSha256": "87893e65fc935c9ec7e046d177a7913a07faa129af239f3a512771cc696992f1"
+        },
+        {
           "id": "space-type-unknown",
           "input": "../engine/golden/invalid/space-type-unknown.ore",
           "inputSha256": "01a702bebfa76263ae736ccd7989290948be11df1ef530c685ad04781d126689",
@@ -711,6 +718,34 @@
       "mode": "engine",
       "description": "Synthetic stress fixtures built to reach every branch the workbook mirrors. Expected output is the reference engine's own output, locked (not independently derived).",
       "entries": [
+        {
+          "id": "sizing-above-price",
+          "input": "../excel/fixtures/sizing-above-price.ore",
+          "inputSha256": "8f00ba1fbec40743895d6c74564a84795dc468b1da92cf8e2241c853d5ca2a3f",
+          "expected": "expected/excel-stress/sizing-above-price.expected.json",
+          "expectedSha256": "ec4baa8105280b3bde9a488cf30e984dc9832c606ba9ddb6af0e1e25221b998e"
+        },
+        {
+          "id": "sizing-debt-yield-binds",
+          "input": "../excel/fixtures/sizing-debt-yield-binds.ore",
+          "inputSha256": "3ef6941dbee2da674b15ea107777b31e8ac8401fe63abacee17c3d442b3409bd",
+          "expected": "expected/excel-stress/sizing-debt-yield-binds.expected.json",
+          "expectedSha256": "c6638e9b14a1f6d5cab1e26f34296bde949f9264419e838d835126b8f28b1a1f"
+        },
+        {
+          "id": "sizing-ltv-binds",
+          "input": "../excel/fixtures/sizing-ltv-binds.ore",
+          "inputSha256": "d48a82a2446407545f30788ebbd7924dcf5376c3aa2b93695106417bf757cc4d",
+          "expected": "expected/excel-stress/sizing-ltv-binds.expected.json",
+          "expectedSha256": "c3763d1d79e361d4a342a2aa0dfc084435d959fd88827d5a35f7cf4edcaa6757"
+        },
+        {
+          "id": "sizing-stated-loan-tests",
+          "input": "../excel/fixtures/sizing-stated-loan-tests.ore",
+          "inputSha256": "4c29ee3c43fd762da0de0e1eeceac3047145f0edc38edf6a14dfafe90c599b69",
+          "expected": "expected/excel-stress/sizing-stated-loan-tests.expected.json",
+          "expectedSha256": "7cb4f4cedbba948508bc2855ddf0c0e383241f4812b1c41d623f6801dcb64fda"
+        },
         {
           "id": "stress-cap-excluded",
           "input": "../excel/fixtures/stress-cap-excluded.ore",

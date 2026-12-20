@@ -244,12 +244,14 @@ for (const path of files) {
         bandCheck(cf, out.returns.unlevered.irrPercent, "unlevered");
 
         if (out.returns.levered) {
-          const debt = buildDebt(clone(deal), m, H, { list: [], add() {} });
+          const debt = buildDebt(clone(deal), m, H, { list: [], add() {} }, () => out.concluded?.value ?? null);
           const eq0 = cost - debt.netProceeds;
           const cl = [-eq0];
           for (let t = 0; t < H; t++) cl.push(m.cashFlow[t] - debt.service[t]);
           cl[H] += out.dcf.terminalNet - (debt.balance[H - 1] ?? 0);
-          bandCheck(cl, out.returns.levered.irrPercent, "levered");
+          // A loan above cost (sizing-above-price) returns equity at funding: no sign change, no IRR.
+          if (eq0 > 0) bandCheck(cl, out.returns.levered.irrPercent, "levered");
+          else assert.equal(out.returns.levered.irrPercent, null, "levered IRR is null when the loan exceeds cost");
         }
       });
     }
@@ -264,7 +266,7 @@ for (const path of files) {
       x.debt.amortizationMonths = 36;
       x.debt.interestOnlyMonths = 0;
       const m = buildModel(clone(x), horizon, { list: [], add() {} });
-      const debt = buildDebt(x, m, H, { list: [], add() {} });
+      const debt = buildDebt(x, m, H, { list: [], add() {} }, () => out.concluded?.value ?? null);
       const last = debt.fundingMonth + 35;
       assert.ok(last < debt.balance.length, "horizon long enough to see the last payment");
       assert.ok(Math.abs(debt.balance[last]) < 0.01, `balance after 36 payments is ${debt.balance[last]}`);
@@ -274,7 +276,7 @@ for (const path of files) {
       }
       // Original loan: the balance never rises and never goes negative either.
       const m0 = buildModel(clone(deal), horizon, { list: [], add() {} });
-      const d0 = buildDebt(clone(deal), m0, H, { list: [], add() {} });
+      const d0 = buildDebt(clone(deal), m0, H, { list: [], add() {} }, () => out.concluded?.value ?? null);
       for (let t = d0.fundingMonth + 1; t < d0.balance.length; t++) {
         assert.ok(d0.balance[t] <= d0.balance[t - 1] + 1e-6 && d0.balance[t] > -0.01, `original loan balance out of range at month ${t}`);
       }

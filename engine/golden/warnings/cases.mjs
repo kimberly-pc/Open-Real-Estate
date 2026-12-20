@@ -256,6 +256,36 @@ export const CASES = [
     sections: ["debt", "returns"],
   },
   {
+    code: "sized_loan_above_price", base: "value-add-rollover",
+    triggerText: "debt-yield-only sizing (1%) with no price cap",
+    trigger: (d) => { delete d.debt.loanAmount; d.debt.sizing = { noiBasis: "year1", minDebtYieldPercent: 1 }; },
+    clean: (d) => { d.debt.sizing.maxLTVPercent = 50; d.debt.sizing.valueBasis = "purchase_price"; },
+    expect: "moves", claim: "no limit holds the loan to the price: the sized loan, debt service and levered returns",
+    sections: ["debt", "returns"],
+  },
+  {
+    code: "sizing_no_loan", base: "value-add-rollover",
+    triggerText: "debt.sizing with year-1 NOI driven below zero by a large expense",
+    trigger: (d) => {
+      delete d.debt.loanAmount;
+      d.debt.sizing = { noiBasis: "year1", minDebtYieldPercent: 8 };
+      d.expenses.items.push({ expenseId: "E-WARN", name: "Test expense", category: "other", amount: 50000000, amountUnit: "total_per_year", recoverable: false });
+    },
+    clean: (d) => { d.expenses.items.pop(); },
+    equiv: (d) => { delete d.debt; },
+    expect: "moves", claim: "debt skipped: debt and levered returns are null (equals a file with no debt)",
+    sections: ["debt", "returns"],
+  },
+  {
+    code: "sizing_incomputable", base: "value-add-rollover",
+    triggerText: "stated loan, amortizing DSCR test with no amortization stated",
+    lintInvalid: "sizing_amortization_missing",
+    trigger: (d) => { d.debt.sizing = { noiBasis: "year1", minDSCR: 1.2, dscrDebtService: "amortizing" }; },
+    clean: (d) => { d.debt.sizing.dscrAmortizationMonths = 360; },
+    expect: "moves", claim: "the DSCR test is not reported: the sizing tests (the stated loan's schedule is unchanged)",
+    sections: ["debt"],
+  },
+  {
     code: "loan_term_lt_hold", base: "value-add-rollover",
     triggerText: "loan term 60 months, hold 63 months (shipped example)",
     clean: (d) => { d.debt.termMonths = 72; d.debt.interestOnlyMonths = 72; },

@@ -374,7 +374,7 @@ function renderSingle(entry) {
   safe("rentroll", () => renderRentRoll(deal, entry));
   safe("expenses", () => renderExpenses(deal));
   safe("market", () => renderMarket(deal));
-  safe("valuation", () => renderValuation(deal));
+  safe("valuation", () => renderValuation(deal, out));
   safe("outputs", () => renderOutputs(deal, out, error));
   renderWarnings(problems, out, error);
   renderEditor(entry);
@@ -885,7 +885,37 @@ function renderMarket(deal) {
     ${ma.notes ? `<p class="muted">${esc(ma.notes)}</p>` : ""}`;
 }
 
-function renderValuation(deal) {
+const SIZING_LIMITS = [["ltv", "LTV"], ["dscr", "DSCR"], ["debtYield", "debt yield"]];
+const sizingName = (key) => SIZING_LIMITS.find(([k]) => k === key)?.[1] ?? "—";
+const abovePrice = (out) => !!out?.warnings.some((w) => w.code === "sized_loan_above_price");
+
+// A loan with sizing limits and no stated amount or LTV: there is nothing to type, the engine computes it.
+const isSizedLoan = (b) => !!b.sizing && b.loanAmount == null && b.ltvPercent == null;
+
+function sizedLoanCell(out) {
+  if (!out) return `<span class="muted">Not computed (see the Warnings tab).</span>`;
+  if (!out.debt?.sizing) return `<span class="muted">No loan could be sized (see the Warnings tab).</span>`;
+  return `<strong>${usd(out.debt.loanAmount)}</strong> <span class="muted">sized by the engine from the limits below; ${sizingName(out.debt.sizing.bindingConstraint)} binds</span>`
+    + (abovePrice(out) ? `<div class="warnbox">The sized loan is above the purchase price. Check equity before relying on levered returns.</div>` : "");
+}
+
+function sizingRows(sizing, out) {
+  const P = ["debt", "sizing"], s = out?.debt?.sizing;
+  const limits = [
+    sizing.maxLTVPercent != null ? `max LTV ${edNum([...P, "maxLTVPercent"], sizing.maxLTVPercent, { req: true, w: 5, post: "%" })} of ${esc(label(sizing.valueBasis).toLowerCase())}` : "",
+    sizing.minDSCR != null ? `min DSCR ${edNum([...P, "minDSCR"], sizing.minDSCR, { req: true, w: 5, post: "x" })} (${esc(label(sizing.dscrDebtService).toLowerCase())})` : "",
+    sizing.minDebtYieldPercent != null ? `min debt yield ${edNum([...P, "minDebtYieldPercent"], sizing.minDebtYieldPercent, { req: true, w: 5, post: "%" })}` : "",
+  ].filter(Boolean).join(" · ");
+  const results = !s ? "" : SIZING_LIMITS.filter(([k]) => s.constraints[k]).map(([k, name]) => {
+    const c = s.constraints[k];
+    const test = c.passes == null ? "" : ` (${c.passes ? "passes" : "fails"}, headroom ${usd(c.headroom)})`;
+    return `<div>${name}: largest loan ${usd(c.maxLoan)}${test}</div>`;
+  }).join("");
+  return `<tr><td>Sizing limits</td><td>${limits} <span class="muted">· ${esc(label(sizing.noiBasis).toLowerCase())} NOI</span></td></tr>
+      <tr><td>Sizing result</td><td>${results || `<span class="muted">Not computed (see the Warnings tab).</span>`}</td></tr>`;
+}
+
+function renderValuation(deal, out) {
   const v = deal.valuation;
   if (!v) { $("tab-valuation").innerHTML = `<p class="muted">No valuation module in this file.</p>`; return; }
   const V = ["valuation"];
@@ -916,7 +946,8 @@ function renderValuation(deal) {
   if (deal.debt) {
     const b = deal.debt, B = ["debt"];
     html += `<h2>Debt</h2><table class="form"><tbody>
-      <tr><td>Loan</td><td>${b.loanAmount != null ? edNum([...B, "loanAmount"], b.loanAmount, { req: true, pre: "$", d: 0 }) : edNum([...B, "ltvPercent"], b.ltvPercent, { req: true, w: 5, post: "% of price" })}</td></tr>
+      <tr><td>Loan</td><td>${isSizedLoan(b) ? sizedLoanCell(out) : b.loanAmount != null ? edNum([...B, "loanAmount"], b.loanAmount, { req: true, pre: "$", d: 0 }) : edNum([...B, "ltvPercent"], b.ltvPercent, { req: true, w: 5, post: "% of price" })}</td></tr>
+      ${b.sizing ? sizingRows(b.sizing, out) : ""}
       <tr><td>Rate</td><td>${edNum([...B, "interestRatePercent"], b.interestRatePercent, { req: true, w: 6, post: "%" })} <span class="muted">${esc(b.rateType ?? "")}</span></td></tr>
       <tr><td>Term / amortization / interest-only</td><td>${edNum([...B, "termMonths"], b.termMonths, { req: true, w: 5, d: 0, post: " mo" })} / ${edNum([...B, "amortizationMonths"], b.amortizationMonths, { w: 5, d: 0, post: " mo" })} / ${edNum([...B, "interestOnlyMonths"], b.interestOnlyMonths, { w: 5, d: 0, post: " mo" })}</td></tr>
       <tr><td>Origination fee</td><td>${edNum([...B, "originationFeePercent"], b.originationFeePercent, { w: 5, post: "%" })}</td></tr>
@@ -988,7 +1019,7 @@ function renderOutputs(deal, out, err) {
     <div class="cards">
       ${out.returns.unlevered ? card("Unlevered IRR", pct(out.returns.unlevered.irrPercent), `${num(out.returns.unlevered.equityMultiple, 2)}x multiple`) : ""}
       ${out.returns.levered ? card("Levered IRR", pct(out.returns.levered.irrPercent), `${num(out.returns.levered.equityMultiple, 2)}x on ${usd(out.returns.levered.initialEquity)} equity`) : ""}
-      ${out.debt ? card("Loan", usd(out.debt.loanAmount), `Year-1 DSCR ${num(out.debt.dscrYear1, 2)}`) : ""}
+      ${out.debt ? card("Loan", usd(out.debt.loanAmount), `Year-1 DSCR ${num(out.debt.dscrYear1, 2)}${out.debt.sizing?.loanSource === "sized" ? ` · sized, ${sizingName(out.debt.sizing.bindingConstraint)} binds` : ""}${abovePrice(out) ? " · above purchase price" : ""}`) : ""}
       ${out.returns.unlevered ? card("NPV vs price", usd(out.returns.unlevered.npvAtDiscountRate)) : ""}
       ${out.returns.yieldOnCost?.year1Percent != null ? card("Yield on cost, year 1", pct(out.returns.yieldOnCost.year1Percent), `${pct(out.returns.yieldOnCost.year1MarketPercent)} with all space at market`) : ""}
     </div>` : ""}

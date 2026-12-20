@@ -136,6 +136,8 @@ cost is deliberate: see
 
 - **Warnings.** The engine's disclosures (estimates applied, simplifications) stay
   in the engine: `ore compute deal.ore | jq .warnings`.
+  The one exception is a sized loan above the purchase price, which the Summary
+  sheet shows and the Check sheet compares with the engine.
 - **Portfolio roll-up.** One deal per workbook; the viewer and `computePortfolio`
   combine deals.
 

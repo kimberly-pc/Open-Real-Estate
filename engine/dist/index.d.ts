@@ -59,6 +59,32 @@ export interface DcfResult {
     unfundedObligationsDeducted: number | null;
 }
 export declare function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warnings): DcfResult | null;
+export interface SizingConstraint {
+    maxLoan: number;
+    /** Stated loan within this limit; null when the loan is sized (nothing to test). */
+    passes: boolean | null;
+    /** maxLoan minus the stated loan; negative = the stated loan is over the limit. Null when sized. */
+    headroom: number | null;
+}
+export interface SizingResult {
+    loanSource: "sized" | "stated";
+    noiBasis: string;
+    noi: number | null;
+    valueBasis: string | null;
+    value: number | null;
+    constraints: {
+        ltv: SizingConstraint | null;
+        dscr: SizingConstraint | null;
+        debtYield: SizingConstraint | null;
+    };
+    maxLoan: number | null;
+    bindingConstraint: "ltv" | "dscr" | "debtYield" | null;
+    actual: {
+        ltvPercent: number | null;
+        dscr: number | null;
+        debtYieldPercent: number | null;
+    };
+}
 export interface DebtSchedule {
     loanAmount: number;
     netProceeds: number;
@@ -67,8 +93,9 @@ export interface DebtSchedule {
     balance: number[];
     year1DebtService: number | null;
     dscrYear1: number | null;
+    sizing: SizingResult | null;
 }
-export declare function buildDebt(deal: OreFile, model: MonthlyModel, H: number, warnings: Warnings): DebtSchedule | null;
+export declare function buildDebt(deal: OreFile, model: MonthlyModel, H: number, warnings: Warnings, concludedValue?: () => number | null): DebtSchedule | null;
 export interface ReturnsResult {
     unlevered: {
         irrPercent: number | null;
@@ -173,6 +200,7 @@ export declare function computeAll(deal: OreFile): {
     directCap: DirectCapResult | null;
     dcf: DcfResult | null;
     debt: {
+        sizing?: SizingResult | undefined;
         loanAmount: number;
         netProceeds: number;
         year1DebtService: number | null;
