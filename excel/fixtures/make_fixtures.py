@@ -386,6 +386,22 @@ d = sizing_base()   # no price cap: a debt-yield limit alone sizes a loan above 
 d["debt"]["sizing"] = {"noiBasis": "year1", "minDebtYieldPercent": 4}
 save("sizing-above-price", d)
 
+# 11. Area basis (issue 24): a load-factored multi-tenant building. The rent roll is stated
+#    in loaded (rentable) SF, 8% above the usable buildingSF; netRentableAreaSF is the sum of
+#    leased and vacant SF, so every per-SF metric and default pro-rata share divides by it.
+#    Default pro-rata shares (no proRataSharePercent) exercise the denominator.
+d = load("multi-tenant-infill")
+for l in d["rentRoll"]["leases"]:
+    l["leasedSF"] = round(l["leasedSF"] * 1.08)
+    l.get("reimbursement", {}).pop("proRataSharePercent", None)
+for v in d["rentRoll"]["vacantSuites"]:
+    v["sf"] = round(v["sf"] * 1.08)
+nra = sum(l["leasedSF"] for l in d["rentRoll"]["leases"]) + sum(v["sf"] for v in d["rentRoll"]["vacantSuites"])
+d["property"]["physical"]["grossAreaSF"] = 86000
+d["property"]["physical"]["netRentableAreaSF"] = nra
+d["property"]["physical"]["measurementStandard"] = "boma_2017"
+save("stress-area-basis", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
 
 # 9. Renewal rent floor (N2, issue 124): four 30,000 SF NNN leases that all expire

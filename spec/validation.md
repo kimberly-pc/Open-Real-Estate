@@ -128,4 +128,5 @@ These predate the cross-field rules. They stay in `lint()` so a file can be chec
 | `not_object` | error | The document is not a JSON object. |
 | `missing` | error | `formatVersion`, `property`, `property.physical.buildingSF`, `rentRoll`, `rentRoll.asOfDate`, or a required lease field is absent. |
 | `version` | error | `formatVersion` is not `0.1.x`. |
+| `area_order` | warning | `property.physical.netRentableAreaSF` exceeds `grossAreaSF`. Net rentable area is normally the smaller; the file stays valid. |
 | `advice` | warning | `marketAssumptions` or `valuation` is omitted. The engine can still report what the remaining inputs support. |

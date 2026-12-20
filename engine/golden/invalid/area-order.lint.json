@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "area_order",
+      "severity": "warning",
+      "path": "/property/physical/netRentableAreaSF"
+    }
+  ]
+}

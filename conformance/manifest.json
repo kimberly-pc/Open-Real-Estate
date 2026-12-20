@@ -747,6 +747,13 @@
           "expectedSha256": "7cb4f4cedbba948508bc2855ddf0c0e383241f4812b1c41d623f6801dcb64fda"
         },
         {
+          "id": "stress-area-basis",
+          "input": "../excel/fixtures/stress-area-basis.ore",
+          "inputSha256": "74f1e418df7961b8119ed0934ffbf91232c2bdadc12c0d5bc56bb0bf43b274e8",
+          "expected": "expected/excel-stress/stress-area-basis.expected.json",
+          "expectedSha256": "845ce5d35e93ce24b19495285705501ee4615b3965adad32cc8d9311aea69f05"
+        },
+        {
           "id": "stress-cap-excluded",
           "input": "../excel/fixtures/stress-cap-excluded.ore",
           "inputSha256": "35b4e9a30cf19c612a15d4b67b4cd355d38eaa3b404e521bb8076ff2fb3e0872",

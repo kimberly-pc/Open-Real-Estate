@@ -44,6 +44,9 @@ export interface Property {
     physical: {
         buildingSF: number;
         unitCount?: number;
+        grossAreaSF?: number;
+        netRentableAreaSF?: number;
+        measurementStandard?: string;
         officeSF?: number;
         clearHeightFt?: number;
         dockHighDoors?: number;

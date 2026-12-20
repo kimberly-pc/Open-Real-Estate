@@ -86,12 +86,12 @@ note [`docs/design/property-types.md`](../docs/design/property-types.md).
 | RBA, office SF, mezzanine SF | ✅ | ✅ | | RBA is the per-SF / pro-rata denominator |
 | Clear height, dock/grade doors, truck court, trailer & auto parking | ✅ | — | | |
 | Year built/renovated, construction, sprinkler, power, rail, coverage/FAR, fenced yard | ✅ | — | | |
-| **Gross area vs net rentable area / load factor** | ✗ | — | v0.2 | REDI splits *Gross Area* and *Net Rentable Area*; ORE's single `buildingSF` conflates them. BOMA/SIOR; pro-rata share & $/SF both depend on it |
-| **Measurement standard declaration (BOMA/SIOR/gross)** | ✗ | — | v0.2 | BOMA 2017; today only free-text in `notes` |
+| Gross area vs net rentable area / load factor | ✅ | ✅ | | `grossAreaSF` (descriptive) and `netRentableAreaSF` (the denominator for every per-SF metric and pro-rata share when present; `buildingSF` otherwise) |
+| Measurement standard declaration (BOMA/SIOR/gross) | ✅ | — | | `measurementStandard` enum; declarative, the engine does not remeasure |
 | Cross-dock configuration; number of leasable units | ✗ | — | v0.x | REDI *Cross Dock* (bool), *Number of Units* |
 | Area unit (SF vs m²) | ✗ | — | scope | REDI *Area/Size Unit of Measurement*; ORE is SF-only by US charter |
 | **Remeasurement (event or restated RBA)** | ✗ | — | v0.x | changes $/SF rent and shares mid-hold |
-| `sf_mismatch` tolerance vs loaded buildings | ✅ | ◐ | v0.2 | engine warns at >0.5%; false-positives on any load-factored multi-tenant building |
+| `sf_mismatch` tolerance vs loaded buildings | ✅ | ✅ | | engine warns at >0.5%, comparing the rent roll to `netRentableAreaSF` when stated; a loaded building that states it no longer false-positives |
 | Column spacing, floor load, HVAC / cold-storage spec, roof age, condition / PCA | ✗ | — | v0.x | `cold_storage` subtype exists with no temp spec |
 
 ## 3. Tenancy / rent roll

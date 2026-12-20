@@ -252,7 +252,10 @@ SCALARS = [
     ("apn", "property.parcels[0].apn", "t"),
     ("zoning", "property.parcels[0].zoning", "t"),
     ("siteAcres", "property.siteAreaAcres", "n"),
-    ("bsf", "property.physical.buildingSF", "n"),
+    ("bsfStated", "property.physical.buildingSF", "n"),
+    ("grossSF", "property.physical.grossAreaSF", "n"),
+    ("nraSF", "property.physical.netRentableAreaSF", "n"),
+    ("measStd", "property.physical.measurementStandard", "t"),
     ("unitCount", "property.physical.unitCount", "n"),
     ("officeSF", "property.physical.officeSF", "n"),
     ("clearHt", "property.physical.clearHeightFt", "n"),
@@ -448,6 +451,8 @@ def build_data(B):
         "startK": f'IF({B["anStartK"]}<>"",{B["anStartK"]},{B["asOfK"]})',
         "startYear": f'INT(({B["anStartK"]}-1)/12)',
         "feeSimple": f'IF({B["interest"]}="fee_simple",1,0)',
+        # the area every per-SF metric and pro-rata share divides by: net rentable area when stated, else buildingSF
+        "bsf": f'IF(N({B["nraSF"]})>0,{B["nraSF"]},{B["bsfStated"]})',
     }
     for key, f in pres.items():
         ws.cell(row=r, column=1, value=key).font = F_BASE
@@ -2090,7 +2095,7 @@ def build_summary(B):
     left = [
         ("Property type", f'={B["propType"]}&IF({B["propSubtype"]}="",""," / "&{B["propSubtype"]})', None),
         ("Tenancy", f'={B["tenancy"]}', None),
-        ("Building SF", f'={B["bsf"]}', NF_NUM),
+        ("Area basis SF (net rentable if stated)", f'={B["bsf"]}', NF_NUM),
         ("Office SF", f'={B["officeSF"]}', NF_NUM),
         ("Clear height (ft)", f'={B["clearHt"]}', None),
         ("Dock-high / grade doors", f'=IF({B["dockDoors"]}="","",{B["dockDoors"]}&" / "&{B["gradeDoors"]})', None),
@@ -2098,6 +2103,8 @@ def build_summary(B):
         ("Site (acres)", f'={B["siteAcres"]}', "0.00"),
         ("APN", f'={B["apn"]}', None),
         ("Zoning", f'={B["zoning"]}', None),
+        ("Gross area SF", f'={B["grossSF"]}', NF_NUM),
+        ("Measurement standard", f'={B["measStd"]}', None),
     ]
     sc = B["SP_col"]
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NL - 1
