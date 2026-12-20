@@ -9,6 +9,11 @@
     {
       "code": "expense_ref_unknown",
       "severity": "error",
+      "path": "/rentRoll/leases/0/reimbursement/expenseCap/excludedExpenseIds/1"
+    },
+    {
+      "code": "expense_ref_unknown",
+      "severity": "error",
       "path": "/valuation/directCap/excludeExpenseIds/0"
     },
     {

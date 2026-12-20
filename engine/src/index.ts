@@ -616,7 +616,7 @@ function isControllable(item: ExpenseItem): boolean {
   return !(item.category === "real_estate_taxes" || item.category === "insurance" || item.category === "utilities");
 }
 
-function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[]): ExpenseMonth {
+function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[], capExcludeIds?: string[]): ExpenseMonth {
   const out: ExpenseMonth = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
   const growth = ctx.deal.marketAssumptions?.growth.expenses;
   for (const item of ctx.deal.expenses?.items ?? []) {
@@ -638,7 +638,8 @@ function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[]): ExpenseMo
       out.aboveFixed += monthly;
       if (item.recoverable) {
         out.recoverableFixed += monthly;
-        if (isControllable(item)) out.recoverableControllable += monthly;
+        // a lease's expenseCap.excludedExpenseIds takes an item out of that lease's controllable (capped) pool
+        if (isControllable(item) && !capExcludeIds?.includes(item.expenseId)) out.recoverableControllable += monthly;
       }
     }
   }
@@ -675,8 +676,9 @@ function capCeilingsAnnual(ctx: EngineCtx, lease: Lease, years: number): number[
   const excl = lease.reimbursement.excludedExpenses;
   const c = cap.capPercent / 100;
   const basis = cap.basis ?? "cumulative_compounded";
-  const base = cap.baseYearControllableAmount ?? expensesAt(ctx, 0, excl).recoverableControllable * 12;
-  const actual = (y: number) => expensesAt(ctx, (y - 1) * 12, excl).recoverableControllable * 12;
+  const capExcl = cap.excludedExpenseIds;
+  const base = cap.baseYearControllableAmount ?? expensesAt(ctx, 0, excl, capExcl).recoverableControllable * 12;
+  const actual = (y: number) => expensesAt(ctx, (y - 1) * 12, excl, capExcl).recoverableControllable * 12;
   const out: number[] = [];
   if (basis === "non_cumulative") {
     let prevPaid = base;
@@ -828,7 +830,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
         // (kept on the aggregate path above so the lease still recovers its mgmt fee).
         if (capCeil) {
           const ceilingMonthly = capCeil[Math.min(Math.floor(m / 12), capCeil.length - 1)]! / 12;
-          const controllableMonthly = expensesAt(ctx, m, lease.reimbursement.excludedExpenses).recoverableControllable;
+          const controllableMonthly = expensesAt(ctx, m, lease.reimbursement.excludedExpenses, cap!.excludedExpenseIds).recoverableControllable;
           const excess = Math.max(0, controllableMonthly - ceilingMonthly);
           if (excess > 0) mgRecov[m]! -= share * excess * adminMarkup;
         }
@@ -2024,6 +2026,18 @@ export function lint(deal: unknown): LintProblem[] {
             "expense_ref_unknown",
             `baseYearExpenseIds "${id}" does not match an expenses.items expenseId.`,
             jsonPointer(["rentRoll", "leases", i, "reimbursement", "baseYearExpenseIds", j]),
+          ));
+        });
+      }
+      const capExcluded = l.reimbursement?.expenseCap?.excludedExpenseIds;
+      if (Array.isArray(capExcluded)) {
+        capExcluded.forEach((id, j) => {
+          if (typeof id !== "string" || expenseIds.has(id)) return;
+          problems.push(lintIssue(
+            "error",
+            "expense_ref_unknown",
+            `expenseCap.excludedExpenseIds "${id}" does not match an expenses.items expenseId.`,
+            jsonPointer(["rentRoll", "leases", i, "reimbursement", "expenseCap", "excludedExpenseIds", j]),
           ));
         });
       }

@@ -368,6 +368,8 @@ for k in range(MX):
     LEASE_FIELDS += [(f"x{k}", f"reimbursement.excludedExpenses[{k}]")]
 for k in range(MX):
     LEASE_FIELDS += [(f"by{k}", f"reimbursement.baseYearExpenseIds[{k}]")]
+for k in range(MX):
+    LEASE_FIELDS += [(f"cx{k}", f"reimbursement.expenseCap.excludedExpenseIds[{k}]")]
 for k in range(MO):
     LEASE_FIELDS += [(f"ot{k}", f"options[{k}].type"), (f"ob{k}", f"options[{k}].rentBasis"),
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
@@ -561,7 +563,8 @@ def build_data(B):
     derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
                "ctlAbove", "below", "dcExcl", "ctlFlag", "stepOff"]
     hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)] \
-        + [f"byL L{i+1}" for i in range(NL)] + [f"byP P{j+1}" for j in range(NP)]
+        + [f"byL L{i+1}" for i in range(NL)] + [f"byP P{j+1}" for j in range(NP)] \
+        + [f"capx L{i+1}" for i in range(NL)]
     header_row(ws, r, 1, hdr)
     r += 1
     efirst = r
@@ -575,6 +578,7 @@ def build_data(B):
     B.n["E_inclCol0"] = inc0
     B.n["E_byL0"] = inc0 + NL
     B.n["E_byP0"] = inc0 + 2 * NL
+    B.n["E_capxCol0"] = inc0 + 2 * NL + NP
     # tax item for reassessment: explicit expenseId, else first real_estate_taxes item
     for k in range(NE):
         ws.cell(row=r, column=1, value=k).font = F_BASE
@@ -816,6 +820,15 @@ def build_data(B):
             rr = efirst + k
             ws[f"{c}{rr}"] = f'=IF(COUNTIF({br},${ecol["id"]}{rr})>0,1,0)'
     B.n["E_byPmat"] = f"{D}!${CL(inc0 + 2 * NL)}${efirst}:${CL(inc0 + 2 * NL + NP - 1)}${efirst + NE - 1}"
+    # cap-exclusion masks: expense row k, lease i -> 0 when lease i's expenseCap.excludedExpenseIds lists the item
+    # (the item leaves that lease's controllable pool; it still recovers, uncapped)
+    for i in range(NL):
+        lr = B["L_row0"] + i
+        cxr = f"{D}!${lcol['cx0']}${lr}:${lcol[f'cx{MX-1}']}${lr}"
+        c = CL(inc0 + 2 * NL + NP + i)
+        for k in range(NE):
+            rr = efirst + k
+            ws[f"{c}{rr}"] = f'=IF(COUNTIF({cxr},${ecol["id"]}{rr})>0,0,1)'
     B.n["L_hasExcl"] = None
     for row in ws.iter_rows(min_row=3):
         for c in row:
@@ -1161,6 +1174,7 @@ def build_space_calc(B, sp_ws):
             spc("lcAmt").value = (f'=IF({P("isIP")}=0,0,IF({Lr("lcPct")}<>"",{Lr("lcPct")}/100*SUMPRODUCT(SpaceCalc!{RR("CR")},SpaceCalc!{RR("IP")}),'
                                   f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("sf")},0))))')
         incl = CL(B["E_inclCol0"] + s) if s < NL else None
+        capx = CL(B["E_capxCol0"] + s) if s < NL else None
         for m in range(MAXM):
             c = mcol(m)
             mm = f"{c}$2"
@@ -1237,7 +1251,7 @@ def build_space_calc(B, sp_ws):
                 W("RB", f'IF({P("needRB")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},Data!${incl}${e0}:${incl}${e1})+ExpCalc!{c}${B["EX_AMORTREC"]},0)')
                 byl = CL(B["E_byL0"] + s)
                 W("RBY", f'IF(AND({P("needRB")}=1,{P("hybL")}=1),SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},Data!${incl}${e0}:${incl}${e1},Data!${byl}${e0}:${byl}${e1}),0)')
-                W("CTRL", f'IF({P("hasCap")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{ctl_flag},Data!${incl}${e0}:${incl}${e1}),0)')
+                W("CTRL", f'IF({P("hasCap")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{ctl_flag},Data!${incl}${e0}:${incl}${e1},Data!${capx}${e0}:${capx}${e1}),0)')
                 prev = f"{mcol(m-1)}{rw['CEIL']}" if m > 0 else "0"
                 W("CEIL", (f'IF({P("hasCap")}=0,0,IF({P("capBasis")}=1,IF({mm}<12,{P("capBase")},'
                            f'IF(MOD({mm},12)=0,MIN(INDEX({RR("CTRL")},{mm}-11)*12,INDEX({RR("CEIL")},{mm}-11))*(1+{P("capC")}),{prev})),'
