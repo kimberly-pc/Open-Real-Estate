@@ -776,9 +776,13 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       } else if (r.baseYear != null) {
         const yearsBack = yearOf(ctx.start) - r.baseYear;
         const g = rateForYear(deal.marketAssumptions?.growth.expenses ?? 0, 1);
-        const recovNow = hyIds ? hybridSplit(ctx, 0, hyIds, r.excludedExpenses).base : expensesAt(ctx, 0, r.excludedExpenses).recoverableFixed;
+        // The base year predates the sale, so deflate the tax the file states, not the reassessed
+        // tax (valuation.taxReassessment), which would overstate the base and understate recoveries.
+        const noTaxCtx = { ...ctx, taxOverride: undefined };
+        const recovNow = hyIds ? hybridSplit(noTaxCtx, 0, hyIds, r.excludedExpenses).base : expensesAt(noTaxCtx, 0, r.excludedExpenses).recoverableFixed;
         mgBaseMonthly = recovNow / Math.pow(1 + g / 100, Math.max(0, yearsBack));
-        warnings.add("mg_base_year_estimated", `Lease ${lease.leaseId}: ${r.baseYear} base-year expenses estimated by deflating current recoverable expenses at ${g}%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision.`, "mgest:" + lease.leaseId);
+        const taxNote = ctx.taxOverride ? " Property tax is taken at the file's stated amount, before the valuation.taxReassessment increase." : "";
+        warnings.add("mg_base_year_estimated", `Lease ${lease.leaseId}: ${r.baseYear} base-year expenses estimated by deflating current recoverable expenses at ${g}%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision.${taxNote}`, "mgest:" + lease.leaseId);
       } else {
         warnings.add("mg_no_base", `Lease ${lease.leaseId}: MG lease has neither baseYear nor expenseStopPerSF; zero recoveries modeled.`, "mgnb:" + lease.leaseId);
       }

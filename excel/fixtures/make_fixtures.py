@@ -344,4 +344,9 @@ d["expenses"]["items"] += [
 d["marketAssumptions"]["leasingProfiles"]["unit"]["downtimeMonths"] = 4
 save("stress-vacancy-excluded", d)
 
+# 9. Estimated MG base year under a tax reassessment (issue 120): the base is deflated from the stated tax.
+with open(os.path.join(ROOT, "engine", "golden", "coverage", "mg-base-year-tax-reassessment.ore")) as f:
+    d = json.load(f)
+save("stress-mg-base-reassess", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

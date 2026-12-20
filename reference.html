@@ -4213,7 +4213,7 @@ lease&#39;s true September anniversary. Institutional rent rolls state this as a
 <tr>
 <td><code>baseYearExpenseAmount</code></td>
 <td>number</td>
-<td>Actual building-level annual recoverable expenses in the base year. Optional companion to <code>baseYear</code>; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning).</td>
+<td>Actual building-level annual recoverable expenses in the base year. Optional companion to <code>baseYear</code>; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). When it is absent the engine deflates the file&#39;s current recoverable expenses; with <code>valuation.taxReassessment</code> on, that estimate uses the property tax as the file states it, not the reassessed tax, because the base year predates the sale.</td>
 </tr>
 <tr>
 <td><code>baseYearExpenseIds[]</code></td>
