@@ -1,0 +1,20 @@
+{
+  "schemaValid": false,
+  "issues": [
+    {
+      "code": "rollover_value_range",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/rollover/renewalProbabilityPercent"
+    },
+    {
+      "code": "rollover_value_range",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/rollover/downtimeMonths"
+    },
+    {
+      "code": "rollover_value_range",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/rollover/renewalRentPercentOfMarket"
+    }
+  ]
+}

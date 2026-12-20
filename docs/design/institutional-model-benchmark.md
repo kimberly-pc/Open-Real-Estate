@@ -112,8 +112,8 @@ formulas.
 
 - **Per-lease rollover overrides** (renewal probability, downtime, renewal rent %
   per tenant). This model applied uniform assumptions, so profiles sufficed; other
-  shops set them per tenant. Likely shape: optional `lease.rollover` overriding
-  profile fields.
+  shops set them per tenant. Built (#26): optional `lease.rollover` overriding
+  profile fields for the lease's first rollover.
 - **Estate/multi-building attribution**: per-building cap rates, land areas, and
   returns inside one property. The portfolio roll-up (`computePortfolio`) covers
   the N-files case; a `property.buildings[]` map with a `lease.building` key is

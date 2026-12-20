@@ -1,0 +1,15 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "rollover_vacate_conflict",
+      "severity": "warning",
+      "path": "/rentRoll/leases/0/rollover/renewalProbabilityPercent"
+    },
+    {
+      "code": "rollover_vacate_conflict",
+      "severity": "warning",
+      "path": "/rentRoll/leases/0/rollover/renewalRentPercentOfMarket"
+    }
+  ]
+}

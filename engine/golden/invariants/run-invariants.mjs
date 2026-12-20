@@ -78,6 +78,9 @@ const BRIDGE_NOT_FOOTING = [
   "excel/fixtures/stress-vacancy-excluded.ore",
   "excel/fixtures/stress-rollover-profile.ore",
   "excel/fixtures/stress-value-add.ore",
+  "excel/fixtures/stress-rollover-override-edges.ore",
+  "excel/fixtures/stress-rollover-override-fee-simple.ore",
+  "excel/fixtures/stress-rollover-override-profile.ore",
 ];
 for (const f of BRIDGE_NOT_FOOTING) {
   KNOWN_FAILURES.set(`noi-bridge-as-printed :: ${f}`,

@@ -381,6 +381,20 @@
           "expectedSha256": "037e29271e09c42ab7d96fca2e7d0d59643cf7682224adf2284c34b540e12e84"
         },
         {
+          "id": "rollover-vacate-conflict",
+          "input": "../engine/golden/invalid/rollover-vacate-conflict.ore",
+          "inputSha256": "312b08fb6d4de07029238e4cebcdb74abd6c815da839081962ddf5cd9272f873",
+          "expected": "../engine/golden/invalid/rollover-vacate-conflict.lint.json",
+          "expectedSha256": "2e09d1c3d17e1b6f3a53c03993a58df4a993d03686eb1fb40c083eb1240b4fd0"
+        },
+        {
+          "id": "rollover-value-range",
+          "input": "../engine/golden/invalid/rollover-value-range.ore",
+          "inputSha256": "78cce3be9830db8dc13e1ebf093145dce25415d112114bcb3c86a44d41eceefd",
+          "expected": "../engine/golden/invalid/rollover-value-range.lint.json",
+          "expectedSha256": "0b1bd60b296cbf4b28c6a46f766f8f46f59941ad2abf3d60300de6a1931e4caa"
+        },
+        {
           "id": "sizing-amortization-missing",
           "input": "../engine/golden/invalid/sizing-amortization-missing.ore",
           "inputSha256": "827d35f608944f2f2fea8c18ad9cb20bb4b0e62010977ac8b3cc48f2a44379ba",
@@ -934,6 +948,34 @@
           "inputSha256": "97e0a25012400aec7035f217c8e4ba9cdf1d03d8abba45f2d4c4ab2c7693375e",
           "expected": "expected/excel-stress/stress-renewal-floor.expected.json",
           "expectedSha256": "2b521a2a1316a8f05600397e58c95d31d460de9391cebcd0cc6b07d101528a65"
+        },
+        {
+          "id": "stress-rollover-override-edges",
+          "input": "../excel/fixtures/stress-rollover-override-edges.ore",
+          "inputSha256": "f90dd2cbc660e9b25ca48bb630729b4786e6601d9edefed589bdb57a9516dd17",
+          "expected": "expected/excel-stress/stress-rollover-override-edges.expected.json",
+          "expectedSha256": "a0ee5108a419d3abcf2e299f64fedd7c3b013a46ca9ff598ca131ea181b6b405"
+        },
+        {
+          "id": "stress-rollover-override-fee-simple",
+          "input": "../excel/fixtures/stress-rollover-override-fee-simple.ore",
+          "inputSha256": "1d3f144f0eeef8e00f319607eecab89550674fb0bdf7214758c04a871a5d5564",
+          "expected": "expected/excel-stress/stress-rollover-override-fee-simple.expected.json",
+          "expectedSha256": "6bc6f62d7e3f2745ee75e708c99fa7ca8a7ff9a6877e3ddeffe41d850c04ac07"
+        },
+        {
+          "id": "stress-rollover-override-profile",
+          "input": "../excel/fixtures/stress-rollover-override-profile.ore",
+          "inputSha256": "52334ffcc75dc96f24de92d4bd6d7b8395ff3d81a58f06c8e0baae01f86d6f19",
+          "expected": "expected/excel-stress/stress-rollover-override-profile.expected.json",
+          "expectedSha256": "fef49148c4a520b7825153be7ce77293cb4b985cab0b605f1007e79568361aef"
+        },
+        {
+          "id": "stress-rollover-override",
+          "input": "../excel/fixtures/stress-rollover-override.ore",
+          "inputSha256": "9dcae4ab35780fa3f56936a817495cff330e46d8d30fa923a162d28cc78aeb76",
+          "expected": "expected/excel-stress/stress-rollover-override.expected.json",
+          "expectedSha256": "6b69891fe1a5109f7d1a841a148e2d49b78fcb6495b8dda9eb87c3e76ed25249"
         },
         {
           "id": "stress-rollover-profile",

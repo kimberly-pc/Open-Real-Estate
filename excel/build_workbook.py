@@ -405,6 +405,9 @@ for k in range(MR):
     LEASE_FIELDS += [(f"lrt{k}", f"landlordRights[{k}].type"), (f"lrn{k}", f"landlordRights[{k}].noticeDays"),
                      (f"lre{k}", f"landlordRights[{k}].earliestExerciseDate"), (f"lrf{k}", f"landlordRights[{k}].terminationFee"),
                      (f"lrc{k}", f"landlordRights[{k}].landlordPaysCosts")]
+# lease.rollover: per-lease override of the profile for this lease's first rollover only
+LEASE_FIELDS += [("rvac", "rollover.vacate"), ("rprob", "rollover.renewalProbabilityPercent"),
+                 ("rdown", "rollover.downtimeMonths"), ("rpct", "rollover.renewalRentPercentOfMarket")]
 
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"), ("var", "variable"),
@@ -960,7 +963,7 @@ def build_space_params(B):
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
         "s0",
         # in-place lease
-        "mult", "commIdx", "expIdx", "c0", "expiry", "isIP", "t0", "fOK", "p0",
+        "mult", "commIdx", "expIdx", "c0", "expiry", "isIP", "vac", "t0", "fOK", "p0",
         "optJ", "ov", "oc", "flK", "ovM", "floorOn", "lastPay", "floorM", "mktT0", "optRent", "optFixedM", "optPctM", "rate0", "T0", "esc0R", "Fr0", "A0",
         "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "cEscRm", "addM", "cf", "cr0m",
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
@@ -1039,9 +1042,18 @@ def build_space_params(B):
             PFn = lambda f, d: f'IF({P("hasProf")}=0,{d},IF({PF(f)}="",{d},{PF(f)}))'
             put_(K("mkt0"), f'=IF({P("hasProf")}=0,0,IF({PF("unit")}="per_sf_per_month",{PF("amt")}*{P("sf")},{PF("amt")}*{P("sf")}/12))')
             put_(K("T"), f'=MAX(1,{PFn("term", 1)})')
-            put_(K("D"), f'={PFn("down", 0)}')
-            put_(K("p"), f'={PFn("renProb", 0)}/100')
-            put_(K("renPct"), f'={PFn("renPct", 100)}/100')
+            if sfx == "" and isL:
+                # lease.rollover (engine firstEventOf): present fields replace the profile's value
+                # for this lease's first rollover; vacate zeroes the renewal probability. Only an
+                # in-place lease has an expiry to roll over, so a fee-simple file ignores the block.
+                ov_ = lambda f, dflt: f'IF(AND({P("isIP")}=1,{L(f)}<>""),{L(f)},{dflt})'
+                put_(K("D"), f'={ov_("rdown", PFn("down", 0))}')
+                put_(K("p"), f'=IF({P("vac")}=1,0,{ov_("rprob", PFn("renProb", 0))}/100)')
+                put_(K("renPct"), f'={ov_("rpct", PFn("renPct", 100))}/100')
+            else:
+                put_(K("D"), f'={PFn("down", 0)}')
+                put_(K("p"), f'={PFn("renProb", 0)}/100')
+                put_(K("renPct"), f'={PFn("renPct", 100)}/100')
             put_(K("Fn"), f'=MIN({PFn("nFree", 0)},{Q("T")})')
             put_(K("Fr"), f'=MIN({PFn("rFree", 0)},{Q("T")})')
             put_(K("tiN"), f'={PFn("nTI", 0)}')
@@ -1056,6 +1068,7 @@ def build_space_params(B):
             put_(K("hy"), f'=IF({P("hasProf")}=0,0,IF(INDEX({B["P_hy"]},{P(pk)})=1,1,0))')
         PF = lambda f: f'INDEX({B["P_" + f]},{P("prof")})'
         put_("feeS" if False else "isIP", f'=IF(AND({P("isLease")}=1,{P("exists")}=1,{B["feeSimple"]}=0),1,0)')
+        put_("vac", f'=IF(AND({P("isIP")}=1,{L("rvac")}=TRUE),1,0)' if isL else 0)
         if isL:
             put_("mult", f'=IF({L("unit")}="per_sf_per_month",{P("sf")},IF({L("unit")}="per_sf_per_year",{P("sf")}/12,IF({L("unit")}="total_per_month",1,1/12)))')
             put_("commIdx", f'=IF({P("exists")}=1,{DK(L("comm"))}-{B["startK"]},0)')
@@ -1073,7 +1086,7 @@ def build_space_params(B):
         put_("mktT0", f'=IF({P("fOK")}=1,{P("mkt0")}*INDEX({gm_row},{P("t0")}+1),0)')
         if isL:
             types = f"{D}!${lc['ot0']}${lr}:${lc[f'ot{MO-1}']}${lr}"
-            put_("optJ", f'=IF({P("isIP")}=0,0,IFERROR(MATCH("renewal",{types},0),0))')
+            put_("optJ", f'=IF(OR({P("isIP")}=0,{P("vac")}=1),0,IFERROR(MATCH("renewal",{types},0),0))')
             def OPT(prefix):
                 return f'INDEX({D}!${lc[prefix + "0"]}${lr}:${lc[prefix + str(MO-1)]}${lr},{P("optJ")})'
             # resolveRenewalOption(): only stated-rent options (fixed / percent_of_market) override

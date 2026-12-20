@@ -488,3 +488,68 @@ save("stress-renewal-floor", d)
 with open(os.path.join(HERE, "stress-renewal-floor.ore")) as src, \
         open(os.path.join(ROOT, "engine", "golden", "coverage", "renewal-floor.ore"), "w") as dst:
     dst.write(src.read())
+# 12. Per-lease rollover overrides (issue 26), the hand-checked engine fixture: a credit tenant
+#    at 90% renewal, a known vacate and a profile-only control. Its expected rent is worked
+#    by hand in engine/golden/rollover-overrides/run-rollover-overrides.mjs.
+with open(os.path.join(ROOT, "engine", "golden", "rollover-overrides", "rollover-overrides.ore")) as f:
+    d = json.load(f)
+save("stress-rollover-override", d)
+
+# 13. Overrides on top of rollover profiles and a renewal option: the first generation takes the
+#    lease's override, every later rollover the profile's rolloverProfile; a vacate beats an
+#    option; an option's stated rent beats a renewal-rent override while the probability override
+#    still weights it; a zero-downtime and a 100% override reach the edges.
+with open(os.path.join(HERE, "stress-rollover-profile.ore")) as f:
+    d = json.load(f)
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["rollover"] = {"renewalProbabilityPercent": 95, "downtimeMonths": 0, "renewalRentPercentOfMarket": 90}
+L200["rollover"] = {"vacate": True, "downtimeMonths": 5}
+L300["rollover"] = {"renewalProbabilityPercent": 20, "renewalRentPercentOfMarket": 80, "downtimeMonths": 12}
+save("stress-rollover-override-profile", d)
+
+print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
+
+# 14. Override edges (issue 26 check): renewal probability exactly 0, 50 and 100, zero downtime, an
+#     override on a lease that never rolls inside the hold, a vacate with a leftover renewal-rent
+#     value, and a probability override of 0 or 100 on a lease that holds a renewal option. Each
+#     lease rolls a second time inside the hold (small_bay is a 48-month profile), which must
+#     revert to the profile.
+d = load("multi-tenant-infill")
+base = d["rentRoll"]["leases"][0]
+clones = []
+def clone(lid, expiry, rollover=None, options=None, commence=None):
+    c = json.loads(json.dumps(base))
+    c["leaseId"] = lid
+    c["suite"] = lid
+    c["expirationDate"] = expiry
+    if commence:
+        c["commencementDate"] = commence
+    c.pop("rollover", None)
+    if rollover is not None:
+        c["rollover"] = rollover
+    if options:
+        c["options"] = options
+    clones.append(c)
+clone("S1", "2027-06-30", {"renewalProbabilityPercent": 0, "downtimeMonths": 6})
+clone("S2", "2027-09-30", {"renewalProbabilityPercent": 100, "renewalRentPercentOfMarket": 110})
+clone("S3", "2027-12-31", {"renewalProbabilityPercent": 50, "downtimeMonths": 0})
+clone("S4", "2028-01-31", {"downtimeMonths": 0})
+clone("S5", "2040-12-31", {"renewalProbabilityPercent": 10, "downtimeMonths": 30, "vacate": True}, commence="2025-01-01")
+clone("S6", "2027-03-31", {"vacate": True, "renewalProbabilityPercent": 80, "renewalRentPercentOfMarket": 120})
+opt_pct = [{"type": "renewal", "noticeMonths": 6, "renewalTermMonths": 24, "rentBasis": "percent_of_market", "percentOfMarket": 85}]
+opt_fix = [{"type": "renewal", "noticeMonths": 6, "renewalTermMonths": 36, "rentBasis": "fixed", "fixedRent": 1.2}]
+clone("S7", "2027-08-31", {"renewalProbabilityPercent": 0}, opt_pct)
+clone("S8", "2028-02-29", {"renewalProbabilityPercent": 100, "renewalRentPercentOfMarket": 70, "downtimeMonths": 3}, opt_fix)
+clone("S9", "2028-05-31", {"vacate": True}, opt_fix)
+d["rentRoll"]["leases"] = d["rentRoll"]["leases"] + clones
+save("stress-rollover-override-edges", d)
+
+# 15. Overrides on a fee-simple valuation (issue 26 check): the file has no lease expiries to roll,
+#     so a rollover block on every lease, vacate included, must change nothing. Parity against the
+#     engine, which skips the block for fee simple.
+d = load("multi-tenant-infill")
+d["valuation"]["interestAppraised"] = "fee_simple"
+d["valuation"]["directCap"] = {"capRatePercent": 5.25, "noiBasis": "in_place"}
+d["rentRoll"]["leases"][0]["rollover"] = {"vacate": True, "downtimeMonths": 40}
+d["rentRoll"]["leases"][1]["rollover"] = {"renewalProbabilityPercent": 0, "renewalRentPercentOfMarket": 50}
+save("stress-rollover-override-fee-simple", d)

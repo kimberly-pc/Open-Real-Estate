@@ -252,6 +252,21 @@ function rolloverProfileOf(ctx, profile) {
         return profile;
     return ctx.deal.marketAssumptions?.leasingProfiles?.[key] ?? profile;
 }
+function firstEventOf(lease) {
+    const r = lease.rollover;
+    if (!r)
+        return undefined;
+    const f = {};
+    if (r.vacate === true)
+        f.p = 0;
+    else if (r.renewalProbabilityPercent != null)
+        f.p = r.renewalProbabilityPercent / 100;
+    if (r.downtimeMonths != null)
+        f.D = r.downtimeMonths;
+    if (r.renewalRentPercentOfMarket != null)
+        f.renPct = r.renewalRentPercentOfMarket / 100;
+    return Object.keys(f).length > 0 ? f : undefined;
+}
 function marketRate(profile, sf, m, ctx) {
     const base = monthlyTotal(profile.marketRent.amount, profile.marketRent.unit, sf);
     return base * growthFactor(ctx.deal.marketAssumptions?.growth.marketRent, m, stepOffset(ctx.start, ctx.deal.marketAssumptions?.growth.stepMonth));
@@ -295,22 +310,25 @@ function blendedMarketMonthlyRent(ctx, m) {
  * New-tenant branch: downtime, then a market lease with new-tenant costs.
  * Both branches recurse into the next rollover with full two-branch blending.
  */
-function rolloverStreams(t, sf, profile, ctx, memo) {
-    let byMonth = memo.get(profile);
-    if (!byMonth)
-        memo.set(profile, (byMonth = new Map()));
-    const cached = byMonth.get(t);
-    if (cached)
-        return cached;
+function rolloverStreams(t, sf, profile, ctx, memo, first) {
     const h = ctx.horizon;
+    let byMonth;
+    if (!first) {
+        byMonth = memo.get(profile);
+        if (!byMonth)
+            memo.set(profile, (byMonth = new Map()));
+        const cached = byMonth.get(t);
+        if (cached)
+            return cached;
+    }
     const out = emptyStreams(h);
-    byMonth.set(t, out); // set before recursing (cycles impossible: t strictly increases)
+    byMonth?.set(t, out); // set before recursing (cycles impossible: t strictly increases)
     if (t >= h)
         return out;
     const next = rolloverProfileOf(ctx, profile);
-    const p = (profile.renewalProbabilityPercent ?? 0) / 100;
+    const p = first?.p ?? (profile.renewalProbabilityPercent ?? 0) / 100;
     const T = profile.termMonths;
-    const D = profile.downtimeMonths ?? 0;
+    const D = first?.D ?? profile.downtimeMonths ?? 0;
     const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
     const hy = hybridIds(profile);
     if ((profile.reimbursementStructure ?? "nnn") === "mg" && !hy) {
@@ -319,7 +337,7 @@ function rolloverStreams(t, sf, profile, ctx, memo) {
     // renewal branch (weight p)
     if (p > 0) {
         const br = emptyStreams(h);
-        const rate0 = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * marketRate(profile, sf, t, ctx);
+        const rate0 = (first?.renPct ?? (profile.renewalRentPercentOfMarket ?? 100) / 100) * marketRate(profile, sf, t, ctx);
         const Fr = profile.renewal?.freeRentMonths ?? 0;
         leaseSegment(br, t, T, rate0, Fr, nnn, sf, profile.escalation, ctx, hy);
         br.ti[t] += (profile.renewal?.tiPerSF ?? 0) * sf;
@@ -433,15 +451,15 @@ function resolveRenewalOption(lease, profile, expiry, ctx) {
  * exercise date; declining at any step or exhausting remainingCount reverts to
  * the generic (memoized) market rollover path.
  */
-function rolloverWithRenewalOption(t, sf, profile, ctx, memo, ov) {
+function rolloverWithRenewalOption(t, sf, profile, ctx, memo, ov, first) {
     const h = ctx.horizon;
     const out = emptyStreams(h);
     if (t >= h)
         return out;
     const next = rolloverProfileOf(ctx, profile);
-    const p = (profile.renewalProbabilityPercent ?? 0) / 100;
+    const p = first?.p ?? (profile.renewalProbabilityPercent ?? 0) / 100;
     const T = profile.termMonths;
-    const D = profile.downtimeMonths ?? 0;
+    const D = first?.D ?? profile.downtimeMonths ?? 0;
     const nnn = (profile.reimbursementStructure ?? "nnn") === "nnn" || (profile.reimbursementStructure ?? "nnn") === "nn";
     const hy = hybridIds(profile);
     // renewal branch (weight p): tenant exercises the option — its rent and term
@@ -488,7 +506,7 @@ function rolloverWithRenewalOption(t, sf, profile, ctx, memo, ov) {
         addInto(out, bn, 1 - p, h);
     }
     if (ov.belowMarket && p < 1) {
-        ctx.warnings.add("renewal_option_below_market", `Lease ${ov.leaseId}: renewal option is below projected market at expiry; the renewal branch is modeled at the option rent, but renewal probability is the market profile's ${Math.round(p * 100)}% — a rational tenant is likelier to exercise an in-the-money option, so raise renewalProbabilityPercent to reflect it.`, "ropt-bm:" + ov.leaseId);
+        ctx.warnings.add("renewal_option_below_market", `Lease ${ov.leaseId}: renewal option is below projected market at expiry; the renewal branch is modeled at the option rent, but renewal probability is ${first?.p != null ? "the lease's rollover override" : "the market profile's"} ${Math.round(p * 100)}% — a rational tenant is likelier to exercise an in-the-money option, so raise renewalProbabilityPercent to reflect it.`, "ropt-bm:" + ov.leaseId);
     }
     return out;
 }
@@ -923,10 +941,15 @@ export function buildModel(deal, horizon, warnings) {
         // rollover after expiry — honor a stated-rent renewal option at this lease's expiry
         if (!feeSimple && expiry < horizon) {
             if (profile) {
-                const ov = resolveRenewalOption(lease, profile, expiry, ctx);
+                const first = firstEventOf(lease);
+                // vacate: true suppresses the renewal branch entirely, option included
+                const ov = lease.rollover?.vacate === true ? null : resolveRenewalOption(lease, profile, expiry, ctx);
+                if (ov && lease.rollover?.renewalRentPercentOfMarket != null) {
+                    ctx.warnings.add("rollover_renewal_rent_option_governs", `Lease ${lease.leaseId}: rollover.renewalRentPercentOfMarket is not used because the lease's renewal option states a rent; the option's rent governs the renewal branch.`, "rro-opt:" + lease.leaseId);
+                }
                 const streams = ov
-                    ? rolloverWithRenewalOption(expiry, lsf, profile, ctx, memo, ov)
-                    : rolloverStreams(expiry, lsf, profile, ctx, memo);
+                    ? rolloverWithRenewalOption(expiry, lsf, profile, ctx, memo, ov, first)
+                    : rolloverStreams(expiry, lsf, profile, ctx, memo, first);
                 addInto(total, streams, 1, horizon);
             }
             else
@@ -2625,6 +2648,27 @@ export function lint(deal) {
                 const issue = renewalBelowInPlaceIssue(d, l, jsonPointer(["rentRoll", "leases", i, "expirationDate"]));
                 if (issue)
                     problems.push(issue);
+            }
+            const rollover = l.rollover;
+            if (rollover != null && typeof rollover === "object" && !Array.isArray(rollover)) {
+                const rbase = ["rentRoll", "leases", i, "rollover"];
+                const range = (field, ok, rule) => {
+                    const v = rollover[field];
+                    if (typeof v === "number" && !(Number.isFinite(v) && ok(v))) {
+                        problems.push(lintIssue("error", "rollover_value_range", `rollover.${field} is ${v}; it must be ${rule}.`, jsonPointer([...rbase, field])));
+                    }
+                };
+                range("renewalProbabilityPercent", (v) => v >= 0 && v <= 100, "between 0 and 100");
+                range("downtimeMonths", (v) => v >= 0, "0 or more");
+                range("renewalRentPercentOfMarket", (v) => v > 0, "greater than 0");
+                if (rollover.vacate === true) {
+                    for (const field of ["renewalProbabilityPercent", "renewalRentPercentOfMarket"]) {
+                        const v = rollover[field];
+                        if (typeof v === "number" && (field === "renewalRentPercentOfMarket" || v > 0)) {
+                            problems.push(lintIssue("warning", "rollover_vacate_conflict", `rollover.${field} is ignored because rollover.vacate is true (a vacating tenant has no renewal branch).`, jsonPointer([...rbase, field])));
+                        }
+                    }
+                }
             }
             // contractRate() takes the last step whose startDate has passed, in array
             // order, so an out-of-order schedule silently prices the wrong rent.

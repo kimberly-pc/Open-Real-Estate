@@ -114,6 +114,15 @@ export interface UnitType {
   notes?: string;
 }
 
+/** Per-lease override of the leasing profile, for this lease's first rollover only. */
+export interface LeaseRollover {
+  vacate?: boolean;
+  renewalProbabilityPercent?: number;
+  downtimeMonths?: number;
+  renewalRentPercentOfMarket?: number;
+  notes?: string;
+}
+
 export interface Lease {
   leaseId: string;
   tenant: { name: string; dba?: string; parentCompany?: string; industry?: string; creditNotes?: string };
@@ -134,6 +143,7 @@ export interface Lease {
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string; creditedAtClosing?: boolean };
   options?: { type: string; noticeDaysMin?: number; noticeDaysMax?: number; [k: string]: unknown }[];
   landlordRights?: LandlordRight[];
+  rollover?: LeaseRollover;
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
   /** Disclosure only: outside area (yard, parking, storage) attached to the premises and not in leasedSF. */

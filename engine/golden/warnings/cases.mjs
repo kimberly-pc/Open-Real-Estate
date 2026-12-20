@@ -82,6 +82,13 @@ export const CASES = [
     expect: "moves", claim: "renewal branch modeled at the option rent: all outputs",
   },
   {
+    code: "rollover_renewal_rent_option_governs", base: "single-tenant-nnn",
+    triggerText: "rollover.renewalRentPercentOfMarket on a lease whose renewal option states a rent",
+    trigger: (d) => { d.rentRoll.leases[0].rollover = { renewalRentPercentOfMarket: 80 }; },
+    clean: (d) => { delete d.rentRoll.leases[0].rollover; },
+    expect: "none", claim: "the option's rent governs the renewal branch, so the unused field changes nothing",
+  },
+  {
     code: "renewal_floor_binds", base: "single-tenant-nnn",
     triggerText: "renewal option with a rentFloor of 2.50 above the market renewal rent",
     trigger: (d) => { d.rentRoll.leases[0].options = [{ type: "renewal", rentBasis: "market", rentFloor: 2.5 }]; },
