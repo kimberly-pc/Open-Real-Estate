@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "occupied_exceeds_unit_count",
+      "severity": "error",
+      "path": "/rentRoll/unitMix/0/occupiedUnits"
+    }
+  ]
+}

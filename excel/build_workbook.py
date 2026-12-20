@@ -47,6 +47,7 @@ WORKBOOK_VERSION = "0.1.0"
 # ---------------------------------------------------------------- capacity
 NL = 40      # leases
 NV = 8       # vacant suites
+NUM = 20     # unit mix types
 NS = NL + NV # spaces
 MS = 12      # rent schedule steps per lease
 MF = 4       # free-rent periods per lease
@@ -272,6 +273,11 @@ SCALARS = [
     ("stepMonth", "marketAssumptions.growth.stepMonth", "n"),
     ("gvPct", "marketAssumptions.generalVacancyPercent", "n"),
     ("clPct", "marketAssumptions.creditLossPercent", "n"),
+    ("umBurnOff", "marketAssumptions.unitMixAssumptions.lossToLeaseBurnOffMonths", "n"),
+    ("umConcPct", "marketAssumptions.unitMixAssumptions.concessionsPercent", "n"),
+    ("umNonRevPct", "marketAssumptions.unitMixAssumptions.nonRevenueUnitsPercent", "n"),
+    ("umTurnPct", "marketAssumptions.unitMixAssumptions.annualTurnoverPercent", "n"),
+    ("umTurnCost", "marketAssumptions.unitMixAssumptions.turnCostPerUnit", "n"),
     ("maNotes", "marketAssumptions.notes", "t"),
     ("expNotes", "expenses.notes", "t"),
     ("anStart", "valuation.analysisStartDate", "d"),
@@ -419,6 +425,13 @@ PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term
 PROF_FIELDS += [(f"by{k}", f"baseYearExpenseIds[{k}]") for k in range(MX)]
 
 VAC_FIELDS = [("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("notes", "notes")]
+
+UM_FIELDS = [
+    ("id", "unitTypeId"), ("name", "name"), ("beds", "bedrooms"), ("baths", "bathrooms"),
+    ("units", "unitCount"), ("avgSF", "averageUnitSF"), ("occ", "occupiedUnits"),
+    ("inPlace", "inPlaceRentPerUnitPerMonth"), ("market", "marketRentPerUnitPerMonth"),
+    ("restr", "rentRestriction"), ("notes", "notes"),
+]
 
 
 def build_data(B):
@@ -582,6 +595,61 @@ def build_data(B):
         B.n["P_" + f] = f"{D}!${c}${pfirst}:${c}${r-1}"
     r += 1
 
+    # ---- unit mix (rentRoll.unitMix)
+    put(ws, f"A{r}", "Unit mix (rentRoll.unitMix) + derived monthly revenue & SF", F_SUB)
+    r += 1
+    um_derived = ["exists", "mktRent", "ipRentOcc", "ltlGap", "occSF", "vacSF"]
+    header_row(ws, r, 1, ["#"] + [f for f, _ in UM_FIELDS] + um_derived)
+    r += 1
+    umfirst = r
+    umcol = {}
+    for j, (f, _) in enumerate(UM_FIELDS):
+        umcol[f] = CL(2 + j)
+    for j, f in enumerate(um_derived):
+        umcol[f] = CL(2 + len(UM_FIELDS) + j)
+    for k in range(NUM):
+        ws.cell(row=r, column=1, value=k).font = F_BASE
+        for f, p in UM_FIELDS:
+            ws[f"{umcol[f]}{r}"] = f'={LK(S(f"rentRoll.unitMix[{k}].{p}"))}'
+            ws[f"{umcol[f]}{r}"].font = F_BASE
+        u = lambda f: f"${umcol[f]}{r}"
+        ws[f"{umcol['exists']}{r}"] = f'=IF({u("id")}<>"",1,0)'
+        ws[f"{umcol['mktRent']}{r}"] = f'=IF({u("exists")}=1,N({u("units")})*N({u("market")}),0)'
+        ws[f"{umcol['ipRentOcc']}{r}"] = f'=IF({u("exists")}=1,N({u("occ")})*N({u("inPlace")}),0)'
+        ws[f"{umcol['ltlGap']}{r}"] = f'=IF({u("exists")}=1,N({u("units")})*MAX(0,N({u("market")})-N({u("inPlace")})),0)'
+        ws[f"{umcol['occSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}<>""),N({u("occ")})*N({u("avgSF")}),0)'
+        ws[f"{umcol['vacSF']}{r}"] = f'=IF(AND({u("exists")}=1,{u("avgSF")}<>""),(N({u("units")})-N({u("occ")}))*N({u("avgSF")}),0)'
+        r += 1
+    umlast = r - 1
+    for f, c in umcol.items():
+        B.n["UM_" + f] = f"{D}!${c}${umfirst}:${c}${umlast}"
+    um_sums = [
+        ("hasUM", f'=IF(SUM({B["UM_exists"]})>0,1,0)'),
+        ("umTotalUnits", f'=SUM({B["UM_units"]})'),
+        ("umOccUnits", f'=SUM({B["UM_occ"]})'),
+        ("effUnits", None),
+        ("umMkt0", f'=SUM({B["UM_mktRent"]})'),
+        ("umIpOcc", f'=SUM({B["UM_ipRentOcc"]})'),
+        ("umGap0Raw", f'=SUM({B["UM_ltlGap"]})'),
+        ("umGap0", None),
+        ("umOccSF", f'=SUM({B["UM_occSF"]})'),
+        ("umVacSF", f'=SUM({B["UM_vacSF"]})'),
+        ("umBurnEff", f'=IF({B["umBurnOff"]}="",12,{B["umBurnOff"]})'),
+        ("umConcEff", f'=IF({B["umConcPct"]}="",0,{B["umConcPct"]})/100'),
+        ("umNonRevEff", f'=IF({B["umNonRevPct"]}="",0,{B["umNonRevPct"]})/100'),
+        ("umTurnEff", f'=IF({B["umTurnPct"]}="",0,{B["umTurnPct"]})/100'),
+        ("umTurnCostEff", f'=IF({B["umTurnCost"]}="",0,{B["umTurnCost"]})'),
+    ]
+    for key, f in um_sums:
+        ws.cell(row=r, column=1, value=key).font = F_BASE
+        B.name(key, D, "C", r)
+        if f:
+            ws.cell(row=r, column=3, value=f).font = F_BASE
+        r += 1
+    ws[B["effUnits"].split("!")[1].replace("$", "")].value = f'=IF(N({B["unitCount"]})>0,{B["unitCount"]},{B["umTotalUnits"]})'
+    ws[B["umGap0"].split("!")[1].replace("$", "")].value = f'=IF({B["feeSimple"]}=1,0,{B["umGap0Raw"]})'
+    r += 1
+
     # ---- expenses
     put(ws, f"A{r}", "Expense items (expenses.items) + derived flags + per-lease inclusion masks", F_SUB)
     r += 1
@@ -620,7 +688,7 @@ def build_data(B):
         ws[f"{ecol['pTot']}{r}"] = f'=IF(AND({e("isPct")}=1,{e("pof")}="scheduled_total"),1,0)'
         for kk in ("pEgr", "pRent", "pTot"):
             ws[f"{ecol[kk + 'R']}{r}"] = f'=IF(AND({e(kk)}=1,{e("rec")}=TRUE),1,0)'
-        ws[f"{ecol['annualCur']}{r}"] = f'=IF({e("exists")}=0,0,IF({e("unit")}="per_sf_per_year",{e("amt")}*{bsf},IF({e("isPct")}=1,0,{e("amt")})))'
+        ws[f"{ecol['annualCur']}{r}"] = f'=IF({e("exists")}=0,0,IF({e("unit")}="per_sf_per_year",{e("amt")}*{bsf},IF({e("unit")}="per_unit_per_year",{e("amt")}*{B["effUnits"]},IF({e("isPct")}=1,0,{e("amt")}))))'
         ws[f"{ecol['isTax']}{r}"] = "=0"  # filled after table bounds known
         ws[f"{ecol['annualModel']}{r}"] = f'=IF(AND({e("isTax")}=1,TR_ACQ=1),TR_BASE,{e("annualCur")})'
         ws[f"{ecol['fixed']}{r}"] = f'=IF(AND({e("exists")}=1,{e("isPct")}=0),1,0)'
@@ -746,7 +814,7 @@ def build_data(B):
     setc("TR_IDX", tr[0][1])
     price = B["price"]
     setc("TR_OK", f'=IF(AND({B["TR_IDX"]}>0,{price}<>""),1,0)')
-    setc("TR_CUR", f'=IF({B["TR_OK"]}=0,0,IF(INDEX({B["E_unit"]},{B["TR_IDX"]})="per_sf_per_year",INDEX({B["E_amt"]},{B["TR_IDX"]})*{B["bsf"]},INDEX({B["E_amt"]},{B["TR_IDX"]})))')
+    setc("TR_CUR", f'=IF({B["TR_OK"]}=0,0,IF(INDEX({B["E_unit"]},{B["TR_IDX"]})="per_sf_per_year",INDEX({B["E_amt"]},{B["TR_IDX"]})*{B["bsf"]},IF(INDEX({B["E_unit"]},{B["TR_IDX"]})="per_unit_per_year",INDEX({B["E_amt"]},{B["TR_IDX"]})*{B["effUnits"]},INDEX({B["E_amt"]},{B["TR_IDX"]}))))')
     setc("TR_RATE", f'=IF({B["TR_OK"]}=0,0,IF({B["trRate"]}<>"",{B["trRate"]},{B["TR_CUR"]}/{price}*100))')
     setc("TR_BASE", f'=IF({B["TR_OK"]}=0,0,{price}*{B["TR_RATE"]}/100)')
     setc("TR_ACQ", f'=IF(AND({B["TR_OK"]}=1,{B["trAcq"]}<>FALSE),1,0)')
@@ -1575,6 +1643,8 @@ def build_exp_calc(B):
 # =====================================================================
 CF_ROWS = [
     # key, label
+    ("UMGPR", "Unit-mix gross potential rent"), ("UMDED", "Unit-mix LTL, concessions & non-revenue"),
+    ("UMTURN", "Unit-mix turnover costs"),
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("FSF", "SF of hybrid MG leases reimbursing the fee"),
     ("MGR", "Direct-dollar recoveries"), ("MKR", "Direct-dollar recoveries, market hybrid MG"),
@@ -1654,15 +1724,21 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "GXP", "GXRF", "GXRD", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"):
+        W("UMGPR", f'{inH}*{B["umMkt0"]}*{c}$4')
+        W("UMDED", f'{inH}*(IF(AND({B["umBurnEff"]}>0,{mm}<{B["umBurnEff"]}),{B["umGap0"]}*(1-{mm}/{B["umBurnEff"]}),0)+{g("UMGPR")}*({B["umConcEff"]}+{B["umNonRevEff"]}))')
+        W("UMTURN", f'{inH}*({B["umTotalUnits"]}*{B["umTurnEff"]}/12)*{B["umTurnCostEff"]}*{c}$5')
+        W("POT", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"POT",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}')
+        W("SCHED", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"SCHED",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}-{g("UMDED")}')
+        for k in ("FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "GXP", "GXRF", "GXRD", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
-        for k in ("ABOVE", "RECOV", "BELOW", "CAPEX"):
+        for k in ("ABOVE", "RECOV", "CAPEX"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
+        W("BELOW", f"{inH}*ExpCalc!{c}${B['EX_BELOW']}+{g('UMTURN')}")
         W("RFRAC", f'IF(N({bsf})=0,0,MIN(1,{g("RSF")}/{bsf}))', NF_PCT)
         W("FFRAC", f'IF(N({bsf})=0,0,MIN(1,({g("RSF")}+{g("FSF")})/{bsf}))', NF_PCT)
         W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}+{g("MKR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
-        W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}')
+        W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}-{g("UMDED")}')
         # base the general-vacancy allowance is charged on: potential rent less the excluded leases' rent and fixed recoveries
         W("GVPOT", f'{g("POT")}-{g("GXP")}-({g("GXRF")}*{g("RECOV")}+{g("GXRD")})')
         W("KVAC", f'{gv}*{g("GVPOT")}-{g("EXPVAC")}')
@@ -1773,8 +1849,9 @@ def build_valuation(B):
     line("mktSum0", "Market rent, all spaces at own profiles ($/mo, month 0)",
          f"SUM({spr('mktB')})")
     line("mktSF", "SF priced at market", f"SUM({spr('sfB')})", NF_NUM)
+    line("mktRecovSF", "SF priced at market with NNN recovery", f"SUMPRODUCT({spr('sfB')},{spr('mktNNN')})", NF_NUM)
     line("blend0", "Blended market rent, building ($/mo, month 0)",
-         f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
+         f'IF({B["hasUM"]}=1,IF({B["nProf"]}=0,0,{B["mktSum0"]})+{B["umMkt0"]},IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf})))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'
     line("stabNNN", "First profile recovers NNN (1/0)", f'IF({B["nProf"]}=0,0,{p1nnn})', "0")
     # a first profile that is a hybrid MG profile recovers its net items and the percent fee (engine stabilizedAnnualNOI)
@@ -1782,9 +1859,12 @@ def build_valuation(B):
     line("stabF", "First profile recovers the fee (NNN or hybrid) (1/0)", f'IF(OR({B["stabNNN"]}=1,{B["stabHY"]}=1),1,0)', "0")
     # combined allowance rate: credit loss is taken after general vacancy, 1-(1-g)*(1-c) (matches the monthly model)
     gvcl = f'(1-(1-IF({B["gvPct"]}="",0,{B["gvPct"]})/100)*(1-IF({B["clPct"]}="",0,{B["clPct"]})/100))'
+    gvp = f'IF({B["gvPct"]}="",0,{B["gvPct"]})/100'
+    clp = f'IF({B["clPct"]}="",0,{B["clPct"]})/100'
 
     def stab(mexpr):
-        rent = f'({B["blend0"]}*INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1))'
+        gm = f'INDEX(MonthlyCF!$F$4:${LASTC}$4,{mexpr}+1)'
+        rent = f'({B["blend0"]}*{gm})'
         rec = f'INDEX(ExpCalc!$F${B["EX_RECOV"]}:${LASTC}${B["EX_RECOV"]},{mexpr}+1)'
         abv = f'INDEX(ExpCalc!$F${B["EX_ABOVE"]}:${LASTC}${B["EX_ABOVE"]},{mexpr}+1)'
         # G = rent + recoveries before allowances; N = G*(1-gvcl), gvcl = 1-(1-g)(1-c). Algebra: engine stabilizedAnnualNOI
@@ -1798,7 +1878,22 @@ def build_valuation(B):
         clc = f'(1-IF({B["clPct"]}="",0,{B["clPct"]})/100)'
         net = f'(({egr}+{oiS})*(1-{gvcl})+{oiE}*{clc})'
         fee = f'({B["feeEgr"]}*{net}+{B["feeRent"]}*{rent}+{B["feeTot"]}*({egr}+{oiS}+{oiE}))'
-        return f'IF({B["nProf"]}=0,"",({net}-{abv}-{fee})*12)'
+        lease_only = f'IF({B["nProf"]}=0,"",({net}-{abv}-{fee})*12)'
+        # Unit-mix (and mixed-use) stabilized NOI at market (engine stabilizedAnnualNOI): zero loss to lease, unit-mix
+        # concessions and non-revenue units reduce rent but stay inside the general-vacancy base (gvx)
+        um_gpr = f'({B["umMkt0"]}*{gm})'
+        um_net = f'({um_gpr}*(1-{B["umConcEff"]}-{B["umNonRevEff"]}))'
+        l_rent = f'(IF({B["nProf"]}=0,0,{B["mktSum0"]}*{gm}))'
+        rm = f'({l_rent}+{um_net})'
+        gvx = f'({um_gpr}-{um_net})'
+        rf = f'IF(N({bsf})=0,0,MIN(1,IF({B["nProf"]}=0,0,{B["mktRecovSF"]})/{bsf}))'
+        den_u = f'(1-{rf}*({B["feeEgrR"]}*(1-{gvcl})+{B["feeTotR"]}))'
+        egr_u = (f'(({rm}*(1+{rf}*{B["feeRentR"]})-({rm}-{l_rent})*{rf}*{B["feeRentR"]}+{rf}*{rec}'
+                 f'-{rf}*{B["feeEgrR"]}*{gvp}*{gvx}*(1-{clp}))/IF({den_u}<=0,1,{den_u}))')
+        net_u = f'(({egr_u}+{oiS})*(1-{gvcl})-{gvp}*{gvx}*(1-{clp})+{oiE}*{clc})'
+        fee_u = f'({B["feeEgr"]}*{net_u}+{B["feeRent"]}*{rm}+{B["feeTot"]}*({egr_u}+{oiS}+{oiE}))'
+        um_formula = f'({net_u}-{abv}-{fee_u})*12'
+        return f'IF({B["hasUM"]}=1,{um_formula},{lease_only})'
     B.stab = stab  # reused by the annual market yield-on-cost row
     line("stab0", "Stabilized-at-market NOI (annual, today)", stab("0"), bold=True)
     line("stabH", "Stabilized-at-market NOI (annual, at exit month H)", stab(H))
@@ -2411,6 +2506,11 @@ def build_assumptions(B):
         ("CPI (model)", f'={B["cpiModel"]}/100', NF_PCT),
         ("General vacancy", pct(B["gvPct"]), NF_PCT),
         ("Credit loss", pct(B["clPct"]), NF_PCT),
+        ("Unit mix: LTL burn-off (months)", f'=IF({B["hasUM"]}=0,"",{B["umBurnEff"]})', "0"),
+        ("Unit mix: concessions", f'=IF({B["hasUM"]}=0,"",{B["umConcEff"]})', NF_PCT),
+        ("Unit mix: non-revenue units", f'=IF({B["hasUM"]}=0,"",{B["umNonRevEff"]})', NF_PCT),
+        ("Unit mix: annual turnover", f'=IF({B["hasUM"]}=0,"",{B["umTurnEff"]})', NF_PCT),
+        ("Unit mix: turn cost / unit", f'=IF({B["hasUM"]}=0,"",{B["umTurnCostEff"]})', NF_USD),
     ]
     for lab, f, nf in items:
         kv(ws, r, lab, f, nf)
@@ -2504,21 +2604,33 @@ def build_metrics(B, ws):
     ex, sf, cr, ei = spr("exists"), spr("sf"), spr("cr0m"), spr("expIdx")
     B.n["vacSF"] = f"SUM(SpaceParams!${sc['sf']}${sp1+1}:${sc['sf']}${sp1+NV})"
     rem = f"(({ei}+1>0)*({ei}+1))/12"
+    M = f"MonthlyCF!$F$2:${LASTC}$2"
+    y1egr = f'SUMPRODUCT(({M}<12),{rowrange("EGR", B)})'
+    y1opex = f'(SUMPRODUCT(({M}<12),{rowrange("ABOVE", B)})+SUMPRODUCT(({M}<12),{rowrange("MGMT", B)}))'
     lines = [
-        ("OCC_SF", "Occupied SF", f"=SUMPRODUCT({sf},{ex})", NF_NUM),
-        ("VAC_SF", "Vacant SF", f"={B['vacSF']}", NF_NUM),
+        ("OCC_SF", "Occupied SF", f"=SUMPRODUCT({sf},{ex})+{B['umOccSF']}", NF_NUM),
+        ("VAC_SF", "Vacant SF", f"={B['vacSF']}+{B['umVacSF']}", NF_NUM),
         ("OCC_PCT", "Occupancy %", f'=IF(N({B["bsf"]})=0,"",OCC_SF/{B["bsf"]})', NF_PCT),
-        ("RENT_IP_M", "In-place monthly base rent (month 0)", f"=SUMPRODUCT({cr},{ex})", NF_USD),
+        ("RENT_IP_M", "In-place monthly base rent (month 0)", f"=SUMPRODUCT({cr},{ex})+{B['umIpOcc']}", NF_USD),
         ("RENT_IP_ANNUAL", "In-place annual base rent", "=RENT_IP_M*12", NF_USD),
         ("RENT_WA_IP", "In-place WA rent ($/SF/mo)", '=IF(OCC_SF>0,RENT_IP_M/OCC_SF,"")', NF_USD2),
         ("RENT_WA_MKT", "Market WA rent ($/SF/mo)", f'=IF({B["blend0"]}="","",{B["blend0"]}/{B["bsf"]})', NF_USD2),
         ("RENT_GAP", "In-place vs market", '=IF(OR(RENT_WA_IP="",RENT_WA_MKT="",N(RENT_WA_MKT)=0),"",(RENT_WA_IP-RENT_WA_MKT)/RENT_WA_MKT)', NF_PCT),
-        ("LM_WALT_RENT", "WALT by rent (years)", f'=IF(RENT_IP_M>0,SUMPRODUCT({rem},{cr}*12,{ex})/(RENT_IP_M*12),"")', "0.00"),
-        ("LM_WALT_SF", "WALT by SF (years)", f'=IF(OCC_SF>0,SUMPRODUCT({rem},{sf},{ex})/OCC_SF,"")', "0.00"),
-        ("LM_ROLL_RENT", "Rolling next 12 months, % of rent", f'=IF(RENT_IP_M>0,SUMPRODUCT(--({ei}<12),{cr},{ex})/RENT_IP_M,0)', NF_PCT),
-        ("LM_ROLL_SF", "Rolling next 12 months, % of SF", f'=IF(OCC_SF>0,SUMPRODUCT(--({ei}<12),{sf},{ex})/OCC_SF,0)', NF_PCT),
+        ("LM_WALT_RENT", "WALT by rent (years)", f'=IF(SUMPRODUCT({cr},{ex})>0,SUMPRODUCT({rem},{cr}*12,{ex})/(SUMPRODUCT({cr},{ex})*12),"")', "0.00"),
+        ("LM_WALT_SF", "WALT by SF (years)", f'=IF(SUMPRODUCT({sf},{ex})>0,SUMPRODUCT({rem},{sf},{ex})/SUMPRODUCT({sf},{ex}),"")', "0.00"),
+        ("LM_ROLL_RENT", "Rolling next 12 months, % of rent", f'=IF(SUMPRODUCT({cr},{ex})>0,SUMPRODUCT(--({ei}<12),{cr},{ex})/SUMPRODUCT({cr},{ex}),0)', NF_PCT),
+        ("LM_ROLL_SF", "Rolling next 12 months, % of SF", f'=IF(SUMPRODUCT({sf},{ex})>0,SUMPRODUCT(--({ei}<12),{sf},{ex})/SUMPRODUCT({sf},{ex}),0)', NF_PCT),
         ("EXP_Y0_ABOVE", "Above-line expenses, annual (current, excl. mgmt)", f"={B['EXP_ABOVE_ANNUAL']}+12*ExpCalc!$F${B['EX_AMORT']}", NF_USD),
         ("EXP_Y0_BELOW", "Below-line items, annual (current)", f"={B['EXP_BELOW_ANNUAL']}", NF_USD),
+        ("UM_TOTAL_UNITS", "Unit mix: total units", f'=IF({B["hasUM"]}=0,"",{B["umTotalUnits"]})', NF_NUM),
+        ("UM_OCC_UNITS", "Unit mix: occupied units", f'=IF({B["hasUM"]}=0,"",{B["umOccUnits"]})', NF_NUM),
+        ("UM_OCC_PCT", "Unit mix: occupancy by units", f'=IF(OR({B["hasUM"]}=0,{B["umTotalUnits"]}=0),"",{B["umOccUnits"]}/{B["umTotalUnits"]})', NF_PCT),
+        ("UM_IP_RENT", "Unit mix: in-place rent ($/unit/mo)", f'=IF(OR({B["hasUM"]}=0,{B["umOccUnits"]}=0),"",{B["umIpOcc"]}/{B["umOccUnits"]})', NF_USD2),
+        ("UM_MKT_RENT", "Unit mix: market rent ($/unit/mo)", f'=IF(OR({B["hasUM"]}=0,{B["umTotalUnits"]}=0),"",{B["umMkt0"]}/{B["umTotalUnits"]})', NF_USD2),
+        ("UM_LTL_PCT", "Unit mix: loss to lease %", f'=IF(OR({B["hasUM"]}=0,{B["umMkt0"]}=0),"",{B["umGap0Raw"]}/{B["umMkt0"]})', NF_PCT),
+        ("UM_DCF_UNIT", "Unit mix: DCF value per unit", f'=IF(OR({B["hasUM"]}=0,{B["dcfOK"]}=0,{B["umTotalUnits"]}=0),"",INT({B["dcfValue"]}+0.5)/{B["umTotalUnits"]})', NF_USD),
+        ("UM_DC_UNIT", "Unit mix: Direct cap value per unit", f'=IF(OR({B["hasUM"]}=0,{B["dcOK"]}=0,{B["umTotalUnits"]}=0),"",INT({B["dcValue"]}+0.5)/{B["umTotalUnits"]})', NF_USD),
+        ("UM_EXP_RATIO", "Unit mix: Year-1 expense ratio", f'=IF(OR({B["hasUM"]}=0,{y1egr}<=0),"",{y1opex}/{y1egr})', NF_PCT),
     ]
     for nm, lab, f, nf in lines:
         put(ws, f"B{r}", lab)
@@ -2573,6 +2685,15 @@ def build_check(B):
     add("WALT by SF (yrs)", "LM_WALT_SF", "leaseMetrics.waltYearsBySF", 2)
     add("Roll next 12 mo, % of rent", "LM_ROLL_RENT*100", "leaseMetrics.rollNext12ByRentPercent", 2)
     add("Roll next 12 mo, % of SF", "LM_ROLL_SF*100", "leaseMetrics.rollNext12BySFPercent", 2)
+    add("Unit mix: total units", "UM_TOTAL_UNITS", "unitMetrics.totalUnits")
+    add("Unit mix: occupied units", "UM_OCC_UNITS", "unitMetrics.occupiedUnits")
+    add("Unit mix: occupancy by units %", 'IF(UM_OCC_PCT="","",UM_OCC_PCT*100)', "unitMetrics.occupancyByUnitsPercent", 2)
+    add("Unit mix: in-place rent / unit", "UM_IP_RENT", "unitMetrics.inPlaceRentPerUnit", 2)
+    add("Unit mix: market rent / unit", "UM_MKT_RENT", "unitMetrics.marketRentPerUnit", 2)
+    add("Unit mix: loss to lease %", 'IF(UM_LTL_PCT="","",UM_LTL_PCT*100)', "unitMetrics.lossToLeasePercent", 2)
+    add("Unit mix: DCF value / unit", "UM_DCF_UNIT", "unitMetrics.dcfValuePerUnit")
+    add("Unit mix: Direct cap value / unit", "UM_DC_UNIT", "unitMetrics.directCapValuePerUnit")
+    add("Unit mix: expense ratio %", 'IF(UM_EXP_RATIO="","",UM_EXP_RATIO*100)', "unitMetrics.expenseRatioPercent", 2)
     add("In-place annual base rent", "RENT_IP_ANNUAL", "rent.inPlaceAnnualBaseRent")
     add("In-place WA rent $/SF/mo", "RENT_WA_IP", "rent.inPlaceWARentPerSFPerMonth", 2)
     add("Market rent $/SF/mo", "RENT_WA_MKT", "rent.marketRentPerSFPerMonth", 2)
@@ -2714,6 +2835,7 @@ def build_check(B):
     ws[pass_cell].font = F_BOLD
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
+            f'ISNUMBER(MATCH("rentRoll.unitMix[{NUM}].unitTypeId",TapeP,0)),'
             f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.otherIncome.items[{NO}].amount",TapeP,0)),ISNUMBER(MATCH("expenses.capitalItems[{NCX}].itemId",TapeP,0)),{B["nProf"]}>{NP}),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
@@ -2810,7 +2932,7 @@ def build_start(B, macro):
     r += 1
     section(ws, r, 2, "Capacity", 2)
     r += 1
-    caps = [("Leases", NL), ("Vacant suites", NV), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
+    caps = [("Leases", NL), ("Vacant suites", NV), ("Unit mix types", NUM), ("Rent steps per lease", MS), ("Free-rent periods per lease", MF),
             ("Expense exclusions per lease", MX), ("Options per lease", MO), ("Landlord rights per lease (disclosure)", MR), ("Expense items", NE), ("Other income lines", NO), ("Capital items", NCX), ("Leasing profiles", NP),
             ("Months modeled (hold + 36)", MAXM), ("Tape rows", TAPE_ROWS)]
     for a, b in caps:

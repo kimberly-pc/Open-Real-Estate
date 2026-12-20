@@ -68,6 +68,7 @@ function checkDir(srcDir, outDir, labelPrefix = "") {
 checkDir(examplesDir, here);
 checkDir(join(examplesDir, "property-types"), join(here, "property-types"), "property-types/");
 checkDir(join(examplesDir, "hierarchy"), join(here, "hierarchy"), "hierarchy/");
+checkDir(join(examplesDir, "unit-mix"), join(here, "unit-mix"), "unit-mix/");
 // Coverage cases: not part of the portfolio golden. Hand calculations: coverage/check-coverage.mjs.
 checkDir(join(here, "coverage"), join(here, "coverage"));
 // portfolio golden: all top-level examples combined, sorted by filename

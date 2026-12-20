@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "per_unit_without_unit_count",
+      "severity": "error",
+      "path": "/expenses/items/0/amountUnit"
+    }
+  ]
+}

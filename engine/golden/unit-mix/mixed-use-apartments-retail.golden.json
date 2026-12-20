@@ -1,0 +1,280 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Market Street Lofts & Shops",
+    "cityState": "Columbus, OH",
+    "market": "Columbus",
+    "submarket": "Downtown / Short North",
+    "buildingSF": 36720,
+    "yearBuilt": 2019,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 36720,
+    "occupiedSF": 34980,
+    "vacantSF": 1740,
+    "occupancyPercent": 95.26
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 3.87,
+    "waltYearsBySF": 3.9,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "unitMetrics": {
+    "totalUnits": 36,
+    "occupiedUnits": 34,
+    "occupancyByUnitsPercent": 94.44,
+    "inPlaceRentPerUnit": 1770.59,
+    "marketRentPerUnit": 1883.33,
+    "lossToLeasePercent": 5.9,
+    "dcfValuePerUnit": 279317,
+    "directCapValuePerUnit": 278798,
+    "expenseRatioPercent": 35.94
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 915120,
+    "inPlaceWARentPerSFPerMonth": 2.18,
+    "marketRentPerSFPerMonth": 2.32,
+    "inPlaceVsMarketPercent": -6.15
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 300200,
+    "belowTheLineAnnual": 10800,
+    "managementFeePercentOfEGR": 4
+  },
+  "noi": {
+    "year1NOI": 602204,
+    "stabilizedAtMarketNOI": 641010
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 969785,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 31699,
+    "generalVacancy": -51984,
+    "creditLoss": -9495,
+    "effectiveGrossRevenue": 940005,
+    "operatingExpenses": -300200,
+    "managementFee": -37600,
+    "noi": 602204,
+    "belowTheLine": -24480,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 577724
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 969785,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 31699,
+        "generalVacancy": -51984,
+        "creditLoss": -9495,
+        "effectiveGrossRevenue": 940005,
+        "operatingExpenses": -300200,
+        "managementFee": -37600,
+        "noi": 602204,
+        "belowTheLine": -24480,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 577724,
+        "yieldOnCostPercent": 6.08,
+        "marketYieldOnCostPercent": 6.48
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 1025658,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 32650,
+        "generalVacancy": -53544,
+        "creditLoss": -10048,
+        "effectiveGrossRevenue": 994717,
+        "operatingExpenses": -309206,
+        "managementFee": -39789,
+        "noi": 645722,
+        "belowTheLine": -25214,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 620508,
+        "yieldOnCostPercent": 6.52,
+        "marketYieldOnCostPercent": 6.67
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 1056428,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 33630,
+        "generalVacancy": -55150,
+        "creditLoss": -10349,
+        "effectiveGrossRevenue": 1024558,
+        "operatingExpenses": -318482,
+        "managementFee": -40982,
+        "noi": 665094,
+        "belowTheLine": -25971,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 639123,
+        "yieldOnCostPercent": 6.72,
+        "marketYieldOnCostPercent": 6.87
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 1066474,
+        "freeRent": -5354,
+        "absorptionVacancy": -16063,
+        "expenseRecoveries": 32214,
+        "generalVacancy": -40609,
+        "creditLoss": -10581,
+        "effectiveGrossRevenue": 1047498,
+        "operatingExpenses": -328037,
+        "managementFee": -41900,
+        "noi": 677562,
+        "belowTheLine": -26750,
+        "tiCosts": -28800,
+        "lcCosts": -19261,
+        "cashFlow": 602750,
+        "yieldOnCostPercent": 6.81,
+        "marketYieldOnCostPercent": 7.04
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 1099352,
+        "freeRent": 0,
+        "absorptionVacancy": -24817,
+        "expenseRecoveries": 31932,
+        "generalVacancy": -33674,
+        "creditLoss": -10976,
+        "effectiveGrossRevenue": 1086634,
+        "operatingExpenses": -337878,
+        "managementFee": -43465,
+        "noi": 705291,
+        "belowTheLine": -27552,
+        "tiCosts": -11700,
+        "lcCosts": -13948,
+        "cashFlow": 652090,
+        "yieldOnCostPercent": 7.07,
+        "marketYieldOnCostPercent": 7.24
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 602204,
+    "capRatePercent": 6,
+    "grossValue": 10036740,
+    "adjustmentsApplied": [],
+    "indicatedValue": 10036740,
+    "perSF": 273.33
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8.5,
+    "reversionDiscountRatePercent": 8.5,
+    "pvOperating": 2520979,
+    "terminalGross": 11619688,
+    "terminalNet": 11329195,
+    "pvTerminal": 7534430,
+    "indicatedValue": 10055408,
+    "perSF": 273.84,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 6370000,
+    "netProceeds": 6306300,
+    "year1DebtService": 388570,
+    "dscrYear1": 1.55
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 8.89,
+      "npvAtDiscountRate": 157408,
+      "equityMultiple": 1.46,
+      "totalProfit": 4523391
+    },
+    "levered": {
+      "irrPercent": 12.42,
+      "equityMultiple": 1.71,
+      "initialEquity": 3591700,
+      "totalProfit": 2555459
+    },
+    "yieldOnCost": {
+      "year1Percent": 6.08,
+      "year1MarketPercent": 6.48
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7.5,
+      8,
+      8.5,
+      9,
+      9.5
+    ],
+    "exitCapRatesPercent": [
+      5.75,
+      6,
+      6.25,
+      6.5,
+      6.75
+    ],
+    "values": [
+      [
+        11155980,
+        10798578,
+        10469767,
+        10166250,
+        9885216
+      ],
+      [
+        10930300,
+        10581094,
+        10259825,
+        9963269,
+        9688680
+      ],
+      [
+        10710576,
+        10369343,
+        10055408,
+        9765623,
+        9497303
+      ],
+      [
+        10496624,
+        10163145,
+        9856345,
+        9573145,
+        9310923
+      ],
+      [
+        10288263,
+        9962329,
+        9662470,
+        9385677,
+        9129387
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 10055408,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "property_type_coverage",
+      "message": "propertyType \"mixed_use\": conventions specific to non-unit components (percentage rent, load factors) are not modeled yet. Every lease and unit type in the file is computed as written."
+    }
+  ]
+}

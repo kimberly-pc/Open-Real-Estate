@@ -19,6 +19,7 @@ export interface MonthlyModel {
     free: number[];
     pot: number[];
     occSF: number[];
+    umDeduct: number[];
     recoveries: number[];
     otherIncome: number[];
     generalVacancyLoss: number[];
@@ -205,6 +206,17 @@ export interface LandlordRightsReport {
         earliestBreakDate: string | null;
     }[];
 }
+export interface UnitMetrics {
+    totalUnits: number;
+    occupiedUnits: number;
+    occupancyByUnitsPercent: number;
+    inPlaceRentPerUnit: number | null;
+    marketRentPerUnit: number | null;
+    lossToLeasePercent: number;
+    dcfValuePerUnit: number | null;
+    directCapValuePerUnit: number | null;
+    expenseRatioPercent: number | null;
+}
 export declare function computeAll(deal: OreFile): {
     directCap: DirectCapResult | null;
     dcf: DcfResult | null;
@@ -270,6 +282,7 @@ export declare function computeAll(deal: OreFile): {
     cashFlows: {
         annual: AnnualRowWithYield[];
     };
+    unitMetrics?: UnitMetrics | undefined;
     landlordRights?: LandlordRightsReport | undefined;
     leaseStatus?: LeaseStatusReport | undefined;
     engineVersion: string;

@@ -290,6 +290,13 @@
           "expectedSha256": "6af6c258bbe8c23cb4ffa4f71e91cb7cbd5396a8108bd9802d5cf3d82a415cb5"
         },
         {
+          "id": "occupied-exceeds-unit-count",
+          "input": "../engine/golden/invalid/occupied-exceeds-unit-count.ore",
+          "inputSha256": "4047b69ef3e334804976337279e17369b978ccb414e00a54b3a50943baca2e61",
+          "expected": "../engine/golden/invalid/occupied-exceeds-unit-count.lint.json",
+          "expectedSha256": "78fcf789764ffd8f9f37116b117df808b9da96768dd76b0468a679c8c1fb5791"
+        },
+        {
           "id": "option-field-mismatch",
           "input": "../engine/golden/invalid/option-field-mismatch.ore",
           "inputSha256": "03ab5f1b253e4767be321efc06785070524c9a723877cc38236a786693197f13",
@@ -323,6 +330,13 @@
           "inputSha256": "c5041c8f7e153dab34ce507bd33325465bbf3f9db5fda82e848c692520f14cd5",
           "expected": "../engine/golden/invalid/other-income-ended.lint.json",
           "expectedSha256": "db1ee89280140ba0e7d85fc9f26ffbdd0b4be5fc16856d0de311b2fa90f8e657"
+        },
+        {
+          "id": "per-unit-without-unit-count",
+          "input": "../engine/golden/invalid/per-unit-without-unit-count.ore",
+          "inputSha256": "bc099c9b8f3ad88a3b4ef60a179d9d1192d5e9bed611ffc3771e15340a0a7d89",
+          "expected": "../engine/golden/invalid/per-unit-without-unit-count.lint.json",
+          "expectedSha256": "4259d94dd0514c852b1dc9cca98fe33da80e3e5160a16132d12aa1140f668b7e"
         },
         {
           "id": "percent-of-on-dollar-item",
@@ -393,6 +407,13 @@
           "inputSha256": "9773b49ac4b8b0190ad3dcd60a991d152d6a75a4ab386f7219ccca2a8baf1ce0",
           "expected": "../engine/golden/invalid/sublease-unknown-field.lint.json",
           "expectedSha256": "8ad4db080c1dd5a9107073ba4291168bf549b3105bacd305dfb8311ea0f3a767"
+        },
+        {
+          "id": "unit-type-id-duplicate",
+          "input": "../engine/golden/invalid/unit-type-id-duplicate.ore",
+          "inputSha256": "6c917ac089feb2047b039b70a12c4f96590d54046f90f95c17919a7aad7ceb8a",
+          "expected": "../engine/golden/invalid/unit-type-id-duplicate.lint.json",
+          "expectedSha256": "fc4bdea8f18a8af7b5b61dcb9b33cb0b6004e92301468ff42b7af806c7d2d8a9"
         },
         {
           "id": "unknown-field",

@@ -40,8 +40,10 @@ engine models. Anything it does not model for a given file is named in that file
 `property_type_coverage` warning; nothing is skipped silently.
 
 Two income shapes cover most property. **Lease-based** types are underwritten one
-lease at a time, which is the model ORE has today. **Unit-based** types are
-underwritten by unit type, which needs a unit mix the format does not have yet.
+lease at a time (`rentRoll.leases[]`). **Unit-based** types are underwritten by unit
+type (`rentRoll.unitMix[]`), with loss-to-lease burn-off, concessions, non-revenue
+units, turnover costs, per-unit expenses, and per-unit output metrics. Mixed-use
+properties carry both in one file.
 
 | Property type | Shape | Format | Engine | Missing | Tracked |
 |---|---|---|---|---|---|
@@ -49,18 +51,18 @@ underwritten by unit type, which needs a unit mix the format does not have yet.
 | Office, medical office, life science | lease | ✅ | ◐ | load factor, expense gross-up, parking income | #49, #24, #20, #23 |
 | Retail | lease | ◐ | ◐ | percentage rent, recovery pools with anchor exclusions, co-tenancy | #49 |
 | Data center | lease | ◐ | ◐ | rent per kW, utility pass-throughs | |
-| Multifamily, student, senior housing | unit | ◐ | ◐ | unit mix, loss to lease, concessions, other income, per-unit metrics | #45, #23 |
-| Self-storage, manufactured housing | unit | ◐ | ◐ | same as multifamily | #45 |
-| Mixed use | both | ◐ | ◐ | whatever its components are missing | |
+| Multifamily, student, senior housing | unit | ✅ | ✅ | other income (parking, fees, RUBS) | #23 |
+| Self-storage, manufactured housing | unit | ✅ | ✅ | other income (ancillary fees) | #23 |
+| Mixed use | both | ✅ | ◐ | non-unit component gaps (percentage rent, load factors) | #49, #24 |
 | Hospitality | operating | ✗ | ✗ | room revenue model; not planned until someone needs it | |
 | Land | none | ✅ | — | no income to model; sales comparison inputs travel as disclosure | #38 |
 
-Until the unit mix lands, a unit-based property is written **one unit per lease**:
-`baseRent.unit: "total_per_month"`, `reimbursement.structure: "gross"`, one leasing
-profile per unit type with a 12-month term. The engine computes that correctly.
-It is practical for a small property and verbose for a large one. See
-[`examples/small-multifamily.ore`](../examples/small-multifamily.ore) and the design
-note [`docs/design/property-types.md`](../docs/design/property-types.md).
+Small unit-based properties may also be written **one unit per lease**
+(`baseRent.unit: "total_per_month"`, `reimbursement.structure: "gross"`, one leasing
+profile per unit type with a 12-month term). See
+[`examples/small-multifamily.ore`](../examples/small-multifamily.ore),
+[`examples/unit-mix/garden-multifamily-200.ore`](../examples/unit-mix/garden-multifamily-200.ore),
+and [`examples/unit-mix/mixed-use-apartments-retail.ore`](../examples/unit-mix/mixed-use-apartments-retail.ore).
 
 ---
 

@@ -54,14 +54,17 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.baseYearExpenseIds`, `reimbursement.expenseCap.excludedExpenseIds`, a leasing profile's `baseYearExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_not_executed` | warning | A lease's `status` is `out_for_signature`, `in_negotiation` or `speculative`. The lease is still computed as written, so it changes no number; the warning lists each lease whose rent is not yet contractually fixed. The pointer is the lease's `status`. One warning per such lease, in file order. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
+| `unit_type_id_duplicate` | error | `unitTypeId` repeats an earlier entry in `rentRoll.unitMix[]`. The pointer is the later occurrence. |
+| `occupied_exceeds_unit_count` | error | A `rentRoll.unitMix[]` entry has `occupiedUnits > unitCount`. The pointer is `occupiedUnits`. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
 | `capital_item_month_range` | error | A capital item's `endMonth` is less than its `startMonth`. The pointer is `endMonth`. |
-| `capital_item_unit_count_missing` | error | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is `amountUnit`. |
+| `capital_item_unit_count_missing` | error | A capital item uses `amountUnit: "per_unit"` when neither `property.physical.unitCount` nor `rentRoll.unitMix[]` provides a unit count, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is `amountUnit`. |
 | `capital_item_before_start` | warning | A capital item is dated in a month before `valuation.analysisStartDate` (`rentRoll.asOfDate` when absent), so it is in no cash flow. The pointer is the capital item. |
 | `capital_item_after_horizon` | warning | The file has no `valuation.dcf` and a capital item runs past month 12, the last month reported, so later outlays are in no output. The pointer is the capital item. |
 | `capital_item_after_hold` | warning | A capital item's timing extends past the DCF hold period (`> holdPeriodMonths` / `holdPeriodYears * 12`), so outlays after the hold are excluded from DCF cash flows. The pointer is the capital item. |
 | `capital_item_recoverable_unamortized` | warning | A capital item sets `recoverable: true` without `amortizationYears`. Only an amortized item is charged as an operating expense, so the flag does nothing. The pointer is `recoverable`. |
+| `per_unit_without_unit_count` | error | An expense item uses `amountUnit: "per_unit_per_year"` but neither `property.physical.unitCount` nor `rentRoll.unitMix[]` provides a unit count. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_notice_range_inverted` | error | An option's `noticeDaysMin` is greater than its `noticeDaysMax`. The pointer is `noticeDaysMin`. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
@@ -103,22 +106,23 @@ Fields checked, in result order:
 2. `rentRoll.leases[].options[].type`
 3. `rentRoll.leases[].options[].rentBasis`
 4. `rentRoll.leases[].landlordRights[].type`
-5. `expenses.items[].category`
-6. `expenses.items[].amountUnit`
-7. `expenses.capitalItems[].category`
-8. `expenses.capitalItems[].amountUnit`
-9. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-10. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-11. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-12. `valuation.dcf.discountTiming`
-13. `valuation.dcf.periodConvention`
-14. `valuation.dcf.terminalValue.method`
-15. `valuation.dcf.terminalValue.noiBasis`
-16. `valuation.directCap.noiBasis`
-17. `valuation.directCap.adjustments[].type`
-18. `debt.sizing.noiBasis`
-19. `debt.sizing.valueBasis`
-20. `debt.sizing.dscrDebtService`
+5. `rentRoll.unitMix[].rentRestriction`
+6. `expenses.items[].category`
+7. `expenses.items[].amountUnit`
+8. `expenses.capitalItems[].category`
+9. `expenses.capitalItems[].amountUnit`
+10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+13. `valuation.dcf.discountTiming`
+14. `valuation.dcf.periodConvention`
+15. `valuation.dcf.terminalValue.method`
+16. `valuation.dcf.terminalValue.noiBasis`
+17. `valuation.directCap.noiBasis`
+18. `valuation.directCap.adjustments[].type`
+19. `debt.sizing.noiBasis`
+20. `debt.sizing.valueBasis`
+21. `debt.sizing.dscrDebtService`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

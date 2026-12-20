@@ -1,0 +1,275 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Cedar Creek Commons",
+    "cityState": "Raleigh, NC",
+    "market": "Raleigh-Durham",
+    "submarket": "North Raleigh",
+    "buildingSF": 181000,
+    "yearBuilt": 2016,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 181000,
+    "occupiedSF": 171950,
+    "vacantSF": 9050,
+    "occupancyPercent": 95
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": null,
+    "waltYearsBySF": null,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "unitMetrics": {
+    "totalUnits": 200,
+    "occupiedUnits": 190,
+    "occupancyByUnitsPercent": 95,
+    "inPlaceRentPerUnit": 1783.5,
+    "marketRentPerUnit": 1912.5,
+    "lossToLeasePercent": 6.75,
+    "dcfValuePerUnit": 244952,
+    "directCapValuePerUnit": 242192,
+    "expenseRatioPercent": 33.64
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 4066380,
+    "inPlaceWARentPerSFPerMonth": 1.97,
+    "marketRentPerSFPerMonth": 2.11,
+    "inPlaceVsMarketPercent": -6.75
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 1230000,
+    "belowTheLineAnnual": 60000,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 2664113,
+    "stabilizedAtMarketNOI": 2825155
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 4284600,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 0,
+    "generalVacancy": -229500,
+    "creditLoss": -40551,
+    "effectiveGrossRevenue": 4014549,
+    "operatingExpenses": -1230000,
+    "managementFee": -120436,
+    "noi": 2664113,
+    "belowTheLine": -159000,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 2505113
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 4284600,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -229500,
+        "creditLoss": -40551,
+        "effectiveGrossRevenue": 4014549,
+        "operatingExpenses": -1230000,
+        "managementFee": -120436,
+        "noi": 2664113,
+        "belowTheLine": -159000,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2505113,
+        "yieldOnCostPercent": 5.99,
+        "marketYieldOnCostPercent": 6.36
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 4585869,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -236385,
+        "creditLoss": -43495,
+        "effectiveGrossRevenue": 4305989,
+        "operatingExpenses": -1266900,
+        "managementFee": -129180,
+        "noi": 2909909,
+        "belowTheLine": -163770,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2746139,
+        "yieldOnCostPercent": 6.55,
+        "marketYieldOnCostPercent": 6.55
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 4723445,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -243477,
+        "creditLoss": -44800,
+        "effectiveGrossRevenue": 4435169,
+        "operatingExpenses": -1304907,
+        "managementFee": -133055,
+        "noi": 2997207,
+        "belowTheLine": -168683,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2828524,
+        "yieldOnCostPercent": 6.74,
+        "marketYieldOnCostPercent": 6.74
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 4865148,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -250781,
+        "creditLoss": -46144,
+        "effectiveGrossRevenue": 4568224,
+        "operatingExpenses": -1344054,
+        "managementFee": -137047,
+        "noi": 3087123,
+        "belowTheLine": -173744,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 2913379,
+        "yieldOnCostPercent": 6.95,
+        "marketYieldOnCostPercent": 6.95
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 5011103,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": -258304,
+        "creditLoss": -47528,
+        "effectiveGrossRevenue": 4705271,
+        "operatingExpenses": -1384376,
+        "managementFee": -141158,
+        "noi": 3179737,
+        "belowTheLine": -178956,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 3000781,
+        "yieldOnCostPercent": 7.16,
+        "marketYieldOnCostPercent": 7.16
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 2664113,
+    "capRatePercent": 5.5,
+    "grossValue": 48438410,
+    "adjustmentsApplied": [],
+    "indicatedValue": 48438410,
+    "perSF": 267.62
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8.25,
+    "reversionDiscountRatePercent": 8.25,
+    "pvOperating": 11437230,
+    "terminalGross": 56958761,
+    "terminalNet": 55819586,
+    "pvTerminal": 37553212,
+    "indicatedValue": 48990441,
+    "perSF": 270.67,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 28600000,
+    "netProceeds": 28385500,
+    "year1DebtService": 1673100,
+    "dscrYear1": 1.59
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 10.68,
+      "npvAtDiscountRate": 4550441,
+      "equityMultiple": 1.57,
+      "totalProfit": 25373522
+    },
+    "levered": {
+      "irrPercent": 17.03,
+      "equityMultiple": 2.05,
+      "initialEquity": 16054500,
+      "totalProfit": 16888681
+    },
+    "yieldOnCost": {
+      "year1Percent": 5.99,
+      "year1MarketPercent": 6.36
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7.25,
+      7.75,
+      8.25,
+      8.75,
+      9.25
+    ],
+    "exitCapRatesPercent": [
+      5.25,
+      5.5,
+      5.75,
+      6,
+      6.25
+    ],
+    "values": [
+      [
+        54786067,
+        52827737,
+        51039696,
+        49400659,
+        47892744
+      ],
+      [
+        53661580,
+        51748267,
+        50001329,
+        48399969,
+        46926718
+      ],
+      [
+        52566938,
+        50697406,
+        48990441,
+        47425724,
+        45986184
+      ],
+      [
+        51501204,
+        49674256,
+        48006174,
+        46477098,
+        45070348
+      ],
+      [
+        50463478,
+        48677955,
+        47047696,
+        45553292,
+        44178440
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 48990441,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": []
+}

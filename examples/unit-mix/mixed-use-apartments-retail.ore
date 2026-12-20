@@ -1,0 +1,304 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Market Street Lofts & Shops",
+    "propertyType": "mixed_use",
+    "propertySubtype": "apartments_over_retail",
+    "tenancy": "multi",
+    "description": "Synthetic example: a mixed-use building combining 36 upper-floor apartments in rentRoll.unitMix[] with 2 ground-floor retail NNN leases in rentRoll.leases[]. All data in this file is fictional.",
+    "address": {
+      "street1": "315 E Market St",
+      "city": "Columbus",
+      "state": "OH",
+      "postalCode": "43215",
+      "county": "Franklin",
+      "country": "US"
+    },
+    "location": {
+      "market": "Columbus",
+      "submarket": "Downtown / Short North"
+    },
+    "siteAreaAcres": 0.65,
+    "physical": {
+      "buildingSF": 36720,
+      "unitCount": 36,
+      "yearBuilt": 2019,
+      "stories": 4,
+      "construction": "wood_frame",
+      "sprinkler": "wet",
+      "autoParkingStalls": 44
+    },
+    "notes": "30,720 SF of residential apartments (36 units) over 6,000 SF of ground-floor retail (2 suites)."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-07-01",
+    "leases": [
+      {
+        "leaseId": "L-RET1",
+        "tenant": {
+          "name": "Bramble & Bean Coffee Roasters LLC",
+          "industry": "specialty coffee and bakery"
+        },
+        "suite": "G-101",
+        "spaceType": "retail",
+        "leasedSF": 2400,
+        "commencementDate": "2024-07-01",
+        "expirationDate": "2029-06-30",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2024-07-01",
+              "amount": 32.0
+            },
+            {
+              "startDate": "2025-07-01",
+              "amount": 32.96
+            },
+            {
+              "startDate": "2026-07-01",
+              "amount": 33.95
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      },
+      {
+        "leaseId": "L-RET2",
+        "tenant": {
+          "name": "Northstar Optical & Eyewear Inc.",
+          "industry": "retail optical"
+        },
+        "suite": "G-102",
+        "spaceType": "retail",
+        "leasedSF": 3600,
+        "commencementDate": "2025-01-01",
+        "expirationDate": "2030-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-01-01",
+              "amount": 30.0
+            },
+            {
+              "startDate": "2026-01-01",
+              "amount": 30.9
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      }
+    ],
+    "unitMix": [
+      {
+        "unitTypeId": "1X1",
+        "name": "1 Bed / 1 Bath",
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "unitCount": 20,
+        "averageUnitSF": 720,
+        "occupiedUnits": 19,
+        "inPlaceRentPerUnitPerMonth": 1550,
+        "marketRentPerUnitPerMonth": 1650,
+        "rentRestriction": "market"
+      },
+      {
+        "unitTypeId": "2X2",
+        "name": "2 Bed / 2 Bath",
+        "bedrooms": 2,
+        "bathrooms": 2,
+        "unitCount": 16,
+        "averageUnitSF": 1020,
+        "occupiedUnits": 15,
+        "inPlaceRentPerUnitPerMonth": 2050,
+        "marketRentPerUnitPerMonth": 2175,
+        "rentRestriction": "market"
+      }
+    ],
+    "notes": "Ground-floor retail is 100% leased on NNN terms; upper-floor apartments are 94.4% occupied (34 of 36 units)."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 118000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 34000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-CAM",
+        "name": "Common Area Maintenance",
+        "category": "cam",
+        "amount": 42000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-UTIL",
+        "name": "Residential Utilities (Water/Sewer/Trash)",
+        "category": "utilities",
+        "amount": 32400,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-PAY",
+        "name": "Residential On-Site Payroll",
+        "category": "payroll",
+        "amount": 1100,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-RM",
+        "name": "Residential Repairs & Maintenance",
+        "category": "repairs_maintenance",
+        "amount": 750,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-MKT",
+        "name": "Residential Marketing",
+        "category": "marketing",
+        "amount": 200,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 4.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Replacement Reserves",
+        "category": "reserves",
+        "amount": 300,
+        "amountUnit": "per_unit_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-07-01",
+    "growth": {
+      "marketRent": 3.0,
+      "expenses": 3.0
+    },
+    "generalVacancyPercent": 5.0,
+    "creditLossPercent": 1.0,
+    "leasingProfiles": {
+      "retail": {
+        "marketRent": {
+          "amount": 35.0,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 6,
+        "renewalProbabilityPercent": 65,
+        "newTenant": {
+          "tiPerSF": 25.0,
+          "lcPercentOfRent": 6.0,
+          "freeRentMonths": 2
+        },
+        "renewal": {
+          "tiPerSF": 5.0,
+          "lcPercentOfRent": 3.0,
+          "freeRentMonths": 0
+        },
+        "renewalRentPercentOfMarket": 95
+      }
+    },
+    "unitMixAssumptions": {
+      "lossToLeaseBurnOffMonths": 12,
+      "concessionsPercent": 1.5,
+      "nonRevenueUnitsPercent": 0,
+      "annualTurnoverPercent": 40,
+      "turnCostPerUnit": 950
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-07-01",
+    "methods": ["dcf", "direct_cap"],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 9800000,
+    "acquisitionCostsPercent": 1.0,
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8.5,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6.25,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 2.5
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6.0,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "debt": {
+    "ltvPercent": 65,
+    "interestRatePercent": 6.1,
+    "rateType": "fixed",
+    "termMonths": 60,
+    "amortizationMonths": 360,
+    "interestOnlyMonths": 12,
+    "originationFeePercent": 1.0,
+    "fundingDate": "2026-07-01"
+  },
+  "provenance": {
+    "generatedAt": "2026-12-11T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE Project Examples",
+      "organization": "ORE (Open Real Estate)",
+      "role": "other",
+      "email": "examples@oreformat.org"
+    },
+    "confidentiality": "None — fully synthetic example data published with the ORE specification.",
+    "notes": "All parties, documents, and figures are fictional."
+  }
+}
