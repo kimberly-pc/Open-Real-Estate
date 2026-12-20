@@ -16,57 +16,60 @@ import { withExtensions } from "./extensions.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const examplesDir = join(root, "examples");
-// Synthetic fixtures for engine paths no example reaches; goldens sit beside them.
-// Not part of the portfolio golden. Hand calculations: coverage/check-coverage.mjs.
-const coverageDir = join(here, "coverage");
 const update = process.argv.includes("--update");
 
 let failures = 0;
-const cases = [
-  ...readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort().map((f) => ({ f, dir: examplesDir, goldenDir: here })),
-  ...readdirSync(coverageDir).filter((f) => f.endsWith(".ore")).sort().map((f) => ({ f, dir: coverageDir, goldenDir: coverageDir })),
-];
-for (const { f, dir, goldenDir } of cases) {
-  const deal = JSON.parse(readFileSync(join(dir, f), "utf8"));
-  const actual = computeAll(deal);
-  const goldenPath = join(goldenDir, basename(f, ".ore") + ".golden.json");
-  if (update) {
-    writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
-    console.log(`WROTE ${basename(goldenPath)}`);
-    continue;
-  }
-  if (!existsSync(goldenPath)) {
-    failures++;
-    console.error(`MISSING golden for ${f} (run with --update)`);
-    continue;
-  }
-  const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
-  const a = JSON.stringify(actual, null, 2);
-  const e = JSON.stringify(expected, null, 2);
-  if (a === e) {
-    console.log(`PASS  ${f}`);
-    // extension policy: x- keys on every object change no output
-    if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
-      console.log(`PASS  ${f} with x- extension keys on every object`);
+function checkDir(srcDir, outDir, labelPrefix = "") {
+  if (!existsSync(srcDir)) return;
+  if (update && !existsSync(outDir)) mkdirSync(outDir, { recursive: true });
+  for (const f of readdirSync(srcDir).filter((f) => f.endsWith(".ore")).sort()) {
+    const label = labelPrefix + f;
+    const deal = JSON.parse(readFileSync(join(srcDir, f), "utf8"));
+    const actual = computeAll(deal);
+    const goldenPath = join(outDir, basename(f, ".ore") + ".golden.json");
+    if (update) {
+      writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
+      console.log(`WROTE ${labelPrefix}${basename(goldenPath)}`);
+      continue;
+    }
+    if (!existsSync(goldenPath)) {
+      failures++;
+      console.error(`MISSING golden for ${label} (run with --update)`);
+      continue;
+    }
+    const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
+    const a = JSON.stringify(actual, null, 2);
+    const e = JSON.stringify(expected, null, 2);
+    if (a === e) {
+      console.log(`PASS  ${label}`);
+      // extension policy: x- keys on every object change no output
+      if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
+        console.log(`PASS  ${label} with x- extension keys on every object`);
+      } else {
+        failures++;
+        console.error(`FAIL  ${label} with x- extension keys — outputs moved; engines must ignore x- keys`);
+      }
     } else {
       failures++;
-      console.error(`FAIL  ${f} with x- extension keys — outputs moved; engines must ignore x- keys`);
-    }
-  } else {
-    failures++;
-    console.error(`FAIL  ${f} — output differs from ${basename(goldenPath)}`);
-    const al = a.split("\n"), el = e.split("\n");
-    for (let i = 0; i < Math.max(al.length, el.length); i++) {
-      if (al[i] !== el[i]) {
-        console.error(`      first diff at line ${i + 1}:`);
-        console.error(`      expected: ${el[i] ?? "<eof>"}`);
-        console.error(`      actual:   ${al[i] ?? "<eof>"}`);
-        break;
+      console.error(`FAIL  ${label} — output differs from ${labelPrefix}${basename(goldenPath)}`);
+      const al = a.split("\n"), el = e.split("\n");
+      for (let i = 0; i < Math.max(al.length, el.length); i++) {
+        if (al[i] !== el[i]) {
+          console.error(`      first diff at line ${i + 1}:`);
+          console.error(`      expected: ${el[i] ?? "<eof>"}`);
+          console.error(`      actual:   ${al[i] ?? "<eof>"}`);
+          break;
+        }
       }
     }
   }
 }
-// portfolio golden: all examples combined, sorted by filename
+
+checkDir(examplesDir, here);
+checkDir(join(examplesDir, "property-types"), join(here, "property-types"), "property-types/");
+// Coverage cases: not part of the portfolio golden. Hand calculations: coverage/check-coverage.mjs.
+checkDir(join(here, "coverage"), join(here, "coverage"));
+// portfolio golden: all top-level examples combined, sorted by filename
 {
   const files = readdirSync(examplesDir).filter((f) => f.endsWith(".ore")).sort();
   const entries = files.map((f) => ({
@@ -86,41 +89,6 @@ for (const { f, dir, goldenDir } of cases) {
   } else {
     failures++;
     console.error("FAIL  portfolio — output differs from portfolio.golden.json");
-  }
-}
-// feature-specific fixture goldens (do not affect examples/ or portfolio)
-for (const [fixtureRel, goldenRel] of [
-  ["excel/fixtures/stress-dated-capex.ore", "dated-capex/stress-dated-capex.golden.json"],
-  ["excel/fixtures/stress-capex-amortized.ore", "dated-capex/stress-capex-amortized.golden.json"],
-]) {
-  const deal = JSON.parse(readFileSync(join(root, fixtureRel), "utf8"));
-  const actual = computeAll(deal);
-  const goldenPath = join(here, goldenRel);
-  if (update) {
-    mkdirSync(dirname(goldenPath), { recursive: true });
-    writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
-    console.log(`WROTE ${goldenRel}`);
-    continue;
-  }
-  if (!existsSync(goldenPath)) {
-    failures++;
-    console.error(`MISSING golden ${goldenRel} (run with --update)`);
-    continue;
-  }
-  const expected = JSON.parse(readFileSync(goldenPath, "utf8"));
-  const a = JSON.stringify(actual, null, 2);
-  const e = JSON.stringify(expected, null, 2);
-  if (a === e) {
-    console.log(`PASS  ${fixtureRel}`);
-    if (JSON.stringify(computeAll(withExtensions(deal)), null, 2) === e) {
-      console.log(`PASS  ${fixtureRel} with x- extension keys on every object`);
-    } else {
-      failures++;
-      console.error(`FAIL  ${fixtureRel} with x- extension keys — outputs moved; engines must ignore x- keys`);
-    }
-  } else {
-    failures++;
-    console.error(`FAIL  ${fixtureRel} — output differs from ${goldenRel}`);
   }
 }
 

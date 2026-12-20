@@ -1,0 +1,445 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Example Office Center",
+    "propertyType": "office",
+    "propertySubtype": "suburban_office",
+    "tenancy": "multi",
+    "description": "Synthetic example: three-story Class B suburban multi-tenant office building with four tenants and one vacant suite. Exercises MG base-year leases with actual base-year expenses, NNN controllable expense cap, admin fee markup, free rent, and renewal options. All data in this file is fictional.",
+    "address": {
+      "street1": "600 Example Street",
+      "city": "Plano",
+      "state": "TX",
+      "postalCode": "75024",
+      "county": "Collin",
+      "country": "US"
+    },
+    "location": {
+      "market": "Dallas-Fort Worth",
+      "submarket": "Legacy / Far North Dallas"
+    },
+    "parcels": [
+      {
+        "apn": "R-4410-002-0180-1",
+        "landAcres": 5.4,
+        "zoning": "O-2"
+      }
+    ],
+    "siteAreaAcres": 5.4,
+    "physical": {
+      "buildingSF": 92000,
+      "yearBuilt": 1998,
+      "yearRenovated": 2021,
+      "stories": 3,
+      "construction": "other",
+      "sprinkler": "wet",
+      "autoParkingStalls": 368,
+      "coverageRatio": 0.13
+    },
+    "notes": "buildingSF (92,000 RSF) reflects BOMA rentable area with an approximate 14% common-area load factor (~80,700 USF). Surface and covered parking provides 368 stalls (4.0/1,000 RSF); reserved covered parking fees (~$35/stall/month on 80 stalls) are disclosed here because parking/other income is not yet modeled in ORE v0.1. Operating expenses are stated at stabilized 95% occupancy; dynamic occupancy gross-up is not yet modeled."
+  },
+  "rentRoll": {
+    "asOfDate": "2026-06-01",
+    "leases": [
+      {
+        "leaseId": "L-100",
+        "tenant": {
+          "name": "Example Tenant 01",
+          "industry": "actuarial and benefits consulting",
+          "creditNotes": "Regional partnership, 9 years in occupancy across prior and current leases."
+        },
+        "suite": "100",
+        "spaceType": "full_floor",
+        "leasedSF": 26500,
+        "commencementDate": "2023-07-01",
+        "expirationDate": "2029-06-30",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-07-01",
+              "amount": 31.5
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "mg",
+          "baseYear": 2023,
+          "baseYearExpenseAmount": 995000,
+          "adminFeePercent": 10,
+          "notes": "Modified gross over actual CY2023 base-year recoverable expenses ($995,000) with a 10% administrative fee on excess recoveries. Lease also includes a 5% controllable expense cap over base year (not applied by the engine on MG structures in v0.1)."
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 9,
+            "renewalTermMonths": 60,
+            "rentBasis": "market"
+          }
+        ],
+        "securityDeposit": {
+          "amount": 69563,
+          "form": "letter_of_credit"
+        }
+      },
+      {
+        "leaseId": "L-200",
+        "tenant": {
+          "name": "Example Tenant 02",
+          "industry": "civil and structural engineering",
+          "creditNotes": "Employee-owned engineering firm headquartered on-site."
+        },
+        "suite": "200",
+        "spaceType": "multi_tenant_office",
+        "leasedSF": 22000,
+        "commencementDate": "2022-02-01",
+        "expirationDate": "2027-01-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2026-02-01",
+              "amount": 29.0
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "mg",
+          "baseYear": 2022,
+          "baseYearExpenseAmount": 940000,
+          "notes": "Actual CY2022 base-year recoverable expenses ($940,000) provided directly."
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 9,
+            "renewalTermMonths": 60,
+            "rentBasis": "percent_of_market",
+            "percentOfMarket": 95
+          }
+        ],
+        "securityDeposit": {
+          "amount": 53167,
+          "form": "cash"
+        },
+        "notes": "Near-term rollover expiring January 2027; one 5-year renewal option at 95% of fair market rent."
+      },
+      {
+        "leaseId": "L-250",
+        "tenant": {
+          "name": "Example Tenant 03",
+          "industry": "wealth management"
+        },
+        "suite": "250",
+        "spaceType": "multi_tenant_office",
+        "leasedSF": 15500,
+        "commencementDate": "2025-10-01",
+        "expirationDate": "2030-09-30",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2025-10-01",
+              "amount": 33.0
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "mg",
+          "baseYear": 2025,
+          "baseYearExpenseAmount": 1075000,
+          "adminFeePercent": 15
+        },
+        "freeRent": [
+          {
+            "startDate": "2026-10-01",
+            "endDate": "2026-10-31",
+            "percentAbated": 100
+          }
+        ],
+        "securityDeposit": {
+          "amount": 42625,
+          "form": "cash"
+        },
+        "notes": "Month 13 free rent (October 2026) is still ahead of the as-of date."
+      },
+      {
+        "leaseId": "L-300",
+        "tenant": {
+          "name": "Example Tenant 04",
+          "industry": "healthcare administration",
+          "creditNotes": "Regional diagnostic lab corporate office."
+        },
+        "suite": "300",
+        "spaceType": "multi_tenant_office",
+        "leasedSF": 17200,
+        "commencementDate": "2024-03-01",
+        "expirationDate": "2031-02-28",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2026-03-01",
+              "amount": 22.5
+            }
+          ]
+        },
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 15,
+          "expenseCap": {
+            "capPercent": 4,
+            "basis": "cumulative_compounded",
+            "baseYearControllableAmount": 530000
+          },
+          "notes": "NNN structure with 15% administrative fee and a 4% cumulative-compounded cap on controllable operating expenses off a $530,000 base."
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "noticeMonths": 9,
+            "renewalTermMonths": 60,
+            "rentBasis": "market"
+          }
+        ],
+        "securityDeposit": {
+          "amount": 32250,
+          "form": "letter_of_credit"
+        }
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "350",
+        "sf": 10800,
+        "spaceType": "multi_tenant_office",
+        "notes": "Second-generation office suite vacated February 2026; spec suite refresh budgeted in new-tenant TI."
+      }
+    ],
+    "notes": "Four in-place tenants plus one vacant suite sum to 92,000 RSF (88.3% occupied). Rents are quoted per SF per year per office market convention."
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "category": "real_estate_taxes",
+        "amount": 3.45,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": false,
+        "growthOverridePercent": 3.0
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Property Insurance",
+        "category": "insurance",
+        "amount": 0.65,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": false
+      },
+      {
+        "expenseId": "E-UTIL",
+        "name": "Utilities (Electric, Water, Sewer)",
+        "category": "utilities",
+        "amount": 2.1,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": false
+      },
+      {
+        "expenseId": "E-JAN",
+        "name": "Janitorial & Common Area Maintenance",
+        "category": "cam",
+        "amount": 2.4,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-RM",
+        "name": "Repairs, HVAC & Elevator Maintenance",
+        "category": "repairs_maintenance",
+        "amount": 1.85,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-ADM",
+        "name": "Property Administration & Security",
+        "category": "administrative",
+        "amount": 1.15,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management Fee",
+        "category": "management_fee",
+        "amount": 3.0,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true,
+        "controllable": true
+      },
+      {
+        "expenseId": "E-RES",
+        "name": "Capital Reserves",
+        "category": "reserves",
+        "amount": 0.25,
+        "amountUnit": "per_sf_per_year",
+        "recoverable": false,
+        "belowTheLine": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "asOfDate": "2026-06-01",
+    "growth": {
+      "marketRent": 2.5,
+      "expenses": 3.0,
+      "cpi": 2.5
+    },
+    "generalVacancyPercent": 7.0,
+    "creditLossPercent": 1.0,
+    "leasingProfiles": {
+      "full_floor": {
+        "marketRent": {
+          "amount": 33.0,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "mg",
+        "downtimeMonths": 9,
+        "renewalProbabilityPercent": 65,
+        "newTenant": {
+          "tiPerSF": 35,
+          "lcPercentOfRent": 6,
+          "freeRentMonths": 3
+        },
+        "renewal": {
+          "tiPerSF": 12,
+          "lcPercentOfRent": 3,
+          "freeRentMonths": 1
+        },
+        "renewalRentPercentOfMarket": 95
+      },
+      "multi_tenant_office": {
+        "marketRent": {
+          "amount": 34.0,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "fixed_percent",
+          "rate": 3.0,
+          "frequencyMonths": 12
+        },
+        "reimbursementStructure": "mg",
+        "downtimeMonths": 7,
+        "renewalProbabilityPercent": 60,
+        "newTenant": {
+          "tiPerSF": 30,
+          "lcPercentOfRent": 6,
+          "freeRentMonths": 2
+        },
+        "renewal": {
+          "tiPerSF": 10,
+          "lcPercentOfRent": 3,
+          "freeRentMonths": 0
+        },
+        "renewalRentPercentOfMarket": 95
+      }
+    },
+    "notes": "Market rents quoted full-service/MG base-year per SF per year. Rollover downtime, TI, and free rent reflect suburban Class B office norms."
+  },
+  "valuation": {
+    "analysisStartDate": "2026-06-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "interestAppraised": "leased_fee",
+    "valuePremise": "as_is",
+    "purpose": "acquisition",
+    "purchasePrice": 18200000,
+    "acquisitionCostsPercent": 1.0,
+    "dcf": {
+      "holdPeriodYears": 7,
+      "discountRatePercent": 9.25,
+      "discountTiming": "monthly",
+      "periodConvention": "end",
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 8.0,
+        "noiBasis": "forward_year",
+        "sellingCostsPercent": 2.0,
+        "deductUnfundedObligations": true
+      }
+    },
+    "directCap": {
+      "capRatePercent": 7.75,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "debt": {
+    "ltvPercent": 60,
+    "interestRatePercent": 6.5,
+    "rateType": "fixed",
+    "termMonths": 60,
+    "amortizationMonths": 360,
+    "interestOnlyMonths": 24,
+    "originationFeePercent": 1.0,
+    "fundingDate": "2026-06-01"
+  },
+  "provenance": {
+    "generatedAt": "2026-12-10T17:00:00Z",
+    "generatedBy": {
+      "name": "ORE Project Examples",
+      "organization": "ORE (Open Real Estate)",
+      "role": "other",
+      "email": "examples@oreformat.org"
+    },
+    "sourceDocuments": [
+      {
+        "name": "Synthetic Office Rent Roll June 2026",
+        "type": "rent_roll",
+        "date": "2026-06-01"
+      },
+      {
+        "name": "Synthetic CY2025 Office Operating Statement",
+        "type": "operating_statement",
+        "date": "2026-02-01"
+      }
+    ],
+    "confidentiality": "None — fully synthetic example data published with the ORE specification.",
+    "notes": "All parties, addresses, documents, and figures are fictional."
+  }
+}
