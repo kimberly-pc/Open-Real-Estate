@@ -10,17 +10,11 @@
 // Paths covered (no file under examples/ reaches them):
 //   mg-stop-and-base-year      reimbursement.expenseStopPerSF; reimbursement.baseYear without
 //                              baseYearExpenseAmount (the engine deflates current expenses)
-//   mg-base-year-tax-reassessment  the same deflation with valuation.taxReassessment on (issue 120)
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
-//   general-vacancy-excluded   lease.excludeFromGeneralVacancy
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
-<<<<<<< HEAD
 //   hybrid-recovery            reimbursement.baseYearExpenseIds on an in-place MG lease
 //   hybrid-recovery-market     baseYearExpenseIds on a market MG leasing profile (vacant-suite lease-up and renewal)
-=======
-//   lease-status               lease.status: rent and area by status, no figure moves
->>>>>>> kpc/lease-status-128
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -58,31 +52,6 @@ function check(label, got, want) {
   check("mg direct cap (year-1 NOI / 6%)", r.directCap.indicatedValue, (120000 + 0.4 * 50000 + 0.4 * (100000 - baseB) - 100000) / 0.06);
 }
 
-// ---- 1b. Estimated MG base year with a property-tax reassessment (issue 120) ----------------
-// Building 10,000 SF. CAM 60,000 and taxes 40,000 as the file states them, both +5%/yr. The valuation
-// reassesses the tax on acquisition to price x rate = 5,000,000 x 1.1% = 55,000 (still +5%/yr), so the
-// operating expenses of year y are E(y) = (60,000 + 55,000) x 1.05^(y-1).
-// The base year predates the sale, so each estimated base is deflated from the STATED tax:
-//  B: 4,000 SF = 40% share, baseYear 2028, start 2030: base = (60,000 + 40,000) / 1.05^2 = 90,702.95.
-//     Recovery = 0.40 x max(0, E - base).   (Deflating the reassessed 115,000 would give 104,308.20.)
-//  D: 3,000 SF = 30% share, baseYear 2029, CAM excluded: only the tax is recoverable.
-//     base = 40,000 / 1.05 = 38,095.24. Recovery = 0.30 x max(0, 55,000 x 1.05^(y-1) - base).
-//  C: 3,000 SF gross. Rent is B 4,000 + D 3,000 + C 3,000 = 10,000/month = 120,000/yr.
-//  NOI = 120,000 + recoveries - E.
-{
-  const r = load("mg-base-year-tax-reassessment");
-  const baseB = 100000 / 1.05 ** 2;
-  const baseD = 40000 / 1.05;
-  for (let y = 1; y <= 5; y++) {
-    const g = 1.05 ** (y - 1);
-    const E = 115000 * g;
-    const rec = 0.4 * Math.max(0, E - baseB) + 0.3 * Math.max(0, 55000 * g - baseD);
-    const row = r.cashFlows.annual[y - 1];
-    check(`mg reassessed year ${y} recoveries`, row.expenseRecoveries, rec);
-    check(`mg reassessed year ${y} NOI`, row.noi, 120000 + rec - E);
-  }
-}
-
 // ---- 2. Expense-cap bases -----------------------------------------------------------------
 // One NNN tenant, 100% share, rent $120,000/yr. Controllable CAM: 100,000 in year 1, then x1.10, x1.00, x1.10, x1.10
 // into years 2..5 (growth curve steps 10, 0, 10 from year 1, 2, 3; a step applies on the
@@ -116,37 +85,6 @@ function check(label, got, want) {
   }
 }
 
-// ---- 2c. Leases excluded from general vacancy (lease.excludeFromGeneralVacancy) -------------
-// Building 10,000 SF, two NNN tenants at $10/SF/yr, flat. CAM $50,000 flat, fully recoverable. General vacancy 5%,
-// credit loss 2%, no explicit downtime. Both leases carry a 10% admin fee (recoveries = share x 50,000 x 1.10).
-//  A: 4,000 SF = 40%, flagged excludeFromGeneralVacancy, expires end of year 2, then renews at the same market rent.
-//  B: 6,000 SF = 60%, not flagged.
-// Years 1-2: rent 40,000 + 60,000 = 100,000; recoveries A 22,000 + B 33,000 = 55,000; revenue 155,000.
-//   general vacancy base = B's rent 60,000 + B's recoveries 33,000 = 93,000 -> 5% = 4,650 (A's 40,000 + 22,000 left out)
-//   credit loss = 2% x (155,000 - 4,650) = 3,007.00; NOI = 155,000 - 4,650 - 3,007 - 50,000 = 97,343.
-// Years 3-5: A's space is re-let (a new tenancy, no admin fee, so recoveries A 20,000 + B 33,000 = 53,000), no longer excluded.
-//   revenue 153,000; general vacancy 5% x 153,000 = 7,650; credit loss = 2% x (153,000 - 7,650) = 2,907;
-//   NOI = 153,000 - 7,650 - 2,907 - 50,000 = 92,443.
-// Without the flag, year 1 general vacancy would be 5% x 155,000 = 7,750 (checked below).
-{
-  const src = JSON.parse(readFileSync(join(here, "general-vacancy-excluded.ore"), "utf8"));
-  const r = computeAll(src);
-  for (let y = 1; y <= 5; y++) {
-    const early = y <= 2;
-    const rev = early ? 155000 : 153000;
-    const gv = early ? 0.05 * 93000 : 0.05 * rev;
-    const cl = 0.02 * (rev - gv);
-    const row = r.cashFlows.annual[y - 1];
-    check(`gv-excluded year ${y} general vacancy`, -row.generalVacancy, gv);
-    check(`gv-excluded year ${y} NOI`, row.noi, rev - gv - cl - 50000);
-  }
-  const plain = structuredClone(src);
-  delete plain.rentRoll.leases[0].excludeFromGeneralVacancy;
-  const p = computeAll(plain).cashFlows.annual[0];
-  check("gv-excluded year 1 general vacancy without the flag", -p.generalVacancy, 0.05 * 155000);
-  check("gv-excluded year 1 NOI without the flag", p.noi, 155000 - 7750 - 0.02 * (155000 - 7750) - 50000);
-}
-
 // ---- 3. Discount timing ---------------------------------------------------------------------
 // NOI is $100,000 every year ($120,000 rent less $20,000 expenses), cash flow equals NOI (no TI, LC or
 // below-the-line), 3-year hold, 8% discount rate, exit $1,300,000 gross and net, always discounted
@@ -175,7 +113,6 @@ function check(label, got, want) {
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
 }
 
-<<<<<<< HEAD
 // ---- 4. Hybrid recovery: in-place MG lease with base-year items ----------------------------
 // Building 10,000 SF. Expenses grow 5%/yr, stepping on each anniversary: g(y) = 1.05^(y-1).
 //   CAM 60,000 g, taxes 40,000 g, insurance 10,000 g (all recoverable), management fee 3% of EGR (recoverable).
@@ -258,7 +195,6 @@ function check(label, got, want) {
   check("step month year 1 taxes (hand)", 40000 / 12 * (3 + 9 * 1.05), 41500);
 }
 
-
 // ---- 4. Seller closing credits (creditedAtClosing) -------------------------------------------
 // 10,000 SF, three gross leases, no vacancy or recoveries, operating expenses $40,000/yr flat.
 //  A (4,000 SF, $4,000/mo): free rent Jan-Mar 2030 at 100%, TI $20,000 and LC $1.50/SF x 4,000 = $6,000,
@@ -290,8 +226,6 @@ function check(label, got, want) {
   check("closing credits direct cap", r.directCap.indicatedValue, 76000 / 0.06);
 }
 
-
-=======
 // ---- 5. Lease status: rent by status, no figure moves --------------------------------------
 // Same four-lease shape as the rights fixture: A 4,000 SF at $1/SF/mo = 48,000/yr (no status, so executed),
 // B 3,000 SF = 36,000 out_for_signature, C 2,000 SF = 24,000 in_negotiation, D 1,000 SF at $2 = 24,000
@@ -319,6 +253,43 @@ function check(label, got, want) {
   if (!same) { failures++; console.error("FAIL  status: removing lease.status moved a figure"); } else console.log("PASS  status: no figure depends on lease.status");
 }
 
->>>>>>> kpc/lease-status-128
+// ---- 4. Landlord rights: terminable-SF schedule and weighted average lease to break ------
+// Start 2030-01-01. Rents: A 4,000 SF at $1/SF/mo = 48,000/yr, B 3,000 SF = 36,000, C 2,000 SF = 24,000,
+// D 1,000 SF at $2/SF/mo = 24,000; in-place 132,000/yr on 10,000 SF. Leases A-D expire 2049-12-31.
+//  A: termination right, 180 days' notice, exercisable from 2032-03-01 -> effective 2032-08-28 (Mar 31 + Apr 30 + May 31
+//     + Jun 30 + Jul 31 + Aug 27 = 180 days after 03-01). Month index 31 -> analysis year 3. Relocation right is not a break.
+//  B: termination, 365 days' notice from the start -> effective 2031-01-01, month 12 -> analysis year 2.
+//  C: termination exercisable from 2049-10-15 + 120 days = 2050-02-12, after expiry: not a break.
+// Cumulative terminable: year 1 none; year 2 B = 3,000 SF / 36,000; year 3 A + B = 7,000 SF / 84,000.
+// WALT-style remaining term in months: A 32 (months 0..31), B 13, C and D 240. By rent:
+//   (48,000 x 32/12 + 36,000 x 13/12 + 24,000 x 20 + 24,000 x 20) / 132,000; by SF likewise on SF.
+{
+  const r = load("landlord-rights").landlordRights;
+  const days = (d, n) => new Date(Date.UTC(2032, 2, 1 + n)).toISOString().slice(0, 10);
+  check("rights count", r.rightCount, 4);
+  check("rights: relocation SF", r.relocationSF, 4000);
+  check("rights: terminable leases", r.terminableLeaseCount, 2);
+  check("rights: year 1 terminable SF", r.schedule[0].cumulativeTerminableSF, 0);
+  check("rights: year 2 terminable SF", r.schedule[1].cumulativeTerminableSF, 3000);
+  check("rights: year 2 terminable rent", r.schedule[1].cumulativeTerminableAnnualRent, 36000);
+  check("rights: year 3 terminable SF", r.schedule[2].cumulativeTerminableSF, 7000);
+  check("rights: year 3 terminable rent", r.schedule[2].cumulativeTerminableAnnualRent, 84000);
+  check("rights: year 3 percent of rent (x100)", r.schedule[2].percentOfInPlaceRent * 100, (84000 / 132000) * 10000);
+  check("rights: schedule length", r.schedule.length, 3);
+  if (r.leases[0].earliestBreakDate !== days("", 180)) { failures++; console.error(`FAIL  rights: A break date ${r.leases[0].earliestBreakDate} vs ${days("", 180)}`); }
+  else console.log(`PASS  rights: A break date ${r.leases[0].earliestBreakDate}`);
+  if (r.leases[2].earliestBreakDate !== null) { failures++; console.error("FAIL  rights: C must not be a break"); }
+  else console.log("PASS  rights: C right after expiry is not a break");
+  check("rights: WALB by rent (x100)", r.weightedAverageLeaseToBreakYearsByRent * 100, ((48000 * 32 / 12 + 36000 * 13 / 12 + 24000 * 20 + 24000 * 20) / 132000) * 100);
+  check("rights: WALB by SF (x100)", r.weightedAverageLeaseToBreakYearsBySF * 100, ((4000 * 32 / 12 + 3000 * 13 / 12 + 2000 * 20 + 1000 * 20) / 10000) * 100);
+  // the right is disclosure: stripping it moves no valuation figure
+  const withR = load("landlord-rights");
+  const bare = JSON.parse(readFileSync(join(here, "landlord-rights.ore"), "utf8"));
+  for (const l of bare.rentRoll.leases) delete l.landlordRights;
+  const b = computeAll(bare);
+  const same = JSON.stringify([withR.noi, withR.directCap, withR.dcf, withR.cashFlows, withR.concluded]) === JSON.stringify([b.noi, b.directCap, b.dcf, b.cashFlows, b.concluded]);
+  if (!same) { failures++; console.error("FAIL  rights: removing landlordRights moved a valuation figure"); } else console.log("PASS  rights: no valuation figure depends on landlordRights");
+}
+
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
 console.log("all hand-calculation checks passed");

@@ -1601,6 +1601,9 @@ function computeLeaseStatus(deal: OreFile, ctx0: EngineCtx): LeaseStatusReport |
     nonExecutedLeaseCount: deal.rentRoll.leases.length - exec.n,
     nonExecutedPercentOfInPlaceRent: totRent > 0 ? round2(((totRent - exec.rent) / totRent) * 100) : 0,
     byStatus,
+  };
+}
+
 // ----------------------------------------------------- landlord rights
 //
 // Disclosure of landlord-held rights (lease.landlordRights[]) and a

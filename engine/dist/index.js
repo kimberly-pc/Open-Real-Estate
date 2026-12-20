@@ -301,17 +301,30 @@ function rolloverStreams(t, sf, profile, ctx, memo) {
     }
     return out;
 }
+function renewalFloorOf(opt) {
+    const f = opt.rentFloor;
+    if (f === "last_payable_rent")
+        return f;
+    if (typeof f === "number" && Number.isFinite(f) && f >= 0)
+        return f;
+    return null;
+}
 function resolveRenewalOption(lease, profile, expiry, ctx) {
     const opt = (lease.options ?? []).find((o) => o.type === "renewal");
     if (!opt)
         return null;
     const basis = opt.rentBasis ?? "market";
-    if (basis === "market")
+    const floor = renewalFloorOf(opt);
+    if (basis === "market" && floor == null)
         return null;
     const market = marketRate(profile, lease.leasedSF, expiry, ctx);
     let optRent;
     let rawFixedMonthly;
     let percentOfMarket;
+    let rate0;
+    let isFixed = false;
+    let termMonths = profile.termMonths;
+    let belowMarket = false;
     if (basis === "fixed") {
         if (opt.fixedRent == null)
             return null;
@@ -324,19 +337,45 @@ function resolveRenewalOption(lease, profile, expiry, ctx) {
         percentOfMarket = opt.percentOfMarket;
         optRent = (opt.percentOfMarket / 100) * market;
     }
+    else if (basis === "market") {
+        optRent = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * market; // the generic renewal rent
+    }
     else {
         return null;
     }
+    if (basis === "market") {
+        rate0 = optRent; // a floor-only option: the profile's term and escalation, the rent floored below
+    }
+    else {
+        rate0 = Math.min(optRent, market);
+        isFixed = basis === "fixed";
+        termMonths = opt.renewalTermMonths ?? profile.termMonths;
+        belowMarket = optRent < market - 1e-6;
+    }
+    if (floor != null) {
+        // last payable rent: the contract rent in the lease's final month (expiry is the first month after it)
+        const floorRent = floor === "last_payable_rent"
+            ? (expiry >= 1 ? contractRate(lease, expiry - 1, ctx) : 0)
+            : monthlyTotal(floor, lease.baseRent.unit, lease.leasedSF);
+        // a non-finite floor (an absurd stated number) is ignored rather than priced as Infinity
+        if (Number.isFinite(floorRent) && floorRent > rate0 + 1e-6) {
+            // the warning is about a renewal that is modelled; with no renewal probability it is moot
+            if ((profile.renewalProbabilityPercent ?? 0) > 0)
+                ctx.warnings.add("renewal_floor_binds", `Lease ${lease.leaseId}: the renewal rent floor (${floor === "last_payable_rent" ? "last payable rent" : "stated floor"}) is above the market-based renewal rent at expiry, so the renewal branch is priced at the floor, above market. A rational tenant may not renew above market: consider lowering renewalProbabilityPercent.`, "rfloor:" + lease.leaseId);
+            rate0 = floorRent;
+            belowMarket = false;
+        }
+    }
     return {
         leaseId: lease.leaseId,
-        rate0: Math.min(optRent, market),
-        termMonths: opt.renewalTermMonths ?? profile.termMonths,
-        isFixed: basis === "fixed",
-        basis,
+        rate0,
+        termMonths,
+        isFixed,
+        basis: basis === "fixed" ? "fixed" : basis === "percent_of_market" ? "percent_of_market" : "market",
         rawFixedMonthly,
         percentOfMarket,
-        remainingCount: Math.max(1, Math.floor(opt.renewalCount ?? 1)),
-        belowMarket: optRent < market - 1e-6,
+        remainingCount: basis === "market" ? 1 : Math.max(1, Math.floor(opt.renewalCount ?? 1)),
+        belowMarket,
     };
 }
 /**
@@ -545,7 +584,7 @@ function isControllable(item) {
         return item.controllable;
     return !(item.category === "real_estate_taxes" || item.category === "insurance" || item.category === "utilities");
 }
-function expensesAt(ctx, m, excludeIds) {
+function expensesAt(ctx, m, excludeIds, capExcludeIds) {
     const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
     const growth = ctx.deal.marketAssumptions?.growth.expenses;
     for (const item of ctx.deal.expenses?.items ?? []) {
@@ -571,7 +610,8 @@ function expensesAt(ctx, m, excludeIds) {
             out.aboveFixed += monthly;
             if (item.recoverable) {
                 out.recoverableFixed += monthly;
-                if (isControllable(item))
+                // a lease's expenseCap.excludedExpenseIds takes an item out of that lease's controllable (capped) pool
+                if (isControllable(item) && !capExcludeIds?.includes(item.expenseId))
                     out.recoverableControllable += monthly;
             }
         }
@@ -611,8 +651,9 @@ function capCeilingsAnnual(ctx, lease, years) {
     const excl = lease.reimbursement.excludedExpenses;
     const c = cap.capPercent / 100;
     const basis = cap.basis ?? "cumulative_compounded";
-    const base = cap.baseYearControllableAmount ?? expensesAt(ctx, 0, excl).recoverableControllable * 12;
-    const actual = (y) => expensesAt(ctx, (y - 1) * 12, excl).recoverableControllable * 12;
+    const capExcl = cap.excludedExpenseIds;
+    const base = cap.baseYearControllableAmount ?? expensesAt(ctx, 0, excl, capExcl).recoverableControllable * 12;
+    const actual = (y) => expensesAt(ctx, (y - 1) * 12, excl, capExcl).recoverableControllable * 12;
     const out = [];
     if (basis === "non_cumulative") {
         let prevPaid = base;
@@ -660,6 +701,12 @@ export function buildModel(deal, horizon, warnings) {
     const hybFeeShare = new Array(horizon).fill(0);
     const contractVsMarket = new Array(horizon).fill(0);
     const closingCredits = [];
+    // Leases flagged excludeFromGeneralVacancy: their potential rent, and their expense recoveries
+    // (SF-fraction part and direct-dollar part, kept apart because the first scales with the month's
+    // recoverable expenses), come out of the base the general-vacancy allowance is charged on.
+    const gvExPot = new Array(horizon).fill(0);
+    const gvExRecFrac = new Array(horizon).fill(0);
+    const gvExRecDirect = new Array(horizon).fill(0);
     // --- in-place leases (or market terms throughout, if fee simple)
     for (const lease of deal.rentRoll.leases) {
         const profile = profileFor(ctx, lease.spaceType);
@@ -693,9 +740,13 @@ export function buildModel(deal, horizon, warnings) {
             else if (r.baseYear != null) {
                 const yearsBack = yearOf(ctx.start) - r.baseYear;
                 const g = rateForYear(deal.marketAssumptions?.growth.expenses ?? 0, 1);
-                const recovNow = hyIds ? hybridSplit(ctx, 0, hyIds, r.excludedExpenses).base : expensesAt(ctx, 0, r.excludedExpenses).recoverableFixed;
+                // The base year predates the sale, so deflate the tax the file states, not the reassessed
+                // tax (valuation.taxReassessment), which would overstate the base and understate recoveries.
+                const noTaxCtx = { ...ctx, taxOverride: undefined };
+                const recovNow = hyIds ? hybridSplit(noTaxCtx, 0, hyIds, r.excludedExpenses).base : expensesAt(noTaxCtx, 0, r.excludedExpenses).recoverableFixed;
                 mgBaseMonthly = recovNow / Math.pow(1 + g / 100, Math.max(0, yearsBack));
-                warnings.add("mg_base_year_estimated", `Lease ${lease.leaseId}: ${r.baseYear} base-year expenses estimated by deflating current recoverable expenses at ${g}%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision.`, "mgest:" + lease.leaseId);
+                const taxNote = ctx.taxOverride ? " Property tax is taken at the file's stated amount, before the valuation.taxReassessment increase." : "";
+                warnings.add("mg_base_year_estimated", `Lease ${lease.leaseId}: ${r.baseYear} base-year expenses estimated by deflating current recoverable expenses at ${g}%/yr; provide the actual base-year amount via reimbursement.baseYearExpenseAmount for precision.${taxNote}`, "mgest:" + lease.leaseId);
             }
             else {
                 warnings.add("mg_no_base", `Lease ${lease.leaseId}: MG lease has neither baseYear nor expenseStopPerSF; zero recoveries modeled.`, "mgnb:" + lease.leaseId);
@@ -717,6 +768,7 @@ export function buildModel(deal, horizon, warnings) {
             const rate = contractRate(lease, m, ctx);
             const ab = abatement(lease, m, ctx);
             creditedFree += rate * (ab.rentFactor - ab.creditedFactor);
+            const recFrac0 = total.recovNNN[m], recDirect0 = mgRecov[m];
             total.pot[m] += rate;
             total.occSF[m] += lease.leasedSF;
             total.sched[m] += rate * ab.rentFactor;
@@ -740,7 +792,7 @@ export function buildModel(deal, horizon, warnings) {
                 // (kept on the aggregate path above so the lease still recovers its mgmt fee).
                 if (capCeil) {
                     const ceilingMonthly = capCeil[Math.min(Math.floor(m / 12), capCeil.length - 1)] / 12;
-                    const controllableMonthly = expensesAt(ctx, m, lease.reimbursement.excludedExpenses).recoverableControllable;
+                    const controllableMonthly = expensesAt(ctx, m, lease.reimbursement.excludedExpenses, cap.excludedExpenseIds).recoverableControllable;
                     const excess = Math.max(0, controllableMonthly - ceilingMonthly);
                     if (excess > 0)
                         mgRecov[m] -= share * excess * adminMarkup;
@@ -763,6 +815,11 @@ export function buildModel(deal, horizon, warnings) {
             // reimbursement (an intentional $0 recovery, not a missing case).
             if (profile)
                 contractVsMarket[m] += rate - marketRate(profile, lease.leasedSF, m, ctx);
+            if (lease.excludeFromGeneralVacancy) {
+                gvExPot[m] += rate;
+                gvExRecFrac[m] += (total.recovNNN[m] - recFrac0) / ctx.buildingSF;
+                gvExRecDirect[m] += mgRecov[m] - recDirect0;
+            }
         }
         // unfunded in-place TI/LC obligations
         const tiAmt = lease.tenantImprovements
@@ -912,9 +969,12 @@ export function buildModel(deal, horizon, warnings) {
             const num = fixedRecov + feeFrac * (pEr * a + (e.pctRec.rent + e.pctRec.total) * rentCollected);
             return num / (den <= 0 ? 1 : den);
         };
+        // Base the general-vacancy allowance is charged on, before the recoverable-fee recoveries:
+        // potential rent less the excluded leases' potential rent and (fixed) recoveries.
+        const gvPot = total.pot[m] - gvExPot[m] - (gvExRecFrac[m] * e.recoverableFixed + gvExRecDirect[m]);
         const solveBranches = (pEr) => {
-            const rc = solveRc(gvPct * total.pot[m] - explicitVacancy, 1 - gvPct, pEr);
-            return gvPct * (total.pot[m] + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
+            const rc = solveRc(gvPct * gvPot - explicitVacancy, 1 - gvPct, pEr);
+            return gvPct * (gvPot + rc) - explicitVacancy < 0 ? solveRc(0, 1, pEr) : rc;
         };
         const recoveries = Math.max(solveBranches(e.pctRec.egr), solveBranches(0));
         // Other income (S subject to general vacancy, X exempt) sits outside the recovery solve above:
@@ -922,8 +982,8 @@ export function buildModel(deal, horizon, warnings) {
         // The fee itself is charged on the full revenue: pE on max(0, N), pT on R + Rc + S + X.
         const oi = otherIncomeAt(deal, start, m);
         const egr = rentCollected + recoveries + oi.subject + oi.exempt;
-        // general vacancy de-duplicated: allowance = max(0, gv% * (potential + recoveries + S) − explicit vacancy already modeled)
-        const gvLoss = Math.max(0, gvPct * (total.pot[m] + recoveries + oi.subject) - explicitVacancy);
+        // general vacancy de-duplicated: allowance = max(0, gv% * (gvPot + recoveries + S) − explicit vacancy already modeled)
+        const gvLoss = Math.max(0, gvPct * (gvPot + recoveries + oi.subject) - explicitVacancy);
         const clLoss = clPct * Math.max(0, egr - gvLoss);
         const egrNet = egr - gvLoss - clLoss;
         const mgmt = e.pct.egr * Math.max(0, egrNet) + e.pct.rent * rentCollected + e.pct.total * egr;
@@ -1384,6 +1444,135 @@ function computeLeaseMetrics(deal, start, ctx0) {
         rollNext12BySFPercent: totSF > 0 ? round2((rollSF / totSF) * 100) : 0,
     };
 }
+// ------------------------------------------------------------ lease status
+//
+// Rent and area by lease status (lease.status, default "executed"). Reporting
+// only: every lease is computed as written, so no rent, occupancy, recovery,
+// NOI or value changes with status. The block is present only when some lease
+// is not executed, so a file that never states a status is unchanged.
+export const LEASE_STATUSES = ["executed", "out_for_signature", "in_negotiation", "speculative"];
+function computeLeaseStatus(deal, ctx0) {
+    const statusOf = (l) => l.status ?? "executed";
+    if (!deal.rentRoll.leases.some((l) => statusOf(l) !== "executed"))
+        return undefined;
+    const acc = new Map(LEASE_STATUSES.map((s) => [s, { n: 0, sf: 0, rent: 0 }]));
+    let totSF = 0, totRent = 0;
+    for (const l of deal.rentRoll.leases) {
+        const rent = contractRate(l, 0, ctx0) * 12;
+        const a = acc.get(statusOf(l)) ?? { n: 0, sf: 0, rent: 0 };
+        a.n++;
+        a.sf += l.leasedSF;
+        a.rent += rent;
+        acc.set(statusOf(l), a);
+        totSF += l.leasedSF;
+        totRent += rent;
+    }
+    const byStatus = [...acc.entries()].map(([status, a]) => ({
+        status,
+        leaseCount: a.n,
+        leasedSF: round0(a.sf),
+        annualRent: round0(a.rent),
+        percentOfLeasedSF: totSF > 0 ? round2((a.sf / totSF) * 100) : 0,
+        percentOfInPlaceRent: totRent > 0 ? round2((a.rent / totRent) * 100) : 0,
+    }));
+    const exec = acc.get("executed");
+    return {
+        nonExecutedLeaseCount: deal.rentRoll.leases.length - exec.n,
+        nonExecutedPercentOfInPlaceRent: totRent > 0 ? round2(((totRent - exec.rent) / totRent) * 100) : 0,
+        byStatus,
+    };
+}
+function addDays(dateStr, days) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+function isTerminationRight(type) {
+    return type === "termination_redevelopment" || type === "termination_other";
+}
+function computeLandlordRights(deal, start, ctx0) {
+    const withRights = deal.rentRoll.leases.filter((l) => Array.isArray(l.landlordRights) && l.landlordRights.length > 0);
+    if (withRights.length === 0)
+        return undefined;
+    const byType = { termination_redevelopment: 0, termination_other: 0, relocation: 0 };
+    let rightCount = 0, relocLeases = 0, relocSF = 0;
+    const rows = [];
+    const breaks = [];
+    let totRent = 0, totSF = 0;
+    for (const l of deal.rentRoll.leases) {
+        totRent += contractRate(l, 0, ctx0) * 12;
+        totSF += l.leasedSF;
+    }
+    for (const lease of withRights) {
+        const rights = lease.landlordRights;
+        const annualRent = contractRate(lease, 0, ctx0) * 12;
+        let earliest = null;
+        let hasReloc = false;
+        for (const r of rights) {
+            rightCount++;
+            if (r.type in byType)
+                byType[r.type]++;
+            if (r.type === "relocation")
+                hasReloc = true;
+            if (!isTerminationRight(r.type))
+                continue;
+            const from = r.earliestExerciseDate && r.earliestExerciseDate > start ? r.earliestExerciseDate : start;
+            const effective = addDays(from, r.noticeDays ?? 0);
+            if (effective < lease.expirationDate && (earliest === null || effective < earliest))
+                earliest = effective;
+        }
+        if (hasReloc) {
+            relocLeases++;
+            relocSF += lease.leasedSF;
+        }
+        if (earliest !== null)
+            breaks.push({ month: Math.max(0, monthIndex(earliest, start)), sf: lease.leasedSF, rent: annualRent });
+        rows.push({ leaseId: lease.leaseId, tenant: lease.tenant.name, leasedSF: lease.leasedSF, annualRent: round0(annualRent), rightCount: rights.length, earliestBreakDate: earliest });
+    }
+    // weighted average lease to break: expiry-based remaining term, cut at the break for break leases
+    const breakByLease = new Map(rows.map((r) => [r.leaseId, r.earliestBreakDate]));
+    let remRent = 0, remSF = 0;
+    for (const lease of deal.rentRoll.leases) {
+        const end = breakByLease.get(lease.leaseId) ?? lease.expirationDate;
+        const years = Math.max(0, monthIndex(end, start) + 1) / 12;
+        remRent += years * contractRate(lease, 0, ctx0) * 12;
+        remSF += years * lease.leasedSF;
+    }
+    const lastYear = breaks.reduce((y, b) => Math.max(y, Math.floor(b.month / 12) + 1), 0);
+    const schedule = [];
+    for (let y = 1; y <= lastYear; y++) {
+        let sfSum = 0, rentSum = 0;
+        for (const b of breaks)
+            if (Math.floor(b.month / 12) + 1 <= y) {
+                sfSum += b.sf;
+                rentSum += b.rent;
+            }
+        schedule.push({
+            analysisYear: y,
+            cumulativeTerminableSF: round0(sfSum),
+            cumulativeTerminableAnnualRent: round0(rentSum),
+            percentOfLeasedSF: totSF > 0 ? round2((sfSum / totSF) * 100) : 0,
+            percentOfInPlaceRent: totRent > 0 ? round2((rentSum / totRent) * 100) : 0,
+        });
+    }
+    const termSF = breaks.reduce((s, b) => s + b.sf, 0);
+    const termRent = breaks.reduce((s, b) => s + b.rent, 0);
+    return {
+        rightCount,
+        leaseCount: withRights.length,
+        rightsByType: byType,
+        relocationLeaseCount: relocLeases,
+        relocationSF: round0(relocSF),
+        terminableLeaseCount: breaks.length,
+        terminableSF: round0(termSF),
+        terminableAnnualRent: round0(termRent),
+        terminablePercentOfLeasedSF: totSF > 0 ? round2((termSF / totSF) * 100) : 0,
+        terminablePercentOfInPlaceRent: totRent > 0 ? round2((termRent / totRent) * 100) : 0,
+        weightedAverageLeaseToBreakYearsByRent: totRent > 0 ? round2(remRent / totRent) : null,
+        weightedAverageLeaseToBreakYearsBySF: totSF > 0 ? round2(remSF / totSF) : null,
+        schedule,
+        leases: rows,
+    };
+}
 // ------------------------------------------------------------- computeAll
 /**
  * Seller closing credits (`creditedAtClosing`): amounts moved out of the hold cash flow and paid to
@@ -1452,6 +1641,8 @@ export function computeAll(deal) {
         }
     }
     const hasCapitalItems = (deal.expenses?.capitalItems?.length ?? 0) > 0;
+    const leaseStatus = computeLeaseStatus(deal, ctx0);
+    const landlordRights = computeLandlordRights(deal, start, ctx0);
     const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
     const annual = withYieldOnCost(deal, model, annualTable(model, H, hasCapitalItems), warnings);
     return {
@@ -1470,6 +1661,10 @@ export function computeAll(deal) {
             occupancyPercent: round2((occupiedSF / sf) * 100),
         },
         leaseMetrics: computeLeaseMetrics(deal, start, ctx0),
+        // present only when some lease is not executed, so other files' output is unchanged
+        ...(leaseStatus ? { leaseStatus } : {}),
+        // present only when a lease declares landlordRights, so other files' output is unchanged
+        ...(landlordRights ? { landlordRights } : {}),
         rent: {
             inPlaceAnnualBaseRent: round0(inPlaceMonthly * 12),
             inPlaceWARentPerSFPerMonth: waInPlace != null ? round2(waInPlace) : null,
@@ -1713,7 +1908,7 @@ export function computePortfolio(entries) {
 // Cross-field rules (references, unique ids, option fields) live here because
 // JSON Schema cannot express them. Ids, severities, and JSON Pointers are the
 // conformance contract in spec/validation.md, locked by engine/golden/invalid/.
-const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket"];
+const RENEWAL_ONLY_FIELDS = ["renewalTermMonths", "renewalCount", "rentBasis", "fixedRent", "percentOfMarket", "rentFloor"];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Whole-property dollars of a capital item; null when it is priced per unit and the unit count is absent. */
 function capitalItemTotal(deal, item, buildingSF) {
@@ -1756,6 +1951,122 @@ function leasingProfilesOf(deal) {
     if (profiles == null || typeof profiles !== "object" || Array.isArray(profiles))
         return null;
     return profiles;
+}
+// A lease that renews through the leasing profile is repriced at market x
+// renewalRentPercentOfMarket with no floor. When that is below the rent the
+// lease pays in its last month, the renewal branch gives rent back; a
+// rentFloor on the renewal option (N2) states the clause that prevents it.
+// Skipped when a stated-rent option (fixed / percent_of_market) already prices
+// the renewal, when the profile never renews, and for a fee simple valuation
+// (in-place leases are replaced by market terms there). The check prices
+// market at the expiry month on the profile that the engine would pick.
+function renewalBelowInPlaceIssue(d, l, path) {
+    // Self-contained on purpose (the standalone validator bundles only this section):
+    // the date, growth, market-rent and contract-rent arithmetic below restates the
+    // engine's monthIndex, growthFactor, marketRate and contractRate for one lease.
+    try {
+        if (d.valuation?.interestAppraised === "fee_simple")
+            return null;
+        const profiles = d.marketAssumptions?.leasingProfiles;
+        if (profiles == null || typeof profiles !== "object")
+            return null;
+        const keys = Object.keys(profiles);
+        if (keys.length === 0)
+            return null;
+        const profile = (l.spaceType && profiles[l.spaceType]) || profiles[keys[0]];
+        if (!((profile.renewalProbabilityPercent ?? 0) > 0))
+            return null;
+        const opt = (l.options ?? []).find((o) => o.type === "renewal");
+        if (opt && (opt.rentFloor === "last_payable_rent" || (typeof opt.rentFloor === "number" && opt.rentFloor >= 0)))
+            return null;
+        if (opt && (opt.rentBasis === "fixed" || opt.rentBasis === "percent_of_market"))
+            return null;
+        const start = String(d.valuation?.analysisStartDate ?? d.rentRoll.asOfDate);
+        const schedule = l.baseRent?.schedule;
+        if (!ISO_DATE.test(start) || !ISO_DATE.test(String(l.expirationDate)))
+            return null;
+        if (!Array.isArray(schedule) || schedule.length === 0)
+            return null;
+        if (!schedule.every((st) => ISO_DATE.test(String(st?.startDate)) && typeof st.amount === "number"))
+            return null;
+        if (typeof l.leasedSF !== "number" || !(l.leasedSF > 0))
+            return null;
+        const mi = (date) => {
+            const [y, m] = date.split("-").map(Number);
+            const [sy, sm] = start.split("-").map(Number);
+            return (y - sy) * 12 + (m - sm);
+        };
+        const toMonthly = (amount) => {
+            switch (l.baseRent.unit) {
+                case "per_sf_per_month": return amount * l.leasedSF;
+                case "per_sf_per_year": return (amount * l.leasedSF) / 12;
+                case "total_per_month": return amount;
+                default: return amount / 12;
+            }
+        };
+        const expiry = mi(l.expirationDate) + 1;
+        if (expiry < 1)
+            return null; // expired before the analysis start: another rule's case
+        // beyond the modelled horizon (hold + 36 months, at least 48) the renewal is never priced
+        const dcf = d.valuation?.dcf;
+        const holdMonths = dcf ? (dcf.holdPeriodMonths ?? (dcf.holdPeriodYears ?? 1) * 12) : 12;
+        if (expiry >= Math.max(holdMonths + 36, 48))
+            return null;
+        // market rent at the expiry month, grown on each anniversary of the analysis start
+        const mr = profile.marketRent;
+        if (mr == null || typeof mr.amount !== "number")
+            return null;
+        const curve = d.marketAssumptions?.growth?.marketRent;
+        let growth = 1;
+        for (let y = 1; y <= Math.floor(expiry / 12); y++) {
+            let rate = 0;
+            if (typeof curve === "number")
+                rate = curve;
+            else if (Array.isArray(curve) && curve.length > 0) {
+                rate = curve[0].annualPercent;
+                for (const st of curve)
+                    if (st.fromYear <= y)
+                        rate = st.annualPercent;
+            }
+            growth *= 1 + rate / 100;
+        }
+        const mAmount = mr.unit === "per_sf_per_month" ? mr.amount * l.leasedSF : (mr.amount * l.leasedSF) / 12;
+        const renewalRent = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * mAmount * growth;
+        // contract rent in the final month: the last step that has started, then escalation from the last step
+        const lastMonth = expiry - 1;
+        let step = schedule[0];
+        for (const st of schedule)
+            if (mi(st.startDate) <= lastMonth)
+                step = st;
+        let lastRent = toMonthly(step.amount);
+        const esc = l.escalation;
+        const last = schedule[schedule.length - 1];
+        const sinceLast = lastMonth - mi(last.startDate);
+        if (esc && esc.type !== "none" && sinceLast >= 0) {
+            const k = Math.floor(sinceLast / (esc.frequencyMonths ?? 12));
+            if (esc.type === "fixed_amount")
+                lastRent = toMonthly(last.amount) + toMonthly(esc.amount ?? 0) * k;
+            else {
+                let r = esc.rate ?? 0;
+                if (esc.type === "cpi") {
+                    const cpi = d.marketAssumptions?.growth?.cpi;
+                    r = typeof cpi === "number" ? cpi : Array.isArray(cpi) && cpi.length > 0 ? cpi[0].annualPercent : 0;
+                    if (esc.cpiFloorPercent != null)
+                        r = Math.max(r, esc.cpiFloorPercent);
+                    if (esc.cpiCapPercent != null)
+                        r = Math.min(r, esc.cpiCapPercent);
+                }
+                lastRent = toMonthly(last.amount) * Math.pow(1 + r / 100, k);
+            }
+        }
+        if (!(renewalRent < lastRent - 0.005))
+            return null;
+        const pct = Math.round((renewalRent / lastRent - 1) * 1000) / 10;
+        return lintIssue("warning", "renewal_below_in_place", `Lease ${l.leaseId}: the leasing profile renews at $${Math.round(renewalRent)} per month, ${Math.abs(pct)}% below the $${Math.round(lastRent)} per month the lease pays in its last month, and the lease has no renewal option with a rentFloor. Add a renewal option with rentFloor "last_payable_rent" if the lease floors renewal rent at the expiring rent.`, path);
+    }
+    catch {
+        return null;
+    }
 }
 function expenseIdsOf(deal) {
     const ids = new Set();
@@ -1813,6 +2124,9 @@ export function lint(deal) {
                 if (issue)
                     problems.push(issue);
             }
+            if (typeof l.status === "string" && ["out_for_signature", "in_negotiation", "speculative"].includes(l.status)) {
+                problems.push(lintIssue("warning", "lease_not_executed", `Lease "${l.leaseId ?? i}" is ${l.status}, not executed. It is computed as written; confirm it before relying on its rent.`, jsonPointer(["rentRoll", "leases", i, "status"])));
+            }
             const excluded = l.reimbursement?.excludedExpenses;
             if (Array.isArray(excluded)) {
                 excluded.forEach((id, j) => {
@@ -1827,6 +2141,14 @@ export function lint(deal) {
                     if (typeof id !== "string" || expenseIds.has(id))
                         return;
                     problems.push(lintIssue("error", "expense_ref_unknown", `baseYearExpenseIds "${id}" does not match an expenses.items expenseId.`, jsonPointer(["rentRoll", "leases", i, "reimbursement", "baseYearExpenseIds", j])));
+                });
+            }
+            const capExcluded = l.reimbursement?.expenseCap?.excludedExpenseIds;
+            if (Array.isArray(capExcluded)) {
+                capExcluded.forEach((id, j) => {
+                    if (typeof id !== "string" || expenseIds.has(id))
+                        return;
+                    problems.push(lintIssue("error", "expense_ref_unknown", `expenseCap.excludedExpenseIds "${id}" does not match an expenses.items expenseId.`, jsonPointer(["rentRoll", "leases", i, "reimbursement", "expenseCap", "excludedExpenseIds", j])));
                 });
             }
             const options = l.options;
@@ -1857,6 +2179,20 @@ export function lint(deal) {
                         problems.push(lintIssue("error", "option_field_mismatch", `terminationFee is only valid on a termination option (type is "${opt.type ?? "missing"}").`, jsonPointer([...base, "terminationFee"])));
                     }
                 });
+            }
+            const rights = l.landlordRights;
+            if (Array.isArray(rights) && typeof l.expirationDate === "string") {
+                rights.forEach((right, j) => {
+                    const first = right?.earliestExerciseDate;
+                    if (typeof first !== "string" || !ISO_DATE.test(first) || first < l.expirationDate)
+                        return;
+                    problems.push(lintIssue("warning", "landlord_right_after_expiry", `earliestExerciseDate ${first} is not before the lease expirationDate ${l.expirationDate}, so the right can never be exercised.`, jsonPointer(["rentRoll", "leases", i, "landlordRights", j, "earliestExerciseDate"])));
+                });
+            }
+            {
+                const issue = renewalBelowInPlaceIssue(d, l, jsonPointer(["rentRoll", "leases", i, "expirationDate"]));
+                if (issue)
+                    problems.push(issue);
             }
             // contractRate() takes the last step whose startDate has passed, in array
             // order, so an out-of-order schedule silently prices the wrong rent.
@@ -1992,8 +2328,10 @@ export const COMPUTED_ENUMS = [
     { path: ["rentRoll", "leases", "*", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
     { path: ["rentRoll", "leases", "*", "reimbursement", "structure"], values: ["nnn", "nn", "mg", "gross"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/structure" },
     { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
+    { path: ["rentRoll", "leases", "*", "status"], values: ["executed", "out_for_signature", "in_negotiation", "speculative"], schema: "rentRoll.schema.json#/$defs/lease/properties/status" },
     { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
     { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
+    { path: ["rentRoll", "leases", "*", "landlordRights", "*", "type"], values: ["termination_redevelopment", "termination_other", "relocation"], schema: "rentRoll.schema.json#/$defs/landlordRight/properties/type" },
     { path: ["rentRoll", "otherIncome", "items", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "tenant_insurance", "other"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/category" },
     { path: ["rentRoll", "otherIncome", "items", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/amountUnit" },
     { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "janitorial", "payroll", "marketing", "turnover", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },

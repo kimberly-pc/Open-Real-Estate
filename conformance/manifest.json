@@ -208,9 +208,9 @@
         {
           "id": "expense-ref-unknown",
           "input": "../engine/golden/invalid/expense-ref-unknown.ore",
-          "inputSha256": "e9a5d942b455ec91072f4c4063295a624fb2ee970dd947352670cc0d3bbcb396",
+          "inputSha256": "81785c8b1f49148e6e3b9f8c21a2f5f412962f8acade39d6733896b6833b99b9",
           "expected": "../engine/golden/invalid/expense-ref-unknown.lint.json",
-          "expectedSha256": "8730db68badcbbd7f297132af3eb7a188ed5476de268efb904cef598926554f7"
+          "expectedSha256": "ad38dfae7405498f7db010e0de5243089e4a37ec8020dea9af6b6cce869e7d49"
         },
         {
           "id": "landlord-right-after-expiry",
@@ -302,6 +302,13 @@
           "inputSha256": "8b568629da73e1f95ec2614c3b48b619254f9e6040d4674dafa8bcecc45afb63",
           "expected": "../engine/golden/invalid/percent-of-on-dollar-item.lint.json",
           "expectedSha256": "8ad4db080c1dd5a9107073ba4291168bf549b3105bacd305dfb8311ea0f3a767"
+        },
+        {
+          "id": "renewal-below-in-place",
+          "input": "../engine/golden/invalid/renewal-below-in-place.ore",
+          "inputSha256": "97e0a25012400aec7035f217c8e4ba9cdf1d03d8abba45f2d4c4ab2c7693375e",
+          "expected": "../engine/golden/invalid/renewal-below-in-place.lint.json",
+          "expectedSha256": "1b56717a4b5cd6f78d416eedad7d50497916c6cd5ff87802a3256dd229467b07"
         },
         {
           "id": "rent-steps-unordered",
@@ -705,11 +712,25 @@
       "description": "Synthetic stress fixtures built to reach every branch the workbook mirrors. Expected output is the reference engine's own output, locked (not independently derived).",
       "entries": [
         {
+          "id": "stress-cap-excluded",
+          "input": "../excel/fixtures/stress-cap-excluded.ore",
+          "inputSha256": "35b4e9a30cf19c612a15d4b67b4cd355d38eaa3b404e521bb8076ff2fb3e0872",
+          "expected": "expected/excel-stress/stress-cap-excluded.expected.json",
+          "expectedSha256": "4d23505195b27e9707542b4b314e83294e7630638827cf319d15d6e1d718b4c0"
+        },
+        {
           "id": "stress-capex-amortized",
           "input": "../excel/fixtures/stress-capex-amortized.ore",
           "inputSha256": "278dee00c2d98346be9939dbd03e893096c121548a636b91be45b9cf95a7623d",
           "expected": "expected/excel-stress/stress-capex-amortized.expected.json",
           "expectedSha256": "0c12020dee7e06ad5323528d3a1373194a73fbc778b50b75ef43e89663a8016e"
+        },
+        {
+          "id": "stress-closing-credits",
+          "input": "../excel/fixtures/stress-closing-credits.ore",
+          "inputSha256": "02a86ec954dcfc8210cb8f922b385cb12d45da292c6697433a6d289cdfc85be8",
+          "expected": "expected/excel-stress/stress-closing-credits.expected.json",
+          "expectedSha256": "18c61a3ab9371d5ce3656e96c6010f24d00654dc5bbd108a4f30e854d9c2a3af"
         },
         {
           "id": "stress-dated-capex",
@@ -747,6 +768,13 @@
           "expectedSha256": "b0a5d55ba0ef526ecbc6a275eb348040fc10dd27a62d8e96491255939c50284f"
         },
         {
+          "id": "stress-growth-step-month",
+          "input": "../excel/fixtures/stress-growth-step-month.ore",
+          "inputSha256": "ea43ab8bd0ec1c9fac661fde058ae7a2f92ea0499b34d4905cf0361ae5a5fac2",
+          "expected": "expected/excel-stress/stress-growth-step-month.expected.json",
+          "expectedSha256": "f70f26f069db889a168aaaddd678ce08dae23d69ad1c3f1850526c409d02bce0"
+        },
+        {
           "id": "stress-hybrid-market",
           "input": "../excel/fixtures/stress-hybrid-market.ore",
           "inputSha256": "dadefd44d1ebfb3ef7810366d4da1bbed16e9726d264cd6e64554606422b6225",
@@ -768,6 +796,13 @@
           "expectedSha256": "72f3a284b3fcbf63f00e508ec5b33bda1cfb06931953d48dd8b4387e724b6cee"
         },
         {
+          "id": "stress-mg-base-reassess",
+          "input": "../excel/fixtures/stress-mg-base-reassess.ore",
+          "inputSha256": "1f5f0f4c23c52a6010381894f2f41ee6e0db48870879a413b048673b0c4c9a38",
+          "expected": "expected/excel-stress/stress-mg-base-reassess.expected.json",
+          "expectedSha256": "e3d2f1b0f1e5a08f7839a624588f9f9cb29421fd09ed7f0f74d3261acdba4538"
+        },
+        {
           "id": "stress-multi-tenant",
           "input": "../excel/fixtures/stress-multi-tenant.ore",
           "inputSha256": "2509771bd710f77c580d860b8ad5310c552990122edf4fd7fa52a981ce10c8dc",
@@ -780,6 +815,13 @@
           "inputSha256": "65b64207a8dea67545279533560b0245efecd840d903cba704fe020f942db4af",
           "expected": "expected/excel-stress/stress-other-income.expected.json",
           "expectedSha256": "a1a9b080c3ab1f1f56ddd01086b27fdf32b3dd99d5b348681a9e784578c5bd59"
+        },
+        {
+          "id": "stress-renewal-floor",
+          "input": "../excel/fixtures/stress-renewal-floor.ore",
+          "inputSha256": "97e0a25012400aec7035f217c8e4ba9cdf1d03d8abba45f2d4c4ab2c7693375e",
+          "expected": "expected/excel-stress/stress-renewal-floor.expected.json",
+          "expectedSha256": "2b521a2a1316a8f05600397e58c95d31d460de9391cebcd0cc6b07d101528a65"
         },
         {
           "id": "stress-rollover-profile",

@@ -207,6 +207,8 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].reimbursement.expenseCap.capPercent` | number | yes |  |  | Annual cap on controllable-expense growth, in percent (e.g. 5 = 5% per year). |
 | `rentRoll.leases[].reimbursement.expenseCap.basis` | string |  | `non_cumulative`, `cumulative`, `cumulative_compounded` | `cumulative_compounded` | cumulative_compounded: ceiling = base × (1+cap)^(year−1) (unused room carries forward and compounds). cumulative: ceiling = base × (1 + cap×(year−1)) (linear, unused room carries forward). non_cumulative: ceiling = prior year's billed controllable × (1+cap) (no carry-forward — a low year lowers the future ceiling). |
 | `rentRoll.leases[].reimbursement.expenseCap.baseYearControllableAmount` | number |  |  |  | Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1). |
+| `rentRoll.leases[].reimbursement.expenseCap.excludedExpenseIds` | array |  |  |  | expenseIds from the expenses module that this lease's cap does not apply to. Each listed expense is taken out of this lease's controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether. |
+| `rentRoll.leases[].reimbursement.expenseCap.excludedExpenseIds[]` | string |  |  |  |  |
 | `rentRoll.leases[].reimbursement.notes` | string |  |  |  |  |
 | `rentRoll.leases[].freeRent` | array |  |  |  | Abatement periods remaining as of asOfDate (historical burned-off free rent is omitted). |
 | `rentRoll.leases[].freeRent[]` | object |  |  |  |  |
@@ -226,8 +228,9 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].leasingCommissions.percentOfTotalRent` | number |  |  |  | Percentage of total scheduled base rent over the lease term. |
 | `rentRoll.leases[].leasingCommissions.fundingDate` | date |  |  |  | Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted. |
 | `rentRoll.leases[].leasingCommissions.creditedAtClosing` | boolean |  |  | `false` | True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit. |
+| `rentRoll.leases[].status` | string |  | `executed`, `out_for_signature`, `in_negotiation`, `speculative` | `executed` | Where the lease stands. executed (default): signed by both parties. out_for_signature: terms agreed and the document is circulating, or signed by one party only. in_negotiation: terms not yet agreed (for example a renewal under discussion). speculative: assumed, with no counterparty commitment. Reporting only: every lease is computed as written whatever its status. |
 | `rentRoll.leases[].options` | array |  |  |  | Tenant options under the lease. |
-| `rentRoll.leases[].options[]` | object |  |  |  | Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market. |
+| `rentRoll.leases[].options[]` | object |  |  |  | Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket, rentFloor) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market. |
 | `rentRoll.leases[].options[].type` | string | yes | `renewal`, `termination`, `purchase`, `expansion`, `right_of_first_refusal`, `right_of_first_offer` |  | Option type. Renewal options carry economic terms engines can model; the others are disclosed for diligence. |
 | `rentRoll.leases[].options[].noticeMonths` | number |  |  |  | Required notice period in months before the option date. |
 | `rentRoll.leases[].options[].noticeDaysMin` | number |  |  |  | Least notice, in days, the tenant must give before the option date. With noticeDaysMax it states the notice window as a range: notice given no more than 270 and no less than 180 days before the option date is noticeDaysMin 180, noticeDaysMax 270. Disclosure only: no figure uses it. Must not exceed noticeDaysMax (lint rule option_notice_range_inverted). Independent of noticeMonths, which stays for a single notice period. |
@@ -238,13 +241,23 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.leases[].options[].rentBasis` | string |  | `market`, `fixed`, `percent_of_market` |  | How renewal rent is set. market: fair market rent. fixed: the amount in fixedRent. percent_of_market: percentOfMarket × fair market rent. |
 | `rentRoll.leases[].options[].fixedRent` | number |  |  |  | Renewal rent when rentBasis is fixed, in the lease's baseRent.unit. |
 | `rentRoll.leases[].options[].percentOfMarket` | number |  |  |  | Percent of fair market rent when rentBasis is percent_of_market, e.g. 95. |
+| `rentRoll.leases[].options[].rentFloor` |  |  |  |  | Lowest rent the renewal may be priced at, as a lease clause ("market, but not less than the last payable rent"). "last_payable_rent": the lease's contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease's baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile's renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only. |
 | `rentRoll.leases[].options[].terminationFee` | number |  |  |  | Fee payable on exercise of a termination option, in USD. |
 | `rentRoll.leases[].options[].notes` | string |  |  |  | Terms the structured fields cannot carry (e.g. expansion premises description, ROFR trigger). |
+| `rentRoll.leases[].landlordRights` | array |  |  |  | Rights the landlord holds under the lease: terminate for redevelopment or another reason, or relocate the tenant. Disclosure plus a terminable-SF schedule; no figure in the valuation uses them. |
+| `rentRoll.leases[].landlordRights[]` | object |  |  |  | A right held by the landlord, as opposed to the tenant options in leaseOption. Disclosure only: it changes no cash flow. |
+| `rentRoll.leases[].landlordRights[].type` | string | yes | `termination_redevelopment`, `termination_other`, `relocation` |  | termination_redevelopment: the landlord may end the lease to redevelop. termination_other: the landlord may end the lease for another stated reason (describe it in notes). relocation: the landlord may move the tenant to other space and the lease continues. |
+| `rentRoll.leases[].landlordRights[].noticeDays` | integer |  |  |  | Days of notice the landlord must give. The right takes effect noticeDays after it is exercised. |
+| `rentRoll.leases[].landlordRights[].earliestExerciseDate` | date |  |  |  | Earliest date the landlord may give notice. When omitted the right may be exercised from the analysis start date. |
+| `rentRoll.leases[].landlordRights[].terminationFee` | number |  |  |  | Fee the landlord pays the tenant on exercise, in USD for this lease. Omit when none is stated. |
+| `rentRoll.leases[].landlordRights[].landlordPaysCosts` | boolean |  |  |  | True when the landlord pays the tenant's moving or relocation costs on exercise. Omit when the lease is silent. |
+| `rentRoll.leases[].landlordRights[].notes` | string |  |  |  | Terms the structured fields cannot carry (reason, replacement-space standard, cost cap). |
 | `rentRoll.leases[].securityDeposit` | object |  |  |  |  |
 | `rentRoll.leases[].securityDeposit.amount` | number | yes |  |  | USD held as of asOfDate. |
 | `rentRoll.leases[].securityDeposit.form` | string |  | `cash`, `letter_of_credit` | `cash` |  |
 | `rentRoll.leases[].guarantor` | string |  |  |  | Name of any lease guarantor, if different from the tenant entity. |
 | `rentRoll.leases[].outdoorAreaSF` | number |  |  |  | Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease's premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes. |
+| `rentRoll.leases[].excludeFromGeneralVacancy` | boolean |  |  | `false` | When true, this lease's potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller's general vacancy excluded credit tenants. It applies to this lease's in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms). |
 | `rentRoll.leases[].sublease` | object |  |  |  | Disclosure that the prime tenant has sublet some or all of its space. The prime lease still drives every cash flow; nothing here changes a computed number. One object per lease: for several subtenants on one lease, describe the largest or the whole arrangement here and list the rest in notes. |
 | `rentRoll.leases[].sublease.subtenant` | object | yes |  |  |  |
 | `rentRoll.leases[].sublease.subtenant.name` | string | yes |  |  | Legal name of the subtenant. |
@@ -757,6 +770,7 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | `tenant` **(R)** | object | `name` **(R)**, `dba`, `parentCompany`, `industry`, `creditNotes`. |
 | `suite` | string | Suite/unit identifier; optional for single-tenant. |
 | `spaceType` | string | Key into `marketAssumptions.leasingProfiles`, selecting the leasing profile that prices this space at rollover. Omit when one profile applies property-wide. |
+| `status` | enum | `executed` (default), `out_for_signature`, `in_negotiation`, `speculative` — see below. Reporting only. |
 | `leasedSF` **(R)** | number | Leased area, SF. Denominator for per-SF rent; numerator for pro-rata share. |
 | `commencementDate` **(R)** | date | Lease commencement. May be after `rentRoll.asOfDate` (a signed-but-not-yet-commenced lease): engines model no rent, occupancy, or recoveries before commencement. |
 | `expirationDate` **(R)** | date | Current expiration, reflecting executed amendments and exercised options. |
@@ -767,11 +781,27 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`); optional `creditedAtClosing` (default false: the seller credits the obligation to the buyer at closing; it leaves the hold cash flow and is reported under `closingCredits`). |
 | `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`; optional `creditedAtClosing` (default false; as for `tenantImprovements`). |
 | `options[]` | array | Tenant options — see below. |
+| `landlordRights[]` | array | Rights the landlord holds (terminate for redevelopment, relocate the tenant) — see below. Disclosure and a terminable-SF schedule; no valuation figure uses them. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
 | `outdoorAreaSF` | number | Outdoor area (yard, truck court, parking, storage) attached to the premises and not in `leasedSF`. Disclosure only: no figure uses it. |
+| `excludeFromGeneralVacancy` | boolean | Default false. When true the lease's potential base rent and its expense recoveries are left out of the base the general-vacancy percent is charged on (the seller's general vacancy excluded credit tenants). In-place term only: re-let space after expiry is charged as usual. Credit loss, rent and recoveries are unchanged. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
+
+### `lease.status`
+
+Says where the lease stands. `executed` (the default) is signed by both parties;
+`out_for_signature` is agreed and circulating, or signed by one party only;
+`in_negotiation` is not yet agreed (for example a renewal under discussion);
+`speculative` is assumed with no counterparty commitment. It is a **reporting**
+field: the engine computes every lease as written, so no rent, occupancy,
+recovery, NOI or value changes with `status`. When any lease is not executed the
+engine output carries `leaseStatus`: lease count, leased SF, in-place annual rent
+and their shares of the total, for each status, plus the non-executed lease count
+and non-executed share of in-place rent. A file in which every lease is executed
+(or states no status) has no `leaseStatus` block. `lint()` warns
+(`lease_not_executed`) for each lease that is not executed.
 
 ### `lease.sublease`
 
@@ -845,11 +875,11 @@ authoritative over generated ones.
 | `structure` **(R)** | enum | `nnn` — tenant reimburses pro-rata share of all recoverable expenses. `nn` — as `nnn`, except landlord retains roof/structure. `mg` — tenant reimburses increases over a base year or expense stop. `gross` — no reimbursement. |
 | `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
-| `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
+| `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). When it is absent the engine deflates the file's current recoverable expenses; with `valuation.taxReassessment` on, that estimate uses the property tax as the file states it, not the reassessed tax, because the base year predates the sale. |
 | `baseYearExpenseIds[]` | string[] | Hybrid recovery, MG leases only. `expenseId`s the base year (or stop) applies to; every other recoverable item, including a recoverable percent fee, is recovered net from the first month. `baseYearExpenseAmount` then means the base-year total of these items only. Absent or empty: the base year applies to all recoverable items (unchanged). Ignored, with a warning, on a non-MG lease. |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
-| `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
+| `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base), optional `excludedExpenseIds[]` (`expenseId`s this lease's cap does not apply to: they leave this lease's controllable pool and pass through uncapped, so each lease can define controllable its own way; the base, the ceiling and the capped excess all use the same reduced pool). Non-controllable expenses are uncapped. |
 | `excludedExpenses[]` | string[] | `expenseId`s this lease excludes from recovery, overriding expense-level flags. |
 
 ### `lease.options[]`
@@ -858,12 +888,12 @@ The reference engine models **renewal** options: at the lease's expiry the renew
 branch of rollover uses the option's stated rent (`fixed` or `percent_of_market`,
 capped at market — a rational tenant won't renew above market) and `renewalTermMonths`,
 instead of the generic market-leasing assumptions. A `market`-basis renewal stays on
-the generic path. Renewal *probability* remains the market profile's
+the generic path unless it carries a `rentFloor` (below). Renewal *probability* remains the market profile's
 `renewalProbabilityPercent`; when an option is below market the engine warns that real
 exercise is likely higher. termination/expansion/purchase/ROFR/ROFO are carried for
 diligence and do not yet affect cash flows. Renewal-only fields
-(`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`)
-are rejected on any other option type, and `terminationFee` is rejected except on
+(`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`,
+`rentFloor`) are rejected on any other option type, and `terminationFee` is rejected except on
 `termination`. `fixedRent` is required when `rentBasis` is `fixed`;
 `percentOfMarket` is required when `rentBasis` is `percent_of_market`.
 
@@ -878,8 +908,37 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 | `rentBasis` | enum | `market`, `fixed`, `percent_of_market`. |
 | `fixedRent` | number | Renewal rent in the lease's `baseRent.unit` (when `fixed`). |
 | `percentOfMarket` | number | E.g. `95` (when `percent_of_market`). |
+| `rentFloor` | `"last_payable_rent"` or number | A lease clause that renewal rent is "market, but not less than" a floor (renewal only). `last_payable_rent`: the lease's contract rent in its final month, before free-rent abatement. A number: a rent in the lease's `baseRent.unit`, from 0 to 1,000,000,000 (a larger or non-finite floor is rejected by the schema, and the engine ignores a floor that works out non-finite). The engine prices the renewal branch at max(floor, base), where base is market x the profile's `renewalRentPercentOfMarket` (`market` basis) or the option rent capped at market (`fixed`, `percent_of_market`); the floor is exact, not capped at market. The floor applies to the first renewal only and to the renewal branch only; the new-tenant branch is unchanged. When the floor binds the engine warns `renewal_floor_binds`: a rational tenant may not renew above market, so renewal probability may be overstated. |
 | `terminationFee` | number | USD payable on exercise (termination only). |
 | `notes` | string | Terms structured fields cannot carry. |
+
+### `lease.landlordRights[]`
+
+Rights held by the landlord, as opposed to the tenant `options[]`. The reference
+engine reports them and a terminable-SF schedule (`landlordRights` in the engine
+output, present only when a lease declares a right). It does not assume a right is
+exercised: no rent, expense, vacancy, value or return changes whether or not
+`landlordRights` is present. Exercise scenarios are not modelled.
+
+| Field | Type | Definition |
+|---|---|---|
+| `type` **(R)** | enum | `termination_redevelopment` (landlord may end the lease to redevelop), `termination_other` (landlord may end the lease for another stated reason; say which in `notes`), `relocation` (landlord may move the tenant; the lease continues). |
+| `noticeDays` | integer | Days of notice. The right takes effect this many days after it is exercised. Default 0. |
+| `earliestExerciseDate` | date | Earliest date the landlord may give notice. When omitted, or before the analysis start, the right may be exercised from the analysis start. |
+| `terminationFee` | number | USD the landlord pays the tenant on exercise, for this lease. Omit when none is stated. |
+| `landlordPaysCosts` | boolean | True when the landlord pays the tenant's moving or relocation costs. Omit when the lease is silent. |
+| `notes` | string | Terms the structured fields cannot carry. |
+
+Engine report. A termination right takes effect at `earliestExerciseDate` (or the
+analysis start) plus `noticeDays`. A lease's **break date** is the earliest such date
+among its termination rights, and only when it falls before the lease's
+`expirationDate`; a right that would take effect on or after expiry never shortens
+the lease (lint warns when `earliestExerciseDate` itself is not before expiry).
+Relocation is counted but is not a break. The report gives rights by type, the
+leased SF and in-place rent that is terminable, a cumulative schedule by analysis
+year (month granularity, like every other date in the engine), and the **weighted
+average lease to break**, which is WALT with each break lease's remaining term cut
+at its break date.
 
 ## `expenses`
 
@@ -1171,14 +1230,15 @@ A result has:
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
 Results follow the file: structural checks, then each lease (required fields,
-duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
+duplicate `leaseId`, `spaceType`, `status`, `excludedExpenses`, options, rent steps), then vacant
+duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, landlord rights, rent steps), then vacant
 suites, then duplicate `expenseId`s, then each leasing profile's
 `rolloverProfile` (in profile order), then `excludeExpenseIds`, then
 `taxReassessment.expenseId`, then unrecognised enum values (in the order of
 the [enum table](#enum-values), and within a row in file order), then unused
 leasing profiles (in profile order), then warning-level advice. Option fields on a
 non-renewal are reported in the order `renewalTermMonths`, `renewalCount`,
-`rentBasis`, `fixedRent`, `percentOfMarket`, then `terminationFee` when that
+`rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`, then `terminationFee` when that
 field is present on a non-termination.
 
 Conformance fixtures live in [`engine/golden/invalid/`](https://github.com/graham1776/Open-Real-Estate/blob/main/engine/golden/invalid/).
@@ -1201,7 +1261,8 @@ error either: it defaults to the `real_estate_taxes` item.
 |---|---|---|
 | `space_type_unknown` | error | A lease or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
-| `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.baseYearExpenseIds`, a leasing profile's `baseYearExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
+| `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.baseYearExpenseIds`, `reimbursement.expenseCap.excludedExpenseIds`, a leasing profile's `baseYearExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
+| `lease_not_executed` | warning | A lease's `status` is `out_for_signature`, `in_negotiation` or `speculative`. The lease is still computed as written, so it changes no number; the warning lists each lease whose rent is not yet contractually fixed. The pointer is the lease's `status`. One warning per such lease, in file order. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
@@ -1213,12 +1274,15 @@ error either: it defaults to the `real_estate_taxes` item.
 | `capital_item_recoverable_unamortized` | warning | A capital item sets `recoverable: true` without `amortizationYears`. Only an amortized item is charged as an operating expense, so the flag does nothing. The pointer is `recoverable`. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_notice_range_inverted` | error | An option's `noticeDaysMin` is greater than its `noticeDaysMax`. The pointer is `noticeDaysMin`. |
+| `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`, `rentFloor`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
 | `rollover_profile_chain` | error | A leasing profile's `rolloverProfile` names a profile that sets `rolloverProfile` itself (including a profile naming itself). The rollover profile applies to every later rollover, so it is one step: no chains, and therefore no cycles. |
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `other_income_ended` | warning | An `otherIncome.items[]` line's `endsOn` falls in a month before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`). The line contributes nothing. The pointer is `endsOn`. |
 | `other_income_amount` | error or warning | An `otherIncome.items[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
+| `landlord_right_after_expiry` | warning | A `landlordRights[]` entry's `earliestExerciseDate` is not before the lease's `expirationDate`, so the lease ends before the right can be exercised. It changes no number. The pointer is the `earliestExerciseDate`. |
+| `renewal_below_in_place` | warning | A lease with an expiry on or after the analysis start renews through a leasing profile (`renewalProbabilityPercent` above 0) at `renewalRentPercentOfMarket` x projected market at expiry, which is below the contract rent the lease pays in its last month, and the lease has no renewal option with a `rentFloor` (nor a stated-rent option: `fixed`, `percent_of_market`). Market is priced as the engine does, from the profile the space maps to; not reported under `interestAppraised` `fee_simple`. The pointer is the lease's `expirationDate`. If the lease floors renewal rent at the expiring rent, add `rentFloor`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -1242,21 +1306,23 @@ Fields checked, in result order:
 3. `rentRoll.leases[].escalation.type`
 4. `rentRoll.leases[].reimbursement.structure`
 5. `rentRoll.leases[].reimbursement.expenseCap.basis`
-6. `rentRoll.leases[].options[].type`
-7. `rentRoll.leases[].options[].rentBasis`
-8. `expenses.items[].category`
-9. `expenses.items[].amountUnit`
-10. `expenses.capitalItems[].category`
-11. `expenses.capitalItems[].amountUnit`
-12. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-13. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-14. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-15. `valuation.dcf.discountTiming`
-16. `valuation.dcf.periodConvention`
-17. `valuation.dcf.terminalValue.method`
-18. `valuation.dcf.terminalValue.noiBasis`
-19. `valuation.directCap.noiBasis`
-20. `valuation.directCap.adjustments[].type`
+1. `rentRoll.leases[].status`
+2. `rentRoll.leases[].options[].type`
+3. `rentRoll.leases[].options[].rentBasis`
+4. `rentRoll.leases[].landlordRights[].type`
+5. `expenses.items[].category`
+6. `expenses.items[].amountUnit`
+7. `expenses.capitalItems[].category`
+8. `expenses.capitalItems[].amountUnit`
+9. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+10. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+11. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+12. `valuation.dcf.discountTiming`
+13. `valuation.dcf.periodConvention`
+14. `valuation.dcf.terminalValue.method`
+15. `valuation.dcf.terminalValue.noiBasis`
+16. `valuation.directCap.noiBasis`
+17. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from
@@ -2249,10 +2315,21 @@ These are authoritative; prose above is explanatory.
             "creditedAtClosing": { "type": "boolean", "default": false, "description": "True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit." }
           }
         },
+        "status": {
+          "type": "string",
+          "enum": ["executed", "out_for_signature", "in_negotiation", "speculative"],
+          "default": "executed",
+          "description": "Where the lease stands. executed (default): signed by both parties. out_for_signature: terms agreed and the document is circulating, or signed by one party only. in_negotiation: terms not yet agreed (for example a renewal under discussion). speculative: assumed, with no counterparty commitment. Reporting only: every lease is computed as written whatever its status."
+        },
         "options": {
           "type": "array",
           "description": "Tenant options under the lease.",
           "items": { "$ref": "#/$defs/leaseOption" }
+        },
+        "landlordRights": {
+          "type": "array",
+          "description": "Rights the landlord holds under the lease: terminate for redevelopment or another reason, or relocate the tenant. Disclosure plus a terminable-SF schedule; no figure in the valuation uses them.",
+          "items": { "$ref": "#/$defs/landlordRight" }
         },
         "securityDeposit": {
           "type": "object",
@@ -2272,6 +2349,11 @@ These are authoritative; prose above is explanatory.
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "Outdoor area in square feet (fenced yard, truck court, parking or storage area) that comes with this lease's premises but is not counted in leasedSF. Disclosure only: rent, pro-rata share, occupancy and every other figure still use leasedSF, so a lease that is paid for its yard should state that in baseRent or notes."
+        },
+        "excludeFromGeneralVacancy": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, this lease's potential base rent and its expense recoveries are left out of the base on which marketAssumptions.generalVacancyPercent is charged, so no general-vacancy allowance is taken on them. Use it where the seller's general vacancy excluded credit tenants. It applies to this lease's in-place term only: space re-let after the lease expires is a new tenancy and is charged general vacancy as usual. Recoveries of percent-of-revenue fees (which are computed on the whole building) stay in the base. It does not change rent, recoveries or credit loss, only the general-vacancy allowance, and has no effect when generalVacancyPercent is zero or omitted or under interestAppraised fee_simple (in-place leases are replaced by market terms)."
         },
         "sublease": { "$ref": "#/$defs/sublease" },
         "notes": {
@@ -2461,10 +2543,34 @@ These are authoritative; prose above is explanatory.
               "type": "number",
               "minimum": 0,
               "description": "Actual building-level annual controllable recoverable expenses in the base year. When omitted, the engine uses the controllable recoverable level at the analysis start as the base (year 1)."
+            },
+            "excludedExpenseIds": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "expenseIds from the expenses module that this lease's cap does not apply to. Each listed expense is taken out of this lease's controllable pool and passes through uncapped, whatever its controllable flag or category default says. Use it when leases define controllable differently (one cap excludes labor and repairs, another excludes compliance and capex). Omit to use the expense-level controllable flags. This is not the same as reimbursement.excludedExpenses, which removes an expense from recovery altogether."
             }
           }
         },
         "notes": { "type": "string" }
+      }
+    },
+    "landlordRight": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": true },
+      "description": "A right held by the landlord, as opposed to the tenant options in leaseOption. Disclosure only: it changes no cash flow.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["termination_redevelopment", "termination_other", "relocation"],
+          "description": "termination_redevelopment: the landlord may end the lease to redevelop. termination_other: the landlord may end the lease for another stated reason (describe it in notes). relocation: the landlord may move the tenant to other space and the lease continues."
+        },
+        "noticeDays": { "type": "integer", "minimum": 0, "description": "Days of notice the landlord must give. The right takes effect noticeDays after it is exercised." },
+        "earliestExerciseDate": { "type": "string", "format": "date", "description": "Earliest date the landlord may give notice. When omitted the right may be exercised from the analysis start date." },
+        "terminationFee": { "type": "number", "minimum": 0, "description": "Fee the landlord pays the tenant on exercise, in USD for this lease. Omit when none is stated." },
+        "landlordPaysCosts": { "type": "boolean", "description": "True when the landlord pays the tenant's moving or relocation costs on exercise. Omit when the lease is silent." },
+        "notes": { "type": "string", "description": "Terms the structured fields cannot carry (reason, replacement-space standard, cost cap)." }
       }
     },
     "leaseOption": {
@@ -2472,7 +2578,7 @@ These are authoritative; prose above is explanatory.
       "required": ["type"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.",
+      "description": "Tenant option. Renewal-only fields (renewalTermMonths, renewalCount, rentBasis, fixedRent, percentOfMarket, rentFloor) are rejected on any other type, and terminationFee is rejected except on termination. fixedRent is required when rentBasis is fixed; percentOfMarket is required when rentBasis is percent_of_market.",
       "properties": {
         "type": {
           "type": "string",
@@ -2492,6 +2598,13 @@ These are authoritative; prose above is explanatory.
         },
         "fixedRent": { "type": "number", "minimum": 0, "description": "Renewal rent when rentBasis is fixed, in the lease's baseRent.unit." },
         "percentOfMarket": { "type": "number", "exclusiveMinimum": 0, "description": "Percent of fair market rent when rentBasis is percent_of_market, e.g. 95." },
+        "rentFloor": {
+          "description": "Lowest rent the renewal may be priced at, as a lease clause (\"market, but not less than the last payable rent\"). \"last_payable_rent\": the lease's contract rent in its final month before expiry, before free-rent abatement. A number: a rent in the lease's baseRent.unit. The renewal branch is priced at max(floor, base), where base is market x the profile's renewalRentPercentOfMarket (rentBasis market) or the capped option rent (fixed, percent_of_market). Renewal options only.",
+          "oneOf": [
+            { "const": "last_payable_rent" },
+            { "type": "number", "minimum": 0, "maximum": 1000000000 }
+          ]
+        },
         "terminationFee": { "type": "number", "minimum": 0, "description": "Fee payable on exercise of a termination option, in USD." },
         "notes": { "type": "string", "description": "Terms the structured fields cannot carry (e.g. expansion premises description, ROFR trigger)." }
       },
@@ -2509,7 +2622,8 @@ These are authoritative; prose above is explanatory.
               "renewalCount": false,
               "rentBasis": false,
               "fixedRent": false,
-              "percentOfMarket": false
+              "percentOfMarket": false,
+              "rentFloor": false
             }
           }
         },
