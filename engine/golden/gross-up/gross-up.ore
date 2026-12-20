@@ -1,0 +1,165 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic gross-up building",
+    "propertyType": "office",
+    "tenancy": "multi",
+    "description": "Fully synthetic: 10,000 SF, two tenants (4,000 and 3,000 SF) and one 3,000 SF vacant suite, no growth, no vacancy allowance. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "L1",
+        "tenant": {
+          "name": "Tenant L1"
+        },
+        "suite": "L1",
+        "spaceType": "suite",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2040-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 12
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      },
+      {
+        "leaseId": "L2",
+        "tenant": {
+          "name": "Tenant L2"
+        },
+        "suite": "L2",
+        "spaceType": "suite",
+        "leasedSF": 3000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2040-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 12
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        }
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "3",
+        "sf": 3000,
+        "spaceType": "suite"
+      }
+    ]
+  },
+  "expenses": {
+    "grossUpOccupancyPercent": 95,
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real estate taxes",
+        "category": "real_estate_taxes",
+        "amount": 20000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 8000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-JAN",
+        "name": "Janitorial",
+        "category": "cam",
+        "amount": 30000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "variable": true
+      },
+      {
+        "expenseId": "E-UTL",
+        "name": "Common-area utilities",
+        "category": "utilities",
+        "amount": 12000,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "variable": true
+      },
+      {
+        "expenseId": "E-MKT",
+        "name": "Marketing",
+        "category": "other",
+        "amount": 6000,
+        "amountUnit": "total_per_year",
+        "recoverable": false,
+        "variable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "suite": {
+        "marketRent": {
+          "amount": 12,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 24,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "direct_cap"
+    ],
+    "directCap": {
+      "capRatePercent": 7,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": false
+    }
+  }
+}

@@ -315,6 +315,24 @@ export const CASES = [
     expect: "none", claim: "later outlays are in no output; disclosure",
   },
   {
+    code: "gross_up_applied", base: "multi-tenant-infill",
+    triggerText: "building gross-up 95% with variable recoverable items (CAM, utilities)",
+    trigger: (d) => {
+      d.expenses.grossUpOccupancyPercent = 95;
+      for (const i of d.expenses.items) if (i.expenseId === "E-CAM" || i.expenseId === "E-UTIL") i.variable = true;
+    },
+    clean: (d) => { delete d.expenses.grossUpOccupancyPercent; },
+    expect: "moves", claim: "variable recoverable expenses billed in recoveries at the stated occupancy: recoveries, NOI and value",
+    sections: ["cashFlows", "noi", "dcf", "returns"],
+  },
+  {
+    code: "gross_up_no_variable_items", base: "multi-tenant-infill",
+    triggerText: "gross-up 95% stated, no expense item flagged variable",
+    trigger: (d) => { d.expenses.grossUpOccupancyPercent = 95; for (const i of d.expenses.items) delete i.variable; },
+    clean: (d) => { delete d.expenses.grossUpOccupancyPercent; },
+    expect: "same", claim: "nothing is grossed up: all outputs equal the file without the gross-up",
+  },
+  {
     code: "property_type_coverage", base: "single-tenant-nnn",
     triggerText: "propertyType retail (percentage rent not modeled)",
     trigger: (d) => { d.property.propertyType = "retail"; },

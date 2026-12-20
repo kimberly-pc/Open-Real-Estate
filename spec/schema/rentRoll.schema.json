@@ -523,6 +523,12 @@
           "minimum": 0,
           "description": "Administrative/management fee markup on recoverable expenses, in percent, if the lease allows one."
         },
+        "grossUpOccupancyPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Gross-up provision of this lease, in percent occupancy (NNN/NN): the tenant's share of expense items flagged variable is computed as if the building were at least this occupied. 0 means this lease has no gross-up even where expenses.grossUpOccupancyPercent sets a building default. Absent: the building default applies, if any."
+        },
         "excludedExpenses": {
           "type": "array",
           "items": { "type": "string" },

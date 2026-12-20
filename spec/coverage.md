@@ -118,7 +118,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Reimbursement — Gross | ✅ | ✅ | done (G7) | recovers $0 (correct for Gross) — now handled explicitly, not by fall-through |
 | Controllable-expense cap (cap % + basis: non-cumulative / cumulative / cumulative-compounded) | ✅ | ✅ | done (G2) | `reimbursement.expenseCap`; caps recoverable controllable-expense growth off a base year, all three bases |
 | Controllable vs non-controllable classification | ✅ | ✅ | done (G2) | `expenses.items[].controllable`; category default (taxes/insurance/utilities non-controllable) |
-| **Gross-up of variable expenses to occupancy (~95%)** | ✗ | — | **v0.2** | under-collects on partially-occupied multi-tenant |
+| Gross-up of variable expenses to occupancy (~95%) | ✅ | ✅ | done (G3) | `expenses.grossUpOccupancyPercent` (building default), `reimbursement.grossUpOccupancyPercent` (lease override, 0 = none), `expenses.items[].variable`; recoveries only; in-place NNN/NN leases (re-leased space recovers actual expenses) |
 | Admin / management fee load on CAM (`adminFeePercent`) | ✅ | ✅ | done (G7) | markup applied to recoverable expenses as additional recovery income |
 | Pro-rata share — building vs occupied-share basis | ◐ | ⚠️ | v0.2 | `proRataSharePercent` honored; no occupied-share / gross-up toggle |
 | Excluded expenses (per lease) | ✅ | ✅ | | |
@@ -269,7 +269,7 @@ one PR.
 |---|---|---|
 | ~~**G1**~~ | ~~Honor tenant options in the engine~~ | **done** — renewal options (fixed / %-of-market) honored on the renewal branch, capped at market, with a below-market warning; termination/expansion still disclosure-only |
 | ~~**G2**~~ | ~~Controllable-expense caps + classification~~ | **done** — `reimbursement.expenseCap` (3 bases) + `expenses.items[].controllable` with category defaults |
-| **G3** | Expense gross-up to occupancy | under-collects on partially-occupied multi-tenant |
+| ~~**G3**~~ | ~~Expense gross-up to occupancy~~ | **done** — declared gross-up percent (building default, lease override) on items flagged `variable`; grosses recoveries only, in-place NNN/NN leases |
 | ~~**G4**~~ | ~~Property-tax reassessment on sale (going-in & reversion)~~ | **done** — `valuation.taxReassessment`; going-in tax = price × rate, reversion loads the exit cap. Mostly a reversion effect for NNN/NN (in-place tenant reimburses) |
 | ~~**G5**~~ | ~~Actual MG base-year amount (stop estimating by deflation)~~ | **done** — `reimbursement.baseYearExpenseAmount`; engine uses it exactly, deflation estimate only as fallback |
 | ~~**G6**~~ | ~~One-time / dated capital expenditures in the DCF~~ | **done** — `expenses.capitalItems[]` (single-month `date`/`startMonth` or multi-month `startMonth`..`endMonth`, `total`/`per_sf`/`per_unit`, optional expense-growth escalation); below NOI in cash flows, DCF, returns, and yield on cost |

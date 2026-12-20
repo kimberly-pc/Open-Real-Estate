@@ -226,6 +226,8 @@ export interface Reimbursement {
     adminFeePercent?: number;
     excludedExpenses?: string[];
     expenseCap?: ExpenseCap;
+    /** Gross-up occupancy for this lease, percent (0 = none); overrides expenses.grossUpOccupancyPercent. */
+    grossUpOccupancyPercent?: number;
     notes?: string;
 }
 export interface ExpenseCap {
@@ -244,6 +246,8 @@ export interface VacantSuite {
 }
 export interface Expenses {
     items: ExpenseItem[];
+    /** Building default gross-up occupancy, percent; applies to variable recoverable items in NNN/NN recoveries. */
+    grossUpOccupancyPercent?: number;
     capitalItems?: CapitalItem[];
     notes?: string;
 }
@@ -275,6 +279,8 @@ export interface ExpenseItem {
     percentOf?: "egr" | "scheduled_rent" | "scheduled_total";
     recoverable: boolean;
     controllable?: boolean;
+    /** Varies with occupancy: eligible for the gross-up provision (recoveries only). Default false. */
+    variable?: boolean;
     belowTheLine?: boolean;
     growthOverridePercent?: number;
     /** Calendar month (1-12) this item's growth steps in; overrides marketAssumptions.growth.stepMonth. */

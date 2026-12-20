@@ -866,6 +866,13 @@
           "expectedSha256": "b0a5d55ba0ef526ecbc6a275eb348040fc10dd27a62d8e96491255939c50284f"
         },
         {
+          "id": "stress-gross-up",
+          "input": "../excel/fixtures/stress-gross-up.ore",
+          "inputSha256": "6d4fc1a99c0051ff4a049fb9c1318d19abc5a3af094bc2075e6943599def3739",
+          "expected": "expected/excel-stress/stress-gross-up.expected.json",
+          "expectedSha256": "71bfae0fcf13f76d57347813af96a24ab54ba2d2b593c01110dc4a9ebacd43e4"
+        },
+        {
           "id": "stress-growth-step-month",
           "input": "../excel/fixtures/stress-growth-step-month.ore",
           "inputSha256": "ea43ab8bd0ec1c9fac661fde058ae7a2f92ea0499b34d4905cf0361ae5a5fac2",

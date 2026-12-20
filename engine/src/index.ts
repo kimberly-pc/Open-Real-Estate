@@ -671,6 +671,7 @@ interface ExpenseMonth {
   aboveFixed: number;          // above-the-line non-mgmt expenses (all)
   recoverableFixed: number;    // recoverable subset (non-mgmt)
   recoverableControllable: number; // recoverable subset that is controllable (cap-eligible)
+  recoverableVariable: number; // recoverable subset flagged variable (gross-up eligible)
   belowLine: number;
   mgmtPct: number;             // all percent_of_egr items, as a fraction (reporting only)
   /** Percent items by fee base, as fractions: all of them, and the recoverable subset. */
@@ -712,7 +713,7 @@ function isControllable(item: ExpenseItem): boolean {
 }
 
 function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[], capExcludeIds?: string[]): ExpenseMonth {
-  const out: ExpenseMonth = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
+  const out: ExpenseMonth = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, recoverableVariable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
   const growth = ctx.deal.marketAssumptions?.growth.expenses;
   for (const item of ctx.deal.expenses?.items ?? []) {
     if (excludeIds?.includes(item.expenseId)) continue;
@@ -739,6 +740,7 @@ function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[], capExclude
         out.recoverableFixed += monthly;
         // a lease's expenseCap.excludedExpenseIds takes an item out of that lease's controllable (capped) pool
         if (isControllable(item) && !capExcludeIds?.includes(item.expenseId)) out.recoverableControllable += monthly;
+        if (item.variable === true) out.recoverableVariable += monthly;
       }
     }
   }
@@ -838,6 +840,9 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   const mgRecov = new Array<number>(horizon).fill(0);
   // pro-rata share (fraction of the building) of hybrid MG leases, which also reimburse a recoverable percent fee
   const hybFeeShare = new Array<number>(horizon).fill(0);
+  // gross-up provision: recorded per lease-month, resolved once occupancy is known (after rollover and lease-up)
+  const grossUps: { m: number; leaseId: string; share: number; adminMarkup: number; gu: number; excl?: string[]; capped: boolean }[] = [];
+  const buildingGU = deal.expenses?.grossUpOccupancyPercent ?? 0;
   const contractVsMarket = new Array<number>(horizon).fill(0);
   const closingCredits: ClosingCreditItem[] = [];
   // Leases flagged excludeFromGeneralVacancy: their potential rent, and their expense recoveries
@@ -939,6 +944,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
           const excess = Math.max(0, controllableMonthly - ceilingMonthly);
           if (excess > 0) mgRecov[m]! -= share * excess * adminMarkup;
         }
+        const guPct = lease.reimbursement.grossUpOccupancyPercent ?? buildingGU;
+        if (guPct > 0) grossUps.push({ m, leaseId: lease.leaseId, share, adminMarkup, gu: guPct / 100, excl: lease.reimbursement.excludedExpenses, capped: !!capCeil });
       }
       if (structure === "mg" && mgBaseMonthly != null && reimbursing) {
         if (hyIds) {
@@ -1085,6 +1092,25 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       const f = item.escalate ? growthFactor(deal.marketAssumptions?.growth.expenses, m) : 1;
       capex[m]! += monthlyBase * f;
     }
+  }
+
+  // --- gross-up: variable recoverable expenses billed as if the building were at the stated occupancy.
+  // Recoveries only; the landlord's actual expense is unchanged. Occupancy is the modeled occupied SF
+  // (in-place, rolled-over and leased-up space) over building SF; no gross-up at or above the stated level.
+  const guLeases = new Set<string>();
+  for (const g of grossUps) {
+    const occ = ctx.buildingSF > 0 ? total.occSF[g.m]! / ctx.buildingSF : 0;
+    if (!(occ > 0) || occ >= g.gu) continue;
+    const extra = g.share * g.adminMarkup * expensesAt(ctx, g.m, g.excl).recoverableVariable * (g.gu / occ - 1);
+    if (extra <= 0) continue;
+    mgRecov[g.m]! += extra;
+    if (!guLeases.has(g.leaseId)) {
+      guLeases.add(g.leaseId);
+      warnings.add("gross_up_applied", `Lease ${g.leaseId}: variable recoverable expenses grossed up to ${round2(g.gu * 100)}% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up.${g.capped ? " The lease's expense cap is tested on actual expenses; the gross-up amount is added outside it." : ""}`, "gu:" + g.leaseId);
+    }
+  }
+  if (grossUps.length > 0 && !(deal.expenses?.items ?? []).some((i) => i.variable === true && i.recoverable)) {
+    warnings.add("gross_up_no_variable_items", "A gross-up occupancy is stated but no recoverable expense item is flagged variable: nothing is grossed up.");
   }
 
   // --- monthly economics

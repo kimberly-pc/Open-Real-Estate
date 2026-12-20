@@ -407,6 +407,29 @@ with open(os.path.join(ROOT, "engine", "golden", "coverage", "mg-recoverable-egr
     d = json.load(f)
 save("stress-mg-recoverable-fee", d)
 
+# Gross-up (issue 20): a building default, a lease override, an opt-out, an exclusion,
+#    an admin fee, a capped lease, abated reimbursements, vacancy, and lease rollover
+#    (occupancy moves, so the gross-up factor does too).
+d = load("multi-tenant-infill")
+L100, L200, L300 = d["rentRoll"]["leases"]
+d["expenses"]["grossUpOccupancyPercent"] = 95
+for item in d["expenses"]["items"]:
+    if item["expenseId"] in ("E-CAM", "E-UTIL"):
+        item["variable"] = True
+L100["reimbursement"] = {"structure": "nnn", "adminFeePercent": 15, "grossUpOccupancyPercent": 90, "excludedExpenses": ["E-UTIL"]}
+L100["freeRent"] = [{"startDate": "2026-08-01", "endDate": "2026-09-30", "abatesReimbursements": True}]
+L300["reimbursement"] = {"structure": "nnn", "expenseCap": {"capPercent": 2, "basis": "cumulative_compounded"}}
+d["rentRoll"]["leases"].append({
+    "leaseId": "L-450", "tenant": {"name": "Opt-out Tenant"}, "suite": "450", "leasedSF": 6000,
+    "commencementDate": "2026-01-01", "expirationDate": "2031-12-31",
+    "baseRent": {"unit": "per_sf_per_year", "schedule": [{"startDate": "2026-01-01", "amount": 17.4}]},
+    "escalation": {"type": "none"},
+    "reimbursement": {"structure": "nnn", "grossUpOccupancyPercent": 0},
+})
+d["rentRoll"]["vacantSuites"][0]["sf"] = 8200
+d["property"]["physical"]["buildingSF"] = 24600 + 18900 + 20700 + 6000 + 8200
+save("stress-gross-up", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
 
 # 9. Renewal rent floor (N2, issue 124): four 30,000 SF NNN leases that all expire
