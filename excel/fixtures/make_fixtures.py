@@ -429,6 +429,21 @@ d["rentRoll"]["leases"].append({
 d["rentRoll"]["vacantSuites"][0]["sf"] = 8200
 d["property"]["physical"]["buildingSF"] = 24600 + 18900 + 20700 + 6000 + 8200
 save("stress-gross-up", d)
+# 12. Declared conventions (growthCompounding, irrConvention): stepped market-rent curve,
+#    a numeric expense override, a 63-month hold (a part-year exit), levered. Both on.
+d = load("value-add-rollover")
+d["marketAssumptions"]["growthCompounding"] = "monthly"
+d["valuation"]["dcf"]["irrConvention"] = "annual_cash_flows"
+save("stress-conventions-monthly-growth", d)
+
+# 13. Annual-cash-flow IRR alone, on a whole-year hold, with annual discount timing and a
+#    stepped expense curve; growth stays at the anniversary default (declared explicitly).
+d = load("multi-tenant-infill")
+d["marketAssumptions"]["growthCompounding"] = "annual_anniversary"
+d["marketAssumptions"]["growth"]["expenses"] = [{"fromYear": 1, "annualPercent": 2.0}, {"fromYear": 3, "annualPercent": 4.0}]
+d["valuation"]["dcf"]["discountTiming"] = "annual"
+d["valuation"]["dcf"]["irrConvention"] = "annual_cash_flows"
+save("stress-conventions-annual-irr", d)
 
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
 

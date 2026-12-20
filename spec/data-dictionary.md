@@ -422,6 +422,7 @@ An item with `amortizationYears` is the exception: it is charged straight-line a
 |---|---|---|
 | `asOfDate` | date | When the assumptions were struck. Defaults to `rentRoll.asOfDate`. |
 | `growth` **(R)** | object | `marketRent` **(R)**, `expenses` **(R)**, `cpi` — each a growth curve (below). `cpi` required if any lease escalates on CPI. Optional `stepMonth` (integer 1-12, 1 = January): the calendar month in which the `marketRent` and `expenses` curves step. Default: the month of the analysis start, so growth compounds on each anniversary of the start. With `stepMonth` set, the first step falls the next time that month begins (1 to 12 months after the start; a start month equal to `stepMonth` waits a full year) and the k-th step applies the curve's rate for analysis year k, so a mid-year start gets a short first year at the unstepped level. Lease escalations, including CPI, keep their own anniversaries, as does the base-year deflation estimate. |
+| `growthCompounding` | enum | `annual_anniversary` (default) steps growth once a year on the analysis anniversary or the configured step month. `monthly` accrues the current curve year's rate smoothly. At k months into the year the factor equals the last anniversary factor × (1+rate)^(k/12). Both conventions agree on each anniversary when the annual step month matches the analysis start month. This applies to `growth.marketRent`, `growth.expenses` and expense `growthOverridePercent`. Lease escalations (including CPI) keep their own anniversaries. Monthly accrual ignores `growth.stepMonth` and the per-item `growthStepMonth`. |
 | `generalVacancyPercent` | number | Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0. |
 | `creditLossPercent` | number | Percent of revenue remaining after general vacancy, so the two compound: EGR = gross x (1 - general vacancy) x (1 - credit loss). Default 0. |
 | `leasingProfiles` | map | Leasing profiles keyed by space type (min 1) — see below. Keys are matched by `leases[].spaceType` and `vacantSuites[].spaceType`; spaces without a `spaceType` use the file's first profile. Optional for unit-mix-only properties. |
@@ -442,7 +443,7 @@ Assumptions governing unit-mix revenue streams. Omitted fields default to the va
 **Growth curve:** either a flat annual rate in percent (`3.0`), or a stepped array of
 `{ fromYear, annualPercent }` where `fromYear` is the 1-based analysis year and each
 entry applies until the next. The first entry must have `fromYear: 1`. Growth
-compounds annually on each anniversary of the analysis start.
+for market rent and expenses follows the compounding and step settings above.
 
 ### `marketAssumptions.leasingProfiles.<spaceType>`
 
@@ -544,6 +545,7 @@ A Prop 13 tax bill has two parts. The **ad valorem** part is levied on assessed 
 | `discountRatePercent` **(R)** | number | Annual rate applied to unlevered operating cash flows. |
 | `reversionDiscountRatePercent` | number | Separate rate for the reversion where terminal risk is priced differently. Defaults to `discountRatePercent`. |
 | `discountTiming` | enum | `monthly` (default): cash flows at the equivalent monthly rate ((1+r)^(1/12)−1). `annual`: year-end aggregation. Declared so every engine produces the identical NPV. |
+| `irrConvention` | enum | `monthly_compounded` (default): IRR solved on the monthly cash flows and annualized by compounding, (1+monthly rate)^12−1. `annual_cash_flows`: monthly flows summed into year-end flows (month t falls in year ceil(t/12), as for `discountTiming` `annual`) and the IRR solved directly on that annual series. The two differ on identical cash flows, so the file declares which it reports. Independent of `discountTiming`. A portfolio IRR follows the convention only when every included deal declares `annual_cash_flows`. |
 | `periodConvention` | enum | `end` (default) or `mid` period discounting (mid is common in appraisal DCF). Reversion always discounts from the end of the final period. |
 | `terminalValue` **(R)** | object | How gross reversion value is computed — see below. |
 

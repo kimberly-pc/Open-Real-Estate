@@ -845,6 +845,20 @@
           "expectedSha256": "84fd0f4b11f02c33f681fd4a056537939e8ddd7a3abdecc723a1ec3b37575552"
         },
         {
+          "id": "stress-conventions-annual-irr",
+          "input": "../excel/fixtures/stress-conventions-annual-irr.ore",
+          "inputSha256": "c6d88cd3288067a997580bf70de0f146d9668a34c48d3d257584e90dd1f7d939",
+          "expected": "expected/excel-stress/stress-conventions-annual-irr.expected.json",
+          "expectedSha256": "74797a2cb3f2051c778568e426c44da13e4446aa8c155c26efc8e86369574cbc"
+        },
+        {
+          "id": "stress-conventions-monthly-growth",
+          "input": "../excel/fixtures/stress-conventions-monthly-growth.ore",
+          "inputSha256": "14f45093afeda221d04e2d73aaa950b60ff3194d8847d1146d05bb21853d428d",
+          "expected": "expected/excel-stress/stress-conventions-monthly-growth.expected.json",
+          "expectedSha256": "d922e3cbf3d3baca535bf20629b3a108088d363107885e854f5bb26a500d82a2"
+        },
+        {
           "id": "stress-dated-capex",
           "input": "../excel/fixtures/stress-dated-capex.ore",
           "inputSha256": "249b84806a07489d3b1947f473dd6090d24838894b60304dada1291ed2d09f36",

@@ -52,6 +52,8 @@ const KNOWN_FAILURES = new Map([
     "Same cause: this fixture carries a tax reassessment and a capped terminal value."],
   ["sensitivity-centre :: excel/fixtures/stress-growth-step-month.ore",
     "Same cause: this fixture carries a tax reassessment and a capped terminal value."],
+  ["sensitivity-centre :: excel/fixtures/stress-conventions-monthly-growth.ore",
+    "Same cause: derived from value-add-rollover, which carries a tax reassessment and a capped terminal value."],
 ]);
 
 // The printed NOI bridge does not foot: free rent and absorption vacancy are
@@ -78,6 +80,7 @@ const BRIDGE_NOT_FOOTING = [
   "excel/fixtures/stress-vacancy-excluded.ore",
   "excel/fixtures/stress-rollover-profile.ore",
   "excel/fixtures/stress-value-add.ore",
+  "excel/fixtures/stress-conventions-annual-irr.ore",
   "excel/fixtures/stress-rollover-override-edges.ore",
   "excel/fixtures/stress-rollover-override-fee-simple.ore",
   "excel/fixtures/stress-rollover-override-profile.ore",
@@ -246,7 +249,8 @@ for (const path of files) {
         const cf = [-cost];
         for (let t = 0; t < H; t++) cf.push(m.cashFlow[t]);
         cf[H] += out.dcf.terminalNet;
-        bandCheck(cf, out.returns.unlevered.irrPercent, "unlevered");
+        const annual = deal.valuation.dcf?.irrConvention === "annual_cash_flows";
+        bandCheck(cf, out.returns.unlevered.irrPercent, "unlevered", annual);
 
         if (out.returns.levered) {
           const debt = buildDebt(clone(deal), m, H, { list: [], add() {} }, () => out.concluded?.value ?? null);
@@ -255,7 +259,7 @@ for (const path of files) {
           for (let t = 0; t < H; t++) cl.push(m.cashFlow[t] - debt.service[t]);
           cl[H] += out.dcf.terminalNet - (debt.balance[H - 1] ?? 0);
           // A loan above cost (sizing-above-price) returns equity at funding: no sign change, no IRR.
-          if (eq0 > 0) bandCheck(cl, out.returns.levered.irrPercent, "levered");
+          if (eq0 > 0) bandCheck(cl, out.returns.levered.irrPercent, "levered", annual);
           else assert.equal(out.returns.levered.irrPercent, null, "levered IRR is null when the loan exceeds cost");
         }
       });
@@ -310,11 +314,11 @@ for (const path of files) {
   }
 }
 
-function bandCheck(cf, irrPercent, label) {
+function bandCheck(cf, irrPercent, label, annual) {
   assert.notEqual(irrPercent, null, `${label} IRR present`);
   const npvAt = (annualPct) => {
-    const rm = Math.pow(1 + annualPct / 100, 1 / 12) - 1;
-    return cf.reduce((s, c, t) => s + c / Math.pow(1 + rm, t), 0);
+    // Annual IRR assigns each cash flow to year-end, including a partial final year.
+    return cf.reduce((s, c, t) => s + c / Math.pow(1 + annualPct / 100, annual ? Math.ceil(t / 12) : t / 12), 0);
   };
   const eps = 1; // dollars
   const lo = npvAt(irrPercent - 0.005);

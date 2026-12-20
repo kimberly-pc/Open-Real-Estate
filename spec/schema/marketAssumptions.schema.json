@@ -18,7 +18,7 @@
       "required": ["marketRent", "expenses"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
-      "description": "Annual growth assumptions. Growth compounds once a year: on each anniversary of the analysis start, or, when stepMonth is set, in that calendar month.",
+      "description": "Annual growth assumptions. Growth compounds once a year: on each anniversary of the analysis start, or, when stepMonth is set, in that calendar month; marketAssumptions.growthCompounding \"monthly\" instead accrues the rate of the year in progress smoothly (and then stepMonth has no effect).",
       "properties": {
         "marketRent": { "$ref": "#/$defs/growthCurve", "description": "Market rent growth." },
         "expenses": { "$ref": "#/$defs/growthCurve", "description": "Operating expense growth (items may carry their own override)." },
@@ -30,6 +30,12 @@
           "description": "Calendar month (1 = January ... 12 = December) in which the marketRent and expenses curves step. Default: the month of the analysis start, which is the anniversary behavior. The first step falls the next time that month begins, 1 to 12 months after the analysis start (a start month equal to stepMonth waits a full year); the k-th step applies the curve's rate for analysis year k. An expense item can override it with growthStepMonth. Lease escalations, including CPI, keep their own anniversaries."
         }
       }
+    },
+    "growthCompounding": {
+      "type": "string",
+      "enum": ["annual_anniversary", "monthly"],
+      "default": "annual_anniversary",
+      "description": "How market rent, expenses and expense growth overrides compound. annual_anniversary steps once per year on the analysis anniversary or the configured step month. monthly ignores step month settings and accrues the current curve year's rate smoothly. At k months into a year, the factor equals the last anniversary factor x (1 + rate)^(k/12). Lease escalations (including CPI) follow their own anniversaries."
     },
     "generalVacancyPercent": {
       "type": "number",

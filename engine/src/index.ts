@@ -72,10 +72,21 @@ function stepOffset(start: string, stepMonth: number | undefined): number {
  * once a year at its step months: the first step falls `first` months after
  * the start (see stepOffset; 12 = anniversaries) and the k-th step applies the
  * curve's rate for analysis year k.
+ * With `monthly` (marketAssumptions.growthCompounding "monthly") the rate of the
+ * curve year in progress instead accrues smoothly, (1+r)^(k/12) for k months into
+ * that year; the two agree on every anniversary. Monthly accrual is anchored to the
+ * analysis start, so it replaces the step month: `first` is not used.
  */
-function growthFactor(curve: GrowthCurve | undefined, m: number, first = 12): number {
+function growthFactor(curve: GrowthCurve | undefined, m: number, first = 12, monthly = false): number {
   if (curve == null) return 1;
   let f = 1;
+  if (monthly) {
+    const years = Math.floor(m / 12);
+    for (let y = 1; y <= years; y++) f *= 1 + rateForYear(curve, y) / 100;
+    const k = m - years * 12;
+    if (k > 0) f *= Math.pow(1 + rateForYear(curve, years + 1) / 100, k / 12);
+    return f;
+  }
   if (m < first) return f;
   const steps = 1 + Math.floor((m - first) / 12);
   for (let y = 1; y <= steps; y++) f *= 1 + rateForYear(curve, y) / 100;
@@ -85,6 +96,11 @@ function growthFactor(curve: GrowthCurve | undefined, m: number, first = 12): nu
 /** First-step offset for one expense item: its own growthStepMonth, else growth.stepMonth, else anniversaries. */
 function itemStepOffset(deal: OreFile, item: ExpenseItem | undefined, start: string): number {
   return stepOffset(start, item?.growthStepMonth ?? deal.marketAssumptions?.growth.stepMonth);
+}
+
+/** True when the file declares marketAssumptions.growthCompounding: "monthly". */
+function monthlyGrowth(deal: OreFile): boolean {
+  return deal.marketAssumptions?.growthCompounding === "monthly";
 }
 
 const round0 = (x: number) => Math.round(x);
@@ -316,7 +332,7 @@ function firstEventOf(lease: Lease): FirstEvent | undefined {
 
 function marketRate(profile: LeasingProfile, sf: number, m: number, ctx: EngineCtx): number {
   const base = monthlyTotal(profile.marketRent.amount, profile.marketRent.unit, sf);
-  return base * growthFactor(ctx.deal.marketAssumptions?.growth.marketRent, m, stepOffset(ctx.start, ctx.deal.marketAssumptions?.growth.stepMonth));
+  return base * growthFactor(ctx.deal.marketAssumptions?.growth.marketRent, m, stepOffset(ctx.start, ctx.deal.marketAssumptions?.growth.stepMonth), monthlyGrowth(ctx.deal));
 }
 
 /** Every space priced at market: each lease (per premises when they carry space types) and each vacant suite. */
@@ -754,7 +770,7 @@ function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[], capExclude
         : item.amount;
     if (ctx.taxOverride && item.expenseId === ctx.taxOverride.expenseId) annual = ctx.taxOverride.baseAnnual; // property tax reassessed to purchase price
     const curve = item.growthOverridePercent != null ? item.growthOverridePercent : growth;
-    const monthly = (annual / 12) * growthFactor(curve, m, itemStepOffset(ctx.deal, item, ctx.start));
+    const monthly = (annual / 12) * growthFactor(curve, m, itemStepOffset(ctx.deal, item, ctx.start), monthlyGrowth(ctx.deal));
     if (item.belowTheLine) out.belowLine += monthly;
     else {
       out.aboveFixed += monthly;
@@ -1080,13 +1096,13 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const turnoverPct = (uma?.annualTurnoverPercent ?? 0) / 100;
     const turnCostPerUnit = uma?.turnCostPerUnit ?? 0;
     for (let m = 0; m < horizon; m++) {
-      const gpr = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, m);
+      const gpr = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, m, 12, monthlyGrowth(deal));
       const ltl = burnOff > 0 && m < burnOff ? umGap0 * (1 - m / burnOff) : 0;
       const deduct = ltl + gpr * (concessionsPct + nonRevPct);
       total.pot[m]! += gpr;
       total.sched[m]! += gpr - deduct;
       umDeduct[m] = deduct;
-      umTurnCost[m] = ((totalUnits * turnoverPct) / 12) * turnCostPerUnit * growthFactor(deal.marketAssumptions?.growth.expenses, m);
+      umTurnCost[m] = ((totalUnits * turnoverPct) / 12) * turnCostPerUnit * growthFactor(deal.marketAssumptions?.growth.expenses, m, 12, monthlyGrowth(deal));
     }
   }
 
@@ -1116,7 +1132,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     const from = Math.max(0, span.first);
     const to = Math.min(horizon - 1, span.last);
     for (let m = from; m <= to; m++) {
-      const f = item.escalate ? growthFactor(deal.marketAssumptions?.growth.expenses, m) : 1;
+      const f = item.escalate ? growthFactor(deal.marketAssumptions?.growth.expenses, m, 12, monthlyGrowth(deal)) : 1;
       capex[m]! += monthlyBase * f;
     }
   }
@@ -1258,7 +1274,7 @@ function stabilizedAnnualNOI(deal: OreFile, atMonth: number, warnings: Warnings)
     // their own leasing profiles.
     let umMarketRent0 = 0;
     for (const u of unitMix) umMarketRent0 += u.unitCount * u.marketRentPerUnitPerMonth;
-    const umGPR = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth);
+    const umGPR = umMarketRent0 * growthFactor(deal.marketAssumptions?.growth.marketRent, atMonth, 12, monthlyGrowth(deal));
     const uma = deal.marketAssumptions?.unitMixAssumptions;
     const concessionsPct = (uma?.concessionsPercent ?? 0) / 100;
     const nonRevPct = (uma?.nonRevenueUnitsPercent ?? 0) / 100;
@@ -1463,7 +1479,7 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
       const taxItem = (deal.expenses?.items ?? []).find((i) => i.expenseId === rx.expenseId);
       const first = itemStepOffset(deal, taxItem, deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate);
       let sellerTax = 0;
-      for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m, first);
+      for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m, first, monthlyGrowth(deal));
       terminalGross = (tNOI + sellerTax) / (tv.capRatePercent! / 100 + rx.ratePct / 100);
       warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(rx.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
     } else {
@@ -1668,7 +1684,8 @@ export function buildDebt(deal: OreFile, model: MonthlyModel, H: number, warning
 
 // --------------------------------------------------------------- returns
 
-function irrAnnual(cashflows: number[]): number | null {
+function irrAnnual(cashflows: number[], convention: "monthly_compounded" | "annual_cash_flows" = "monthly_compounded"): number | null {
+  if (convention === "annual_cash_flows") return irrOnAnnualFlows(cashflows);
   // cashflows[t] at month t (t=0 is the initial outflow). Bisection on monthly rate.
   const npv = (rm: number) => cashflows.reduce((s, cf, t) => s + cf / Math.pow(1 + rm, t), 0);
   let lo = -0.08, hi = 0.5; // monthly: ~-63%/yr .. ~13000%/yr
@@ -1683,6 +1700,28 @@ function irrAnnual(cashflows: number[]): number | null {
   return round2((Math.pow(1 + rm, 12) - 1) * 100);
 }
 
+/**
+ * valuation.dcf.irrConvention "annual_cash_flows": month t >= 1 falls in year
+ * ceil(t/12) (the same year-end grouping as discountTiming "annual"); the flows
+ * of a year are summed and the IRR is solved on the annual series directly.
+ */
+function irrOnAnnualFlows(cashflows: number[]): number | null {
+  const years = Math.ceil((cashflows.length - 1) / 12);
+  const annual: number[] = new Array<number>(years + 1).fill(0);
+  annual[0] = cashflows[0] ?? 0;
+  for (let t = 1; t < cashflows.length; t++) annual[Math.ceil(t / 12)]! += cashflows[t]!;
+  const npv = (r: number) => annual.reduce((s, cf, y) => s + cf / Math.pow(1 + r, y), 0);
+  let lo = -0.63, hi = 130; // annual: same range as the monthly solve
+  let flo = npv(lo), fhi = npv(hi);
+  if (isNaN(flo) || isNaN(fhi) || flo * fhi > 0) return null;
+  for (let k = 0; k < 200; k++) {
+    const mid = (lo + hi) / 2;
+    const fm = npv(mid);
+    if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+  }
+  return round2(((lo + hi) / 2) * 100);
+}
+
 export interface ReturnsResult {
   unlevered: { irrPercent: number | null; npvAtDiscountRate: number | null; equityMultiple: number | null; totalProfit: number | null } | null;
   levered: { irrPercent: number | null; equityMultiple: number | null; initialEquity: number; totalProfit: number | null } | null;
@@ -1693,13 +1732,14 @@ export function computeReturns(deal: OreFile, model: MonthlyModel, dcfRes: DcfRe
   if (!v?.purchasePrice || !dcfRes) return { unlevered: null, levered: null };
   const H = dcfRes.holdMonths;
   const totalCost = v.purchasePrice * (1 + (v.acquisitionCostsPercent ?? 0) / 100);
+  const irrConv = v.dcf?.irrConvention ?? "monthly_compounded";
 
   const cfU: number[] = [-totalCost];
   for (let m = 0; m < H; m++) cfU.push(model.cashFlow[m]!);
   cfU[H] = cfU[H]! + dcfRes.terminalNet;
   const distributionsU = cfU.slice(1).reduce((s, x) => s + x, 0);
   const unlevered = {
-    irrPercent: irrAnnual(cfU),
+    irrPercent: irrAnnual(cfU, irrConv),
     npvAtDiscountRate: round0(dcfRes.indicatedValue - totalCost),
     equityMultiple: totalCost > 0 ? round2(distributionsU / totalCost) : null,
     totalProfit: round0(cfU.reduce((s, x) => s + x, 0)),
@@ -1713,7 +1753,7 @@ export function computeReturns(deal: OreFile, model: MonthlyModel, dcfRes: DcfRe
     const payoff = debt.balance[H - 1] ?? 0;
     cfL[H] = cfL[H]! + dcfRes.terminalNet - payoff;
     levered = {
-      irrPercent: irrAnnual(cfL),
+      irrPercent: irrAnnual(cfL, irrConv),
       equityMultiple: equity0 > 0 ? round2(cfL.slice(1).reduce((s, x) => s + x, 0) / equity0) : null,
       initialEquity: round0(equity0),
       totalProfit: round0(cfL.reduce((s, x) => s + x, 0)),
@@ -2315,6 +2355,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
   let costSum = 0, equitySum = 0, anyDebt = false;
   const includedDeals: string[] = [];
   const excludedDeals: string[] = [];
+  const irrConvs: string[] = [];
 
   per.forEach((p, i) => {
     const wLocal = new Warnings();
@@ -2340,6 +2381,7 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       for (let m = 0; m < H; m++) cfL[m + 1]! += model.cashFlow[m]! - (debt ? debt.service[m]! : 0);
       cfL[H]! += dcfRes.terminalNet - (debt ? (debt.balance[H - 1] ?? 0) : 0);
       includedDeals.push(p.label);
+      irrConvs.push(p.deal.valuation?.dcf?.irrConvention ?? "monthly_compounded");
     } else {
       excludedDeals.push(p.label);
     }
@@ -2347,17 +2389,23 @@ export function computePortfolio(entries: PortfolioEntry[]) {
   if (excludedDeals.length && includedDeals.length) {
     warnings.add("returns_partial", `Portfolio returns include ${includedDeals.length} of ${per.length} deals; excluded (no purchase price or DCF): ${excludedDeals.join(", ")}.`);
   }
+  // The pooled IRR follows irrConvention only when every included deal declares the same one.
+  const allAnnualIrr = irrConvs.length > 0 && irrConvs.every((c) => c === "annual_cash_flows");
+  if (!allAnnualIrr && irrConvs.includes("annual_cash_flows")) {
+    warnings.add("portfolio_irr_convention", "Included deals declare different irrConvention values; the portfolio IRR uses monthly_compounded.");
+  }
+  const portfolioIrrConv = allAnnualIrr ? "annual_cash_flows" : "monthly_compounded";
   const distU = cfU.slice(1).reduce((s, x) => s + x, 0);
   const distL = cfL.slice(1).reduce((s, x) => s + x, 0);
   const returns = includedDeals.length === 0 ? null : {
     unlevered: {
-      irrPercent: irrAnnual(cfU),
+      irrPercent: irrAnnual(cfU, portfolioIrrConv),
       equityMultiple: costSum > 0 ? round2(distU / costSum) : null,
       totalProfit: round0(cfU.reduce((s, x) => s + x, 0)),
       initialInvestment: round0(costSum),
     },
     levered: anyDebt ? {
-      irrPercent: irrAnnual(cfL),
+      irrPercent: irrAnnual(cfL, portfolioIrrConv),
       equityMultiple: equitySum > 0 ? round2(distL / equitySum) : null,
       totalProfit: round0(cfL.reduce((s, x) => s + x, 0)),
       initialEquity: round0(equitySum),
@@ -3153,6 +3201,8 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "reimbursementStructure"], values: ["nnn", "nn", "mg", "gross"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/reimbursementStructure" },
   { path: ["valuation", "dcf", "discountTiming"], values: ["monthly", "annual"], schema: "valuation.schema.json#/$defs/dcf/properties/discountTiming" },
+  { path: ["valuation", "dcf", "irrConvention"], values: ["monthly_compounded", "annual_cash_flows"], schema: "valuation.schema.json#/$defs/dcf/properties/irrConvention" },
+  { path: ["marketAssumptions", "growthCompounding"], values: ["annual_anniversary", "monthly"], schema: "marketAssumptions.schema.json#/properties/growthCompounding" },
   { path: ["valuation", "dcf", "periodConvention"], values: ["end", "mid"], schema: "valuation.schema.json#/$defs/dcf/properties/periodConvention" },
   { path: ["valuation", "dcf", "terminalValue", "method"], values: ["direct_cap", "exit_price_psf", "fixed_value", "grown_purchase_price"], schema: "valuation.schema.json#/$defs/terminalValue/properties/method" },
   { path: ["valuation", "dcf", "terminalValue", "noiBasis"], values: ["forward_year", "trailing_year", "stabilized_at_market"], schema: "valuation.schema.json#/$defs/terminalValue/properties/noiBasis" },

@@ -377,6 +377,17 @@ export const CASES = [
     expect: "moves", claim: "portfolio returns include 1 of 2 deals: portfolio returns",
     sections: ["returns", "totals"],
   },
+  {
+    code: "portfolio_irr_convention", kind: "portfolio",
+    triggerText: "one of two deals declares irrConvention annual_cash_flows, the other does not",
+    trigger: () => {
+      const es = ["single-tenant-nnn", "corporate-net-lease"].map((n) => ({ label: n, deal: loadExampleFor(n) }));
+      es[0].deal.valuation.dcf.irrConvention = "annual_cash_flows";
+      return es;
+    },
+    clean: (es) => { delete es[0].deal.valuation.dcf.irrConvention; },
+    expect: "none", claim: "disclosure: mixed conventions fall back to the monthly default, which is what the clean file computes",
+  },
 ];
 
 // Examples are read by the runner; portfolio cases need them before a deal exists.
