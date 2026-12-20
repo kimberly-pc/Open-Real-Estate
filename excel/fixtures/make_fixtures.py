@@ -402,6 +402,11 @@ d["property"]["physical"]["netRentableAreaSF"] = nra
 d["property"]["physical"]["measurementStandard"] = "boma_2017"
 save("stress-area-basis", d)
 
+# 10. MG leases reimburse a recoverable percent fee (issue 121), one lease excluding the fee.
+with open(os.path.join(ROOT, "engine", "golden", "coverage", "mg-recoverable-egr-fee.ore")) as f:
+    d = json.load(f)
+save("stress-mg-recoverable-fee", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))
 
 # 9. Renewal rent floor (N2, issue 124): four 30,000 SF NNN leases that all expire

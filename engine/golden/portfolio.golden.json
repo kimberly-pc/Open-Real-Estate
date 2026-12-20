@@ -62,10 +62,10 @@
       "occupancyPercent": 81.89,
       "inPlaceWARentPerSFPerMonth": 1.32,
       "inPlaceVsMarketPercent": -12.21,
-      "year1NOI": 1017967,
+      "year1NOI": 1022989,
       "concludedValue": 21200000,
       "valuePerSF": 270.41,
-      "unleveredIRRPercent": 8.81
+      "unleveredIRRPercent": 8.82
     },
     {
       "label": "single-tenant-nnn",
@@ -129,7 +129,7 @@
     "inPlaceWARentPerSFPerMonth": 1.21,
     "marketWARentPerSFPerMonth": 1.3,
     "inPlaceVsMarketPercent": -7.3,
-    "year1NOI": 24852837,
+    "year1NOI": 24857859,
     "stabilizedAtMarketNOI": 35916343,
     "purchasePrice": 656000000,
     "concludedValue": 670126952,
@@ -149,18 +149,18 @@
         "scheduledBaseRent": 27112595,
         "freeRent": -284193,
         "absorptionVacancy": -6908550,
-        "expenseRecoveries": 5327230,
+        "expenseRecoveries": 5332477,
         "otherIncome": 90780,
-        "generalVacancy": -237505,
-        "creditLoss": -30361,
-        "effectiveGrossRevenue": 32262739,
+        "generalVacancy": -237549,
+        "creditLoss": -30387,
+        "effectiveGrossRevenue": 32267916,
         "operatingExpenses": -6750056,
-        "managementFee": -659847,
-        "noi": 24852836,
+        "managementFee": -660002,
+        "noi": 24857858,
         "belowTheLine": -114272,
         "tiCosts": -396471,
         "lcCosts": -461470,
-        "cashFlow": 23880622
+        "cashFlow": 23885644
       },
       {
         "year": 2,
@@ -339,13 +339,13 @@
     "unlevered": {
       "irrPercent": 8.05,
       "equityMultiple": 1.89,
-      "totalProfit": 585328268,
+      "totalProfit": 585333290,
       "initialInvestment": 659386000
     },
     "levered": {
       "irrPercent": 8.09,
       "equityMultiple": 1.9,
-      "totalProfit": 576248128,
+      "totalProfit": 576253150,
       "initialEquity": 637895575
     },
     "includedDeals": [

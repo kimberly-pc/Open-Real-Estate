@@ -52,6 +52,26 @@ function check(label, got, want) {
   check("mg direct cap (year-1 NOI / 6%)", r.directCap.indicatedValue, (120000 + 0.4 * 50000 + 0.4 * (100000 - baseB) - 100000) / 0.06);
 }
 
+// ---- 1c. MG leases reimburse a recoverable percent-of-EGR fee (issue 121) ---------------------
+// Building 10,000 SF, rent $120,000/yr, no vacancy or credit loss, no growth. CAM $100,000 recoverable;
+// management fee 4% of EGR, recoverable. The stated base-year amount ($80,000) covers fixed expenses only.
+//  A: 4,000 SF = 40%, MG, base 80,000.  Fixed recovery = 0.40 x (100,000 - 80,000) = 8,000.
+//  D: 2,000 SF = 20%, MG, base 80,000, excludes the fee. Fixed recovery = 0.20 x 20,000 = 4,000, no fee share.
+//  C: 4,000 SF gross. A alone reimburses the fee: its share is 0.40.
+//  Rc = 12,000 + 0.40 x Fee and Fee = 0.04 x (120,000 + Rc), so
+//  Rc x (1 - 0.016) = 12,000 + 0.016 x 120,000 = 13,920, Rc = 14,146.34. Fee = 5,365.85.
+//  NOI = 120,000 + Rc - 100,000 - Fee = 28,780.49.  (Before the fix Rc = 12,000 and the fee was 5,280.)
+{
+  const r = load("mg-recoverable-egr-fee");
+  const Rc = 13920 / 0.984;
+  const fee = 0.04 * (120000 + Rc);
+  for (let y = 1; y <= 5; y++) {
+    const row = r.cashFlows.annual[y - 1];
+    check(`mg fee year ${y} recoveries`, row.expenseRecoveries, Rc);
+    check(`mg fee year ${y} NOI`, row.noi, 120000 + Rc - 100000 - fee);
+  }
+}
+
 // ---- 2. Expense-cap bases -----------------------------------------------------------------
 // One NNN tenant, 100% share, rent $120,000/yr. Controllable CAM: 100,000 in year 1, then x1.10, x1.00, x1.10, x1.10
 // into years 2..5 (growth curve steps 10, 0, 10 from year 1, 2, 3; a step applies on the

@@ -1312,9 +1312,9 @@ def build_space_calc(B, sp_ws):
                           f'-IF({P("hasCap")}=1,{P("share")}*MAX(0,{cell("CTRL")}-{cell("CEIL")}/12)*(1+{P("admin")}),0),0)'
                           f'+IF({P("mgOK")}=1,IF({P("hybL")}=1,(MAX(0,{P("share")}*({cell("RB")}-{cell("RBY")}))+MAX(0,{P("share")}*({cell("RBY")}-{P("mgBase")})))*(1+{P("admin")}),'
                           f'MAX(0,{P("share")}*({cell("RB")}-{P("mgBase")}))*(1+{P("admin")})),0),0)'))
-                # hybrid MG lease that also reimburses the recoverable percent fee (engine hybFeeShare): active MG
+                # MG lease that also reimburses the recoverable percent fee (engine hybFeeShare): active MG
                 # recovery, and the lease excludes no percent-of-EGR item
-                fsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("mgOK")}=1,{P("hybL")}=1,'
+                fsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("mgOK")}=1,'
                           f'SUMPRODUCT({B["E_isPct"]},1-Data!${incl}${e0}:${incl}${e1})=0),{P("share")}*{BSF},0)')
                 rsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("isNNN")}=1,{P("hasExcl")}=0),{P("share")}*{BSF},0)')
                 # excludeFromGeneralVacancy: this lease's in-place rent and fixed recoveries leave the general-vacancy base

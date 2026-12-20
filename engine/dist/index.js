@@ -830,13 +830,15 @@ export function buildModel(deal, horizon, warnings) {
                     // net items recovered in full; the named items only above their base
                     const sp = hybridSplit(ctx, m, hyIds, lease.reimbursement.excludedExpenses);
                     mgRecov[m] += (share * sp.net + Math.max(0, share * (sp.base - mgBaseMonthly * growthFactor(0, m)))) * adminMarkup;
-                    if (!excludesPercentItem)
-                        hybFeeShare[m] += share;
                 }
                 else {
                     const recovNow = leaseRecovBase(ctx, m, lease);
                     mgRecov[m] += Math.max(0, share * (recovNow - mgBaseMonthly * growthFactor(0, m))) * adminMarkup;
                 }
+                // A recoverable percent fee is not part of the base-year or stop amount (those state fixed
+                // expenses), so the lease reimburses its share of the fee on top, as an NNN lease does.
+                if (!excludesPercentItem)
+                    hybFeeShare[m] += share;
             }
             // Gross: tenant pays gross rent, landlord absorbs operating expenses — no
             // reimbursement (an intentional $0 recovery, not a missing case).
@@ -965,7 +967,7 @@ export function buildModel(deal, horizon, warnings) {
         const e = expensesAt(ctx, m);
         const recovFrac = Math.min(1, total.recovNNN[m] / ctx.buildingSF);
         // share of the building that reimburses a recoverable percent fee: NNN/NN leases on the aggregate
-        // path, plus hybrid MG leases (in place and market), whose fixed recoveries are direct dollars
+        // path, plus MG leases (in place; market hybrids via feeSF), whose fixed recoveries are direct dollars
         const feeFrac = Math.min(1, total.recovNNN[m] / ctx.buildingSF + total.feeSF[m] / ctx.buildingSF + hybFeeShare[m]);
         // Percent fees are charged on a stated base, and a recoverable fee is itself recovered
         // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
