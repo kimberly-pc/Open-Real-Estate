@@ -300,6 +300,12 @@
           "minimum": 0,
           "description": "Actual building-level annual recoverable operating expenses in the base year (USD). Optional companion to baseYear: when present the engine uses it as the MG base instead of estimating by deflating current expenses. Should reflect the same recoverable expense set in force now (i.e. net of this lease's excludedExpenses)."
         },
+        "baseYearExpenseIds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "description": "Hybrid recovery, MG leases only. expenseIds from the expenses module that the base year (baseYear / baseYearExpenseAmount) or expense stop applies to: the tenant pays its share of their increase over the base. Every other recoverable item, including a recoverable percent fee, is recovered net from the first month. Absent or empty: unchanged behaviour (the base year or stop applies to all recoverable items). baseYearExpenseAmount then means the base-year total of the named items only. An id the lease also lists in excludedExpenses is not recovered."
+        },
         "expenseStopPerSF": {
           "type": "number",
           "minimum": 0,

@@ -195,6 +195,7 @@ authoritative over generated ones.
 | `proRataSharePercent` | number | Tenant's share, percent. Defaults to `leasedSF / property.physical.buildingSF × 100`. |
 | `baseYear` | integer | MG base year (provide this **or** `expenseStopPerSF`, not both). |
 | `baseYearExpenseAmount` | number | Actual building-level annual recoverable expenses in the base year. Optional companion to `baseYear`; when present the engine uses it as the MG base instead of deflating current expenses (removes the estimate warning). |
+| `baseYearExpenseIds[]` | string[] | Hybrid recovery, MG leases only. `expenseId`s the base year (or stop) applies to; every other recoverable item, including a recoverable percent fee, is recovered net from the first month. `baseYearExpenseAmount` then means the base-year total of these items only. Absent or empty: the base year applies to all recoverable items (unchanged). Ignored, with a warning, on a non-MG lease. |
 | `expenseStopPerSF` | number | MG expense stop, USD/SF/yr. |
 | `adminFeePercent` | number | Admin/management markup on recoverable expenses, percent. The engine adds it as additional recovery income on top of the tenant's recoverable-expense share (e.g. `15` = the tenant reimburses 115% of its share). |
 | `expenseCap` | object | Annual cap on growth of the tenant’s recoverable **controllable** expenses (NNN/NN): `capPercent` **(R)**, `basis` (`cumulative_compounded` default / `cumulative` / `non_cumulative`), optional `baseYearControllableAmount` (else the controllable level at analysis start is the base). Non-controllable expenses are uncapped. |
@@ -298,6 +299,7 @@ downtime at every later expiry too, and `general` would never be used (lint warn
 | `termMonths` **(R)** | integer | Market lease term. |
 | `escalation` | object | Same shape as `lease.escalation`. Defaults to none. |
 | `reimbursementStructure` | enum | `nnn` (default), `nn`, `mg`, `gross`. MG market leases use the first calendar year of the new lease as base year. |
+| `baseYearExpenseIds[]` | string[] | Hybrid recovery for an `mg` profile: the `expenseId`s the market lease's base year applies to (tenant pays its share of their increase over their level in the lease's first month); every other recoverable item, including a recoverable percent fee, is recovered net. Absent or empty on an `mg` profile: market MG leases recover nothing (unchanged). Ignored unless `reimbursementStructure` is `mg`. |
 | `downtimeMonths` **(R)** | number | Vacant months before a new-tenant lease commences. Not applied to renewals. |
 | `renewalProbabilityPercent` **(R)** | number | 0–100. 100 disables new-tenant outcomes; 0 disables renewals. |
 | `newTenant` / `renewal` | object | Leasing costs per outcome: `tiPerSF`, `lcPercentOfRent`, `freeRentMonths` — all default 0. |

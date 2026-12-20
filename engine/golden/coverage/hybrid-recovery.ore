@@ -1,0 +1,162 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic hybrid recovery repro",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "description": "Fully synthetic. 10,000 SF. Tenant H (4,000 SF, 40% share) is a modified-gross lease whose base year applies to taxes and insurance only (baseYearExpenseIds), base-year total $45,000; CAM and the recoverable 3% management fee are recovered net. Tenant G (6,000 SF) is gross. Recoverable expenses grow 5%/yr. Hand calculation is in engine/golden/coverage/check-coverage.mjs. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "H",
+        "tenant": {
+          "name": "Tenant H"
+        },
+        "suite": "H",
+        "spaceType": "unit",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 4000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "mg",
+          "baseYear": 2029,
+          "baseYearExpenseAmount": 45000,
+          "baseYearExpenseIds": [
+            "E-TAX",
+            "E-INS"
+          ]
+        }
+      },
+      {
+        "leaseId": "G",
+        "tenant": {
+          "name": "Tenant G"
+        },
+        "suite": "G",
+        "spaceType": "unit",
+        "leasedSF": 6000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 6000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Common area maintenance",
+        "category": "cam",
+        "amount": 60000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-TAX",
+        "name": "Taxes",
+        "category": "real_estate_taxes",
+        "amount": 40000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 10000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management fee",
+        "category": "management_fee",
+        "amount": 3,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 5
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 1,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "fixed_value",
+        "fixedValue": 1000000,
+        "sellingCostsPercent": 0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  }
+}

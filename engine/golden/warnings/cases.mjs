@@ -165,6 +165,13 @@ export const CASES = [
     expect: "same", claim: "zero recoveries modeled: all outputs equal a gross lease",
   },
   {
+    code: "base_year_ids_ignored", base: "multi-tenant-infill",
+    triggerText: "NNN lease names baseYearExpenseIds",
+    trigger: (d) => { lease(d, "L-300").reimbursement.baseYearExpenseIds = ["E-TAX"]; },
+    clean: (d) => { delete lease(d, "L-300").reimbursement.baseYearExpenseIds; },
+    expect: "same", claim: "ignored on a non-MG lease: all outputs equal the lease without the field",
+  },
+  {
     code: "expense_cap_applied", base: "multi-tenant-infill",
     triggerText: "NNN lease with a 2% cumulative cap (shipped example); cap binds",
     clean: (d) => { delete lease(d, "L-300").reimbursement.expenseCap; },
