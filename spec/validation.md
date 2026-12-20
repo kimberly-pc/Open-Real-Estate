@@ -53,6 +53,9 @@ error either: it defaults to the `real_estate_taxes` item.
 | `space_type_without_profiles` | warning | A lease, lease-premises, or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.baseYearExpenseIds`, `reimbursement.expenseCap.excludedExpenseIds`, a leasing profile's `baseYearExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_not_executed` | warning | A lease's `status` is `out_for_signature`, `in_negotiation` or `speculative`. The lease is still computed as written, so it changes no number; the warning lists each lease whose rent is not yet contractually fixed. The pointer is the lease's `status`. One warning per such lease, in file order. |
+| `pool_id_duplicate` | error | Two `property.recoveryPools[]` entries share a `poolId`. The pointer is the second entry's `poolId`. |
+| `pool_id_unknown` | error | `expenses.items[].poolId`, or a key of `rentRoll.leases[].reimbursement.shares`, names a `poolId` not in `property.recoveryPools[]`. |
+| `pool_building_unknown` | error | `property.recoveryPools[].buildings[]` names a `buildingId` not in `property.buildings[]`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `unit_type_id_duplicate` | error | `unitTypeId` repeats an earlier entry in `rentRoll.unitMix[]`. The pointer is the later occurrence. |
 | `occupied_exceeds_unit_count` | error | A `rentRoll.unitMix[]` entry has `occupiedUnits > unitCount`. The pointer is `occupiedUnits`. |

@@ -346,6 +346,13 @@
           "expectedSha256": "8ad4db080c1dd5a9107073ba4291168bf549b3105bacd305dfb8311ea0f3a767"
         },
         {
+          "id": "pool-id-unknown",
+          "input": "../engine/golden/invalid/pool-id-unknown.ore",
+          "inputSha256": "99fd845313d6ee07dcacbbfacdff79dfecb525e9f514d437c89e9b551f15e587",
+          "expected": "../engine/golden/invalid/pool-id-unknown.lint.json",
+          "expectedSha256": "0456372f1c9fb29f5593177b453ae14fd9e4c0438725bf461e48fbfd2d1aed5a"
+        },
+        {
           "id": "premises-sf-mismatch",
           "input": "../engine/golden/invalid/premises-sf-mismatch.ore",
           "inputSha256": "491feada0f90557bde29d56054012227d0aa4ba49e50d22c1c910e4f3c12c7ab",
@@ -955,6 +962,13 @@
           "inputSha256": "65b64207a8dea67545279533560b0245efecd840d903cba704fe020f942db4af",
           "expected": "expected/excel-stress/stress-other-income.expected.json",
           "expectedSha256": "a1a9b080c3ab1f1f56ddd01086b27fdf32b3dd99d5b348681a9e784578c5bd59"
+        },
+        {
+          "id": "stress-pools",
+          "input": "../excel/fixtures/stress-pools.ore",
+          "inputSha256": "62e903aa1fe5115ee2b67102becc910df00eb2da38331cb5940076533f372295",
+          "expected": "expected/excel-stress/stress-pools.expected.json",
+          "expectedSha256": "542759137b001731f8f7c4d1e9a9a94504c4253480a5f5d0b2bae98059dd46cf"
         },
         {
           "id": "stress-renewal-floor",

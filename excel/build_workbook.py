@@ -61,6 +61,10 @@ NCX = 20     # dated capital items
 NP = 8       # leasing profiles
 NA = 10      # direct-cap lump-sum adjustments
 NDX = 10     # direct-cap excluded expense ids
+NPL = 4      # recovery pools (N8)
+NB = 40      # buildings
+MPC = 6      # buildings per pool
+MPP = 6      # parcels per pool
 NC = 10      # growth-curve steps
 NY = 25      # growth-curve years tabulated
 MAXM = 240   # monthly columns (horizon = max(hold + 36, 48) must fit)
@@ -374,6 +378,7 @@ LEASE_FIELDS = [
     ("stop", "reimbursement.expenseStopPerSF"), ("admin", "reimbursement.adminFeePercent"),
     ("capPct", "reimbursement.expenseCap.capPercent"), ("capBasis", "reimbursement.expenseCap.basis"),
     ("capBase", "reimbursement.expenseCap.baseYearControllableAmount"),
+    ("bid", "buildingId"),
     ("gu", "reimbursement.grossUpOccupancyPercent"),
     ("tiPSF", "tenantImprovements.amountPerSF"), ("tiTot", "tenantImprovements.totalAmount"),
     ("tiDate", "tenantImprovements.fundingDate"), ("tiCr", "tenantImprovements.creditedAtClosing"),
@@ -411,9 +416,13 @@ for k in range(MR):
 LEASE_FIELDS += [("rvac", "rollover.vacate"), ("rprob", "rollover.renewalProbabilityPercent"),
                  ("rdown", "rollover.downtimeMonths"), ("rpct", "rollover.renewalRentPercentOfMarket")]
 
+for k in range(MP):
+    LEASE_FIELDS += [(f"pbd{k}", f"premises[{k}].buildingId")]
+LEASE_COMPUTED = ["poolSF", "nPrem"] + [f"{key}{p}" for key in ("shp", "pin", "shr") for p in range(1, NPL + 1)]
+
 EXP_FIELDS = [("id", "expenseId"), ("name", "name"), ("cat", "category"), ("amt", "amount"),
               ("unit", "amountUnit"), ("rec", "recoverable"), ("ctl", "controllable"), ("var", "variable"),
-              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("gsm", "growthStepMonth"), ("pof", "percentOf"), ("notes", "notes")]
+              ("btl", "belowTheLine"), ("ovr", "growthOverridePercent"), ("gsm", "growthStepMonth"), ("pof", "percentOf"), ("pool", "poolId"), ("notes", "notes")]
 
 CAPEX_FIELDS = [("id", "itemId"), ("name", "name"), ("cat", "category"),
                 ("startM", "startMonth"), ("endM", "endMonth"), ("date", "date"),
@@ -431,7 +440,8 @@ PROF_FIELDS = [("amt", "marketRent.amount"), ("unit", "marketRent.unit"), ("term
 # hybrid recovery: an MG profile's base-year expense ids (marketAssumptions.leasingProfiles.<key>.baseYearExpenseIds)
 PROF_FIELDS += [(f"by{k}", f"baseYearExpenseIds[{k}]") for k in range(MX)]
 
-VAC_FIELDS = [("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("notes", "notes")]
+VAC_FIELDS = [("suite", "suite"), ("sf", "sf"), ("spaceType", "spaceType"), ("bid", "buildingId"), ("notes", "notes")]
+VAC_COMPUTED = [f"pin{p}" for p in range(1, NPL + 1)]
 
 UM_FIELDS = [
     ("id", "unitTypeId"), ("name", "name"), ("beds", "bedrooms"), ("baths", "bathrooms"),
@@ -602,6 +612,59 @@ def build_data(B):
         B.n["P_" + f] = f"{D}!${c}${pfirst}:${c}${r-1}"
     r += 1
 
+    # ---- recovery pools (N8, #130): the pool table, and building membership per pool
+    put(ws, f"A{r}", "Recovery pools (property.recoveryPools) and building membership", F_SUB)
+    r += 1
+    pl_fields = ["id", "area", "nB", "nP", "restr", "vid"] + [f"b{j}" for j in range(MPC)] + [f"q{j}" for j in range(MPP)]
+    header_row(ws, r, 1, ["#"] + pl_fields)
+    r += 1
+    plc = {f: CL(2 + j) for j, f in enumerate(pl_fields)}
+    pl0 = r
+    for k in range(NPL):
+        q = lambda f: f"${plc[f]}{r}"
+        pp = f"property.recoveryPools[{k}]."
+        ws.cell(row=r, column=1, value=k + 1).font = F_BASE
+        ws[f"{plc['id']}{r}"] = f'={LK(S(pp + "poolId"))}'
+        ws[f"{plc['area']}{r}"] = f'={LK(S(pp + "areaSF"))}'
+        for j in range(MPC):
+            ws[f"{plc[f'b{j}']}{r}"] = f'={LK(S(pp + f"buildings[{j}]"))}'
+        for j in range(MPP):
+            ws[f"{plc[f'q{j}']}{r}"] = f'={LK(S(pp + f"parcels[{j}]"))}'
+        brng = f"${plc['b0']}{r}:${plc[f'b{MPC-1}']}{r}"
+        qrng = f"${plc['q0']}{r}:${plc[f'q{MPP-1}']}{r}"
+        ws[f"{plc['nB']}{r}"] = f'=SUMPRODUCT(--({brng}<>""))'
+        ws[f"{plc['nP']}{r}"] = f'=SUMPRODUCT(--({qrng}<>""))'
+        ws[f"{plc['restr']}{r}"] = f'=IF(OR({q("nB")}>0,{q("nP")}>0),1,0)'
+        ws[f"{plc['vid']}{r}"] = f'=IF(AND({q("id")}<>"",ISNUMBER({q("area")})),IF({q("area")}>0,{q("id")},""),"")'
+        r += 1
+    pl1 = r - 1
+    B.n["PL_vid"] = f"{D}!${plc['vid']}${pl0}:${plc['vid']}${pl1}"
+    B.n["PL_id"] = [f"{D}!${plc['id']}${pl0 + k}" for k in range(NPL)]
+    B.n["PL_area"] = [f"{D}!${plc['area']}${pl0 + k}" for k in range(NPL)]
+    B.n["PL_restr"] = [f"{D}!${plc['restr']}${pl0 + k}" for k in range(NPL)]
+    B.n["PL_b"] = [f"{D}!${plc['b0']}${pl0 + k}:${plc[f'b{MPC-1}']}${pl0 + k}" for k in range(NPL)]
+    B.n["PL_q"] = [f"{D}!${plc['q0']}${pl0 + k}:${plc[f'q{MPP-1}']}${pl0 + k}" for k in range(NPL)]
+    r += 1
+    header_row(ws, r, 1, ["#", "buildingId", "parcelApn"] + [f"in pool {p} by parcel" for p in range(1, NPL + 1)])
+    r += 1
+    bl0 = r
+    for j in range(NB):
+        ws.cell(row=r, column=1, value=j).font = F_BASE
+        ws[f"B{r}"] = f'={LK(S(f"property.buildings[{j}].buildingId"))}'
+        ws[f"C{r}"] = f'={LK(S(f"property.buildings[{j}].parcelApn"))}'
+        for p in range(NPL):
+            ws[f"{CL(4 + p)}{r}"] = f'=IF(OR($B{r}="",$C{r}=""),0,IF(COUNTIF({B["PL_q"][p]},$C{r})>0,1,0))'
+        r += 1
+    bl1 = r - 1
+    B.n["BL_id"] = f"{D}!$B${bl0}:$B${bl1}"
+    B.n["BL_pf"] = [f"{D}!${CL(4 + p)}${bl0}:${CL(4 + p)}${bl1}" for p in range(NPL)]
+    r += 1
+
+    def INP(p, bid):
+        """1 when a space in building `bid` (an expression) is inside pool slot p (0-based): engine leaseSFInPool membership."""
+        return (f'IF({B["PL_restr"][p]}=0,1,IF({bid}="",0,IF(OR(COUNTIF({B["PL_b"][p]},{bid})>0,'
+                f'IFERROR(INDEX({B["BL_pf"][p]},MATCH({bid},{B["BL_id"]},0)),0)=1),1,0)))')
+
     # ---- unit mix (rentRoll.unitMix)
     put(ws, f"A{r}", "Unit mix (rentRoll.unitMix) + derived monthly revenue & SF", F_SUB)
     r += 1
@@ -661,7 +724,8 @@ def build_data(B):
     put(ws, f"A{r}", "Expense items (expenses.items) + derived flags + per-lease inclusion masks", F_SUB)
     r += 1
     derived = ["exists", "isPct", "pEgr", "pRent", "pTot", "pEgrR", "pRentR", "pTotR", "annualCur", "isTax", "annualModel", "fixed", "above", "recAbove",
-               "ctlAbove", "below", "dcExcl", "ctlFlag", "stepOff", "varAbove"]
+               "ctlAbove", "below", "dcExcl", "ctlFlag", "stepOff", "varAbove", "poolIx", "unp", "recU", "ctlU"] + [
+               f"{key}{p}" for key in ("pl", "recP") for p in range(1, NPL + 1)]
     hdr = ["#"] + [f for f, _ in EXP_FIELDS] + derived + [f"incl L{i+1}" for i in range(NL)] \
         + [f"byL L{i+1}" for i in range(NL)] + [f"byP P{j+1}" for j in range(NP)] \
         + [f"capx L{i+1}" for i in range(NL)]
@@ -710,6 +774,15 @@ def build_data(B):
                                        f'IF(MOD({e("gsm")}-{B["startMo"]},12)=0,12,MOD({e("gsm")}-{B["startMo"]},12)))')
         ws[f"{ecol['varAbove']}{r}"] = f'=IF(AND({e("recAbove")}=1,{e("var")}=TRUE),1,0)'
         ws[f"{ecol['dcExcl']}{r}"] = "=0"  # filled below
+        # recovery pools: the item's pool slot (0 = no pool, or a poolId that names no valid pool), and the
+        # masks the pooled and unpooled recoverable sums use
+        ws[f"{ecol['poolIx']}{r}"] = f'=IF({e("pool")}="",0,IFERROR(MATCH({e("pool")},{B["PL_vid"]},0),0))'
+        ws[f"{ecol['unp']}{r}"] = f'=IF({e("poolIx")}=0,1,0)'
+        for p in range(1, NPL + 1):
+            ws[f"{ecol[f'pl{p}']}{r}"] = f'=IF({e("poolIx")}={p},1,0)'
+            ws[f"{ecol[f'recP{p}']}{r}"] = f'={e("recAbove")}*{e(f"pl{p}")}'
+        ws[f"{ecol['recU']}{r}"] = f'={e("recAbove")}*{e("unp")}'
+        ws[f"{ecol['ctlU']}{r}"] = f'={e("ctlAbove")}*{e("unp")}'
         r += 1
     elast = r - 1
     for f, c in ecol.items():
@@ -879,22 +952,46 @@ def build_data(B):
         ws.cell(row=r, column=1, value=v).font = F_BASE
         for j, (f, p) in enumerate(VAC_FIELDS):
             ws.cell(row=r, column=2 + j, value=f'={LK(S(f"rentRoll.vacantSuites[{v}].{p}"))}').font = F_BASE
+        vbid = f"${CL(2 + [f for f, _ in VAC_FIELDS].index('bid'))}{r}"
+        vsf = f"${CL(2 + [f for f, _ in VAC_FIELDS].index('sf'))}{r}"
+        for p in range(1, NPL + 1):
+            ws.cell(row=r, column=1 + len(VAC_FIELDS) + p, value=f'=IF({vsf}="",0,{vsf}*{INP(p - 1, vbid)})').font = F_BASE
         r += 1
     B.n["V_col"] = {f: CL(2 + j) for j, (f, _) in enumerate(VAC_FIELDS)}
+    for p in range(1, NPL + 1):
+        B.n["V_col"][f"pin{p}"] = CL(1 + len(VAC_FIELDS) + p)
     r += 1
 
     # leases (wide)
     put(ws, f"A{r}", "Leases (rentRoll.leases) — one row per lease; schedule, free rent, exclusions, options, landlord rights inline", F_SUB)
     r += 1
-    header_row(ws, r, 1, ["#"] + [f for f, _ in LEASE_FIELDS])
+    header_row(ws, r, 1, ["#"] + [f for f, _ in LEASE_FIELDS] + LEASE_COMPUTED)
     r += 1
     B.n["L_row0"] = r
     lcol = {f: CL(2 + j) for j, (f, _) in enumerate(LEASE_FIELDS)}
+    for j, f in enumerate(LEASE_COMPUTED):
+        lcol[f] = CL(2 + len(LEASE_FIELDS) + j)
     B.n["L_col"] = lcol
     for i in range(NL):
         ws.cell(row=r, column=1, value=i).font = F_BASE
         for f, p in LEASE_FIELDS:
             ws[f"{lcol[f]}{r}"] = f'={LK(S(f"rentRoll.leases[{i}].{p}"))}'
+        c_ = lambda f: f"${lcol[f]}{r}"
+        prem = ",".join(c_(f"psf{k}") for k in range(MP))
+        ws[f"{lcol['nPrem']}{r}"] = f'=COUNT({prem})'
+        ws[f"{lcol['poolSF']}{r}"] = f'=IF({c_("sf")}<>"",{c_("sf")},SUM({prem}))'
+        # recovery pools: stated share (percent), SF inside the pool, and the share as a fraction (engine
+        # leasePoolShares: the stated share, else SF in the pool over areaSF)
+        for p in range(1, NPL + 1):
+            ws[f"{lcol[f'shp{p}']}{r}"] = f'={LK(S(f"rentRoll.leases[{i}].reimbursement.shares.") + "&" + B["PL_id"][p - 1])}'
+            terms = []
+            for k in range(MP):
+                bd = f'IF({c_(f"pbd{k}")}<>"",{c_(f"pbd{k}")},{c_("bid")})'
+                terms.append(f'IF({c_(f"psf{k}")}="",0,{c_(f"psf{k}")}*{INP(p - 1, bd)})')
+            ws[f"{lcol[f'pin{p}']}{r}"] = (f'=IF({c_("poolSF")}="",0,IF({B["PL_restr"][p - 1]}=0,{c_("poolSF")},IF({c_("nPrem")}>0,'
+                                         + "+".join(terms) + f',{c_("poolSF")}*{INP(p - 1, c_("bid"))})))')
+            ws[f"{lcol[f'shr{p}']}{r}"] = (f'=IF({c_(f"shp{p}")}<>"",{c_(f"shp{p}")}/100,'
+                                         f'IF(ISNUMBER({B["PL_area"][p - 1]}),IF({B["PL_area"][p - 1]}>0,{c_(f"pin{p}")}/{B["PL_area"][p - 1]},0),0))')
         r += 1
     # inclusion masks: expense row k, lease i -> 1 unless lease i excludes the item
     for i in range(NL):
@@ -971,8 +1068,8 @@ def build_space_params(B):
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}", f"frc{k}")] + [
         "isNNN", "isMG", "share", "admin", "gu", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
-        "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "tiCr", "lcCr", "inclCol", "hybL",
-    ]
+        "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "tiCr", "lcCr", "inclCol", "hybL", "mgTBase",
+    ] + [f"{key}{p}" for key in ("shr", "kp") for p in range(1, NPL + 1)]
     cols = keys
     col = {k: CL(1 + j) for j, k in enumerate(keys)}
     B.n["SP_col"] = col
@@ -1165,6 +1262,10 @@ def build_space_params(B):
             put_("capBase", 0)
             put_("mgOK", f'=IF(AND({P("isMG")}=1,OR({L("stop")}<>"",{L("baseAmt")}<>"",{L("baseYear")}<>"")),1,0)')
             put_("mgBase", 0)  # filled by SpaceCalc builder (needs RB at month 0)
+            put_("mgTBase", 0)  # filled by SpaceCalc builder (needs BILL and RB at month 0)
+            for p in range(1, NPL + 1):
+                put_(f"shr{p}", f'=IF({P("exists")}=0,0,{L(f"shr{p}")})')
+                put_(f"kp{p}", f'=IF({P("exists")}=0,0,IF(ISNUMBER({B["PL_area"][p - 1]}),IF({B["PL_area"][p - 1]}>0,{L(f"pin{p}")}/{B["PL_area"][p - 1]},0),0))')
             put_("needRB", f'=IF(AND({P("isIP")}=1,OR({P("hasExcl")}=1,{P("admin")}<>0,{P("isMG")}=1)),1,0)')
             put_("tiAmt", f'=IF({P("isIP")}=0,0,IF({L("tiTot")}<>"",{L("tiTot")},IF({L("tiPSF")}<>"",{L("tiPSF")}*{P("sf")},0)))')
             put_("tiFm", f'=IF({L("tiDate")}<>"",MAX(0,{DK(L("tiDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
@@ -1177,6 +1278,10 @@ def build_space_params(B):
             for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin", "gu",
                       "hasExcl", "hasCap", "capC", "capBase", "mgOK", "mgBase", "needRB", "tiAmt", "lcAmt", "la", "fa"]:
                 put_(k, 0)
+            for p in range(1, NPL + 1):
+                put_(f"shr{p}", 0)
+                put_(f"kp{p}", f'=IF({P("exists")}=0,0,IF(ISNUMBER({B["PL_area"][p - 1]}),IF({B["PL_area"][p - 1]}>0,{V(f"pin{p}")}/{B["PL_area"][p - 1]},0),0))')
+            put_("mgTBase", 0)
             put_("fs", BIG)
             put_("ls", BIG)
             put_("cf", 12)
@@ -1203,8 +1308,10 @@ def build_space_params(B):
 # SpaceCalc: per-space monthly streams
 # =====================================================================
 BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABX", "ABR", "RB", "CTRL", "CEIL",
-         "MGR", "RBY", "BYL", "BYLR", "MKR", "GXP", "GXRF", "GXRD", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"]
+         "BILL", "MGR", "RBY", "BYL", "BYLR", "MKR", "GXP", "GXRF", "GXRD", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"] + [f"PF{p}" for p in range(1, NPL + 1)]
 BLOCK_DESC = {
+    "BILL": "lease billed recoverable dollars (its share of each pool plus its pro-rata share of unpooled items, after exclusions)",
+    **{f"PF{p}": f"OUT pool {p}: fraction of the pool recovered (in-place share plus rollover SF over areaSF)" for p in range(1, NPL + 1)},
     "EL": "rollover events after the first (probability mass)",
     "N": "new-tenant lease starts after the first event (mass)",
     "DN": "downtime months after the first event (mass)",
@@ -1275,7 +1382,7 @@ def build_space_calc(B, sp_ws):
     exp_rows = f"{B['E_row0']}:{B['E_row0'] + NE - 1}"
     e0, e1 = B["E_row0"], B["E_row0"] + NE - 1
     rec_flag = B["E_recAbove"]
-    ctl_flag = B["E_ctlAbove"]
+    ctl_flag = B["E_ctlU"]  # the expense cap measures only the controllable items with no recovery pool
     row0 = 5
     B.n["SC_row0"] = row0
     for s in range(NS):
@@ -1309,6 +1416,8 @@ def build_space_calc(B, sp_ws):
             spc("mgBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("sf")}/12/{P("share")},'
                                    f'IF({Lr("baseAmt")}<>"",{Lr("baseAmt")}/12,'
                                    f'IF({P("hybL")}=1,SpaceCalc!$F${rw["RBY"]},SpaceCalc!$F${rw["RB"]}-{tax_up})/(1+{B["g1Exp"]}/100)^MAX(0,{B["startYear"]}-{Lr("baseYear")}))))')
+            spc("mgTBase").value = (f'=IF({P("mgOK")}=0,0,IF({Lr("stop")}<>"",{Lr("stop")}*{P("sf")}/12,'
+                                    f'IF(SpaceCalc!$F${rw["RB"]}>0,SpaceCalc!$F${rw["BILL"]}/SpaceCalc!$F${rw["RB"]}*{P("mgBase")},0)))')
             spc("lcAmt").value = (f'=IF({P("isIP")}=0,0,IF({Lr("lcPct")}<>"",{Lr("lcPct")}/100*SUMPRODUCT(SpaceCalc!{RR("CR")},SpaceCalc!{RR("IP")}),'
                                   f'IF({Lr("lcTot")}<>"",{Lr("lcTot")},IF({Lr("lcPSF")}<>"",{Lr("lcPSF")}*{P("sf")},0))))')
         incl = CL(B["E_inclCol0"] + s) if s < NL else None
@@ -1390,20 +1499,25 @@ def build_space_calc(B, sp_ws):
                 byl = CL(B["E_byL0"] + s)
                 W("RBY", f'IF(AND({P("needRB")}=1,{P("hybL")}=1),SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},Data!${incl}${e0}:${incl}${e1},Data!${byl}${e0}:${byl}${e1}),0)')
                 W("CTRL", f'IF({P("hasCap")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{ctl_flag},Data!${incl}${e0}:${incl}${e1},Data!${capx}${e0}:${capx}${e1}),0)')
+                bill = (f'IF({P("needRB")}=1,{P("share")}*ExpCalc!{c}${B["EX_AMORTREC"]}+{P("share")}*SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{B["E_recU"]},Data!${incl}${e0}:${incl}${e1})'
+                        + "".join(f'+{P(f"shr{p}")}*SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{B[f"E_recP{p}"]},Data!${incl}${e0}:${incl}${e1})' for p in range(1, NPL + 1))
+                        + ',0)')
+                W("BILL", bill)
                 prev = f"{mcol(m-1)}{rw['CEIL']}" if m > 0 else "0"
                 W("CEIL", (f'IF({P("hasCap")}=0,0,IF({P("capBasis")}=1,IF({mm}<12,{P("capBase")},'
                            f'IF(MOD({mm},12)=0,MIN(INDEX({RR("CTRL")},{mm}-11)*12,INDEX({RR("CEIL")},{mm}-11))*(1+{P("capC")}),{prev})),'
                            f'IF({P("capBasis")}=2,{P("capBase")}*(1+{P("capC")}*INT({mm}/12)),{P("capBase")}*(1+{P("capC")})^INT({mm}/12))))'))
                 reimb = f'NOT(AND({cell("ABR")}=1,{cell("ABX")}<1))'
                 W("MGR", (f'{inH}*IF(AND({cell("IP")}=1,{reimb}),'
-                          f'IF({P("isNNN")}=1,IF({P("hasExcl")}=1,{P("share")}*{cell("RB")},0)+{P("admin")}*{P("share")}*{cell("RB")}'
+                          f'IF({P("isNNN")}=1,IF({P("hasExcl")}=1,{cell("BILL")},0)+{P("admin")}*{cell("BILL")}'
                           f'-IF({P("hasCap")}=1,{P("share")}*MAX(0,{cell("CTRL")}-{cell("CEIL")}/12)*(1+{P("admin")}),0),0)'
                           f'+IF({P("mgOK")}=1,IF({P("hybL")}=1,(MAX(0,{P("share")}*({cell("RB")}-{cell("RBY")}))+MAX(0,{P("share")}*({cell("RBY")}-{P("mgBase")})))*(1+{P("admin")}),'
-                          f'MAX(0,{P("share")}*({cell("RB")}-{P("mgBase")}))*(1+{P("admin")})),0),0)'))
+                          f'MAX(0,{cell("BILL")}-{P("mgTBase")})*(1+{P("admin")})),0),0)'))
                 # MG lease that also reimburses the recoverable percent fee (engine hybFeeShare): active MG
                 # recovery, and the lease excludes no percent-of-EGR item
                 fsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("mgOK")}=1,'
                           f'SUMPRODUCT({B["E_isPct"]},1-Data!${incl}${e0}:${incl}${e1})=0),{P("share")}*{BSF},0)')
+                pf_ip = lambda p: f'IF(AND({cell("IP")}=1,{reimb},{P("isNNN")}=1,{P("hasExcl")}=0),{P(f"shr{p}")},0)'
                 rsf_ip = (f'IF(AND({cell("IP")}=1,{reimb},{P("isNNN")}=1,{P("hasExcl")}=0),{P("share")}*{BSF},0)')
                 # excludeFromGeneralVacancy: this lease's in-place rent and fixed recoveries leave the general-vacancy base
                 gx = f'IF(Data!${B["L_col"]["gvEx"]}${B["L_row0"]+s}=TRUE,1,0)'
@@ -1411,11 +1525,12 @@ def build_space_calc(B, sp_ws):
                 W("GXRF", f'{inH}*{gx}*IF(N({BSF})=0,0,{rsf_ip}/{BSF})')
                 W("GXRD", f'{gx}*{cell("MGR")}')
             else:
-                for k in ("CR", "IP", "ABR", "RB", "RBY", "CTRL", "CEIL", "MGR", "GXP", "GXRF", "GXRD"):
+                for k in ("CR", "IP", "ABR", "BILL", "RB", "RBY", "CTRL", "CEIL", "MGR", "GXP", "GXRF", "GXRD"):
                     W(k, "0")
                 W("AB", "1")
                 W("ABX", "1")
                 rsf_ip = "0"
+                pf_ip = lambda p: "0"
                 fsf_ip = "0"
             o0 = "+".join(
                 f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0},0)' if k == 1
@@ -1465,6 +1580,8 @@ def build_space_calc(B, sp_ws):
             W("MKR", f'{inH}*{sh}*({first}+{later})')
             W("FSF", f'{inH}*({fsf_ip}+{P("sf")}*({P("hy")}*({o0}+{on0})+{P("hy_r")}*{cell("OCCG")}))')
             W("RSF", f'{inH}*({rsf_ip}+{P("sf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
+            for pq in range(1, NPL + 1):  # not `p`: that name holds the rollover probability used below
+                W(f"PF{pq}", f'{inH}*({pf_ip(pq)}+({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")})*{P(f"kp{pq}")})')
             ti_ren = "+".join(
                 f'IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)' if k == 1
                 else f'IF(AND({fOK}=1,{oc}>={k},{mm}={tk(k)}),{pk_ren(k)}*{P("tiR")}*{P("sf")},0)'
@@ -1541,9 +1658,11 @@ def build_gross_up(B):
             sc = lambda k: f"SpaceCalc!{c}{rw[k]}"
             occ = f"(MonthlyCF!{c}{occ_row}/{bsf})"
             reimb = f'NOT(AND({sc("ABR")}=1,{sc("AB")}<1))'
-            vb = f"SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{var_flag},Data!${incl}${e0}:${incl}${e1})"
+            variable = lambda mask: f"SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{var_flag},Data!${incl}${e0}:${incl}${e1},{mask})"
+            vb = (f'({P("share")}*{variable(B["E_unp"])}'
+                  + "".join(f'+{P(f"shr{p}")}*{variable(B[f"E_pl{p}"])}' for p in range(1, NPL + 1)) + ")")
             ws[f"{c}{r}"] = (f'=IF(AND({P("gu")}>0,N({bsf})>0),{c}$3*IF(AND({sc("IP")}=1,{reimb}),'
-                             f'IF(AND({occ}>0,{occ}<{P("gu")}),{P("share")}*(1+{P("admin")})*{vb}*({P("gu")}/{occ}-1),0),0),0)')
+                             f'IF(AND({occ}>0,{occ}<{P("gu")}),(1+{P("admin")})*{vb}*({P("gu")}/{occ}-1),0),0),0)')
             ws[f"{c}{r}"].font = F_BASE
             ws[f"{c}{r}"].number_format = NF_NUM2
     return ws
@@ -1578,7 +1697,7 @@ def build_exp_calc(B):
             ws[f"{c}{r}"].number_format = NF_NUM2
     agg0 = e0 + NE + 2
     # rows of the amortized-capital block, fixed by the layout below (fee rows, then dated capital rows)
-    cx0_ = agg0 + 4 + 1 + 9
+    cx0_ = agg0 + 5 + NPL + 1 + 9
     am0_ = cx0_ + NCX + 1 + 3
     B.n["EX_AM0"] = am0_
     B.n["EX_AMORT"] = am0_ + NCX + 1
@@ -1586,7 +1705,9 @@ def build_exp_calc(B):
     aggs = [("ABOVE", B["E_above"], "above-the-line expenses excl. % of EGR"),
             ("RECOV", B["E_recAbove"], "recoverable above-the-line"),
             ("BELOW", B["E_below"], "below-the-line items"),
-            ("DCEXCL", None, "direct-cap excluded items (above the line)")]
+            ("DCEXCL", None, "direct-cap excluded items (above the line)"),
+            ("RECOVU", B["E_recU"], "recoverable above-the-line with no recovery pool")] + [
+            (f"PREC{p}", B[f"E_recP{p}"], f"recoverable above-the-line in recovery pool {p}") for p in range(1, NPL + 1)]
     for j, (k, flag, desc) in enumerate(aggs):
         r = agg0 + j
         put(ws, f"A{r}", desc, F_BOLD)
@@ -1599,7 +1720,7 @@ def build_exp_calc(B):
                 f = f"=SUMPRODUCT({rng},{flag})"
                 if k == "ABOVE":
                     f += f"+{c}${B.n['EX_AMORT']}"
-                elif k == "RECOV":
+                elif k in ("RECOV", "RECOVU"):
                     f += f"+{c}${B.n['EX_AMORTREC']}"
             else:
                 f = f"=SUMPRODUCT({rng},{B['E_above']},{B['E_dcExcl']})"
@@ -1651,7 +1772,7 @@ def build_exp_calc(B):
         ws[f"{c}{r_cx}"].font = F_BASE
         ws[f"{c}{r_cx}"].number_format = NF_NUM2
     # amortized capital items: straight-line operating expense from the item's first month
-    assert cx0 == agg0 + 4 + 1 + 9 and B.n["EX_AM0"] == r_cx + 3, "ExpCalc layout drifted from the amortization row estimate"
+    assert cx0 == agg0 + 5 + NPL + 1 + 9 and B.n["EX_AM0"] == r_cx + 3, "ExpCalc layout drifted from the amortization row estimate"
     am0 = B.n["EX_AM0"]
     put(ws, f"A{am0-1}", "Amortized capital items (amortizationYears): monthly operating-expense charge", F_SUB)
     for k in range(NCX):
@@ -1719,6 +1840,9 @@ CF_ROWS = [
     ("CRF", "Closing credit: free rent"), ("CRTI", "Closing credit: tenant improvements"), ("CRLC", "Closing credit: leasing commissions"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("CAPEX", "Capital expenditures (dated)"),
+    ("RECOVU", "Recoverable expenses, no pool")] + [
+    (f"PREC{p}", f"Recoverable expenses, pool {p}") for p in range(1, NPL + 1)] + [
+    (f"PFRAC{p}", f"Pool {p} recovered fraction") for p in range(1, NPL + 1)] + [
     ("RFRAC", "Recovery fraction"), ("FFRAC", "Fee recovery fraction"), ("FIXREC", "Fixed recoveries"),
     ("KVAC", "Fee solve: general vacancy constant K"), ("RCA", "Recoveries, vacancy allowance active"),
     ("RCB", "Recoveries, no vacancy allowance"),
@@ -1805,12 +1929,14 @@ def build_monthly(B):
         for k in ("FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "GXP", "GXRF", "GXRD", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})'
                  + (f'+SUM(GrossUp!{c}${GU_R0}:{c}${GU_R0 + NL - 1})' if k == "MGR" else ""))
-        for k in ("ABOVE", "RECOV", "CAPEX"):
+        for k in ("ABOVE", "RECOV", "CAPEX", "RECOVU") + tuple(f"PREC{p}" for p in range(1, NPL + 1)):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
+        for p in range(1, NPL + 1):
+            W(f"PFRAC{p}", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"PF{p}",SpaceCalc!{c}${SC0}:{c}${SC1})', NF_PCT)
         W("BELOW", f"{inH}*ExpCalc!{c}${B['EX_BELOW']}+{g('UMTURN')}")
         W("RFRAC", f'IF(N({bsf})=0,0,MIN(1,{g("RSF")}/{bsf}))', NF_PCT)
         W("FFRAC", f'IF(N({bsf})=0,0,MIN(1,({g("RSF")}+{g("FSF")})/{bsf}))', NF_PCT)
-        W("FIXREC", f'{g("RFRAC")}*{g("RECOV")}+{g("MGR")}+{g("MKR")}')
+        W("FIXREC", f'{g("RFRAC")}*{g("RECOVU")}+' + "".join(f'MIN(1,{g(f"PFRAC{p}")})*{g(f"PREC{p}")}+' for p in range(1, NPL + 1)) + f'{g("MGR")}+{g("MKR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}-{g("UMDED")}')
         # base the general-vacancy allowance is charged on: potential rent less the excluded leases' rent and fixed recoveries
@@ -2921,7 +3047,9 @@ def build_check(B):
     capf = (f'=IF(OR(COUNTA(TapeP)>={TAPE_ROWS},{B["h"]}>{MAXM},'
             f'ISNUMBER(MATCH("rentRoll.leases[{NL}].leaseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.vacantSuites[{NV}].sf",TapeP,0)),'
             f'ISNUMBER(MATCH("rentRoll.unitMix[{NUM}].unitTypeId",TapeP,0)),'
-            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.otherIncome.items[{NO}].amount",TapeP,0)),ISNUMBER(MATCH("expenses.capitalItems[{NCX}].itemId",TapeP,0)),{B["nProf"]}>{NP}),'
+            f'ISNUMBER(MATCH("expenses.items[{NE}].expenseId",TapeP,0)),ISNUMBER(MATCH("rentRoll.otherIncome.items[{NO}].amount",TapeP,0)),ISNUMBER(MATCH("expenses.capitalItems[{NCX}].itemId",TapeP,0)),{B["nProf"]}>{NP},'
+            f'ISNUMBER(MATCH("property.recoveryPools[{NPL}].poolId",TapeP,0)),ISNUMBER(MATCH("property.buildings[{NB}].buildingId",TapeP,0)),'
+            f'SUMPRODUCT(--ISNUMBER(SEARCH("].buildings[{MPC}]",TapeP)))>0,SUMPRODUCT(--ISNUMBER(SEARCH("].parcels[{MPP}]",TapeP)))>0),'
             f'"OVER CAPACITY — see Start Here","within capacity")')
     ws[cap_cell] = capf
     ws[cap_cell].font = F_BOLD

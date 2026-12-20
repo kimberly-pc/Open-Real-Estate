@@ -76,6 +76,7 @@ const BRIDGE_NOT_FOOTING = [
   "excel/fixtures/stress-gross-up.ore",
   "excel/fixtures/stress-hybrid-rent-roll.ore",
   "excel/fixtures/stress-multi-tenant.ore",
+  "excel/fixtures/stress-pools.ore",
   "excel/fixtures/stress-other-income.ore",
   "excel/fixtures/stress-vacancy-excluded.ore",
   "excel/fixtures/stress-rollover-profile.ore",

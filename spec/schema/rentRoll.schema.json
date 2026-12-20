@@ -509,6 +509,11 @@
           "maximum": 100,
           "description": "Tenant's share of recoverable expenses in percent. Defaults to leasedSF / the area basis × 100 when omitted (area basis: property.physical.netRentableAreaSF when stated, else buildingSF)."
         },
+        "shares": {
+          "type": "object",
+          "description": "Tenant's share of each recovery pool in percent, keyed by property.recoveryPools[].poolId. A pool with no entry takes the lease's square feet inside the pool divided by the pool's areaSF. Applies to expenses.items[] that name the pool; every other item uses proRataSharePercent.",
+          "additionalProperties": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }
+        },
         "baseYear": {
           "type": "integer",
           "minimum": 1900,

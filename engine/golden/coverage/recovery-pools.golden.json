@@ -1,0 +1,115 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic recovery-pool fixture",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 100000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 100000,
+    "occupiedSF": 100000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 20,
+    "waltYearsBySF": 20,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 360000,
+    "inPlaceWARentPerSFPerMonth": 0.3,
+    "marketRentPerSFPerMonth": 2.5,
+    "inPlaceVsMarketPercent": -88
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 180000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 355000,
+    "stabilizedAtMarketNOI": 3000000
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 360000,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 175000,
+    "generalVacancy": 0,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 535000,
+    "operatingExpenses": -180000,
+    "managementFee": 0,
+    "noi": 355000,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 355000
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 360000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 175000,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 535000,
+        "operatingExpenses": -180000,
+        "managementFee": 0,
+        "noi": 355000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 355000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 355000,
+    "capRatePercent": 6,
+    "grossValue": 5916667,
+    "adjustmentsApplied": [],
+    "indicatedValue": 5916667,
+    "perSF": 59.17
+  },
+  "dcf": null,
+  "debt": null,
+  "returns": {
+    "unlevered": null,
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": null,
+      "year1MarketPercent": null
+    }
+  },
+  "sensitivity": null,
+  "concluded": {
+    "value": 5916667,
+    "source": "computed (direct_cap, engine)"
+  },
+  "warnings": [
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"CAM\": 3 lease(s) state no reimbursement.shares entry (L1, L2, L3) and take their SF in the pool over the pool's areaSF."
+    },
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"TAX\": 2 lease(s) state no reimbursement.shares entry (L2, L3) and take their SF in the pool over the pool's areaSF."
+    }
+  ]
+}

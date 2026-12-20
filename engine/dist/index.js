@@ -164,6 +164,84 @@ export function areaBasisSF(physical) {
     const nra = physical.netRentableAreaSF;
     return typeof nra === "number" && nra > 0 ? nra : physical.buildingSF;
 }
+function resolvePools(deal) {
+    const raw = deal.property?.recoveryPools;
+    if (!Array.isArray(raw) || raw.length === 0)
+        return undefined;
+    const items = (deal.expenses?.items ?? []).filter((i) => typeof i.poolId === "string" && i.recoverable && i.amountUnit !== "percent_of_egr" && !i.belowTheLine);
+    const pools = [];
+    const seen = new Set();
+    for (const p of raw) {
+        if (p == null || typeof p !== "object" || typeof p.poolId !== "string" || seen.has(p.poolId))
+            continue;
+        if (typeof p.areaSF !== "number" || !(p.areaSF > 0))
+            continue;
+        if (!items.some((i) => i.poolId === p.poolId))
+            continue;
+        seen.add(p.poolId);
+        const ids = new Set();
+        let restricted = false;
+        if (Array.isArray(p.buildings) && p.buildings.length > 0) {
+            restricted = true;
+            for (const b of p.buildings)
+                ids.add(b);
+        }
+        if (Array.isArray(p.parcels) && p.parcels.length > 0) {
+            restricted = true;
+            for (const b of deal.property.buildings ?? []) {
+                if (b?.parcelApn != null && p.parcels.includes(b.parcelApn))
+                    ids.add(b.buildingId);
+            }
+        }
+        pools.push({ poolId: p.poolId, areaSF: p.areaSF, members: restricted ? ids : null });
+    }
+    if (pools.length === 0)
+        return undefined;
+    const poolIds = new Set(pools.map((p) => p.poolId));
+    return {
+        pools,
+        ids: poolIds,
+        hasControllable: items.some((i) => poolIds.has(i.poolId) && isControllable(i)),
+    };
+}
+/** SF of a lease's space inside a pool (by premises building, else the lease's building). */
+function leaseSFInPool(pool, lease) {
+    if (pool.members === null)
+        return leaseSF(lease);
+    if (Array.isArray(lease.premises) && lease.premises.length > 0) {
+        return lease.premises.reduce((s, p) => s + (pool.members.has(p.buildingId ?? lease.buildingId ?? "") ? p.leasedSF : 0), 0);
+    }
+    return lease.buildingId != null && pool.members.has(lease.buildingId) ? leaseSF(lease) : 0;
+}
+/** A lease's share of each pool, as fractions: its stated shares[poolId], else its SF in the pool over areaSF. */
+function leasePoolShares(ctx, lease, defaulted) {
+    const out = new Map();
+    for (const pool of ctx.pools.pools) {
+        const stated = lease.reimbursement.shares?.[pool.poolId];
+        if (typeof stated === "number")
+            out.set(pool.poolId, stated / 100);
+        else {
+            out.set(pool.poolId, leaseSFInPool(pool, lease) / pool.areaSF);
+            const l = defaulted.get(pool.poolId) ?? [];
+            l.push(lease.leaseId);
+            defaulted.set(pool.poolId, l);
+        }
+    }
+    return out;
+}
+/** Adds a space's expected SF recovering (a rollover stream's recovNNN) to each pool's recovered fraction. */
+function addPoolFrac(ctx, poolFrac, recov, sfIn, totalSF) {
+    if (totalSF <= 0)
+        return;
+    for (const pool of ctx.pools.pools) {
+        const k = sfIn(pool) / totalSF / pool.areaSF;
+        if (k === 0)
+            continue;
+        const arr = poolFrac.get(pool.poolId);
+        for (let m = 0; m < arr.length; m++)
+            arr[m] += recov[m] * k;
+    }
+}
 /** Effective unit count: property.physical.unitCount if positive, else sum of rentRoll.unitMix[].unitCount. */
 function effectiveUnitCount(deal) {
     const phys = deal.property?.physical?.unitCount;
@@ -668,7 +746,7 @@ function isControllable(item) {
     return !(item.category === "real_estate_taxes" || item.category === "insurance" || item.category === "utilities");
 }
 function expensesAt(ctx, m, excludeIds, capExcludeIds) {
-    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableControllable: 0, recoverableVariable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
+    const out = { aboveFixed: 0, recoverableFixed: 0, recoverableUnpooled: 0, pools: Object.create(null), recoverableControllable: 0, recoverableVariable: 0, belowLine: 0, mgmtPct: 0, pct: { egr: 0, rent: 0, total: 0 }, pctRec: { egr: 0, rent: 0, total: 0 } };
     const growth = ctx.deal.marketAssumptions?.growth.expenses;
     for (const item of ctx.deal.expenses?.items ?? []) {
         if (excludeIds?.includes(item.expenseId))
@@ -698,10 +776,19 @@ function expensesAt(ctx, m, excludeIds, capExcludeIds) {
             if (item.recoverable) {
                 out.recoverableFixed += monthly;
                 // a lease's expenseCap.excludedExpenseIds takes an item out of that lease's controllable (capped) pool
-                if (isControllable(item) && !capExcludeIds?.includes(item.expenseId))
-                    out.recoverableControllable += monthly;
-                if (item.variable === true)
-                    out.recoverableVariable += monthly;
+                if (item.poolId != null && ctx.pools?.ids.has(item.poolId)) {
+                    const pm = (out.pools[item.poolId] ??= { recoverable: 0, variable: 0 });
+                    pm.recoverable += monthly;
+                    if (item.variable)
+                        pm.variable += monthly;
+                }
+                else {
+                    out.recoverableUnpooled += monthly;
+                    if (isControllable(item) && !capExcludeIds?.includes(item.expenseId))
+                        out.recoverableControllable += monthly;
+                    if (item.variable)
+                        out.recoverableVariable += monthly;
+                }
             }
         }
     }
@@ -720,14 +807,28 @@ function expensesAt(ctx, m, excludeIds, capExcludeIds) {
             continue;
         const monthly = total / months;
         out.aboveFixed += monthly;
-        if (item.recoverable)
+        if (item.recoverable) {
             out.recoverableFixed += monthly;
+            out.recoverableUnpooled += monthly;
+        }
     }
     return out;
 }
 /** Recoverable fixed expenses for a single lease's recovery base (handles per-lease exclusions). */
 function leaseRecovBase(ctx, m, lease) {
     return expensesAt(ctx, m, lease.reimbursement.excludedExpenses).recoverableFixed;
+}
+/**
+ * A lease's billed recoverable dollars in a month under recovery pools: its share of
+ * each pool's recoverable expenses plus its proRataSharePercent share of the
+ * unpooled ones, after the lease's own exclusions.
+ */
+function leaseBilled(ctx, m, lease, share, shares) {
+    const e = expensesAt(ctx, m, lease.reimbursement.excludedExpenses);
+    let b = share * e.recoverableUnpooled;
+    for (const [id, s] of shares)
+        b += s * (e.pools[id]?.recoverable ?? 0);
+    return b;
 }
 /**
  * Annual ceiling on a capped lease's recoverable controllable expenses, per analysis
@@ -770,6 +871,7 @@ export function buildModel(deal, horizon, warnings) {
         cpiAnnualPercent: deal.marketAssumptions?.growth.cpi != null
             ? rateForYear(deal.marketAssumptions.growth.cpi, 1) : null,
         taxOverride: reassess?.reassessAcq ? { expenseId: reassess.expenseId, baseAnnual: reassess.baseAnnual } : undefined,
+        pools: resolvePools(deal),
     };
     if (deal.valuation?.taxReassessment && !reassess) {
         warnings.add("tax_reassessment_skipped", "valuation.taxReassessment is set but could not be applied (needs valuation.purchasePrice and a real_estate_taxes expense or a matching expenseId).");
@@ -799,6 +901,11 @@ export function buildModel(deal, horizon, warnings) {
     const gvExPot = new Array(horizon).fill(0);
     const gvExRecFrac = new Array(horizon).fill(0);
     const gvExRecDirect = new Array(horizon).fill(0);
+    // recovery pools: the fraction of each pool recovered in a month, and the leases that took a defaulted share
+    const poolFrac = new Map();
+    for (const p of ctx.pools?.pools ?? [])
+        poolFrac.set(p.poolId, new Array(horizon).fill(0));
+    const defaultedShares = new Map();
     // --- in-place leases (or market terms throughout, if fee simple)
     for (const lease of deal.rentRoll.leases ?? []) {
         const lsf = leaseSF(lease);
@@ -809,14 +916,21 @@ export function buildModel(deal, horizon, warnings) {
         const profile = profileFor(ctx, effectiveSpaceType);
         const memo = new Map();
         if (feeSimple) {
-            if (profile)
-                addInto(total, rolloverStreams(0, lsf, profile, ctx, memo), 1, horizon);
+            if (profile) {
+                const fs = rolloverStreams(0, lsf, profile, ctx, memo);
+                addInto(total, fs, 1, horizon);
+                if (ctx.pools)
+                    addPoolFrac(ctx, poolFrac, fs.recovNNN, (p) => leaseSFInPool(p, lease), lsf);
+            }
             continue;
         }
         const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
         const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
         const share = (lease.reimbursement.proRataSharePercent ?? (lsf / ctx.buildingSF) * 100) / 100;
         const structure = lease.reimbursement.structure;
+        // recovery pools: this lease's share of each pool, and its billed dollars (undefined without pools)
+        const pshares = ctx.pools && structure !== "gross" ? leasePoolShares(ctx, lease, defaultedShares) : null;
+        const billedBase = (m) => pshares ? leaseBilled(ctx, m, lease, share, pshares) : share * leaseRecovBase(ctx, m, lease);
         // MG / expense-stop base
         let mgBaseMonthly = null;
         // Hybrid recovery: an MG lease that names base-year items recovers every other recoverable item net
@@ -849,6 +963,16 @@ export function buildModel(deal, horizon, warnings) {
                 warnings.add("mg_no_base", `Lease ${lease.leaseId}: MG lease has neither baseYear nor expenseStopPerSF; zero recoveries modeled.`, "mgnb:" + lease.leaseId);
             }
         }
+        // Under pools, an MG lease's base is tenant-level dollars: its expense stop, else its billed share
+        // at month 0 of the stated (or deflated) base-year amount. Equals share x the building-level base
+        // when no item is pooled.
+        let mgTenantBase = null;
+        if (pshares && structure === "mg" && mgBaseMonthly != null) {
+            const e0 = expensesAt(ctx, 0, lease.reimbursement.excludedExpenses).recoverableFixed;
+            mgTenantBase = lease.reimbursement.expenseStopPerSF != null
+                ? (lease.reimbursement.expenseStopPerSF * lsf) / 12
+                : e0 > 0 ? (billedBase(0) / e0) * mgBaseMonthly : 0;
+        }
         // a lease that excludes a percent-of-EGR item does not reimburse the fee (the fee solve is building-wide)
         const excludesPercentItem = (lease.reimbursement.excludedExpenses ?? []).some((id) => (deal.expenses?.items ?? []).some((it) => it.expenseId === id && it.amountUnit === "percent_of_egr"));
         // admin/management fee markup the lease lets the landlord add to recoveries
@@ -857,6 +981,9 @@ export function buildModel(deal, horizon, warnings) {
         const cap = lease.reimbursement.expenseCap;
         const capCeil = cap && (structure === "nnn" || structure === "nn")
             ? capCeilingsAnnual(ctx, lease, Math.ceil(horizon / 12)) : null;
+        if (cap && capCeil && pshares && ctx.pools.hasControllable) {
+            ctx.warnings.add("pool_cap_not_applied", `Lease ${lease.leaseId}: expenseCap measures only the recoverable controllable expenses with no recovery pool; controllable items in a pool are recovered uncapped.`, "poolcap:" + lease.leaseId);
+        }
         if (cap && capCeil) {
             ctx.warnings.add("expense_cap_applied", `Lease ${lease.leaseId}: ${cap.capPercent}% ${cap.basis ?? "cumulative_compounded"} cap applied to recoverable controllable expenses (taxes/insurance/utilities uncapped).`, "cap:" + lease.leaseId);
         }
@@ -876,15 +1003,18 @@ export function buildModel(deal, horizon, warnings) {
                 // aggregate SF-fraction path can't carry it); otherwise stay aggregate so
                 // the recoverable-management-fee gross-up still reaches this lease.
                 if (lease.reimbursement.excludedExpenses?.length) {
-                    mgRecov[m] += share * leaseRecovBase(ctx, m, lease);
+                    mgRecov[m] += billedBase(m);
                 }
                 else {
                     total.recovNNN[m] += lsf * (share / (lsf / ctx.buildingSF)); // normalized SF honoring stated share
+                    if (pshares)
+                        for (const [id, s] of pshares)
+                            poolFrac.get(id)[m] += s;
                 }
                 // Admin/management-fee markup on recoverable expenses — additional income
                 // the landlord adds on top, taken as direct dollars over the base.
                 if (adminMarkup !== 1)
-                    mgRecov[m] += share * leaseRecovBase(ctx, m, lease) * (adminMarkup - 1);
+                    mgRecov[m] += billedBase(m) * (adminMarkup - 1);
                 // Controllable-expense cap: subtract the capped-out controllable excess
                 // (kept on the aggregate path above so the lease still recovers its mgmt fee).
                 if (capCeil) {
@@ -896,13 +1026,16 @@ export function buildModel(deal, horizon, warnings) {
                 }
                 const guPct = lease.reimbursement.grossUpOccupancyPercent ?? buildingGU;
                 if (guPct > 0)
-                    grossUps.push({ m, leaseId: lease.leaseId, share, adminMarkup, gu: guPct / 100, excl: lease.reimbursement.excludedExpenses, capped: !!capCeil });
+                    grossUps.push({ m, pshares, leaseId: lease.leaseId, share, adminMarkup, gu: guPct / 100, excl: lease.reimbursement.excludedExpenses, capped: !!capCeil });
             }
             if (structure === "mg" && mgBaseMonthly != null && reimbursing) {
                 if (hyIds) {
                     // net items recovered in full; the named items only above their base
                     const sp = hybridSplit(ctx, m, hyIds, lease.reimbursement.excludedExpenses);
                     mgRecov[m] += (share * sp.net + Math.max(0, share * (sp.base - mgBaseMonthly * growthFactor(0, m)))) * adminMarkup;
+                }
+                else if (mgTenantBase != null) {
+                    mgRecov[m] += Math.max(0, billedBase(m) - mgTenantBase) * adminMarkup;
                 }
                 else {
                     const recovNow = leaseRecovBase(ctx, m, lease);
@@ -968,6 +1101,8 @@ export function buildModel(deal, horizon, warnings) {
                     ? rolloverWithRenewalOption(expiry, lsf, profile, ctx, memo, ov, first)
                     : rolloverStreams(expiry, lsf, profile, ctx, memo, first);
                 addInto(total, streams, 1, horizon);
+                if (ctx.pools)
+                    addPoolFrac(ctx, poolFrac, streams.recovNNN, (p) => leaseSFInPool(p, lease), lsf);
             }
             else
                 warnings.add("no_market_profile", "No marketAssumptions.leasingProfiles profile: expired space produces no rent after expiry.");
@@ -996,6 +1131,13 @@ export function buildModel(deal, horizon, warnings) {
         }
         addInto(bn, rolloverStreams(s + profile.termMonths, suite.sf, rolloverProfileOf(ctx, profile), ctx, memo), 1, horizon);
         addInto(total, bn, 1, horizon);
+        if (ctx.pools) {
+            addPoolFrac(ctx, poolFrac, bn.recovNNN, (p) => p.members === null || (suite.buildingId != null && p.members.has(suite.buildingId)) ? suite.sf : 0, suite.sf);
+        }
+    }
+    for (const [id, leases] of defaultedShares) {
+        const shown = leases.slice(0, 3).join(", ") + (leases.length > 3 ? ", ..." : "");
+        warnings.add("pool_share_defaulted", `Recovery pool "${id}": ${leases.length} lease(s) state no reimbursement.shares entry (${shown}) and take their SF in the pool over the pool's areaSF.`, "pooldef:" + id);
     }
     // --- unit mix stream (parallel to lease streams; additive for mixed-use)
     const umDeduct = new Array(horizon).fill(0);
@@ -1065,7 +1207,11 @@ export function buildModel(deal, horizon, warnings) {
         const occ = ctx.buildingSF > 0 ? total.occSF[g.m] / ctx.buildingSF : 0;
         if (!(occ > 0) || occ >= g.gu)
             continue;
-        const extra = g.share * g.adminMarkup * expensesAt(ctx, g.m, g.excl).recoverableVariable * (g.gu / occ - 1);
+        const e = expensesAt(ctx, g.m, g.excl);
+        let variable = g.share * e.recoverableVariable;
+        for (const [id, pm] of Object.entries(e.pools))
+            variable += (g.pshares?.get(id) ?? 0) * pm.variable;
+        const extra = g.adminMarkup * variable * (g.gu / occ - 1);
         if (extra <= 0)
             continue;
         mgRecov[g.m] += extra;
@@ -1117,7 +1263,9 @@ export function buildModel(deal, horizon, warnings) {
         // f1 with pEr and f2 without; both are increasing with slope < 1, so that fixed point is
         // the larger of their two fixed points.
         const rentCollected = total.sched[m];
-        const fixedRecov = recovFrac * e.recoverableFixed + mgRecov[m] + total.recovMG[m];
+        let fixedRecov = recovFrac * e.recoverableUnpooled + mgRecov[m] + total.recovMG[m];
+        for (const [id, pm] of Object.entries(e.pools))
+            fixedRecov += Math.min(1, poolFrac.get(id)[m]) * pm.recoverable;
         const explicitVacancy = total.pot[m] - total.sched[m] - total.free[m] - umDeduct[m];
         const solveRc = (K, w, pEr) => {
             const a = (1 - clPct) * (rentCollected - K);
@@ -2574,6 +2722,38 @@ export function lint(deal) {
             }
         }
     }
+    // recovery pools (N8, #130): unique ids, known buildings, and every reference resolves
+    const poolIds = new Set();
+    if (Array.isArray(d.property?.recoveryPools)) {
+        d.property.recoveryPools.forEach((p, i) => {
+            if (p == null || typeof p !== "object" || typeof p.poolId !== "string")
+                return;
+            if (poolIds.has(p.poolId)) {
+                problems.push(lintIssue("error", "pool_id_duplicate", `poolId "${p.poolId}" is duplicated.`, jsonPointer(["property", "recoveryPools", i, "poolId"])));
+            }
+            poolIds.add(p.poolId);
+            (Array.isArray(p.buildings) ? p.buildings : []).forEach((b, j) => {
+                if (!buildingIds.has(b)) {
+                    problems.push(lintIssue("error", "pool_building_unknown", `Pool "${p.poolId}" names buildingId "${b}", which does not match a property.buildings[].buildingId.`, jsonPointer(["property", "recoveryPools", i, "buildings", j])));
+                }
+            });
+        });
+    }
+    (Array.isArray(d.expenses?.items) ? d.expenses.items : []).forEach((item, i) => {
+        if (item != null && typeof item === "object" && typeof item.poolId === "string" && !poolIds.has(item.poolId)) {
+            problems.push(lintIssue("error", "pool_id_unknown", `poolId "${item.poolId}" does not match a property.recoveryPools[].poolId.`, jsonPointer(["expenses", "items", i, "poolId"])));
+        }
+    });
+    (Array.isArray(d.rentRoll?.leases) ? d.rentRoll.leases : []).forEach((l, i) => {
+        const shares = l?.reimbursement?.shares;
+        if (shares == null || typeof shares !== "object")
+            return;
+        for (const k of Object.keys(shares)) {
+            if (!poolIds.has(k)) {
+                problems.push(lintIssue("error", "pool_id_unknown", `reimbursement.shares names poolId "${k}", which does not match a property.recoveryPools[].poolId.`, jsonPointer(["rentRoll", "leases", i, "reimbursement", "shares", k])));
+            }
+        }
+    });
     const profiles = leasingProfilesOf(d);
     const expenseIds = expenseIdsOf(d);
     const seenLeaseIds = new Map();

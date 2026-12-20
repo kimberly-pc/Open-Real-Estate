@@ -278,6 +278,42 @@
         }
       }
     },
+    "recoveryPools": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Recovery pools: groups of recoverable expenses that share one denominator, so a lease can carry a different pro-rata share per pool (taxes by parcel, common-area costs by building group, insurance across the whole property). An expense joins a pool through expenses.items[].poolId; a lease states its share of each pool in rentRoll.leases[].reimbursement.shares. Omit when every lease uses one share for all expenses.",
+      "items": {
+        "type": "object",
+        "required": ["poolId", "areaSF"],
+        "additionalProperties": false,
+        "patternProperties": { "^x-": true },
+        "properties": {
+          "poolId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable identifier for this pool, unique within the property. Referenced by expenses.items[].poolId and by the keys of rentRoll.leases[].reimbursement.shares."
+          },
+          "areaSF": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Area in square feet that is the denominator of this pool's pro-rata shares. A lease with no stated share in the pool takes its square feet inside the pool divided by this area."
+          },
+          "parcels": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 },
+            "description": "Optional. property.parcels[].apn values the pool covers. A building whose parcelApn is listed is inside the pool."
+          },
+          "buildings": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 },
+            "description": "Optional. property.buildings[].buildingId values the pool covers. With neither parcels nor buildings the pool covers every space."
+          },
+          "notes": { "type": "string" }
+        }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes on measurement conventions, pending entitlements, or anything else a reader needs to interpret this module correctly."

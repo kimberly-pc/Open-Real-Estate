@@ -401,6 +401,8 @@ function loadExampleFor(name) {
 
 // Codes that no valid file can trigger in isolation. Empty until a run proves one.
 export const UNPAIRED = {
+  pool_share_defaulted: "needs a file with property.recoveryPools[]; no shipped example has one (pairing bases are examples). Asserted, with the share arithmetic, in engine/golden/recovery-pools.test.mjs (N8, #130).",
+  pool_cap_not_applied: "needs a file with a recovery pool and an expenseCap together; no shipped example has pools. Asserted in engine/golden/recovery-pools.test.mjs (N8, #130).",
   capital_item_unit_count_missing: "unreachable from a valid file: lint rejects a per_unit capital item without unitCount (capital_item_unit_count_missing, error), so the engine's $0 fallback only runs on a file already marked invalid.",
   capital_item_unreadable_span: "unreachable from a valid file: lint rejects an endMonth before its startMonth (capital_item_month_range, error); the engine's $0 fallback only runs on a file already marked invalid.",
 };

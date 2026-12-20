@@ -1,0 +1,340 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Example Industrial Park",
+    "cityState": "El Monte, CA",
+    "market": "Los Angeles",
+    "submarket": "San Gabriel Valley",
+    "buildingSF": 78400,
+    "yearBuilt": 1979,
+    "clearHeightFt": 18
+  },
+  "occupancy": {
+    "buildingSF": 78400,
+    "occupiedSF": 64200,
+    "vacantSF": 14200,
+    "occupancyPercent": 81.89
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 2.42,
+    "waltYearsBySF": 2.3,
+    "rollNext12ByRentPercent": 26.38,
+    "rollNext12BySFPercent": 29.44
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 1014516,
+    "inPlaceWARentPerSFPerMonth": 1.32,
+    "marketRentPerSFPerMonth": 1.5,
+    "inPlaceVsMarketPercent": -12.21
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 291296,
+    "belowTheLineAnnual": 11760,
+    "managementFeePercentOfEGR": 3
+  },
+  "noi": {
+    "year1NOI": 985608,
+    "stabilizedAtMarketNOI": 1350099
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 1099021,
+    "freeRent": -52373,
+    "absorptionVacancy": -158023,
+    "expenseRecoveries": 234804,
+    "generalVacancy": -7618,
+    "creditLoss": -6631,
+    "effectiveGrossRevenue": 1319576,
+    "operatingExpenses": -294380,
+    "managementFee": -39587,
+    "noi": 985608,
+    "belowTheLine": -11921,
+    "tiCosts": -69085,
+    "lcCosts": -93369,
+    "cashFlow": 811234
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 1099021,
+        "freeRent": -52373,
+        "absorptionVacancy": -158023,
+        "expenseRecoveries": 234804,
+        "generalVacancy": -7618,
+        "creditLoss": -6631,
+        "effectiveGrossRevenue": 1319576,
+        "operatingExpenses": -294380,
+        "managementFee": -39587,
+        "noi": 985608,
+        "belowTheLine": -11921,
+        "tiCosts": -69085,
+        "lcCosts": -93369,
+        "cashFlow": 811234,
+        "yieldOnCostPercent": 4.59,
+        "marketYieldOnCostPercent": 6.29
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 1354469,
+        "freeRent": -10270,
+        "absorptionVacancy": -27551,
+        "expenseRecoveries": 312422,
+        "generalVacancy": -42335,
+        "creditLoss": -8123,
+        "effectiveGrossRevenue": 1616433,
+        "operatingExpenses": -301214,
+        "managementFee": -48493,
+        "noi": 1266726,
+        "belowTheLine": -12278,
+        "tiCosts": -42450,
+        "lcCosts": -68500,
+        "cashFlow": 1143498,
+        "yieldOnCostPercent": 5.87,
+        "marketYieldOnCostPercent": 6.48
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 1419479,
+        "freeRent": -13954,
+        "absorptionVacancy": -41624,
+        "expenseRecoveries": 345009,
+        "generalVacancy": -41335,
+        "creditLoss": -8616,
+        "effectiveGrossRevenue": 1714537,
+        "operatingExpenses": -308212,
+        "managementFee": -51436,
+        "noi": 1354889,
+        "belowTheLine": -12647,
+        "tiCosts": -34440,
+        "lcCosts": -42665,
+        "cashFlow": 1265137,
+        "yieldOnCostPercent": 6.26,
+        "marketYieldOnCostPercent": 6.68
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 1526875,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 364267,
+        "generalVacancy": -56734,
+        "creditLoss": -9172,
+        "effectiveGrossRevenue": 1825236,
+        "operatingExpenses": -315380,
+        "managementFee": -54757,
+        "noi": 1455099,
+        "belowTheLine": -13026,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 1442073,
+        "yieldOnCostPercent": 6.72,
+        "marketYieldOnCostPercent": 6.91
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 1414577,
+        "freeRent": -21637,
+        "absorptionVacancy": -145232,
+        "expenseRecoveries": 338237,
+        "generalVacancy": -24142,
+        "creditLoss": -8643,
+        "effectiveGrossRevenue": 1720028,
+        "operatingExpenses": -322721,
+        "managementFee": -51601,
+        "noi": 1345706,
+        "belowTheLine": -13417,
+        "tiCosts": -79530,
+        "lcCosts": -144047,
+        "cashFlow": 1108712,
+        "yieldOnCostPercent": 6.15,
+        "marketYieldOnCostPercent": 7.08
+      },
+      {
+        "year": 6,
+        "months": 12,
+        "scheduledBaseRent": 1578451,
+        "freeRent": -11844,
+        "absorptionVacancy": -41292,
+        "expenseRecoveries": 378832,
+        "generalVacancy": -29431,
+        "creditLoss": -9639,
+        "effectiveGrossRevenue": 1918213,
+        "operatingExpenses": -330240,
+        "managementFee": -57546,
+        "noi": 1530427,
+        "belowTheLine": -13820,
+        "tiCosts": -41153,
+        "lcCosts": -75011,
+        "cashFlow": 1400443,
+        "yieldOnCostPercent": 6.96,
+        "marketYieldOnCostPercent": 7.29
+      },
+      {
+        "year": 7,
+        "months": 12,
+        "scheduledBaseRent": 1614329,
+        "freeRent": -16094,
+        "absorptionVacancy": -59231,
+        "expenseRecoveries": 384228,
+        "generalVacancy": -21099,
+        "creditLoss": -9887,
+        "effectiveGrossRevenue": 1967571,
+        "operatingExpenses": -337941,
+        "managementFee": -59027,
+        "noi": 1570603,
+        "belowTheLine": -14234,
+        "tiCosts": -40036,
+        "lcCosts": -64322,
+        "cashFlow": 1452010,
+        "yieldOnCostPercent": 7.11,
+        "marketYieldOnCostPercent": 7.51
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "stabilized_at_market",
+    "basisNOI": 1350099,
+    "capRatePercent": 5.6,
+    "grossValue": 24108908,
+    "adjustmentsApplied": [
+      {
+        "name": "Mark-to-market (PV of contract vs market)",
+        "amount": -224621
+      },
+      {
+        "name": "Near-term downtime lost rent (18 mo)",
+        "amount": -158023
+      },
+      {
+        "name": "Near-term free rent (18 mo)",
+        "amount": -62643
+      },
+      {
+        "name": "Near-term TI (18 mo)",
+        "amount": -95545
+      },
+      {
+        "name": "Near-term LC (18 mo)",
+        "amount": -124768
+      }
+    ],
+    "indicatedValue": 23443309,
+    "perSF": 299.02
+  },
+  "dcf": {
+    "holdMonths": 84,
+    "discountRatePercent": 7.25,
+    "reversionDiscountRatePercent": 7.25,
+    "pvOperating": 6664934,
+    "terminalGross": 27923250,
+    "terminalNet": 27504402,
+    "pvTerminal": 16850822,
+    "indicatedValue": 23515756,
+    "perSF": 299.95,
+    "unfundedObligationsDeducted": 38615
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 9.03,
+      "npvAtDiscountRate": 2209756,
+      "equityMultiple": 1.7,
+      "totalProfit": 14821507
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 4.59,
+      "year1MarketPercent": 6.29
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      6.25,
+      6.75,
+      7.25,
+      7.75,
+      8.25
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        26522078,
+        25667483,
+        24884104,
+        24163395,
+        23498125
+      ],
+      [
+        25772760,
+        24945793,
+        24187740,
+        23490332,
+        22846570
+      ],
+      [
+        25049767,
+        24249413,
+        23515756,
+        22840791,
+        22217746
+      ],
+      [
+        24352042,
+        23577326,
+        22867171,
+        22213827,
+        21610741
+      ],
+      [
+        23678572,
+        22928561,
+        22241050,
+        21608541,
+        21024686
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 21200000,
+    "source": "reconciliation (producer-stated)"
+  },
+  "warnings": [
+    {
+      "code": "pool_cap_not_applied",
+      "message": "Lease L-300: expenseCap measures only the recoverable controllable expenses with no recovery pool; controllable items in a pool are recovered uncapped."
+    },
+    {
+      "code": "expense_cap_applied",
+      "message": "Lease L-300: 2% cumulative_compounded cap applied to recoverable controllable expenses (taxes/insurance/utilities uncapped)."
+    },
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"CAM\": 3 lease(s) state no reimbursement.shares entry (L-100, L-200, L-300) and take their SF in the pool over the pool's areaSF."
+    },
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"INS\": 2 lease(s) state no reimbursement.shares entry (L-100, L-200) and take their SF in the pool over the pool's areaSF."
+    },
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"TAX\": 2 lease(s) state no reimbursement.shares entry (L-200, L-300) and take their SF in the pool over the pool's areaSF."
+    },
+    {
+      "code": "gross_up_applied",
+      "message": "Lease L-300: variable recoverable expenses grossed up to 95% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up. The lease's expense cap is tested on actual expenses; the gross-up amount is added outside it."
+    }
+  ]
+}
