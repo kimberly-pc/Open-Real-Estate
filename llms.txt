@@ -152,7 +152,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `property.physical.yearBuilt` | integer |  |  |  |  |
 | `property.physical.yearRenovated` | integer |  |  |  |  |
 | `property.physical.stories` | integer |  |  | `1` |  |
-| `property.physical.construction` | string |  | `tilt_up`, `masonry`, `metal`, `wood_frame`, `other` |  | Primary construction type. |
+| `property.physical.construction` | string |  | `tilt_up`, `masonry`, `metal`, `wood_frame`, `steel_frame`, `concrete_frame`, `other` |  | Primary construction type. |
 | `property.physical.sprinkler` | string |  | `esfr`, `wet`, `dry`, `none` |  | Fire sprinkler system type. "wet" covers calculated/ordinary wet systems that are not ESFR. |
 | `property.physical.powerAmps` | number |  |  |  | Electrical service in amps. |
 | `property.physical.powerVolts` | string |  |  |  | Electrical service voltage/phase, e.g. "277/480V 3-phase". |
@@ -259,7 +259,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `rentRoll.otherIncome` | object |  |  |  | Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Holds `items[]`, one line per source. |
 | `rentRoll.otherIncome.items` | array | yes |  |  | Income that is not lease rent: laundry, parking, storage, fees, pass-throughs. Each line is its own row in the NOI bridge and annual cash flows, is included in effective gross revenue, adds no area and never rolls over. Amounts are for the whole property. |
 | `rentRoll.otherIncome.items[]` | object |  |  |  |  |
-| `rentRoll.otherIncome.items[].category` | string | yes | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `other` |  | What the income is. Descriptive: the category changes no number. |
+| `rentRoll.otherIncome.items[].category` | string | yes | `laundry`, `parking`, `storage`, `fee`, `pass_through`, `tenant_insurance`, `other` |  | What the income is. Descriptive: the category changes no number. |
 | `rentRoll.otherIncome.items[].amount` | number | yes |  |  | Income for the whole property, in the unit given by amountUnit, as of the analysis start date. |
 | `rentRoll.otherIncome.items[].amountUnit` | string | yes | `total_per_year`, `total_per_month` |  | total_per_year is spread evenly over twelve months; total_per_month is taken as stated. |
 | `rentRoll.otherIncome.items[].growth` | number |  |  |  | Annual growth, percent, applied once a year on the analysis anniversary. Omit for flat. |
@@ -273,7 +273,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.items[]` | object |  |  |  |  |
 | `expenses.items[].expenseId` | string | yes |  |  | Stable identifier, unique within the file. Referenced by leases' reimbursement.excludedExpenses. |
 | `expenses.items[].name` | string | yes |  |  | Display name, e.g. "Real Estate Taxes". |
-| `expenses.items[].category` | string |  | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `other` |  | Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. |
+| `expenses.items[].category` | string |  | `real_estate_taxes`, `insurance`, `cam`, `repairs_maintenance`, `utilities`, `management_fee`, `administrative`, `reserves`, `janitorial`, `payroll`, `marketing`, `turnover`, `other` |  | Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label. |
 | `expenses.items[].amount` | number | yes |  |  | Annual amount in the unit declared by amountUnit, as of rentRoll.asOfDate. |
 | `expenses.items[].amountUnit` | string | yes | `total_per_year`, `per_sf_per_year`, `percent_of_egr` |  | total_per_year: USD per year. per_sf_per_year: USD per SF of property.physical.buildingSF per year. percent_of_egr: a percent fee, charged on effective gross revenue after general vacancy and credit loss unless percentOf names another base (the conventional management fee) — amount is the percent value, e.g. 2.5. |
 | `expenses.items[].percentOf` | string |  | `egr`, `scheduled_rent`, `scheduled_total` |  | Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month's revenue), the fee is zero. Only valid with amountUnit percent_of_egr. |
@@ -286,7 +286,7 @@ Generated from the JSON Schemas: every path a file can carry. `[]` is an array i
 | `expenses.capitalItems[]` | object |  |  |  | Exactly one of `startMonth`, `date`. |
 | `expenses.capitalItems[].itemId` | string | yes |  |  | Stable identifier, unique within expenses.capitalItems. |
 | `expenses.capitalItems[].name` | string | yes |  |  | Display name, e.g. "Roof replacement" or "Parking lot repave". |
-| `expenses.capitalItems[].category` | string |  | `roof`, `hvac`, `exterior`, `interior_renovation`, `structural`, `sitework`, `seismic`, `tenant_base_building`, `other` |  | Standard capital expenditure category for cross-file comparability. |
+| `expenses.capitalItems[].category` | string |  | `roof`, `hvac`, `exterior`, `interior_renovation`, `structural`, `sitework`, `seismic`, `tenant_base_building`, `access_security`, `other` |  | Standard capital expenditure category for cross-file comparability. |
 | `expenses.capitalItems[].startMonth` | integer |  |  |  | 1-indexed analysis month when expenditure starts (month 1 is valuation.analysisStartDate). Provide startMonth (with optional endMonth) OR date, not both. |
 | `expenses.capitalItems[].endMonth` | integer |  |  |  | 1-indexed inclusive final analysis month. Defaults to startMonth (single-month outlay). When greater than startMonth, the amount is spread evenly across months [startMonth..endMonth]. |
 | `expenses.capitalItems[].date` | date |  |  |  | ISO date (YYYY-MM-DD) for a single-month capital outlay, mapped to its analysis month relative to valuation.analysisStartDate. Provide date OR startMonth, not both. |
@@ -1393,6 +1393,10 @@ These are authoritative; prose above is explanatory.
             "management_fee",
             "administrative",
             "reserves",
+            "janitorial",
+            "payroll",
+            "marketing",
+            "turnover",
             "other"
           ],
           "description": "Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label."
@@ -1471,6 +1475,7 @@ These are authoritative; prose above is explanatory.
             "sitework",
             "seismic",
             "tenant_base_building",
+            "access_security",
             "other"
           ],
           "description": "Standard capital expenditure category for cross-file comparability."
@@ -1850,7 +1855,7 @@ These are authoritative; prose above is explanatory.
         "stories": { "type": "integer", "minimum": 1, "default": 1 },
         "construction": {
           "type": "string",
-          "enum": ["tilt_up", "masonry", "metal", "wood_frame", "other"],
+          "enum": ["tilt_up", "masonry", "metal", "wood_frame", "steel_frame", "concrete_frame", "other"],
           "description": "Primary construction type."
         },
         "sprinkler": {
@@ -2051,7 +2056,7 @@ These are authoritative; prose above is explanatory.
       "properties": {
         "category": {
           "type": "string",
-          "enum": ["laundry", "parking", "storage", "fee", "pass_through", "other"],
+          "enum": ["laundry", "parking", "storage", "fee", "pass_through", "tenant_insurance", "other"],
           "description": "What the income is. Descriptive: the category changes no number."
         },
         "amount": {

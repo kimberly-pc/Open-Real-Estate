@@ -772,7 +772,7 @@
           "input": "../excel/fixtures/stress-single-tenant.ore",
           "inputSha256": "ff7097cc13f01af57474dd33b647d21e3ddf414c36c22523527befa87f9974d8",
           "expected": "expected/excel-stress/stress-single-tenant.expected.json",
-          "expectedSha256": "cbf1cf3d2512cd1bb3d056157cc4a78ad49d5af485b9314f968be683dd9328d2"
+          "expectedSha256": "a6033969ef6e5edc530df67fe3102ed3e9a4472c105f93c2dc1a403a5ffb8027"
         },
         {
           "id": "stress-value-add",

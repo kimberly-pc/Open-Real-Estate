@@ -825,7 +825,7 @@ def build_space_params(B):
         "s0",
         # in-place lease
         "mult", "commIdx", "expIdx", "c0", "expiry", "isIP", "t0", "fOK", "p0",
-        "optJ", "ov", "mktT0", "optRent", "rate0", "T0", "esc0R", "Fr0", "A0",
+        "optJ", "ov", "oc", "mktT0", "optRent", "optFixedM", "optPctM", "rate0", "T0", "esc0R", "Fr0", "A0",
         "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "cEscRm", "addM", "cf", "cr0m",
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
         [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}")] + [
@@ -930,11 +930,17 @@ def build_space_params(B):
                 return f'INDEX({D}!${lc[prefix + "0"]}${lr}:${lc[prefix + str(MO-1)]}${lr},{P("optJ")})'
             # resolveRenewalOption(): only stated-rent options (fixed / percent_of_market) override
             put_("ov", f'=IF({P("optJ")}=0,0,IF(AND({OPT("ob")}="fixed",{OPT("of")}<>""),1,IF(AND({OPT("ob")}="percent_of_market",{OPT("op")}<>""),2,0)))')
-            put_("optRent", f'=IF({P("ov")}=1,{OPT("of")}*{P("mult")},IF({P("ov")}=2,{OPT("op")}/100*{P("mktT0")},0))')
+            put_("oc", f'=IF({P("ov")}>0,MIN(4,MAX(1,IF({OPT("oc")}="",1,INT({OPT("oc")})))),1)')
+            put_("optFixedM", f'=IF({P("ov")}=1,{OPT("of")}*{P("mult")},0)')
+            put_("optPctM", f'=IF({P("ov")}=2,{OPT("op")}/100,0)')
+            put_("optRent", f'=IF({P("ov")}=1,{P("optFixedM")},IF({P("ov")}=2,{P("optPctM")}*{P("mktT0")},0))')
             put_("T0", f'=IF({P("ov")}>0,MAX(1,IF({OPT("om")}="",{P("T")},{OPT("om")})),{P("T")})')
         else:
             put_("optJ", 0)
             put_("ov", 0)
+            put_("oc", 1)
+            put_("optFixedM", 0)
+            put_("optPctM", 0)
             put_("optRent", 0)
             put_("T0", f'={P("T")}')
         put_("rate0", f'=IF({P("ov")}>0,MIN({P("optRent")},{P("mktT0")}),{P("renPct")}*{P("mktT0")})')
@@ -1116,18 +1122,33 @@ def build_space_calc(B, sp_ws):
             cell = lambda k: f"{c}{rw[k]}"
             def W(k, f):
                 ws[f"{c}{rw[k]}"] = "=" + f
-            fOK, t0, T0, p0, s0 = P("fOK"), P("t0"), P("T0"), P("p0"), P("s0")
+            fOK, t0, T0, p0, s0, oc = P("fOK"), P("t0"), P("T0"), P("p0"), P("s0"), P("oc")
             T1, D1 = P("T"), P("D")  # the space's own profile: the first generation
             # every rollover after the first generation prices on the rolloverProfile (_r)
             T, D, p = P("T_r"), P("D_r"), P("p_r")
-            # rollover event recurrence: the first generation ends T0 after the first renewal start
-            # or T1 after the first new-tenant start; later events come T after every later
-            # renewal start or new-tenant start
-            W("EL", (f'IF({fOK}=1,IF({mm}={t0}+{T0},{p0},0)+IF({mm}={s0}+{T1},1-{p0},0)'
+            # chained stated-rent renewal options (k = 1..oc, capped at 4 in SpaceParams.oc)
+            tk = lambda k: t0 if k == 1 else f'({t0}+{k-1}*{T0})'
+            sk = lambda k: s0 if k == 1 else f'({t0}+{k-1}*{T0}+{D1})'
+            pk_ren = lambda k: p0 if k == 1 else f'({p0}^{k})'
+            pk_new = lambda k: f'(1-{p0})' if k == 1 else f'(({p0}^{k-1})*(1-{p0}))'
+            mkt_tk = lambda k: f'({P("mkt0")}*INDEX({GMR},{tk(k)}+1))'
+            rate_k = lambda k: P("rate0") if k == 1 else f'MIN(IF({P("ov")}=1,{P("optFixedM")},{P("optPctM")}*{mkt_tk(k)}),{mkt_tk(k)})'
+            # rollover event recurrence: the option chain ends oc*T0 after t0 (weight p0^oc),
+            # or a declined new-tenant lease ends T1 after s_k (weight p0^(k-1)*(1-p0)) for k=1..oc
+            el_new = "+".join(
+                f'IF({mm}={s0}+{T1},1-{p0},0)' if k == 1
+                else f'IF(AND({oc}>={k},{mm}={sk(k)}+{T1}),{pk_new(k)},0)'
+                for k in range(1, 5)
+            )
+            W("EL", (f'IF({fOK}=1,IF({mm}={t0}+{oc}*{T0},{p0}^{oc},0)+{el_new}'
                      f'+IF({mm}-{T}>=0,{p}*INDEX({RR("EL")},{mm}-{T}+1)+INDEX({RR("N")},{mm}-{T}+1),0),0)'))
             W("N", f'IF({fOK}=1,IF({mm}-{D}>=0,(1-{p})*INDEX({RR("EL")},{mm}-{D}+1),0),0)')
             W("DN", f'IF(AND({fOK}=1,{D}>0),(1-{p})*SUM(INDEX({RR("EL")},MAX(1,{mm}-{D}+2)):INDEX({RR("EL")},{mm}+1)),0)')
-            W("DN0", f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{s0}),1-{p0},0)')
+            dn0_extra = "".join(
+                f'+IF(AND({oc}>={k},{mm}>={tk(k)},{mm}<{sk(k)}),{pk_new(k)},0)'
+                for k in range(2, 5)
+            )
+            W("DN0", f'IF({fOK}=1,IF(AND({mm}>={t0},{mm}<{s0}),1-{p0},0){dn0_extra},0)')
             a = f"MAX(1,{mm}-{T}+2)"
             b = f"{mm}+1"
             win = lambda rowk, aa: f"INDEX({RR(rowk)},{aa}):INDEX({RR(rowk)},{b})"
@@ -1139,10 +1160,21 @@ def build_space_calc(B, sp_ws):
             W("FREEG", f'IF({fOK}=1,{P("mkt0_r")}*(IF({P("Fr_r")}>0,{p}*{P("renPct_r")}*SUMPRODUCT({win("EL", aR)},{gmw(aR)},{escw(aR)}),0)'
                        f'+IF({P("Fn_r")}>0,SUMPRODUCT({win("N", aN)},{gmw(aN)},{escw(aN)}),0)),0)')
             W("OCCG", f'IF({fOK}=1,{p}*SUM({win("EL", a)})+SUM({win("N", a)}),0)')
-            W("R0P", f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0}*{P("rate0")}*(1+{P("esc0R")})^INT(({mm}-{t0})/{P("freq")}),0)')
-            # first new-tenant lease, on the space's own profile: market at its start, own escalation
-            W("N0P", (f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),(1-{p0})*{P("mkt0")}*INDEX({GMR},{s0}+1)'
-                      f'*(1+{P("escR")})^INT(({mm}-{s0})/{P("freq")}),0)'))
+            r0p_terms = "+".join(
+                f'IF(AND({mm}>={tk(k)},{mm}<{tk(k)}+{T0}),{pk_ren(k)}*{rate_k(k)}*(1+{P("esc0R")})^INT(({mm}-{tk(k)})/{P("freq")}),0)'
+                if k == 1
+                else f'IF(AND({oc}>={k},{mm}>={tk(k)},{mm}<{tk(k)}+{T0}),{pk_ren(k)}*{rate_k(k)}*(1+{P("esc0R")})^INT(({mm}-{tk(k)})/{P("freq")}),0)'
+                for k in range(1, 5)
+            )
+            W("R0P", f'IF({fOK}=1,{r0p_terms},0)')
+            # first new-tenant lease at each declined step k=1..oc, on the space's own profile
+            n0p_terms = "+".join(
+                f'IF(AND({mm}>={sk(k)},{mm}<{sk(k)}+{T1}),{pk_new(k)}*{P("mkt0")}*INDEX({GMR},{sk(k)}+1)*(1+{P("escR")})^INT(({mm}-{sk(k)})/{P("freq")}),0)'
+                if k == 1
+                else f'IF(AND({oc}>={k},{mm}>={sk(k)},{mm}<{sk(k)}+{T1}),{pk_new(k)}*{P("mkt0")}*INDEX({GMR},{sk(k)}+1)*(1+{P("escR")})^INT(({mm}-{sk(k)})/{P("freq")}),0)'
+                for k in range(1, 5)
+            )
+            W("N0P", f'IF({fOK}=1,{n0p_terms},0)')
             if s < NL:
                 ssr = f'SpaceParams!${col["ss0"]}${spr}:${col[f"ss{MS-1}"]}${spr}'
                 sar = f'SpaceParams!${col["sa0"]}${spr}:${col[f"sa{MS-1}"]}${spr}'
@@ -1179,10 +1211,28 @@ def build_space_calc(B, sp_ws):
                 W("AB", "1")
                 rsf_ip = "0"
                 fsf_ip = "0"
-            o0 = f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0},0)'
-            on0 = f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),1-{p0},0)'
-            free0 = f'IF({mm}-{t0}<{P("Fr0")},{cell("R0P")},0)'
-            freen0 = f'IF({mm}-{s0}<{P("Fn")},{cell("N0P")},0)'
+            o0 = "+".join(
+                f'IF(AND({fOK}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0},0)' if k == 1
+                else f'IF(AND({fOK}=1,{oc}>={k},{mm}>={tk(k)},{mm}<{tk(k)}+{T0}),{pk_ren(k)},0)'
+                for k in range(1, 5)
+            )
+            on0 = "+".join(
+                f'IF(AND({fOK}=1,{mm}>={s0},{mm}<{s0}+{T1}),1-{p0},0)' if k == 1
+                else f'IF(AND({fOK}=1,{oc}>={k},{mm}>={sk(k)},{mm}<{sk(k)}+{T1}),{pk_new(k)},0)'
+                for k in range(1, 5)
+            )
+            free0 = "+".join(
+                f'IF(AND({mm}>={tk(k)},{mm}-{tk(k)}<{P("Fr0")},{mm}<{tk(k)}+{T0}),{pk_ren(k)}*{rate_k(k)}*(1+{P("esc0R")})^INT(({mm}-{tk(k)})/{P("freq")}),0)'
+                if k == 1
+                else f'IF(AND({oc}>={k},{mm}>={tk(k)},{mm}-{tk(k)}<{P("Fr0")},{mm}<{tk(k)}+{T0}),{pk_ren(k)}*{rate_k(k)}*(1+{P("esc0R")})^INT(({mm}-{tk(k)})/{P("freq")}),0)'
+                for k in range(1, 5)
+            )
+            freen0 = "+".join(
+                f'IF(AND({mm}>={sk(k)},{mm}-{sk(k)}<{P("Fn")},{mm}<{sk(k)}+{T1}),{pk_new(k)}*{P("mkt0")}*INDEX({GMR},{sk(k)}+1)*(1+{P("escR")})^INT(({mm}-{sk(k)})/{P("freq")}),0)'
+                if k == 1
+                else f'IF(AND({oc}>={k},{mm}>={sk(k)},{mm}-{sk(k)}<{P("Fn")},{mm}<{sk(k)}+{T1}),{pk_new(k)}*{P("mkt0")}*INDEX({GMR},{sk(k)}+1)*(1+{P("escR")})^INT(({mm}-{sk(k)})/{P("freq")}),0)'
+                for k in range(1, 5)
+            )
             W("POT", (f'{inH}*({cell("CR")}*{cell("IP")}+{cell("POTG")}+{cell("R0P")}+{cell("N0P")}'
                       f'+({cell("DN0")}*{P("mkt0")}+{cell("DN")}*{P("mkt0_r")})*{GM(c)})'))
             W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
@@ -1196,20 +1246,44 @@ def build_space_calc(B, sp_ws):
             sh = f'{P("sf")}/{BSF}'
             net1 = f'({ex_rec}-{cell("BYL")})'
             netR = f'({ex_rec}-{cell("BYLR")})'
-            first = (f'IF(AND({fOK}=1,{P("hy")}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0}*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{t0}+1))),0)'
-                     f'+IF(AND({fOK}=1,{P("hy")}=1,{mm}>={s0},{mm}<{s0}+{T1}),(1-{p0})*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{s0}+1))),0)')
+            first = "+".join(
+                (f'IF(AND({fOK}=1,{P("hy")}=1,{mm}>={t0},{mm}<{t0}+{T0}),{p0}*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{t0}+1))),0)'
+                 f'+IF(AND({fOK}=1,{P("hy")}=1,{mm}>={s0},{mm}<{s0}+{T1}),(1-{p0})*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{s0}+1))),0)')
+                if k == 1 else
+                (f'IF(AND({fOK}=1,{P("hy")}=1,{oc}>={k},{mm}>={tk(k)},{mm}<{tk(k)}+{T0}),{pk_ren(k)}*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{tk(k)}+1))),0)'
+                 f'+IF(AND({fOK}=1,{P("hy")}=1,{oc}>={k},{mm}>={sk(k)},{mm}<{sk(k)}+{T1}),{pk_new(k)}*({net1}+MAX(0,{cell("BYL")}-INDEX({RR("BYL")},{sk(k)}+1))),0)')
+                for k in range(1, 5)
+            )
             later = (f'IF(AND({fOK}=1,{P("hy_r")}=1),{cell("OCCG")}*{netR}+SUMPRODUCT(({p}*{win("EL", a)}+{win("N", a)})'
                      f'*({cell("BYLR")}-{win("BYLR", a)})*({cell("BYLR")}>{win("BYLR", a)})),0)')
             W("MKR", f'{inH}*{sh}*({first}+{later})')
             W("FSF", f'{inH}*({fsf_ip}+{P("sf")}*({P("hy")}*({o0}+{on0})+{P("hy_r")}*{cell("OCCG")}))')
             W("RSF", f'{inH}*({rsf_ip}+{P("sf")}*({P("mktNNN")}*({o0}+{on0})+{P("mktNNN_r")}*{cell("OCCG")}))')
+            ti_ren = "+".join(
+                f'IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)' if k == 1
+                else f'IF(AND({fOK}=1,{oc}>={k},{mm}={tk(k)}),{pk_ren(k)}*{P("tiR")}*{P("sf")},0)'
+                for k in range(1, 5)
+            )
+            ti_new = "+".join(
+                f'IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("tiN")}*{P("sf")},0)' if k == 1
+                else f'IF(AND({fOK}=1,{oc}>={k},{mm}={sk(k)}),{pk_new(k)}*{P("tiN")}*{P("sf")},0)'
+                for k in range(1, 5)
+            )
             W("TI", (f'{inH}*({P("sf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
-                     f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("tiR")}*{P("sf")},0)'
-                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("tiN")}*{P("sf")},0)'
+                     f'+{ti_ren}+{ti_new}'
                      f'+IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")}),{P("tiAmt")},0))'))
+            lc_ren = "+".join(
+                f'IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)' if k == 1
+                else f'IF(AND({fOK}=1,{oc}>={k},{mm}={tk(k)}),{pk_ren(k)}*{P("lcR")}*{rate_k(k)}*{P("A0")},0)'
+                for k in range(1, 5)
+            )
+            lc_new = "+".join(
+                f'IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")},0)' if k == 1
+                else f'IF(AND({fOK}=1,{oc}>={k},{mm}={sk(k)}),{pk_new(k)}*{P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")},0)'
+                for k in range(1, 5)
+            )
             W("LC", (f'{inH}*({P("mkt0_r")}*{GM(c)}*{P("A_r")}*({P("lcR_r")}*{p}*{P("renPct_r")}*{cell("EL")}+{P("lcN_r")}*{cell("N")})'
-                     f'+IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)'
-                     f'+IF(AND({fOK}=1,{mm}={s0}),(1-{p0})*{P("lcN")}*{P("mkt0")}*{GM(c)}*{P("A")},0)'
+                     f'+{lc_ren}+{lc_new}'
                      f'+IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")}),{P("lcAmt")},0))'))
             W("CVM", f'{inH}*{cell("IP")}*{P("hasProf")}*({cell("CR")}-{P("mkt0")}*{GM(c)})')
     B.n["SC_last"] = row0 + NS * BH - 1

@@ -179,42 +179,42 @@
       {
         "year": 7,
         "months": 12,
-        "scheduledBaseRent": 893367,
+        "scheduledBaseRent": 912139,
         "freeRent": -17879,
         "absorptionVacancy": -71515,
-        "expenseRecoveries": 243872,
+        "expenseRecoveries": 244305,
         "generalVacancy": 0,
-        "creditLoss": -5686,
-        "effectiveGrossRevenue": 1131553,
+        "creditLoss": -5782,
+        "effectiveGrossRevenue": 1150662,
         "operatingExpenses": -233647,
-        "managementFee": -28289,
-        "noi": 869617,
+        "managementFee": -28767,
+        "noi": 888249,
         "belowTheLine": -5388,
         "tiCosts": -39480,
-        "lcCosts": -121280,
-        "cashFlow": 703469,
-        "yieldOnCostPercent": 5.99,
-        "marketYieldOnCostPercent": 6.99
+        "lcCosts": -107585,
+        "cashFlow": 735796,
+        "yieldOnCostPercent": 6.12,
+        "marketYieldOnCostPercent": 7
       },
       {
         "year": 8,
         "months": 6,
-        "scheduledBaseRent": 505463,
+        "scheduledBaseRent": 513817,
         "freeRent": 0,
         "absorptionVacancy": 0,
-        "expenseRecoveries": 135315,
+        "expenseRecoveries": 135528,
         "generalVacancy": 0,
-        "creditLoss": -3204,
-        "effectiveGrossRevenue": 637574,
+        "creditLoss": -3247,
+        "effectiveGrossRevenue": 646098,
         "operatingExpenses": -119376,
-        "managementFee": -15939,
-        "noi": 502259,
+        "managementFee": -16152,
+        "noi": 510570,
         "belowTheLine": -2775,
         "tiCosts": 0,
         "lcCosts": 0,
-        "cashFlow": 499485,
+        "cashFlow": 507796,
         "yieldOnCostPercent": null,
-        "marketYieldOnCostPercent": 7.2
+        "marketYieldOnCostPercent": 7.21
       }
     ]
   },
@@ -231,12 +231,12 @@
     "holdMonths": 90,
     "discountRatePercent": 6.75,
     "reversionDiscountRatePercent": 6.75,
-    "pvOperating": 4283205,
+    "pvOperating": 4309570,
     "terminalGross": 17281556,
     "terminalNet": 17108740,
     "pvTerminal": 10482356,
-    "indicatedValue": 14765561,
-    "perSF": 327.25,
+    "indicatedValue": 14791926,
+    "perSF": 327.84,
     "unfundedObligationsDeducted": null
   },
   "debt": {
@@ -247,16 +247,16 @@
   },
   "returns": {
     "unlevered": {
-      "irrPercent": 7.42,
-      "npvAtDiscountRate": 595061,
+      "irrPercent": 7.45,
+      "npvAtDiscountRate": 621426,
       "equityMultiple": 1.6,
-      "totalProfit": 8494935
+      "totalProfit": 8535573
     },
     "levered": {
-      "irrPercent": 9.62,
+      "irrPercent": 9.68,
       "equityMultiple": 1.97,
       "initialEquity": 5170500,
-      "totalProfit": 4990201
+      "totalProfit": 5030840
     },
     "yieldOnCost": {
       "year1Percent": 3.95,
@@ -274,34 +274,30 @@
     "exitCapRatesPercent": null,
     "values": [
       [
-        15690803
+        15718863
       ],
       [
-        15219396
+        15246593
       ],
       [
-        14765561
+        14791926
       ],
       [
-        14328553
+        14354115
       ],
       [
-        13907660
+        13932447
       ]
     ]
   },
   "concluded": {
-    "value": 14765561,
+    "value": 14791926,
     "source": "computed (dcf, engine)"
   },
   "warnings": [
     {
       "code": "tax_rate_derived",
       "message": "Property-tax reassessment: effective rate derived from current taxes ÷ purchase price (1.2%); this assumes current taxes already reflect the price. State valuation.taxReassessment.effectiveTaxRatePercent for a long-held asset."
-    },
-    {
-      "code": "renewal_option_multiple",
-      "message": "Lease L-001: renewal option has renewalCount > 1; the engine applies the option terms to the first renewal only, then reverts to market."
     }
   ]
 }

@@ -63,7 +63,7 @@
       "properties": {
         "category": {
           "type": "string",
-          "enum": ["laundry", "parking", "storage", "fee", "pass_through", "other"],
+          "enum": ["laundry", "parking", "storage", "fee", "pass_through", "tenant_insurance", "other"],
           "description": "What the income is. Descriptive: the category changes no number."
         },
         "amount": {

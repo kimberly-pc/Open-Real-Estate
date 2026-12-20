@@ -51,6 +51,10 @@
             "management_fee",
             "administrative",
             "reserves",
+            "janitorial",
+            "payroll",
+            "marketing",
+            "turnover",
             "other"
           ],
           "description": "Standard category for cross-file comparability and standards mapping. Use the name field for the shop-specific label."
@@ -129,6 +133,7 @@
             "sitework",
             "seismic",
             "tenant_base_building",
+            "access_security",
             "other"
           ],
           "description": "Standard capital expenditure category for cross-file comparability."

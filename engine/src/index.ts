@@ -325,7 +325,17 @@ function rolloverStreams(t: number, sf: number, profile: LeasingProfile, ctx: En
  * renew above market, so an out-of-the-money option is ignored, and an in-the-money
  * (below-market) option correctly lowers the renewal-branch rent.
  */
-interface RenewalOverride { leaseId: string; rate0: number; termMonths: number; isFixed: boolean; belowMarket: boolean; }
+interface RenewalOverride {
+  leaseId: string;
+  rate0: number;
+  termMonths: number;
+  isFixed: boolean;
+  basis: "fixed" | "percent_of_market";
+  rawFixedMonthly?: number;
+  percentOfMarket?: number;
+  remainingCount: number;
+  belowMarket: boolean;
+}
 
 function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: number, ctx: EngineCtx): RenewalOverride | null {
   const opt = (lease.options ?? []).find((o) => o.type === "renewal") as
@@ -336,23 +346,28 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
   if (basis === "market") return null;
   const market = marketRate(profile, lease.leasedSF, expiry, ctx);
   let optRent: number;
+  let rawFixedMonthly: number | undefined;
+  let percentOfMarket: number | undefined;
   if (basis === "fixed") {
     if (opt.fixedRent == null) return null;
-    optRent = monthlyTotal(opt.fixedRent, lease.baseRent.unit, lease.leasedSF);
+    rawFixedMonthly = monthlyTotal(opt.fixedRent, lease.baseRent.unit, lease.leasedSF);
+    optRent = rawFixedMonthly;
   } else if (basis === "percent_of_market") {
     if (opt.percentOfMarket == null) return null;
+    percentOfMarket = opt.percentOfMarket;
     optRent = (opt.percentOfMarket / 100) * market;
   } else {
     return null;
-  }
-  if ((opt.renewalCount ?? 1) > 1) {
-    ctx.warnings.add("renewal_option_multiple", `Lease ${lease.leaseId}: renewal option has renewalCount > 1; the engine applies the option terms to the first renewal only, then reverts to market.`, "ropt-mult:" + lease.leaseId);
   }
   return {
     leaseId: lease.leaseId,
     rate0: Math.min(optRent, market),
     termMonths: opt.renewalTermMonths ?? profile.termMonths,
     isFixed: basis === "fixed",
+    basis,
+    rawFixedMonthly,
+    percentOfMarket,
+    remainingCount: Math.max(1, Math.floor(opt.renewalCount ?? 1)),
     belowMarket: optRent < market - 1e-6,
   };
 }
@@ -360,8 +375,10 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
 /**
  * Rollover at a lease's own expiry when it holds a stated-rent renewal option.
  * Same two-branch blend as rolloverStreams, but the renewal branch uses the
- * contractual option rent and term. Not memoized — the option is one-shot at this
- * expiry; subsequent rollovers recurse into the generic (memoized) market path.
+ * contractual option rent and term. Chains consecutive renewal options when
+ * remainingCount > 1, pricing each option against projected market at its own
+ * exercise date; declining at any step or exhausting remainingCount reverts to
+ * the generic (memoized) market rollover path.
  */
 function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfile, ctx: EngineCtx, memo: RolloverMemo, ov: RenewalOverride): Streams {
   const h = ctx.horizon;
@@ -382,7 +399,22 @@ function rolloverWithRenewalOption(t: number, sf: number, profile: LeasingProfil
     leaseSegment(br, t, ov.termMonths, ov.rate0, Fr, nnn, sf, esc, ctx, hy);
     br.ti[t]! += (profile.renewal?.tiPerSF ?? 0) * sf;
     br.lc[t]! += ((profile.renewal?.lcPercentOfRent ?? 0) / 100) * termRentTotal(ov.rate0, esc, ov.termMonths, ctx);
-    addInto(br, rolloverStreams(t + ov.termMonths, sf, next, ctx, memo), 1, h);
+    const tNext = t + ov.termMonths;
+    if (ov.remainingCount > 1 && tNext < h) {
+      const mktNext = marketRate(profile, sf, tNext, ctx);
+      const optRentNext = ov.basis === "fixed"
+        ? ov.rawFixedMonthly!
+        : (ov.percentOfMarket! / 100) * mktNext;
+      const nextOv: RenewalOverride = {
+        ...ov,
+        rate0: Math.min(optRentNext, mktNext),
+        remainingCount: ov.remainingCount - 1,
+        belowMarket: optRentNext < mktNext - 1e-6,
+      };
+      addInto(br, rolloverWithRenewalOption(tNext, sf, profile, ctx, memo, nextOv), 1, h);
+    } else {
+      addInto(br, rolloverStreams(tNext, sf, next, ctx, memo), 1, h);
+    }
     addInto(out, br, p, h);
   }
   // new-tenant branch (weight 1-p): tenant declines — market re-let (unchanged)
@@ -2076,12 +2108,12 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
   { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
-  { path: ["rentRoll", "otherIncome", "items", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "other"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/category" },
+  { path: ["rentRoll", "otherIncome", "items", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "tenant_insurance", "other"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/category" },
   { path: ["rentRoll", "otherIncome", "items", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/amountUnit" },
-  { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
+  { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "janitorial", "payroll", "marketing", "turnover", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },
   { path: ["expenses", "items", "*", "amountUnit"], values: ["total_per_year", "per_sf_per_year", "percent_of_egr"], schema: "expenses.schema.json#/$defs/expenseItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "percentOf"], values: ["egr", "scheduled_rent", "scheduled_total"], schema: "expenses.schema.json#/$defs/expenseItem/properties/percentOf" },
-  { path: ["expenses", "capitalItems", "*", "category"], values: ["roof", "hvac", "exterior", "interior_renovation", "structural", "sitework", "seismic", "tenant_base_building", "other"], schema: "expenses.schema.json#/$defs/capitalItem/properties/category" },
+  { path: ["expenses", "capitalItems", "*", "category"], values: ["roof", "hvac", "exterior", "interior_renovation", "structural", "sitework", "seismic", "tenant_base_building", "access_security", "other"], schema: "expenses.schema.json#/$defs/capitalItem/properties/category" },
   { path: ["expenses", "capitalItems", "*", "amountUnit"], values: ["total", "per_sf", "per_unit"], schema: "expenses.schema.json#/$defs/capitalItem/properties/amountUnit" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "marketRent", "unit"], values: ["per_sf_per_month", "per_sf_per_year"], schema: "marketAssumptions.schema.json#/$defs/leasingProfile/properties/marketRent/properties/unit" },
   { path: ["marketAssumptions", "leasingProfiles", "{}", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },

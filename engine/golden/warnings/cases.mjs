@@ -76,13 +76,6 @@ export const CASES = [
     expect: "moves", claim: "zero recoveries modeled for market MG leases (equals a gross profile)",
   },
   {
-    code: "renewal_option_multiple", base: "single-tenant-nnn",
-    triggerText: "renewal option with renewalCount 2",
-    trigger: (d) => { d.rentRoll.leases[0].options[0].renewalCount = 2; },
-    clean: (d) => { d.rentRoll.leases[0].options[0].renewalCount = 1; },
-    expect: "same", claim: "option terms applied to the first renewal only: all outputs equal renewalCount 1",
-  },
-  {
     code: "renewal_option_below_market", base: "single-tenant-nnn",
     triggerText: "fixed renewal rent below projected market at expiry (shipped example)",
     clean: (d) => { d.rentRoll.leases[0].options[0].fixedRent = 3.5; },

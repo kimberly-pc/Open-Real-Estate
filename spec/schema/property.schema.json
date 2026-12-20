@@ -169,7 +169,7 @@
         "stories": { "type": "integer", "minimum": 1, "default": 1 },
         "construction": {
           "type": "string",
-          "enum": ["tilt_up", "masonry", "metal", "wood_frame", "other"],
+          "enum": ["tilt_up", "masonry", "metal", "wood_frame", "steel_frame", "concrete_frame", "other"],
           "description": "Primary construction type."
         },
         "sprinkler": {
