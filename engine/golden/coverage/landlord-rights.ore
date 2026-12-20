@@ -1,0 +1,211 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic landlord-rights schedule",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "description": "Fully synthetic. 10,000 SF, four leases, 2030-01-01 start. Landlord rights: two terminations that take effect before expiry, one that would take effect after expiry (not a break), one relocation. Hand calculation is in engine/golden/coverage/check-coverage.mjs. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "A",
+        "tenant": {
+          "name": "Tenant A"
+        },
+        "suite": "A",
+        "spaceType": "unit",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 4000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "landlordRights": [
+          {
+            "type": "termination_redevelopment",
+            "noticeDays": 180,
+            "earliestExerciseDate": "2032-03-01",
+            "terminationFee": 25000
+          },
+          {
+            "type": "relocation",
+            "noticeDays": 90,
+            "landlordPaysCosts": true
+          }
+        ]
+      },
+      {
+        "leaseId": "B",
+        "tenant": {
+          "name": "Tenant B"
+        },
+        "suite": "B",
+        "spaceType": "unit",
+        "leasedSF": 3000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 3000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "landlordRights": [
+          {
+            "type": "termination_other",
+            "noticeDays": 365,
+            "notes": "Exercisable from the analysis start."
+          }
+        ]
+      },
+      {
+        "leaseId": "C",
+        "tenant": {
+          "name": "Tenant C"
+        },
+        "suite": "C",
+        "spaceType": "unit",
+        "leasedSF": 2000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 2000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        },
+        "landlordRights": [
+          {
+            "type": "termination_redevelopment",
+            "noticeDays": 120,
+            "earliestExerciseDate": "2049-10-15"
+          }
+        ]
+      },
+      {
+        "leaseId": "D",
+        "tenant": {
+          "name": "Tenant D"
+        },
+        "suite": "D",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 2000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Operating expenses",
+        "category": "cam",
+        "amount": 20000,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 1,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "fixed_value",
+        "fixedValue": 1000000,
+        "sellingCostsPercent": 0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  }
+}

@@ -15,6 +15,7 @@ A result has:
 
 Results follow the file: structural checks, then each lease (required fields,
 duplicate `leaseId`, `spaceType`, `status`, `excludedExpenses`, options, rent steps), then vacant
+duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, landlord rights, rent steps), then vacant
 suites, then duplicate `expenseId`s, then each leasing profile's
 `rolloverProfile` (in profile order), then `excludeExpenseIds`, then
 `taxReassessment.expenseId`, then unrecognised enum values (in the order of
@@ -63,6 +64,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `leasing_profile_unused` | warning | A leasing profile prices no space: no lease or vacant suite has its key as `spaceType` (or, for the first profile, omits `spaceType`), and no profile in use names it as `rolloverProfile`. It changes no number, which usually means a missing `spaceType` or `rolloverProfile`. Not reported when the file has one profile. |
 | `other_income_ended` | warning | An `otherIncome.items[]` line's `endsOn` falls in a month before the analysis start (`valuation.analysisStartDate`, else `rentRoll.asOfDate`). The line contributes nothing. The pointer is `endsOn`. |
 | `other_income_amount` | error or warning | An `otherIncome.items[]` line's `amount` is not positive: a warning when zero (the line adds nothing), an error when negative (JSON Schema rejects it too; a reader without a validator would otherwise subtract income). The pointer is `amount`. |
+| `landlord_right_after_expiry` | warning | A `landlordRights[]` entry's `earliestExerciseDate` is not before the lease's `expirationDate`, so the lease ends before the right can be exercised. It changes no number. The pointer is the `earliestExerciseDate`. |
 | `rent_steps_unordered` | error | A `baseRent.schedule[]` step's `startDate` is not after the latest earlier step's `startDate` (steps must be in strictly ascending order; a repeated date is ambiguous). The pointer is each offending step's `startDate`. The ordering itself is stated in the rent-roll schema and data dictionary; JSON Schema cannot compare array items. |
 
 ## Enum values
@@ -86,22 +88,23 @@ Fields checked, in result order:
 3. `rentRoll.leases[].escalation.type`
 4. `rentRoll.leases[].reimbursement.structure`
 5. `rentRoll.leases[].reimbursement.expenseCap.basis`
-6. `rentRoll.leases[].status`
-7. `rentRoll.leases[].options[].type`
-8. `rentRoll.leases[].options[].rentBasis`
-9. `expenses.items[].category`
-10. `expenses.items[].amountUnit`
-11. `expenses.capitalItems[].category`
-12. `expenses.capitalItems[].amountUnit`
-13. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-14. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-15. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-16. `valuation.dcf.discountTiming`
-17. `valuation.dcf.periodConvention`
-18. `valuation.dcf.terminalValue.method`
-19. `valuation.dcf.terminalValue.noiBasis`
-20. `valuation.directCap.noiBasis`
-21. `valuation.directCap.adjustments[].type`
+1. `rentRoll.leases[].status`
+2. `rentRoll.leases[].options[].type`
+3. `rentRoll.leases[].options[].rentBasis`
+4. `rentRoll.leases[].landlordRights[].type`
+5. `expenses.items[].category`
+6. `expenses.items[].amountUnit`
+7. `expenses.capitalItems[].category`
+8. `expenses.capitalItems[].amountUnit`
+9. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+10. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+11. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+12. `valuation.dcf.discountTiming`
+13. `valuation.dcf.periodConvention`
+14. `valuation.dcf.terminalValue.method`
+15. `valuation.dcf.terminalValue.noiBasis`
+16. `valuation.directCap.noiBasis`
+17. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

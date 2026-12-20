@@ -208,7 +208,7 @@ populated REDI asset record, no re-keying.
 | Going-in / Terminal / Stabilized Cap Rate, Discount Rate | ✅ valuation inputs & direct-cap/DCF outputs | |
 | Lease Roll (Next 12 Months), % by rent | ✅ `leaseMetrics.rollNext12ByRentPercent` (and BySF) — done (G11) | |
 | **Weighted Average Lease Term (WALT)** | ✅ `leaseMetrics.waltYearsByRent` (and BySF) — done (G11) | |
-| Weighted Average Lease to Break | ✗ (needs break-option dates) | v0.x |
+| Weighted Average Lease to Break | ✅ `landlordRights.weightedAverageLeaseToBreakYearsByRent` (and BySF), from landlord termination rights (`lease.landlordRights[]`); tenant termination options are disclosed but not yet counted | |
 | Net Initial Yield, Reversionary Potential | ✗ (INREV metrics; derivable) | v0.x |
 
 A future `ore export-redi` mapping (engine output → REDI asset fields) would hand an

@@ -1555,6 +1555,122 @@ function computeLeaseStatus(deal: OreFile, ctx0: EngineCtx): LeaseStatusReport |
     nonExecutedLeaseCount: deal.rentRoll.leases.length - exec.n,
     nonExecutedPercentOfInPlaceRent: totRent > 0 ? round2(((totRent - exec.rent) / totRent) * 100) : 0,
     byStatus,
+// ----------------------------------------------------- landlord rights
+//
+// Disclosure of landlord-held rights (lease.landlordRights[]) and a
+// terminable-SF schedule. Nothing here feeds a cash flow or a value: the
+// schedule says how much leased area the landlord could recover and when, it
+// does not assume the right is exercised. Exercise scenarios are out of scope.
+//
+// A termination right (termination_redevelopment, termination_other) takes
+// effect noticeDays after it is exercised. It may be exercised from
+// earliestExerciseDate (from the analysis start when omitted or earlier).
+// A lease's break date is the earliest effective date among its termination
+// rights; a right that would take effect on or after the expiration date never
+// shortens the lease and is not a break. Relocation moves the tenant and the
+// lease continues, so it is counted but is not in the schedule.
+// Weighted average lease to break (the REDI field) is WALT with each break
+// lease's remaining term cut at its break date, measured like WALT.
+
+export interface LandlordRightsReport {
+  rightCount: number;
+  leaseCount: number;
+  rightsByType: { termination_redevelopment: number; termination_other: number; relocation: number };
+  relocationLeaseCount: number;
+  relocationSF: number;
+  terminableLeaseCount: number;
+  terminableSF: number;
+  terminableAnnualRent: number;
+  terminablePercentOfLeasedSF: number;
+  terminablePercentOfInPlaceRent: number;
+  weightedAverageLeaseToBreakYearsByRent: number | null;
+  weightedAverageLeaseToBreakYearsBySF: number | null;
+  /** Cumulative terminable area and in-place rent by the end of each analysis year, to the last break. */
+  schedule: { analysisYear: number; cumulativeTerminableSF: number; cumulativeTerminableAnnualRent: number; percentOfLeasedSF: number; percentOfInPlaceRent: number }[];
+  leases: { leaseId: string; tenant: string; leasedSF: number; annualRent: number; rightCount: number; earliestBreakDate: string | null }[];
+}
+
+function addDays(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function isTerminationRight(type: string): boolean {
+  return type === "termination_redevelopment" || type === "termination_other";
+}
+
+function computeLandlordRights(deal: OreFile, start: string, ctx0: EngineCtx): LandlordRightsReport | undefined {
+  const withRights = deal.rentRoll.leases.filter((l) => Array.isArray(l.landlordRights) && l.landlordRights.length > 0);
+  if (withRights.length === 0) return undefined;
+
+  const byType = { termination_redevelopment: 0, termination_other: 0, relocation: 0 };
+  let rightCount = 0, relocLeases = 0, relocSF = 0;
+  const rows: LandlordRightsReport["leases"] = [];
+  const breaks: { month: number; sf: number; rent: number }[] = [];
+  let totRent = 0, totSF = 0;
+  for (const l of deal.rentRoll.leases) {
+    totRent += contractRate(l, 0, ctx0) * 12;
+    totSF += l.leasedSF;
+  }
+  for (const lease of withRights) {
+    const rights = lease.landlordRights!;
+    const annualRent = contractRate(lease, 0, ctx0) * 12;
+    let earliest: string | null = null;
+    let hasReloc = false;
+    for (const r of rights) {
+      rightCount++;
+      if (r.type in byType) byType[r.type as keyof typeof byType]++;
+      if (r.type === "relocation") hasReloc = true;
+      if (!isTerminationRight(r.type)) continue;
+      const from = r.earliestExerciseDate && r.earliestExerciseDate > start ? r.earliestExerciseDate : start;
+      const effective = addDays(from, r.noticeDays ?? 0);
+      if (effective < lease.expirationDate && (earliest === null || effective < earliest)) earliest = effective;
+    }
+    if (hasReloc) { relocLeases++; relocSF += lease.leasedSF; }
+    if (earliest !== null) breaks.push({ month: Math.max(0, monthIndex(earliest, start)), sf: lease.leasedSF, rent: annualRent });
+    rows.push({ leaseId: lease.leaseId, tenant: lease.tenant.name, leasedSF: lease.leasedSF, annualRent: round0(annualRent), rightCount: rights.length, earliestBreakDate: earliest });
+  }
+
+  // weighted average lease to break: expiry-based remaining term, cut at the break for break leases
+  const breakByLease = new Map(rows.map((r) => [r.leaseId, r.earliestBreakDate]));
+  let remRent = 0, remSF = 0;
+  for (const lease of deal.rentRoll.leases) {
+    const end = breakByLease.get(lease.leaseId) ?? lease.expirationDate;
+    const years = Math.max(0, monthIndex(end, start) + 1) / 12;
+    remRent += years * contractRate(lease, 0, ctx0) * 12;
+    remSF += years * lease.leasedSF;
+  }
+
+  const lastYear = breaks.reduce((y, b) => Math.max(y, Math.floor(b.month / 12) + 1), 0);
+  const schedule: LandlordRightsReport["schedule"] = [];
+  for (let y = 1; y <= lastYear; y++) {
+    let sfSum = 0, rentSum = 0;
+    for (const b of breaks) if (Math.floor(b.month / 12) + 1 <= y) { sfSum += b.sf; rentSum += b.rent; }
+    schedule.push({
+      analysisYear: y,
+      cumulativeTerminableSF: round0(sfSum),
+      cumulativeTerminableAnnualRent: round0(rentSum),
+      percentOfLeasedSF: totSF > 0 ? round2((sfSum / totSF) * 100) : 0,
+      percentOfInPlaceRent: totRent > 0 ? round2((rentSum / totRent) * 100) : 0,
+    });
+  }
+  const termSF = breaks.reduce((s, b) => s + b.sf, 0);
+  const termRent = breaks.reduce((s, b) => s + b.rent, 0);
+  return {
+    rightCount,
+    leaseCount: withRights.length,
+    rightsByType: byType,
+    relocationLeaseCount: relocLeases,
+    relocationSF: round0(relocSF),
+    terminableLeaseCount: breaks.length,
+    terminableSF: round0(termSF),
+    terminableAnnualRent: round0(termRent),
+    terminablePercentOfLeasedSF: totSF > 0 ? round2((termSF / totSF) * 100) : 0,
+    terminablePercentOfInPlaceRent: totRent > 0 ? round2((termRent / totRent) * 100) : 0,
+    weightedAverageLeaseToBreakYearsByRent: totRent > 0 ? round2(remRent / totRent) : null,
+    weightedAverageLeaseToBreakYearsBySF: totSF > 0 ? round2(remSF / totSF) : null,
+    schedule,
+    leases: rows,
   };
 }
 
@@ -1632,6 +1748,7 @@ export function computeAll(deal: OreFile) {
 
   const hasCapitalItems = (deal.expenses?.capitalItems?.length ?? 0) > 0;
   const leaseStatus = computeLeaseStatus(deal, ctx0);
+  const landlordRights = computeLandlordRights(deal, start, ctx0);
   const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
   const annual = withYieldOnCost(deal, model, annualTable(model, H, hasCapitalItems), warnings);
 
@@ -1653,6 +1770,8 @@ export function computeAll(deal: OreFile) {
     leaseMetrics: computeLeaseMetrics(deal, start, ctx0),
     // present only when some lease is not executed, so other files' output is unchanged
     ...(leaseStatus ? { leaseStatus } : {}),
+    // present only when a lease declares landlordRights, so other files' output is unchanged
+    ...(landlordRights ? { landlordRights } : {}),
     rent: {
       inPlaceAnnualBaseRent: round0(inPlaceMonthly * 12),
       inPlaceWARentPerSFPerMonth: waInPlace != null ? round2(waInPlace) : null,
@@ -2093,6 +2212,19 @@ export function lint(deal: unknown): LintProblem[] {
           }
         });
       }
+      const rights = l.landlordRights;
+      if (Array.isArray(rights) && typeof l.expirationDate === "string") {
+        rights.forEach((right, j) => {
+          const first = right?.earliestExerciseDate;
+          if (typeof first !== "string" || !ISO_DATE.test(first) || first < l.expirationDate) return;
+          problems.push(lintIssue(
+            "warning",
+            "landlord_right_after_expiry",
+            `earliestExerciseDate ${first} is not before the lease expirationDate ${l.expirationDate}, so the right can never be exercised.`,
+            jsonPointer(["rentRoll", "leases", i, "landlordRights", j, "earliestExerciseDate"]),
+          ));
+        });
+      }
       // contractRate() takes the last step whose startDate has passed, in array
       // order, so an out-of-order schedule silently prices the wrong rent.
       const schedule = l.baseRent?.schedule;
@@ -2273,6 +2405,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "status"], values: ["executed", "out_for_signature", "in_negotiation", "speculative"], schema: "rentRoll.schema.json#/$defs/lease/properties/status" },
   { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
+  { path: ["rentRoll", "leases", "*", "landlordRights", "*", "type"], values: ["termination_redevelopment", "termination_other", "relocation"], schema: "rentRoll.schema.json#/$defs/landlordRight/properties/type" },
   { path: ["rentRoll", "otherIncome", "items", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "tenant_insurance", "other"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/category" },
   { path: ["rentRoll", "otherIncome", "items", "*", "amountUnit"], values: ["total_per_year", "total_per_month"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/amountUnit" },
   { path: ["expenses", "items", "*", "category"], values: ["real_estate_taxes", "insurance", "cam", "repairs_maintenance", "utilities", "management_fee", "administrative", "reserves", "janitorial", "payroll", "marketing", "turnover", "other"], schema: "expenses.schema.json#/$defs/expenseItem/properties/category" },

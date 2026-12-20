@@ -213,6 +213,13 @@
           "expectedSha256": "8730db68badcbbd7f297132af3eb7a188ed5476de268efb904cef598926554f7"
         },
         {
+          "id": "landlord-right-after-expiry",
+          "input": "../engine/golden/invalid/landlord-right-after-expiry.ore",
+          "inputSha256": "560eab6a3885c210d1abb82ca439622d749b4ec019f974b8d7a0df13ad79ec47",
+          "expected": "../engine/golden/invalid/landlord-right-after-expiry.lint.json",
+          "expectedSha256": "19a8d26cfbdd68400b69e2d6839002c61d0f1b9cb92e86bb4b6870886fe3e93d"
+        },
+        {
           "id": "lease-id-duplicate",
           "input": "../engine/golden/invalid/lease-id-duplicate.ore",
           "inputSha256": "0f44902ead95b4a88a43c368319beb28eda51ba02212baa2bf2c286b1926d468",

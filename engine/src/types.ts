@@ -84,6 +84,7 @@ export interface Lease {
   tenantImprovements?: { amountPerSF?: number; totalAmount?: number; fundingDate?: string; creditedAtClosing?: boolean };
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string; creditedAtClosing?: boolean };
   options?: { type: string; noticeDaysMin?: number; noticeDaysMax?: number; [k: string]: unknown }[];
+  landlordRights?: LandlordRight[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
   /** Disclosure only: outside area (yard, parking, storage) attached to the premises and not in leasedSF. */
@@ -91,6 +92,16 @@ export interface Lease {
   sublease?: Sublease;
   /** Leave this lease's rent and recoveries out of the base the general-vacancy allowance is charged on. */
   excludeFromGeneralVacancy?: boolean;
+  notes?: string;
+}
+
+/** A landlord-held right. Disclosure plus a terminable-SF schedule; no valuation figure uses it. */
+export interface LandlordRight {
+  type: "termination_redevelopment" | "termination_other" | "relocation";
+  noticeDays?: number;
+  earliestExerciseDate?: string;
+  terminationFee?: number;
+  landlordPaysCosts?: boolean;
   notes?: string;
 }
 

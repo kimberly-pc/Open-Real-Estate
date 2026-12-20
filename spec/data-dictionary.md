@@ -133,6 +133,7 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`); optional `creditedAtClosing` (default false: the seller credits the obligation to the buyer at closing; it leaves the hold cash flow and is reported under `closingCredits`). |
 | `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`; optional `creditedAtClosing` (default false; as for `tenantImprovements`). |
 | `options[]` | array | Tenant options — see below. |
+| `landlordRights[]` | array | Rights the landlord holds (terminate for redevelopment, relocate the tenant) — see below. Disclosure and a terminable-SF schedule; no valuation figure uses them. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
 | `outdoorAreaSF` | number | Outdoor area (yard, truck court, parking, storage) attached to the premises and not in `leasedSF`. Disclosure only: no figure uses it. |
@@ -261,6 +262,34 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 | `percentOfMarket` | number | E.g. `95` (when `percent_of_market`). |
 | `terminationFee` | number | USD payable on exercise (termination only). |
 | `notes` | string | Terms structured fields cannot carry. |
+
+### `lease.landlordRights[]`
+
+Rights held by the landlord, as opposed to the tenant `options[]`. The reference
+engine reports them and a terminable-SF schedule (`landlordRights` in the engine
+output, present only when a lease declares a right). It does not assume a right is
+exercised: no rent, expense, vacancy, value or return changes whether or not
+`landlordRights` is present. Exercise scenarios are not modelled.
+
+| Field | Type | Definition |
+|---|---|---|
+| `type` **(R)** | enum | `termination_redevelopment` (landlord may end the lease to redevelop), `termination_other` (landlord may end the lease for another stated reason; say which in `notes`), `relocation` (landlord may move the tenant; the lease continues). |
+| `noticeDays` | integer | Days of notice. The right takes effect this many days after it is exercised. Default 0. |
+| `earliestExerciseDate` | date | Earliest date the landlord may give notice. When omitted, or before the analysis start, the right may be exercised from the analysis start. |
+| `terminationFee` | number | USD the landlord pays the tenant on exercise, for this lease. Omit when none is stated. |
+| `landlordPaysCosts` | boolean | True when the landlord pays the tenant's moving or relocation costs. Omit when the lease is silent. |
+| `notes` | string | Terms the structured fields cannot carry. |
+
+Engine report. A termination right takes effect at `earliestExerciseDate` (or the
+analysis start) plus `noticeDays`. A lease's **break date** is the earliest such date
+among its termination rights, and only when it falls before the lease's
+`expirationDate`; a right that would take effect on or after expiry never shortens
+the lease (lint warns when `earliestExerciseDate` itself is not before expiry).
+Relocation is counted but is not a break. The report gives rights by type, the
+leased SF and in-place rent that is terminable, a cumulative schedule by analysis
+year (month granularity, like every other date in the engine), and the **weighted
+average lease to break**, which is WALT with each break lease's remaining term cut
+at its break date.
 
 ## `expenses`
 
