@@ -183,12 +183,14 @@ export interface ExpenseItem {
   controllable?: boolean;
   belowTheLine?: boolean;
   growthOverridePercent?: number;
+  /** Calendar month (1-12) this item's growth steps in; overrides marketAssumptions.growth.stepMonth. */
+  growthStepMonth?: number;
   notes?: string;
 }
 
 export interface MarketAssumptions {
   asOfDate?: string;
-  growth: { marketRent: GrowthCurve; expenses: GrowthCurve; cpi?: GrowthCurve };
+  growth: { marketRent: GrowthCurve; expenses: GrowthCurve; cpi?: GrowthCurve; stepMonth?: number };
   generalVacancyPercent?: number;
   creditLossPercent?: number;
   leasingProfiles: Record<string, LeasingProfile>;

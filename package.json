@@ -15,7 +15,7 @@
     "golden:fee-basis": "node engine/golden/fee-basis/run-fee-basis.mjs",
     "mutation": "node tools/mutation/run-mutations.mjs",
     "llms": "node spec/build-llms-txt.mjs",
-    "test": "npm run build && npm run validate && npm run golden && npm run golden:fee-basis && npm run lint:fixtures && node --test validator/init.test.mjs validator/viewer-cashflow.test.mjs validator/capital-items.test.mjs engine/golden/capital-amortization.test.mjs engine/golden/debt.test.mjs engine/golden/other-income.test.mjs engine/golden/renewal-chain.test.mjs engine/golden/disclosure-fields.test.mjs engine/golden/lint-coverage.test.mjs conformance/runner.test.mjs && npm run test:standalone && npm run invariants && npm run warning-pairs && npm run oracle && npm run golden:coverage && npm run golden:dates && npm run conformance",
+    "test": "npm run build && npm run validate && npm run golden && npm run golden:fee-basis && npm run lint:fixtures && node --test validator/init.test.mjs validator/viewer-cashflow.test.mjs validator/capital-items.test.mjs engine/golden/capital-amortization.test.mjs engine/golden/debt.test.mjs engine/golden/other-income.test.mjs engine/golden/renewal-chain.test.mjs engine/golden/disclosure-fields.test.mjs engine/golden/growth-step-month.test.mjs engine/golden/lint-coverage.test.mjs conformance/runner.test.mjs && npm run test:standalone && npm run invariants && npm run warning-pairs && npm run oracle && npm run golden:coverage && npm run golden:dates && npm run conformance",
     "test:standalone": "node --test validator/test-standalone.mjs",
     "excel:build": "python3 excel/build_workbook.py && python3 excel/build_xlsm.py",
     "excel:test": "python3 excel/test_workbook.py && python3 excel/test_macro.py",

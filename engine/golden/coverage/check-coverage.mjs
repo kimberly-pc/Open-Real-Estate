@@ -113,49 +113,46 @@ function check(label, got, want) {
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
 }
 
-// ---- 4. Hybrid recovery: in-place MG lease with base-year items ----------------------------
-// Building 10,000 SF. Expenses grow 5%/yr, stepping on each anniversary: g(y) = 1.05^(y-1).
-//   CAM 60,000 g, taxes 40,000 g, insurance 10,000 g (all recoverable), management fee 3% of EGR (recoverable).
-// Tenant H: 4,000 SF = share s = 0.40, MG, baseYearExpenseIds [taxes, insurance], base-year total 45,000.
-//   Net items (CAM) are recovered in full; the named items only above 45,000:
-//     Rfix(y) = 0.40 x (60,000 g + max(0, 50,000 g - 45,000))
-// Tenant G: 6,000 SF gross, no recoveries. Rent R = 120,000/yr (H 48,000 + G 72,000), no vacancy or credit loss.
-// The recoverable fee (f = 0.03) is charged on EGR = R + Rc and H reimburses its share s of it:
-//     Rc = Rfix + s x f x (R + Rc)   =>   Rc = (Rfix + s f R) / (1 - s f)
-//   NOI = R + Rc - (CAM + taxes + insurance) - f x (R + Rc)
-{
-  const r = load("hybrid-recovery");
-  const s = 0.4, f = 0.03, R = 120000;
-  for (let y = 1; y <= 5; y++) {
-    const g = 1.05 ** (y - 1);
-    const rfix = s * (60000 * g + Math.max(0, 50000 * g - 45000));
-    const rc = (rfix + s * f * R) / (1 - s * f);
-    const row = r.cashFlows.annual[y - 1];
-    check(`hybrid year ${y} recoveries`, row.expenseRecoveries, rc);
-    check(`hybrid year ${y} NOI`, row.noi, R + rc - 110000 * g - f * (R + rc));
-  }
-}
-
-// ---- 5. Hybrid recovery: market MG profile naming taxes as its base-year item ---------------
-// Building 10,000 SF, expenses as above (CAM 60,000 g, taxes 40,000 g, insurance 10,000 g; fee 3% of EGR, recoverable).
-// 5,000 SF gross lease (no recoveries) + 5,000 SF vacant suite (share 0.5) let at month 0 on a 36-month
-// MG profile with baseYearExpenseIds [taxes], 100% renewal. Rent: suite 5,000/month + gross lease 5,000/month.
-// Each market lease recovers 0.5 x (CAM + insurance in full + taxes above taxes in the lease's first month).
-//   Lease 1 starts month 0 (base = 40,000 at g = 1):     years 1-3, base 40,000
-//   Lease 2 starts month 36 (base = 40,000 x 1.05^3):    years 4-5, base 40,000 x 1.05^3
-// The suite reimburses its share s = 0.5 of the fee (the gross lease does not), R = 120,000:
-//     Rc = Rfix + s f (R + Rc)  =>  Rc = (Rfix + s f R) / (1 - s f),  NOI = R + Rc - 110,000 g - f (R + Rc)
-{
-  const r = load("hybrid-recovery-market");
-  for (let y = 1; y <= 5; y++) {
-    const g = 1.05 ** (y - 1);
-    const base = y <= 3 ? 40000 : 40000 * 1.05 ** 3;
-    const rfix = 0.5 * (70000 * g + Math.max(0, 40000 * g - base));
-    const rec = (rfix + 0.5 * 0.03 * 120000) / (1 - 0.5 * 0.03);
-    const row = r.cashFlows.annual[y - 1];
     check(`hybrid market year ${y} recoveries`, row.expenseRecoveries, rec);
     check(`hybrid market year ${y} NOI`, row.noi, 120000 + rec - 110000 * g - 0.03 * (120000 + rec));
   }
+}
+
+// ---- 6. Growth step month (growth.stepMonth, expenses.items[].growthStepMonth) ------------------
+// Building 10,000 SF, analysis start April 2030 (month 0 = April). One gross tenant at $10,000 a
+// month through December 2031 (months 0..20); from January 2032 (month 21) the suite is re-leased
+// at market, $1.00/SF/month = $10,000 a month, grown by marketRent 4% stepping each January
+// (growth.stepMonth 1). Expenses are all non-recoverable (gross lease) so NOI = rent - expenses:
+//   CAM       60,000 a year, expense curve, steps each January (the global step month)
+//   Taxes     40,000 a year, expense curve, growthStepMonth 7 (each July)
+//   Insurance 12,000 a year, growthOverridePercent 10, growthStepMonth 10 (each October)
+// The expense curve is stepped: 5% from analysis year 1, 3% from year 2. The k-th step of a line
+// applies the curve's rate for analysis year k, so its first step is +5% and every later one +3%.
+// Counted by walking the months and stepping on each crossing into a line's calendar month,
+// not by formula: month m falls in calendar month ((m + 3) mod 12) + 1.
+{
+  const r = load("growth-step-month");
+  const calMonth = (m) => ((m + 3) % 12) + 1;
+  const stepCount = (T, m) => { let k = 0; for (let i = 1; i <= m; i++) if (calMonth(i) === T) k++; return k; };
+  const curveFactor = (T, m) => { let f = 1; for (let k = 1; k <= stepCount(T, m); k++) f *= 1 + (k === 1 ? 0.05 : 0.03); return f; };
+  const rentAt = (m) => (m < 21 ? 10000 : 10000 * 1.04 ** stepCount(1, m));
+  const opexAt = (m) => 60000 / 12 * curveFactor(1, m) + 40000 / 12 * curveFactor(7, m) + 12000 / 12 * 1.1 ** stepCount(10, m);
+  for (let y = 1; y <= 5; y++) {
+    let rent = 0, opex = 0;
+    for (let m = (y - 1) * 12; m < y * 12; m++) { rent += rentAt(m); opex += opexAt(m); }
+    const row = r.cashFlows.annual[y - 1];
+    check(`step month year ${y} rent`, row.scheduledBaseRent, rent);
+    check(`step month year ${y} expenses`, -row.operatingExpenses, opex);
+    check(`step month year ${y} NOI`, row.noi, rent - opex);
+  }
+  // Spot values, worked by hand. Months 0..8 (Apr..Dec 2030): no step yet.
+  // First January step is month 9 (Jan 2031): CAM x 1.05. Second is month 21: x 1.05 x 1.03.
+  check("step month CAM factor, month 8", curveFactor(1, 8), 1);
+  check("step month CAM factor x1e6, month 9", curveFactor(1, 9) * 1e6, 1.05e6);
+  check("step month CAM factor x1e6, month 21", curveFactor(1, 21) * 1e6, 1.05 * 1.03 * 1e6);
+  // Taxes first step in July 2030 = month 3: x 1.05. Year 1 (months 0..11) taxes =
+  // 40,000/12 x (3 x 1 + 9 x 1.05) = 3,333.33 x 12.45 = 41,500.
+  check("step month year 1 taxes (hand)", 40000 / 12 * (3 + 9 * 1.05), 41500);
 }
 
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }

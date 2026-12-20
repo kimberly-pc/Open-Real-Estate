@@ -1,0 +1,151 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic growth step month repro",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "description": "Fully synthetic. 10,000 SF, one gross tenant at $10,000 a month through December 2031, then re-leased at market. The analysis starts in April 2030; market rent steps each January and operating expenses step in their own calendar months (growth.stepMonth, growthStepMonth). Hand calculation is in engine/golden/coverage/check-coverage.mjs. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 10000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-04-01",
+    "leases": [
+      {
+        "leaseId": "A",
+        "tenant": {
+          "name": "Tenant A"
+        },
+        "suite": "A",
+        "spaceType": "unit",
+        "leasedSF": 10000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2031-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 10000
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Common area maintenance",
+        "category": "cam",
+        "amount": 60000,
+        "amountUnit": "total_per_year",
+        "recoverable": false
+      },
+      {
+        "expenseId": "E-TAX",
+        "name": "Taxes",
+        "category": "real_estate_taxes",
+        "amount": 40000,
+        "amountUnit": "total_per_year",
+        "recoverable": false,
+        "growthStepMonth": 7
+      },
+      {
+        "expenseId": "E-INS",
+        "name": "Insurance",
+        "category": "insurance",
+        "amount": 12000,
+        "amountUnit": "total_per_year",
+        "recoverable": false,
+        "growthOverridePercent": 10,
+        "growthStepMonth": 10
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 4,
+      "expenses": [
+        {
+          "fromYear": 1,
+          "annualPercent": 5
+        },
+        {
+          "fromYear": 2,
+          "annualPercent": 3
+        }
+      ],
+      "stepMonth": 1
+    },
+    "generalVacancyPercent": 0,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 1,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "gross",
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-04-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 7,
+        "sellingCostsPercent": 0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    },
+    "purchasePrice": 4000000,
+    "taxReassessment": {
+      "effectiveTaxRatePercent": 1
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

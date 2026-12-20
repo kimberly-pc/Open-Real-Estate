@@ -51,12 +51,40 @@ function rateForYear(curve: GrowthCurve, year1based: number): number {
   return rate;
 }
 
-/** Compound growth factor from analysis start to month m (annual compounding on anniversaries). */
-function growthFactor(curve: GrowthCurve | undefined, m: number): number {
+/**
+ * Month offset of a growth curve's first step: how many months after the
+ * analysis start the curve first compounds. With no step month declared the
+ * curve steps on each anniversary of the analysis start (offset 12). With a
+ * calendar step month (1 = January ... 12 = December) it steps the next time
+ * that calendar month begins, 1 to 12 months after the start; a start month
+ * that is already the step month waits a full year, so a step month equal to
+ * the start month reproduces the anniversary behavior exactly.
+ */
+function stepOffset(start: string, stepMonth: number | undefined): number {
+  if (stepMonth == null) return 12;
+  const startMonth = Number(start.split("-")[1]);
+  const d = (((stepMonth - startMonth) % 12) + 12) % 12;
+  return d === 0 ? 12 : d;
+}
+
+/**
+ * Compound growth factor from analysis start to month m. The curve compounds
+ * once a year at its step months: the first step falls `first` months after
+ * the start (see stepOffset; 12 = anniversaries) and the k-th step applies the
+ * curve's rate for analysis year k.
+ */
+function growthFactor(curve: GrowthCurve | undefined, m: number, first = 12): number {
   if (curve == null) return 1;
   let f = 1;
-  for (let y = 1; y <= Math.floor(m / 12); y++) f *= 1 + rateForYear(curve, y) / 100;
+  if (m < first) return f;
+  const steps = 1 + Math.floor((m - first) / 12);
+  for (let y = 1; y <= steps; y++) f *= 1 + rateForYear(curve, y) / 100;
   return f;
+}
+
+/** First-step offset for one expense item: its own growthStepMonth, else growth.stepMonth, else anniversaries. */
+function itemStepOffset(deal: OreFile, item: ExpenseItem | undefined, start: string): number {
+  return stepOffset(start, item?.growthStepMonth ?? deal.marketAssumptions?.growth.stepMonth);
 }
 
 const round0 = (x: number) => Math.round(x);
@@ -231,7 +259,7 @@ type RolloverMemo = Map<LeasingProfile, Map<number, Streams>>;
 
 function marketRate(profile: LeasingProfile, sf: number, m: number, ctx: EngineCtx): number {
   const base = monthlyTotal(profile.marketRent.amount, profile.marketRent.unit, sf);
-  return base * growthFactor(ctx.deal.marketAssumptions?.growth.marketRent, m);
+  return base * growthFactor(ctx.deal.marketAssumptions?.growth.marketRent, m, stepOffset(ctx.start, ctx.deal.marketAssumptions?.growth.stepMonth));
 }
 
 /**
@@ -598,7 +626,7 @@ function expensesAt(ctx: EngineCtx, m: number, excludeIds?: string[]): ExpenseMo
     let annual = item.amountUnit === "per_sf_per_year" ? item.amount * ctx.buildingSF : item.amount;
     if (ctx.taxOverride && item.expenseId === ctx.taxOverride.expenseId) annual = ctx.taxOverride.baseAnnual; // property tax reassessed to purchase price
     const curve = item.growthOverridePercent != null ? item.growthOverridePercent : growth;
-    const monthly = (annual / 12) * growthFactor(curve, m);
+    const monthly = (annual / 12) * growthFactor(curve, m, itemStepOffset(ctx.deal, item, ctx.start));
     if (item.belowTheLine) out.belowLine += monthly;
     else {
       out.aboveFixed += monthly;
@@ -1149,8 +1177,10 @@ export function computeDCF(deal: OreFile, model: MonthlyModel, warnings: Warning
       const from = basis === "trailing_year" ? H - 12 : H;
       const effBase = rx.reassessAcq ? rx.baseAnnual : rx.currentAnnual;
       const curve = itemGrowthCurve(deal, rx.expenseId);
+      const taxItem = (deal.expenses?.items ?? []).find((i) => i.expenseId === rx.expenseId);
+      const first = itemStepOffset(deal, taxItem, deal.valuation?.analysisStartDate ?? deal.rentRoll.asOfDate);
       let sellerTax = 0;
-      for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m);
+      for (let m = from; m < from + 12; m++) sellerTax += (effBase / 12) * growthFactor(curve, m, first);
       terminalGross = (tNOI + sellerTax) / (tv.capRatePercent! / 100 + rx.ratePct / 100);
       warnings.add("tax_reassessment_reversion", `Terminal cap loaded by the ${round2(rx.ratePct)}% effective tax rate so the exit value reflects reassessment to the sale price (Prop 13-style).`);
     } else {

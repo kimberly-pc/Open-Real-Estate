@@ -50,6 +50,8 @@ const KNOWN_FAILURES = new Map([
     "Same cause as vacant-lease-up: tax-reassessment load missing from the sensitivity exit cap."],
   ["sensitivity-centre :: excel/fixtures/stress-value-add.ore",
     "Same cause: this fixture carries a tax reassessment and a capped terminal value."],
+  ["sensitivity-centre :: excel/fixtures/stress-growth-step-month.ore",
+    "Same cause: this fixture carries a tax reassessment and a capped terminal value."],
 ]);
 
 // The printed NOI bridge does not foot: free rent and absorption vacancy are
