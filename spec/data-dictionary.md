@@ -128,9 +128,9 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | `baseRent` **(R)** | object | Stepped rent schedule — see below. |
 | `escalation` | object | Rule generating steps beyond the enumerated schedule — see below. |
 | `reimbursement` **(R)** | object | Expense recovery structure — see below. |
-| `freeRent[]` | array | Remaining abatement periods: `startDate` **(R)**, `endDate` **(R)** (inclusive), `percentAbated` (default 100), `abatesReimbursements` (default false). |
-| `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`). |
-| `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`. |
+| `freeRent[]` | array | Remaining abatement periods: `startDate` **(R)**, `endDate` **(R)** (inclusive), `percentAbated` (default 100), `abatesReimbursements` (default false), `creditedAtClosing` (default false: the seller credits the abatement to the buyer at closing, so the engine keeps it out of the hold cash flow and reports the abated base rent under `closingCredits`). Credits are counted over the engine's modelled horizon (the hold plus 36 months, at least 48): a free-rent period running past that is truncated, and free-rent months after the sale date but inside the horizon are credited in full. A TI or LC is credited only when its funding month is inside the horizon. |
+| `tenantImprovements` | object | Unfunded TI: exactly one of `amountPerSF` or `totalAmount`; optional `fundingDate` (engines default to the month after `asOfDate`); optional `creditedAtClosing` (default false: the seller credits the obligation to the buyer at closing; it leaves the hold cash flow and is reported under `closingCredits`). |
+| `leasingCommissions` | object | Unpaid LCs: exactly one of `amountPerSF`, `totalAmount`, or `percentOfTotalRent`; optional `fundingDate`; optional `creditedAtClosing` (default false; as for `tenantImprovements`). |
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |

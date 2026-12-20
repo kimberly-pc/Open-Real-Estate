@@ -306,4 +306,20 @@ d["valuation"]["taxReassessment"] = {"effectiveTaxRatePercent": 1}
 d["valuation"]["dcf"]["terminalValue"] = {"method": "direct_cap", "capRatePercent": 7, "sellingCostsPercent": 0}
 save("stress-growth-step-month", d)
 
+# 9. Seller closing credits (issue 129): creditedAtClosing on free rent (with an overlapping
+#    buyer-borne period, and a credited period that also abates reimbursements), on a TI and on a
+#    percent-of-rent LC; one TI the buyer funds.
+d = load("multi-tenant-infill")
+L100, L200, L300 = d["rentRoll"]["leases"]
+L100["freeRent"] = [
+    {"startDate": "2026-07-01", "endDate": "2026-11-30", "percentAbated": 50, "creditedAtClosing": True},
+    {"startDate": "2026-09-01", "endDate": "2026-09-30"},
+]
+L200["freeRent"] = [{"startDate": "2026-08-01", "endDate": "2026-09-30", "abatesReimbursements": True, "creditedAtClosing": True}]
+L200["tenantImprovements"] = {"amountPerSF": 3, "fundingDate": "2026-08-01", "creditedAtClosing": True}
+L200["leasingCommissions"] = {"percentOfTotalRent": 4, "creditedAtClosing": True}
+L300["tenantImprovements"] = {"totalAmount": 25000, "fundingDate": "2026-09-01"}
+L300["leasingCommissions"] = {"totalAmount": 9000, "creditedAtClosing": False}
+save("stress-closing-credits", d)
+
 print("wrote", sorted(f for f in os.listdir(HERE) if f.endswith(".ore")))

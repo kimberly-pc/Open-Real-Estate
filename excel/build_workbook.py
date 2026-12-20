@@ -352,16 +352,18 @@ LEASE_FIELDS = [
     ("capPct", "reimbursement.expenseCap.capPercent"), ("capBasis", "reimbursement.expenseCap.basis"),
     ("capBase", "reimbursement.expenseCap.baseYearControllableAmount"),
     ("tiPSF", "tenantImprovements.amountPerSF"), ("tiTot", "tenantImprovements.totalAmount"),
-    ("tiDate", "tenantImprovements.fundingDate"),
+    ("tiDate", "tenantImprovements.fundingDate"), ("tiCr", "tenantImprovements.creditedAtClosing"),
     ("lcPSF", "leasingCommissions.amountPerSF"), ("lcTot", "leasingCommissions.totalAmount"),
     ("lcPct", "leasingCommissions.percentOfTotalRent"), ("lcDate", "leasingCommissions.fundingDate"),
+    ("lcCr", "leasingCommissions.creditedAtClosing"),
     ("deposit", "securityDeposit.amount"), ("guarantor", "guarantor"), ("notes", "notes"),
 ]
 for k in range(MS):
     LEASE_FIELDS += [(f"st{k}", f"baseRent.schedule[{k}].startDate"), (f"amt{k}", f"baseRent.schedule[{k}].amount")]
 for k in range(MF):
     LEASE_FIELDS += [(f"frs{k}", f"freeRent[{k}].startDate"), (f"fre{k}", f"freeRent[{k}].endDate"),
-                     (f"frp{k}", f"freeRent[{k}].percentAbated"), (f"frr{k}", f"freeRent[{k}].abatesReimbursements")]
+                     (f"frp{k}", f"freeRent[{k}].percentAbated"), (f"frr{k}", f"freeRent[{k}].abatesReimbursements"),
+                     (f"frc{k}", f"freeRent[{k}].creditedAtClosing")]
 for k in range(MX):
     LEASE_FIELDS += [(f"x{k}", f"reimbursement.excludedExpenses[{k}]")]
 for k in range(MX):
@@ -853,9 +855,9 @@ def build_space_params(B):
         "optJ", "ov", "oc", "mktT0", "optRent", "optFixedM", "optPctM", "rate0", "T0", "esc0R", "Fr0", "A0",
         "nSteps", "fs", "fa", "ls", "la", "escMode", "cEscR", "cEscRm", "addM", "cf", "cr0m",
     ] + [f"ss{k}" for k in range(MS)] + [f"sa{k}" for k in range(MS)] + \
-        [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}")] + [
+        [x for k in range(MF) for x in (f"frs{k}", f"fre{k}", f"frp{k}", f"frr{k}", f"frc{k}")] + [
         "isNNN", "isMG", "share", "admin", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
-        "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "inclCol", "hybL",
+        "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "tiCr", "lcCr", "inclCol", "hybL",
     ]
     cols = keys
     col = {k: CL(1 + j) for j, k in enumerate(keys)}
@@ -999,6 +1001,7 @@ def build_space_params(B):
                 put_(f"fre{k}", f'=IF({L(f"fre{k}")}="",-1,{DK(L(f"fre{k}"))}-{B["startK"]})')
                 put_(f"frp{k}", f'=IF({L(f"frp{k}")}="",1,{L(f"frp{k}")}/100)')
                 put_(f"frr{k}", f'=IF({L(f"frr{k}")}=TRUE,1,0)')
+                put_(f"frc{k}", f'=IF({L(f"frc{k}")}=TRUE,1,0)')
             put_("isNNN", f'=IF(OR({L("struct")}="nnn",{L("struct")}="nn"),1,0)')
             put_("isMG", f'=IF({L("struct")}="mg",1,0)')
             put_("share", f'=IF({P("exists")}=0,0,IF({L("share")}="",{P("sf")}/{B["bsf"]},{L("share")}/100))')
@@ -1019,6 +1022,8 @@ def build_space_params(B):
             put_("tiFm", f'=IF({L("tiDate")}<>"",MAX(0,{DK(L("tiDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
             put_("lcAmt", 0)  # filled by SpaceCalc builder (percentOfTotalRent needs the CR row)
             put_("lcFm", f'=IF({L("lcDate")}<>"",MAX(0,{DK(L("lcDate"))}-{B["startK"]}),MAX(1,{P("c0")}))')
+            put_("tiCr", f'=IF({L("tiCr")}=TRUE,1,0)')
+            put_("lcCr", f'=IF({L("lcCr")}=TRUE,1,0)')
             put_("inclCol", B["E_inclCol0"] + i)
         else:
             for k in ["nSteps", "escMode", "cEscR", "cEscRm", "addM", "cr0m", "isNNN", "isMG", "share", "admin",
@@ -1030,6 +1035,8 @@ def build_space_params(B):
             put_("capBasis", 3)
             put_("tiFm", -1)
             put_("lcFm", -1)
+            put_("tiCr", 0)
+            put_("lcCr", 0)
             put_("inclCol", 0)
             put_("hybL", 0)
             for k in range(MS):
@@ -1040,14 +1047,15 @@ def build_space_params(B):
                 put_(f"fre{k}", -1)
                 put_(f"frp{k}", 0)
                 put_(f"frr{k}", 0)
+                put_(f"frc{k}", 0)
     return ws
 
 
 # =====================================================================
 # SpaceCalc: per-space monthly streams
 # =====================================================================
-BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABR", "RB", "CTRL", "CEIL",
-         "MGR", "RBY", "BYL", "BYLR", "MKR", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM"]
+BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABX", "ABR", "RB", "CTRL", "CEIL",
+         "MGR", "RBY", "BYL", "BYLR", "MKR", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"]
 BLOCK_DESC = {
     "EL": "rollover events after the first (probability mass)",
     "N": "new-tenant lease starts after the first event (mass)",
@@ -1060,7 +1068,8 @@ BLOCK_DESC = {
     "N0P": "first new-tenant lease rent, unabated (mass-weighted)",
     "CR": "in-place contract rent (unabated)",
     "IP": "in-place lease active (1/0)",
-    "AB": "abatement factor (1 = no free rent)",
+    "AB": "abatement factor, periods the buyer bears (1 = no free rent)",
+    "ABX": "abatement factor, all periods incl. credited at closing",
     "ABR": "abatement also abates reimbursements (1/0)",
     "RB": "lease recoverable expense base (after exclusions)",
     "CTRL": "lease recoverable controllable expenses",
@@ -1079,6 +1088,9 @@ BLOCK_DESC = {
     "TI": "OUT tenant improvements",
     "LC": "OUT leasing commissions",
     "CVM": "OUT contract minus market rent",
+    "CRF": "OUT closing credit: free rent",
+    "CRTI": "OUT closing credit: tenant improvements",
+    "CRLC": "OUT closing credit: leasing commissions",
 }
 BH = len(BLOCK) + 1  # rows per block incl. title row
 
@@ -1207,8 +1219,10 @@ def build_space_calc(B, sp_ws):
                          f'IF({P("escMode")}=2,{P("la")}+{P("addM")}*INT(({mm}-{P("ls")})/{P("cf")}),{P("la")}*(1+{P("cEscR")})^INT(({mm}-{P("ls")})/{P("cf")})),'
                          f'IF({mm}<{P("fs")},{P("fa")},LOOKUP({mm},{ssr},{sar}))))'))
                 W("IP", f'IF(AND({P("isIP")}=1,{mm}>={P("c0")},{mm}<{P("expiry")}),1,0)')
-                prod = "*".join(f'(1-IF(AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")}),{P(f"frp{k}")},0))' for k in range(MF))
+                prod = "*".join(f'(1-IF(AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")},{P(f"frc{k}")}=0),{P(f"frp{k}")},0))' for k in range(MF))
                 W("AB", f'IF({cell("IP")}=1,{prod},1)')
+                prodx = "*".join(f'(1-IF(AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")}),{P(f"frp{k}")},0))' for k in range(MF))
+                W("ABX", f'IF({cell("IP")}=1,{prodx},1)')
                 anyr = ",".join(f'AND({P(f"frs{k}")}<={mm},{mm}<={P(f"fre{k}")},{P(f"frr{k}")}=1)' for k in range(MF))
                 W("ABR", f'IF(AND({cell("IP")}=1,OR({anyr})),1,0)')
                 W("RB", f'IF({P("needRB")}=1,SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{rec_flag},Data!${incl}${e0}:${incl}${e1})+ExpCalc!{c}${B["EX_AMORTREC"]},0)')
@@ -1219,7 +1233,7 @@ def build_space_calc(B, sp_ws):
                 W("CEIL", (f'IF({P("hasCap")}=0,0,IF({P("capBasis")}=1,IF({mm}<12,{P("capBase")},'
                            f'IF(MOD({mm},12)=0,MIN(INDEX({RR("CTRL")},{mm}-11)*12,INDEX({RR("CEIL")},{mm}-11))*(1+{P("capC")}),{prev})),'
                            f'IF({P("capBasis")}=2,{P("capBase")}*(1+{P("capC")}*INT({mm}/12)),{P("capBase")}*(1+{P("capC")})^INT({mm}/12))))'))
-                reimb = f'NOT(AND({cell("ABR")}=1,{cell("AB")}<1))'
+                reimb = f'NOT(AND({cell("ABR")}=1,{cell("ABX")}<1))'
                 W("MGR", (f'{inH}*IF(AND({cell("IP")}=1,{reimb}),'
                           f'IF({P("isNNN")}=1,IF({P("hasExcl")}=1,{P("share")}*{cell("RB")},0)+{P("admin")}*{P("share")}*{cell("RB")}'
                           f'-IF({P("hasCap")}=1,{P("share")}*MAX(0,{cell("CTRL")}-{cell("CEIL")}/12)*(1+{P("admin")}),0),0)'
@@ -1234,6 +1248,7 @@ def build_space_calc(B, sp_ws):
                 for k in ("CR", "IP", "ABR", "RB", "RBY", "CTRL", "CEIL", "MGR"):
                     W(k, "0")
                 W("AB", "1")
+                W("ABX", "1")
                 rsf_ip = "0"
                 fsf_ip = "0"
             o0 = "+".join(
@@ -1296,7 +1311,7 @@ def build_space_calc(B, sp_ws):
             )
             W("TI", (f'{inH}*({P("sf")}*({P("tiR_r")}*{p}*{cell("EL")}+{P("tiN_r")}*{cell("N")})'
                      f'+{ti_ren}+{ti_new}'
-                     f'+IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")}),{P("tiAmt")},0))'))
+                     f'+IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")},{P("tiCr")}=0),{P("tiAmt")},0))'))
             lc_ren = "+".join(
                 f'IF(AND({fOK}=1,{mm}={t0}),{p0}*{P("lcR")}*{P("rate0")}*{P("A0")},0)' if k == 1
                 else f'IF(AND({fOK}=1,{oc}>={k},{mm}={tk(k)}),{pk_ren(k)}*{P("lcR")}*{rate_k(k)}*{P("A0")},0)'
@@ -1309,8 +1324,12 @@ def build_space_calc(B, sp_ws):
             )
             W("LC", (f'{inH}*({P("mkt0_r")}*{GM(c)}*{P("A_r")}*({P("lcR_r")}*{p}*{P("renPct_r")}*{cell("EL")}+{P("lcN_r")}*{cell("N")})'
                      f'+{lc_ren}+{lc_new}'
-                     f'+IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")}),{P("lcAmt")},0))'))
+                     f'+IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")},{P("lcCr")}=0),{P("lcAmt")},0))'))
             W("CVM", f'{inH}*{cell("IP")}*{P("hasProf")}*({cell("CR")}-{P("mkt0")}*{GM(c)})')
+            # seller closing credits (creditedAtClosing): moved out of the hold into a reported credit
+            W("CRF", f'{inH}*{cell("CR")}*{cell("IP")}*({cell("AB")}-{cell("ABX")})')
+            W("CRTI", f'{inH}*IF(AND({P("tiAmt")}>0,{mm}={P("tiFm")},{P("tiCr")}=1),{P("tiAmt")},0)')
+            W("CRLC", f'{inH}*IF(AND({P("lcAmt")}>0,{mm}={P("lcFm")},{P("lcCr")}=1),{P("lcAmt")},0)')
     B.n["SC_last"] = row0 + NS * BH - 1
     for row in ws.iter_rows(min_row=row0, max_row=B["SC_last"], min_col=M0, max_col=M0 + MAXM - 1):
         for cc in row:
@@ -1482,6 +1501,7 @@ CF_ROWS = [
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("FSF", "SF of hybrid MG leases reimbursing the fee"),
     ("MGR", "Direct-dollar recoveries"), ("MKR", "Direct-dollar recoveries, market hybrid MG"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
+    ("CRF", "Closing credit: free rent"), ("CRTI", "Closing credit: tenant improvements"), ("CRLC", "Closing credit: leasing commissions"),
     ("ABOVE", "Operating expenses (fixed, above the line)"), ("RECOV", "Recoverable expenses"),
     ("BELOW", "Below-the-line items"), ("CAPEX", "Capital expenditures (dated)"),
     ("RFRAC", "Recovery fraction"), ("FFRAC", "Fee recovery fraction"), ("FIXREC", "Fixed recoveries"),
@@ -1554,7 +1574,7 @@ def build_monthly(B):
             ws[f"{c}{rows[k]}"] = "=" + f
             ws[f"{c}{rows[k]}"].font = F_BASE
             ws[f"{c}{rows[k]}"].number_format = nf
-        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "TI", "LC", "CVM"):
+        for k in ("POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})')
         for k in ("ABOVE", "RECOV", "BELOW", "CAPEX"):
             W(k, f"{inH}*ExpCalc!{c}${B['EX_' + k]}")
@@ -2487,6 +2507,14 @@ def build_check(B):
             cellref = f"Valuation!${CL(3 + j)}${B['sensRow0'] + i}"
             add(f"Sensitivity [{i}][{j}]", cellref, f"sensitivity.values[{i}][{j}]")
     add("Concluded value", B["concluded"], "concluded.value")
+    # seller closing credits: the engine omits closingCredits when nothing is flagged, so a zero reads as blank
+    cfr = B["CF"]
+    ccsum = lambda k: f"SUM(MonthlyCF!$F${cfr[k]}:${LASTC}${cfr[k]})"
+    cctot = f'({ccsum("CRF")}+{ccsum("CRTI")}+{ccsum("CRLC")})'
+    add("Closing credits: total", f'IF({cctot}=0,"",{cctot})', "closingCredits.total")
+    for k, lab, path in (("CRF", "free rent", "freeRent"), ("CRTI", "tenant improvements", "tenantImprovements"),
+                         ("CRLC", "leasing commissions", "leasingCommissions")):
+        add(f"Closing credits: {lab}", f'IF({cctot}=0,"",{ccsum(k)})', f"closingCredits.{path}")
 
     # engine adjustment list -> small lookup table at the right (names + amounts)
     put(ws, "I8", "Engine direct-cap adjustments (from Tape)", F_BOLD)

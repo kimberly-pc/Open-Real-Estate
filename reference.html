@@ -968,6 +968,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td>Whether expense reimbursements are also abated during the period.</td>
 </tr>
 <tr>
+<td><code>rentRoll.leases[].freeRent[].creditedAtClosing</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>false</code></td>
+<td>True when the seller credits this abatement to the buyer at closing. Engines then keep the period out of the hold cash flow (base rent is treated as collected) and report the abated base rent as a closing credit. Reimbursement abatement (abatesReimbursements) is not credited.</td>
+</tr>
+<tr>
 <td><code>rentRoll.leases[].tenantImprovements</code></td>
 <td>object</td>
 <td></td>
@@ -998,6 +1006,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].tenantImprovements.creditedAtClosing</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>false</code></td>
+<td>True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].leasingCommissions</code></td>
@@ -1038,6 +1054,14 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td>Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.</td>
+</tr>
+<tr>
+<td><code>rentRoll.leases[].leasingCommissions.creditedAtClosing</code></td>
+<td>boolean</td>
+<td></td>
+<td></td>
+<td><code>false</code></td>
+<td>True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit.</td>
 </tr>
 <tr>
 <td><code>rentRoll.leases[].options</code></td>
@@ -3989,17 +4013,17 @@ are provided it should equal their sum.</p>
 <tr>
 <td><code>freeRent[]</code></td>
 <td>array</td>
-<td>Remaining abatement periods: <code>startDate</code> <strong>(R)</strong>, <code>endDate</code> <strong>(R)</strong> (inclusive), <code>percentAbated</code> (default 100), <code>abatesReimbursements</code> (default false).</td>
+<td>Remaining abatement periods: <code>startDate</code> <strong>(R)</strong>, <code>endDate</code> <strong>(R)</strong> (inclusive), <code>percentAbated</code> (default 100), <code>abatesReimbursements</code> (default false), <code>creditedAtClosing</code> (default false: the seller credits the abatement to the buyer at closing, so the engine keeps it out of the hold cash flow and reports the abated base rent under <code>closingCredits</code>). Credits are counted over the engine&#39;s modelled horizon (the hold plus 36 months, at least 48): a free-rent period running past that is truncated, and free-rent months after the sale date but inside the horizon are credited in full. A TI or LC is credited only when its funding month is inside the horizon.</td>
 </tr>
 <tr>
 <td><code>tenantImprovements</code></td>
 <td>object</td>
-<td>Unfunded TI: exactly one of <code>amountPerSF</code> or <code>totalAmount</code>; optional <code>fundingDate</code> (engines default to the month after <code>asOfDate</code>).</td>
+<td>Unfunded TI: exactly one of <code>amountPerSF</code> or <code>totalAmount</code>; optional <code>fundingDate</code> (engines default to the month after <code>asOfDate</code>); optional <code>creditedAtClosing</code> (default false: the seller credits the obligation to the buyer at closing; it leaves the hold cash flow and is reported under <code>closingCredits</code>).</td>
 </tr>
 <tr>
 <td><code>leasingCommissions</code></td>
 <td>object</td>
-<td>Unpaid LCs: exactly one of <code>amountPerSF</code>, <code>totalAmount</code>, or <code>percentOfTotalRent</code>; optional <code>fundingDate</code>.</td>
+<td>Unpaid LCs: exactly one of <code>amountPerSF</code>, <code>totalAmount</code>, or <code>percentOfTotalRent</code>; optional <code>fundingDate</code>; optional <code>creditedAtClosing</code> (default false; as for <code>tenantImprovements</code>).</td>
 </tr>
 <tr>
 <td><code>options[]</code></td>
@@ -10899,6 +10923,11 @@ self-contained JSON document — every module travels in the one file.</p>
                 &quot;type&quot;: &quot;boolean&quot;,
                 &quot;default&quot;: false,
                 &quot;description&quot;: &quot;Whether expense reimbursements are also abated during the period.&quot;
+              },
+              &quot;creditedAtClosing&quot;: {
+                &quot;type&quot;: &quot;boolean&quot;,
+                &quot;default&quot;: false,
+                &quot;description&quot;: &quot;True when the seller credits this abatement to the buyer at closing. Engines then keep the period out of the hold cash flow (base rent is treated as collected) and report the abated base rent as a closing credit. Reimbursement abatement (abatesReimbursements) is not credited.&quot;
               }
             }
           }
@@ -10915,7 +10944,8 @@ self-contained JSON document — every module travels in the one file.</p>
           &quot;properties&quot;: {
             &quot;amountPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;USD per leased square foot.&quot; },
             &quot;totalAmount&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Total USD.&quot; },
-            &quot;fundingDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted.&quot; }
+            &quot;fundingDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted.&quot; },
+            &quot;creditedAtClosing&quot;: { &quot;type&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;description&quot;: &quot;True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit.&quot; }
           }
         },
         &quot;leasingCommissions&quot;: {
@@ -10932,7 +10962,8 @@ self-contained JSON document — every module travels in the one file.</p>
             &quot;amountPerSF&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;USD per leased square foot.&quot; },
             &quot;totalAmount&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;description&quot;: &quot;Total USD.&quot; },
             &quot;percentOfTotalRent&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100, &quot;description&quot;: &quot;Percentage of total scheduled base rent over the lease term.&quot; },
-            &quot;fundingDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.&quot; }
+            &quot;fundingDate&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;format&quot;: &quot;date&quot;, &quot;description&quot;: &quot;Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted.&quot; },
+            &quot;creditedAtClosing&quot;: { &quot;type&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;description&quot;: &quot;True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit.&quot; }
           }
         },
         &quot;options&quot;: {

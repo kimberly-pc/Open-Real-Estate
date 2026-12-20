@@ -154,6 +154,11 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Whether expense reimbursements are also abated during the period."
+              },
+              "creditedAtClosing": {
+                "type": "boolean",
+                "default": false,
+                "description": "True when the seller credits this abatement to the buyer at closing. Engines then keep the period out of the hold cash flow (base rent is treated as collected) and report the abated base rent as a closing credit. Reimbursement abatement (abatesReimbursements) is not credited."
               }
             }
           }
@@ -170,7 +175,8 @@
           "properties": {
             "amountPerSF": { "type": "number", "minimum": 0, "description": "USD per leased square foot." },
             "totalAmount": { "type": "number", "minimum": 0, "description": "Total USD." },
-            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted." }
+            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be funded. Engines default to the month after asOfDate if omitted." },
+            "creditedAtClosing": { "type": "boolean", "default": false, "description": "True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit." }
           }
         },
         "leasingCommissions": {
@@ -187,7 +193,8 @@
             "amountPerSF": { "type": "number", "minimum": 0, "description": "USD per leased square foot." },
             "totalAmount": { "type": "number", "minimum": 0, "description": "Total USD." },
             "percentOfTotalRent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Percentage of total scheduled base rent over the lease term." },
-            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." }
+            "fundingDate": { "type": "string", "format": "date", "description": "Date the obligation is assumed to be paid. Engines default to the month after asOfDate if omitted." },
+            "creditedAtClosing": { "type": "boolean", "default": false, "description": "True when the seller credits this obligation to the buyer at closing. Engines then keep it out of the hold cash flow and report the amount as a closing credit." }
           }
         },
         "options": {

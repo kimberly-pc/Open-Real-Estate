@@ -113,12 +113,52 @@ function check(label, got, want) {
   check("dcf-timing-annual-end sensitivity at 7%", s.values[row7][0], hand7);
 }
 
+// ---- 4. Hybrid recovery: in-place MG lease with base-year items ----------------------------
+// Building 10,000 SF. Expenses grow 5%/yr, stepping on each anniversary: g(y) = 1.05^(y-1).
+//   CAM 60,000 g, taxes 40,000 g, insurance 10,000 g (all recoverable), management fee 3% of EGR (recoverable).
+// Tenant H: 4,000 SF = share s = 0.40, MG, baseYearExpenseIds [taxes, insurance], base-year total 45,000.
+//   Net items (CAM) are recovered in full; the named items only above 45,000:
+//     Rfix(y) = 0.40 x (60,000 g + max(0, 50,000 g - 45,000))
+// Tenant G: 6,000 SF gross, no recoveries. Rent R = 120,000/yr (H 48,000 + G 72,000), no vacancy or credit loss.
+// The recoverable fee (f = 0.03) is charged on EGR = R + Rc and H reimburses its share s of it:
+//     Rc = Rfix + s x f x (R + Rc)   =>   Rc = (Rfix + s f R) / (1 - s f)
+//   NOI = R + Rc - (CAM + taxes + insurance) - f x (R + Rc)
+{
+  const r = load("hybrid-recovery");
+  const s = 0.4, f = 0.03, R = 120000;
+  for (let y = 1; y <= 5; y++) {
+    const g = 1.05 ** (y - 1);
+    const rfix = s * (60000 * g + Math.max(0, 50000 * g - 45000));
+    const rc = (rfix + s * f * R) / (1 - s * f);
+    const row = r.cashFlows.annual[y - 1];
+    check(`hybrid year ${y} recoveries`, row.expenseRecoveries, rc);
+    check(`hybrid year ${y} NOI`, row.noi, R + rc - 110000 * g - f * (R + rc));
+  }
+}
+
+// ---- 5. Hybrid recovery: market MG profile naming taxes as its base-year item ---------------
+// Building 10,000 SF, expenses as above (CAM 60,000 g, taxes 40,000 g, insurance 10,000 g; fee 3% of EGR, recoverable).
+// 5,000 SF gross lease (no recoveries) + 5,000 SF vacant suite (share 0.5) let at month 0 on a 36-month
+// MG profile with baseYearExpenseIds [taxes], 100% renewal. Rent: suite 5,000/month + gross lease 5,000/month.
+// Each market lease recovers 0.5 x (CAM + insurance in full + taxes above taxes in the lease's first month).
+//   Lease 1 starts month 0 (base = 40,000 at g = 1):     years 1-3, base 40,000
+//   Lease 2 starts month 36 (base = 40,000 x 1.05^3):    years 4-5, base 40,000 x 1.05^3
+// The suite reimburses its share s = 0.5 of the fee (the gross lease does not), R = 120,000:
+//     Rc = Rfix + s f (R + Rc)  =>  Rc = (Rfix + s f R) / (1 - s f),  NOI = R + Rc - 110,000 g - f (R + Rc)
+{
+  const r = load("hybrid-recovery-market");
+  for (let y = 1; y <= 5; y++) {
+    const g = 1.05 ** (y - 1);
+    const base = y <= 3 ? 40000 : 40000 * 1.05 ** 3;
+    const rfix = 0.5 * (70000 * g + Math.max(0, 40000 * g - base));
+    const rec = (rfix + 0.5 * 0.03 * 120000) / (1 - 0.5 * 0.03);
+    const row = r.cashFlows.annual[y - 1];
     check(`hybrid market year ${y} recoveries`, row.expenseRecoveries, rec);
     check(`hybrid market year ${y} NOI`, row.noi, 120000 + rec - 110000 * g - 0.03 * (120000 + rec));
   }
 }
 
-// ---- 6. Growth step month (growth.stepMonth, expenses.items[].growthStepMonth) ------------------
+// ---- 4. Growth step month (growth.stepMonth, expenses.items[].growthStepMonth) ------------------
 // Building 10,000 SF, analysis start April 2030 (month 0 = April). One gross tenant at $10,000 a
 // month through December 2031 (months 0..20); from January 2032 (month 21) the suite is re-leased
 // at market, $1.00/SF/month = $10,000 a month, grown by marketRent 4% stepping each January
@@ -154,6 +194,39 @@ function check(label, got, want) {
   // 40,000/12 x (3 x 1 + 9 x 1.05) = 3,333.33 x 12.45 = 41,500.
   check("step month year 1 taxes (hand)", 40000 / 12 * (3 + 9 * 1.05), 41500);
 }
+
+
+// ---- 4. Seller closing credits (creditedAtClosing) -------------------------------------------
+// 10,000 SF, three gross leases, no vacancy or recoveries, operating expenses $40,000/yr flat.
+//  A (4,000 SF, $4,000/mo): free rent Jan-Mar 2030 at 100%, TI $20,000 and LC $1.50/SF x 4,000 = $6,000,
+//    all creditedAtClosing. Credit: free rent 3 x 4,000 = 12,000; TI 20,000; LC 6,000. None of it reaches the hold.
+//  B (4,000 SF, $4,000/mo): a 50% abatement Jan-Apr 2030 creditedAtClosing, overlapping a 100% abatement
+//    in March that the buyer bears. March: the buyer-borne 100% leaves nothing to credit (rent factor 0
+//    with or without the 50%), so the March rent of 4,000 is lost in the hold. Jan, Feb, Apr: the 50%
+//    is credited, 3 x 4,000 x 0.50 = 6,000, and rent is collected in full. TI $10,000 (Mar), buyer-funded.
+//  C (2,000 SF, $2,000/mo): LC $3,000 (Jun), buyer-paid.
+// Year 1: scheduled rent = A 48,000 + B (48,000 - 4,000) + C 24,000 = 116,000; free rent in the hold = 4,000;
+//   NOI = 116,000 - 40,000 = 76,000; TI 10,000, LC 3,000; cash flow = 76,000 - 13,000 = 63,000.
+// Years 2-5: rent 120,000, NOI 80,000. Direct cap on year-1 NOI at 6% = 76,000 / 0.06.
+{
+  const r = load("closing-credits");
+  const c = r.closingCredits;
+  check("closing credits: free rent", c.freeRent, 3 * 4000 + 3 * 4000 * 0.5);
+  check("closing credits: TI", c.tenantImprovements, 20000);
+  check("closing credits: LC", c.leasingCommissions, 1.5 * 4000);
+  check("closing credits: total", c.total, 18000 + 20000 + 6000);
+  check("closing credits: item count (A free, A TI, A LC, B free)", c.items.length, 4);
+  const y1 = r.cashFlows.annual[0];
+  check("closing credits year 1 scheduled rent", y1.scheduledBaseRent, 48000 + 44000 + 24000);
+  check("closing credits year 1 free rent in the hold", y1.freeRent, -4000);
+  check("closing credits year 1 NOI", y1.noi, 76000);
+  check("closing credits year 1 TI", y1.tiCosts, -10000);
+  check("closing credits year 1 LC", y1.lcCosts, -3000);
+  check("closing credits year 1 cash flow", y1.cashFlow, 63000);
+  check("closing credits year 2 NOI", r.cashFlows.annual[1].noi, 80000);
+  check("closing credits direct cap", r.directCap.indicatedValue, 76000 / 0.06);
+}
+
 
 if (failures) { console.error(`${failures} hand-calculation check(s) failed`); process.exit(1); }
 console.log("all hand-calculation checks passed");

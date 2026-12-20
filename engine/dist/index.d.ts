@@ -24,6 +24,13 @@ export interface MonthlyModel {
     lc: number[];
     cashFlow: number[];
     contractVsMarket: number[];
+    /** Seller closing credits (creditedAtClosing), one entry per lease and kind; empty when none are flagged. */
+    closingCredits: ClosingCreditItem[];
+}
+export interface ClosingCreditItem {
+    leaseId: string;
+    kind: "freeRent" | "tenantImprovements" | "leasingCommissions";
+    amount: number;
 }
 export declare function buildModel(deal: OreFile, horizon: number, warnings: Warnings): MonthlyModel;
 export interface DirectCapResult {
@@ -116,6 +123,49 @@ export interface LeaseMetrics {
     rollNext12BySFPercent: number;
 }
 export declare function computeAll(deal: OreFile): {
+    directCap: DirectCapResult | null;
+    dcf: DcfResult | null;
+    debt: {
+        loanAmount: number;
+        netProceeds: number;
+        year1DebtService: number | null;
+        dscrYear1: number | null;
+    } | null;
+    returns: {
+        yieldOnCost: {
+            year1Percent: number | null;
+            year1MarketPercent: number | null;
+        };
+        unlevered: {
+            irrPercent: number | null;
+            npvAtDiscountRate: number | null;
+            equityMultiple: number | null;
+            totalProfit: number | null;
+        } | null;
+        levered: {
+            irrPercent: number | null;
+            equityMultiple: number | null;
+            initialEquity: number;
+            totalProfit: number | null;
+        } | null;
+    };
+    sensitivity: SensitivityResult | null;
+    concluded: {
+        value: number | null;
+        source: string | null;
+    };
+    warnings: Warning[];
+    closingCredits?: {
+        total: number;
+        freeRent: number;
+        tenantImprovements: number;
+        leasingCommissions: number;
+        items: {
+            leaseId: string;
+            kind: "freeRent" | "tenantImprovements" | "leasingCommissions";
+            amount: number;
+        }[];
+    } | undefined;
     engineVersion: string;
     property: {
         name: string;
@@ -153,38 +203,6 @@ export declare function computeAll(deal: OreFile): {
     cashFlows: {
         annual: AnnualRowWithYield[];
     };
-    directCap: DirectCapResult | null;
-    dcf: DcfResult | null;
-    debt: {
-        loanAmount: number;
-        netProceeds: number;
-        year1DebtService: number | null;
-        dscrYear1: number | null;
-    } | null;
-    returns: {
-        yieldOnCost: {
-            year1Percent: number | null;
-            year1MarketPercent: number | null;
-        };
-        unlevered: {
-            irrPercent: number | null;
-            npvAtDiscountRate: number | null;
-            equityMultiple: number | null;
-            totalProfit: number | null;
-        } | null;
-        levered: {
-            irrPercent: number | null;
-            equityMultiple: number | null;
-            initialEquity: number;
-            totalProfit: number | null;
-        } | null;
-    };
-    sensitivity: SensitivityResult | null;
-    concluded: {
-        value: number | null;
-        source: string | null;
-    };
-    warnings: Warning[];
 };
 export type EngineOutput = ReturnType<typeof computeAll>;
 export interface PortfolioEntry {
