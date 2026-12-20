@@ -53,6 +53,7 @@ MF = 4       # free-rent periods per lease
 MX = 8       # expense exclusions per lease
 MO = 4       # options per lease
 MR = 4       # landlord rights per lease (disclosure only)
+MP = 6       # premises per lease (summed for leased SF when leasedSF is omitted)
 NE = 25      # expense line items
 NO = 12      # other-income lines
 NCX = 20     # dated capital items
@@ -388,6 +389,9 @@ for k in range(MO):
                      (f"of{k}", f"options[{k}].fixedRent"), (f"op{k}", f"options[{k}].percentOfMarket"),
                      (f"om{k}", f"options[{k}].renewalTermMonths"), (f"oc{k}", f"options[{k}].renewalCount"),
                      (f"ofl{k}", f"options[{k}].rentFloor")]
+# premises[].leasedSF: the lease's SF when the flat leasedSF is omitted (engine leaseSF)
+for k in range(MP):
+    LEASE_FIELDS += [(f"psf{k}", f"premises[{k}].leasedSF"), (f"psp{k}", f"premises[{k}].spaceType")]
 # landlord rights are disclosure only: read onto the Data sheet, used by no formula
 for k in range(MR):
     LEASE_FIELDS += [(f"lrt{k}", f"landlordRights[{k}].type"), (f"lrn{k}", f"landlordRights[{k}].noticeDays"),
@@ -880,7 +884,7 @@ def build_space_params(B):
         return cols.index(key)
 
     keys = [
-        "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r",
+        "kind", "src", "exists", "isLease", "label", "sf", "spaceType", "prof", "hasProf", "prof_r", "mktB", "sfB",
         # profile: the space's own (first lease generated) and, suffixed _r, its rolloverProfile (every later rollover)
     ] + PROF_PARAMS + [k + "_r" for k in PROF_PARAMS] + [
         "s0",
@@ -923,8 +927,18 @@ def build_space_params(B):
             put_("exists", f'=IF({L("id")}<>"",1,0)')
             put_("isLease", 1)
             put_("label", f'=IF({P("exists")}=1,{L("id")}&" "&{L("tenant")},"")')
-            put_("sf", f'=IF({P("exists")}=1,{L("sf")},0)')
+            put_("sf", f'=IF({P("exists")}=1,IF({L("sf")}<>"",{L("sf")},' + "+".join(f'N({L(f"psf{k}")})' for k in range(MP)) + '),0)')
             put_("spaceType", f'={L("spaceType")}')
+            # blended market rent (engine blendedMarketMonthlyRent): when any premises names its own spaceType, each
+            # premises is priced by its own profile (an empty one takes the lease's), else the lease is priced whole.
+            anyp = "OR(" + ",".join(f'{L(f"psp{k}")}<>""' for k in range(MP)) + ")"
+            terms = []
+            for k in range(MP):
+                pk_ = f'IF({L(f"psp{k}")}="",{P("prof")},IFERROR(MATCH({L(f"psp{k}")},{B["profKeys"]},0),1))'
+                rate = f'IF(INDEX({B["P_unit"]},{pk_})="per_sf_per_month",INDEX({B["P_amt"]},{pk_}),INDEX({B["P_amt"]},{pk_})/12)'
+                terms.append(f'IF({L(f"psf{k}")}="",0,{rate}*{L(f"psf{k}")})')
+            put_("mktB", f'=IF({P("hasProf")}=0,0,IF({anyp},' + "+".join(terms) + f',{P("mkt0")}))')
+            put_("sfB", f'=IF({P("hasProf")}=0,0,IF({anyp},' + "+".join(f'N({L(f"psf{k}")})' for k in range(MP)) + f',{P("sf")}))')
         else:
             v = s - NL
             vr = B["V_row0"] + v
@@ -937,6 +951,8 @@ def build_space_params(B):
             put_("label", f'=IF({P("exists")}=1,"Vacant "&{V("suite")},"")')
             put_("sf", f'=IF({P("exists")}=1,{V("sf")},0)')
             put_("spaceType", f'={V("spaceType")}')
+            put_("mktB", f'={P("mkt0")}')
+            put_("sfB", f'=IF({P("hasProf")}=1,{P("sf")},0)')
         # profileFor(): exact spaceType key; no spaceType -> the first profile. An
         # unmatched key is a lint error, so the IFERROR fallback only serves invalid files.
         put_("prof", f'=IF(OR({P("exists")}=0,{B["nProf"]}=0),0,IF({P("spaceType")}="",1,IFERROR(MATCH({P("spaceType")},{B["profKeys"]},0),1)))')
@@ -1755,8 +1771,8 @@ def build_valuation(B):
     sp0, sp1 = B["SP_row0"], B["SP_row0"] + NS - 1
     spr = lambda k: f"SpaceParams!${sc[k]}${sp0}:${sc[k]}${sp1}"
     line("mktSum0", "Market rent, all spaces at own profiles ($/mo, month 0)",
-         f"SUMPRODUCT({spr('mkt0')},{spr('hasProf')})")
-    line("mktSF", "SF priced at market", f"SUMPRODUCT({spr('sf')},{spr('hasProf')})", NF_NUM)
+         f"SUM({spr('mktB')})")
+    line("mktSF", "SF priced at market", f"SUM({spr('sfB')})", NF_NUM)
     line("blend0", "Blended market rent, building ($/mo, month 0)",
          f'IF({B["nProf"]}=0,"",IF({B["mktSF"]}<=0,0,{B["mktSum0"]}/{B["mktSF"]}*{bsf}))')
     p1nnn = f'IF(OR(INDEX({B["P_struct"]},1)="",INDEX({B["P_struct"]},1)="nnn",INDEX({B["P_struct"]},1)="nn"),1,0)'

@@ -1,0 +1,81 @@
+{
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Lint fixture",
+    "propertyType": "industrial",
+    "address": {
+      "street1": "1 Fixture St",
+      "city": "Santa Fe Springs",
+      "state": "CA",
+      "postalCode": "90670"
+    },
+    "physical": { "buildingSF": 10000 },
+    "buildings": [
+      { "buildingId": "B-1", "name": "Building 1", "buildingSF": 10000 }
+    ]
+  },
+  "rentRoll": {
+    "asOfDate": "2026-01-01",
+    "leases": [
+      {
+        "leaseId": "L-1",
+        "tenant": { "name": "First Tenant" },
+        "buildingId": "B-NOPE",
+        "leasedSF": 4000,
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2031-01-01",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [{ "startDate": "2026-01-01", "amount": 12 }]
+        },
+        "reimbursement": { "structure": "nnn" }
+      },
+      {
+        "leaseId": "L-2",
+        "tenant": { "name": "Second Tenant" },
+        "leasedSF": 4000,
+        "premises": [
+          { "buildingId": "B-1", "suite": "100", "leasedSF": 2000 },
+          { "buildingId": "B-GHOST", "suite": "200", "leasedSF": 2000 }
+        ],
+        "commencementDate": "2026-01-01",
+        "expirationDate": "2031-01-01",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [{ "startDate": "2026-01-01", "amount": 12 }]
+        },
+        "reimbursement": { "structure": "nnn" }
+      }
+    ],
+    "vacantSuites": [
+      { "buildingId": "B-MISSING", "suite": "300", "sf": 2000 }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-TAX",
+        "name": "Real Estate Taxes",
+        "amount": 10000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": { "marketRent": 3, "expenses": 3 },
+    "leasingProfiles": {
+      "small_bay": {
+        "marketRent": { "amount": 12, "unit": "per_sf_per_year" },
+        "termMonths": 60,
+        "downtimeMonths": 3,
+        "renewalProbabilityPercent": 75
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2026-01-01",
+    "methods": ["direct_cap"],
+    "directCap": { "capRatePercent": 6, "noiBasis": "year1" }
+  }
+}

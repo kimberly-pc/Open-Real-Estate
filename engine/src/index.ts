@@ -96,6 +96,15 @@ function sum(a: number[], from: number, to: number): number {
   return s;
 }
 
+/** Effective leased SF for a lease: explicit leasedSF, else sum of premises[].leasedSF. */
+function leaseSF(lease: Lease): number {
+  if (lease.leasedSF != null) return lease.leasedSF;
+  if (Array.isArray(lease.premises) && lease.premises.length > 0) {
+    return lease.premises.reduce((s, p) => s + p.leasedSF, 0);
+  }
+  return 0;
+}
+
 // What the engine does not yet model for each property type beyond industrial.
 // A type with no entry is fully covered. The format carries all of these; this
 // table is how a file is told, in its own warnings, what was left out.
@@ -284,7 +293,11 @@ function blendedMarketMonthlyRent(ctx: EngineCtx, m: number): number | null {
   if (keys.length === 0) return null;
   let num = 0, den = 0;
   const spaces: { sf: number; spaceType?: string }[] = [
-    ...ctx.deal.rentRoll.leases.map((l) => ({ sf: l.leasedSF, spaceType: l.spaceType })),
+    ...ctx.deal.rentRoll.leases.flatMap((l) =>
+      Array.isArray(l.premises) && l.premises.length > 0 && l.premises.some((p) => p.spaceType)
+        ? l.premises.map((p) => ({ sf: p.leasedSF, spaceType: p.spaceType ?? l.spaceType }))
+        : [{ sf: leaseSF(l), spaceType: l.spaceType }],
+    ),
     ...(ctx.deal.rentRoll.vacantSuites ?? []).map((v) => ({ sf: v.sf, spaceType: v.spaceType })),
   ];
   for (const s of spaces) {
@@ -401,7 +414,8 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
   const basis = opt.rentBasis ?? "market";
   const floor = renewalFloorOf(opt);
   if (basis === "market" && floor == null) return null;
-  const market = marketRate(profile, lease.leasedSF, expiry, ctx);
+  const lsf = leaseSF(lease);
+  const market = marketRate(profile, lsf, expiry, ctx);
   let optRent: number;
   let rawFixedMonthly: number | undefined;
   let percentOfMarket: number | undefined;
@@ -411,7 +425,7 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
   let belowMarket = false;
   if (basis === "fixed") {
     if (opt.fixedRent == null) return null;
-    rawFixedMonthly = monthlyTotal(opt.fixedRent, lease.baseRent.unit, lease.leasedSF);
+    rawFixedMonthly = monthlyTotal(opt.fixedRent, lease.baseRent.unit, lsf);
     optRent = rawFixedMonthly;
   } else if (basis === "percent_of_market") {
     if (opt.percentOfMarket == null) return null;
@@ -434,7 +448,7 @@ function resolveRenewalOption(lease: Lease, profile: LeasingProfile, expiry: num
     // last payable rent: the contract rent in the lease's final month (expiry is the first month after it)
     const floorRent = floor === "last_payable_rent"
       ? (expiry >= 1 ? contractRate(lease, expiry - 1, ctx) : 0)
-      : monthlyTotal(floor, lease.baseRent.unit, lease.leasedSF);
+      : monthlyTotal(floor, lease.baseRent.unit, leaseSF(lease));
     // a non-finite floor (an absurd stated number) is ignored rather than priced as Infinity
     if (Number.isFinite(floorRent) && floorRent > rate0 + 1e-6) {
       // the warning is about a renewal that is modelled; with no renewal probability it is moot
@@ -590,16 +604,17 @@ function contractRate(lease: Lease, m: number, ctx: EngineCtx): number {
     // pre-commencement queries (metrics on a signed-not-yet-commenced lease) are fine
     ctx.warnings.add("schedule_starts_late", `Lease ${lease.leaseId}: rent schedule starts after an analysis month; earliest step used.`, "ssl:" + lease.leaseId);
   }
-  let rate = monthlyTotal(step.amount, lease.baseRent.unit, lease.leasedSF);
+  const lsf = leaseSF(lease);
+  let rate = monthlyTotal(step.amount, lease.baseRent.unit, lsf);
   const esc = lease.escalation;
   const last = sched[sched.length - 1]!;
   const lastStart = monthIndex(last.startDate, ctx.start);
   if (esc && esc.type !== "none" && lastStart <= m) {
-    const base = monthlyTotal(last.amount, lease.baseRent.unit, lease.leasedSF);
+    const base = monthlyTotal(last.amount, lease.baseRent.unit, lsf);
     const monthsSince = m - lastStart;
     if (esc.type === "fixed_amount") {
       const k = Math.floor(monthsSince / (esc.frequencyMonths ?? 12));
-      rate = base + monthlyTotal(esc.amount ?? 0, lease.baseRent.unit, lease.leasedSF) * k;
+      rate = base + monthlyTotal(esc.amount ?? 0, lease.baseRent.unit, lsf) * k;
     } else {
       rate = base * escalationFactor(esc, monthsSince, ctx);
     }
@@ -805,15 +820,20 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
   // --- in-place leases (or market terms throughout, if fee simple)
   for (const lease of deal.rentRoll.leases) {
-    const profile = profileFor(ctx, lease.spaceType);
+    const lsf = leaseSF(lease);
+    const premSpaceTypes = Array.isArray(lease.premises) && lease.premises.length > 0
+      ? new Set(lease.premises.map((p) => p.spaceType).filter((s): s is string => typeof s === "string"))
+      : null;
+    const effectiveSpaceType = lease.spaceType ?? (premSpaceTypes && premSpaceTypes.size === 1 ? [...premSpaceTypes][0] : undefined);
+    const profile = profileFor(ctx, effectiveSpaceType);
     const memo: RolloverMemo = new Map();
     if (feeSimple) {
-      if (profile) addInto(total, rolloverStreams(0, lease.leasedSF, profile, ctx, memo), 1, horizon);
+      if (profile) addInto(total, rolloverStreams(0, lsf, profile, ctx, memo), 1, horizon);
       continue;
     }
     const expiry = monthIndex(lease.expirationDate, ctx.start) + 1; // active through expiration month
     const c0 = Math.max(0, monthIndex(lease.commencementDate, ctx.start)); // signed-not-yet-commenced: nothing before commencement
-    const share = (lease.reimbursement.proRataSharePercent ?? (lease.leasedSF / ctx.buildingSF) * 100) / 100;
+    const share = (lease.reimbursement.proRataSharePercent ?? (lsf / ctx.buildingSF) * 100) / 100;
     const structure = lease.reimbursement.structure;
 
     // MG / expense-stop base
@@ -826,7 +846,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     if (structure === "mg") {
       const r = lease.reimbursement;
       if (r.expenseStopPerSF != null) {
-        mgBaseMonthly = (r.expenseStopPerSF * lease.leasedSF) / 12 / share; // stop stated per tenant SF; convert to building-level base
+        mgBaseMonthly = (r.expenseStopPerSF * lsf) / 12 / share; // stop stated per tenant SF; convert to building-level base
         warnings.add("mg_stop_applied", `Lease ${lease.leaseId}: expense-stop recovery computed (share of recoverable expenses above $${r.expenseStopPerSF}/SF/yr).`, "stop:" + lease.leaseId);
       } else if (r.baseYearExpenseAmount != null) {
         // exact base-year expenses provided — no deflation estimate, no warning
@@ -866,7 +886,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       creditedFree += rate * (ab.rentFactor - ab.creditedFactor);
       const recFrac0 = total.recovNNN[m]!, recDirect0 = mgRecov[m]!;
       total.pot[m]! += rate;
-      total.occSF[m]! += lease.leasedSF;
+      total.occSF[m]! += lsf;
       total.sched[m]! += rate * ab.rentFactor;
       total.free[m]! += rate * (1 - ab.rentFactor);
       const reimbursing = !(ab.abatesReimb && ab.creditedFactor < 1);
@@ -877,7 +897,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
         if (lease.reimbursement.excludedExpenses?.length) {
           mgRecov[m]! += share * leaseRecovBase(ctx, m, lease);
         } else {
-          total.recovNNN[m]! += lease.leasedSF * (share / (lease.leasedSF / ctx.buildingSF)); // normalized SF honoring stated share
+          total.recovNNN[m]! += lsf * (share / (lsf / ctx.buildingSF)); // normalized SF honoring stated share
         }
         // Admin/management-fee markup on recoverable expenses — additional income
         // the landlord adds on top, taken as direct dollars over the base.
@@ -904,7 +924,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       }
       // Gross: tenant pays gross rent, landlord absorbs operating expenses — no
       // reimbursement (an intentional $0 recovery, not a missing case).
-      if (profile) contractVsMarket[m]! += rate - marketRate(profile, lease.leasedSF, m, ctx);
+      if (profile) contractVsMarket[m]! += rate - marketRate(profile, lsf, m, ctx);
       if (lease.excludeFromGeneralVacancy) {
         gvExPot[m]! += rate;
         gvExRecFrac[m]! += (total.recovNNN[m]! - recFrac0) / ctx.buildingSF;
@@ -914,7 +934,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
 
     // unfunded in-place TI/LC obligations
     const tiAmt = lease.tenantImprovements
-      ? (lease.tenantImprovements.totalAmount ?? (lease.tenantImprovements.amountPerSF ?? 0) * lease.leasedSF) : 0;
+      ? (lease.tenantImprovements.totalAmount ?? (lease.tenantImprovements.amountPerSF ?? 0) * lsf) : 0;
     if (creditedFree > 0) closingCredits.push({ leaseId: lease.leaseId, kind: "freeRent", amount: creditedFree });
     if (tiAmt > 0) {
       const fm = lease.tenantImprovements!.fundingDate ? Math.max(0, monthIndex(lease.tenantImprovements!.fundingDate, ctx.start)) : Math.max(1, c0);
@@ -926,7 +946,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     }
     const lcObj = lease.leasingCommissions;
     if (lcObj) {
-      let lcAmt = lcObj.totalAmount ?? (lcObj.amountPerSF != null ? lcObj.amountPerSF * lease.leasedSF : 0);
+      let lcAmt = lcObj.totalAmount ?? (lcObj.amountPerSF != null ? lcObj.amountPerSF * lsf : 0);
       if (lcObj.percentOfTotalRent != null) {
         let totRent = 0;
         for (let m = c0; m < expiry; m++) totRent += contractRate(lease, m, ctx);
@@ -944,8 +964,8 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       if (profile) {
         const ov = resolveRenewalOption(lease, profile, expiry, ctx);
         const streams = ov
-          ? rolloverWithRenewalOption(expiry, lease.leasedSF, profile, ctx, memo, ov)
-          : rolloverStreams(expiry, lease.leasedSF, profile, ctx, memo);
+          ? rolloverWithRenewalOption(expiry, lsf, profile, ctx, memo, ov)
+          : rolloverStreams(expiry, lsf, profile, ctx, memo);
         addInto(total, streams, 1, horizon);
       } else warnings.add("no_market_profile", "No marketAssumptions.leasingProfiles profile: expired space produces no rent after expiry.");
     }
@@ -1673,7 +1693,7 @@ function computeLeaseMetrics(deal: OreFile, start: string, ctx0: EngineCtx): Lea
     const remMonths = Math.max(0, monthIndex(lease.expirationDate, start) + 1);
     const remYears = remMonths / 12;
     const rentAnnual = contractRate(lease, 0, ctx0) * 12;
-    const sf = lease.leasedSF;
+    const sf = leaseSF(lease);
     remRent += remYears * rentAnnual; totRent += rentAnnual;
     remSF += remYears * sf; totSF += sf;
     if (monthIndex(lease.expirationDate, start) < 12) { rollRent += rentAnnual; rollSF += sf; }
@@ -1709,9 +1729,9 @@ function computeLeaseStatus(deal: OreFile, ctx0: EngineCtx): LeaseStatusReport |
   for (const l of deal.rentRoll.leases) {
     const rent = contractRate(l, 0, ctx0) * 12;
     const a = acc.get(statusOf(l)) ?? { n: 0, sf: 0, rent: 0 };
-    a.n++; a.sf += l.leasedSF; a.rent += rent;
+    a.n++; a.sf += leaseSF(l); a.rent += rent;
     acc.set(statusOf(l), a);
-    totSF += l.leasedSF; totRent += rent;
+    totSF += leaseSF(l); totRent += rent;
   }
   const byStatus = [...acc.entries()].map(([status, a]) => ({
     status,
@@ -1784,7 +1804,7 @@ function computeLandlordRights(deal: OreFile, start: string, ctx0: EngineCtx): L
   let totRent = 0, totSF = 0;
   for (const l of deal.rentRoll.leases) {
     totRent += contractRate(l, 0, ctx0) * 12;
-    totSF += l.leasedSF;
+    totSF += leaseSF(l);
   }
   for (const lease of withRights) {
     const rights = lease.landlordRights!;
@@ -1800,9 +1820,9 @@ function computeLandlordRights(deal: OreFile, start: string, ctx0: EngineCtx): L
       const effective = addDays(from, r.noticeDays ?? 0);
       if (effective < lease.expirationDate && (earliest === null || effective < earliest)) earliest = effective;
     }
-    if (hasReloc) { relocLeases++; relocSF += lease.leasedSF; }
-    if (earliest !== null) breaks.push({ month: Math.max(0, monthIndex(earliest, start)), sf: lease.leasedSF, rent: annualRent });
-    rows.push({ leaseId: lease.leaseId, tenant: lease.tenant.name, leasedSF: lease.leasedSF, annualRent: round0(annualRent), rightCount: rights.length, earliestBreakDate: earliest });
+    if (hasReloc) { relocLeases++; relocSF += leaseSF(lease); }
+    if (earliest !== null) breaks.push({ month: Math.max(0, monthIndex(earliest, start)), sf: leaseSF(lease), rent: annualRent });
+    rows.push({ leaseId: lease.leaseId, tenant: lease.tenant.name, leasedSF: leaseSF(lease), annualRent: round0(annualRent), rightCount: rights.length, earliestBreakDate: earliest });
   }
 
   // weighted average lease to break: expiry-based remaining term, cut at the break for break leases
@@ -1812,7 +1832,7 @@ function computeLandlordRights(deal: OreFile, start: string, ctx0: EngineCtx): L
     const end = breakByLease.get(lease.leaseId) ?? lease.expirationDate;
     const years = Math.max(0, monthIndex(end, start) + 1) / 12;
     remRent += years * contractRate(lease, 0, ctx0) * 12;
-    remSF += years * lease.leasedSF;
+    remSF += years * leaseSF(lease);
   }
 
   const lastYear = breaks.reduce((y, b) => Math.max(y, Math.floor(b.month / 12) + 1), 0);
@@ -1896,7 +1916,7 @@ export function computeAll(deal: OreFile) {
 
   // occupancy at asOf
   let occupiedSF = 0;
-  for (const l of deal.rentRoll.leases) occupiedSF += l.leasedSF;
+  for (const l of deal.rentRoll.leases) occupiedSF += leaseSF(l);
   let vacantSF = 0;
   for (const v of deal.rentRoll.vacantSuites ?? []) vacantSF += v.sf;
   if (Math.abs(occupiedSF + vacantSF - sf) > sf * 0.005) {
@@ -2122,13 +2142,14 @@ export function computePortfolio(entries: PortfolioEntry[]) {
       const expiringRent = contractRate(lease, expiryMonth, ctx) * 12;
       const year = yearOf(lease.expirationDate);
       const e = expir.get(year) ?? { sf: 0, rent: 0 };
-      e.sf += lease.leasedSF;
+      const lsf = leaseSF(lease);
+      e.sf += lsf;
       e.rent += expiringRent;
       expir.set(year, e);
 
       const inPlaceRent = contractRate(lease, 0, ctx) * 12;
       const t = tenants.get(lease.tenant.name) ?? { sf: 0, annualRent: 0, earliestExpiration: lease.expirationDate, deals: new Set<string>() };
-      t.sf += lease.leasedSF;
+      t.sf += lsf;
       t.annualRent += inPlaceRent;
       if (lease.expirationDate < t.earliestExpiration) t.earliestExpiration = lease.expirationDate;
       t.deals.add(p.label);
@@ -2283,8 +2304,8 @@ function renewalBelowInPlaceIssue(d: OreFile, l: Lease, path: string): LintProbl
     };
     const toMonthly = (amount: number) => {
       switch (l.baseRent.unit) {
-        case "per_sf_per_month": return amount * l.leasedSF;
-        case "per_sf_per_year": return (amount * l.leasedSF) / 12;
+        case "per_sf_per_month": return amount * (l.leasedSF as number);
+        case "per_sf_per_year": return (amount * (l.leasedSF as number)) / 12;
         case "total_per_month": return amount;
         default: return amount / 12;
       }
@@ -2309,7 +2330,7 @@ function renewalBelowInPlaceIssue(d: OreFile, l: Lease, path: string): LintProbl
       }
       growth *= 1 + rate / 100;
     }
-    const mAmount = mr.unit === "per_sf_per_month" ? mr.amount * l.leasedSF : (mr.amount * l.leasedSF) / 12;
+    const mAmount = mr.unit === "per_sf_per_month" ? mr.amount * (l.leasedSF as number) : (mr.amount * (l.leasedSF as number)) / 12;
     const renewalRent = ((profile.renewalRentPercentOfMarket ?? 100) / 100) * mAmount * growth;
     // contract rent in the final month: the last step that has started, then escalation from the last step
     const lastMonth = expiry - 1;
@@ -2373,6 +2394,40 @@ export function lint(deal: unknown): LintProblem[] {
     }
   }
 
+  const buildingIds = new Set<string>();
+  const buildings = d.property?.buildings;
+  if (Array.isArray(buildings)) {
+    const seenBuildingIds = new Map<string, string>();
+    buildings.forEach((b, i) => {
+      if (b == null || typeof b !== "object" || typeof b.buildingId !== "string") return;
+      const path = jsonPointer(["property", "buildings", i, "buildingId"]);
+      const first = seenBuildingIds.get(b.buildingId);
+      if (first !== undefined) {
+        problems.push(lintIssue("error", "building_id_duplicate", `buildingId "${b.buildingId}" is duplicated (also at ${first}).`, path));
+      } else {
+        seenBuildingIds.set(b.buildingId, path);
+        buildingIds.add(b.buildingId);
+      }
+    });
+    const physSF = d.property?.physical?.buildingSF;
+    if (
+      buildings.length > 0 &&
+      typeof physSF === "number" &&
+      physSF > 0 &&
+      buildings.every((b) => b != null && typeof b === "object" && typeof b.buildingSF === "number")
+    ) {
+      const sumSF = buildings.reduce((s, b) => s + b.buildingSF!, 0);
+      if (Math.abs(sumSF - physSF) > physSF * 0.01) {
+        problems.push(lintIssue(
+          "warning",
+          "building_sf_mismatch",
+          `Sum of property.buildings[].buildingSF (${sumSF}) differs from property.physical.buildingSF (${physSF}) by more than 1%.`,
+          "/property/buildings",
+        ));
+      }
+    }
+  }
+
   const profiles = leasingProfilesOf(d);
   const expenseIds = expenseIdsOf(d);
   const seenLeaseIds = new Map<string, string>();
@@ -2384,6 +2439,12 @@ export function lint(deal: unknown): LintProblem[] {
     leases.forEach((l, i) => {
       if (l == null || typeof l !== "object") return;
       for (const f of ["leaseId", "tenant", "leasedSF", "commencementDate", "expirationDate", "baseRent", "reimbursement"] as const) {
+        if (f === "leasedSF") {
+          if (l.leasedSF == null && !(Array.isArray(l.premises) && l.premises.length > 0)) {
+            problems.push(lintIssue("error", "missing", `leases[${i}] missing leasedSF.`, jsonPointer(["rentRoll", "leases", i, f])));
+          }
+          continue;
+        }
         if (l[f] == null) problems.push(lintIssue("error", "missing", `leases[${i}] missing ${f}.`, jsonPointer(["rentRoll", "leases", i, f])));
       }
       if (typeof l.leaseId === "string") {
@@ -2393,6 +2454,47 @@ export function lint(deal: unknown): LintProblem[] {
           problems.push(lintIssue("error", "lease_id_duplicate", `leaseId "${l.leaseId}" is duplicated (also at ${first}).`, path));
         } else {
           seenLeaseIds.set(l.leaseId, path);
+        }
+      }
+      if (typeof l.buildingId === "string" && !buildingIds.has(l.buildingId)) {
+        problems.push(lintIssue(
+          "error",
+          "building_id_unknown",
+          `buildingId "${l.buildingId}" does not match a property.buildings[].buildingId.`,
+          jsonPointer(["rentRoll", "leases", i, "buildingId"]),
+        ));
+      }
+      if (Array.isArray(l.premises)) {
+        l.premises.forEach((p, j) => {
+          if (p == null || typeof p !== "object") return;
+          if (typeof p.buildingId === "string" && !buildingIds.has(p.buildingId)) {
+            problems.push(lintIssue(
+              "error",
+              "building_id_unknown",
+              `buildingId "${p.buildingId}" does not match a property.buildings[].buildingId.`,
+              jsonPointer(["rentRoll", "leases", i, "premises", j, "buildingId"]),
+            ));
+          }
+          if (typeof p.spaceType === "string") {
+            const issue = spaceTypeIssue(p.spaceType, profiles, jsonPointer(["rentRoll", "leases", i, "premises", j, "spaceType"]));
+            if (issue) problems.push(issue);
+          }
+        });
+        if (
+          l.premises.length > 0 &&
+          typeof l.leasedSF === "number" &&
+          l.leasedSF > 0 &&
+          l.premises.every((p) => p != null && typeof p === "object" && typeof p.leasedSF === "number")
+        ) {
+          const premSum = l.premises.reduce((s, p) => s + p.leasedSF, 0);
+          if (Math.abs(premSum - l.leasedSF) > l.leasedSF * 0.005) {
+            problems.push(lintIssue(
+              "warning",
+              "premises_sf_mismatch",
+              `Sum of premises[].leasedSF (${premSum}) differs from lease.leasedSF (${l.leasedSF}) by more than 0.5%.`,
+              jsonPointer(["rentRoll", "leases", i, "premises"]),
+            ));
+          }
         }
       }
       if (typeof l.spaceType === "string") {
@@ -2535,9 +2637,19 @@ export function lint(deal: unknown): LintProblem[] {
     const vacant = d.rentRoll.vacantSuites;
     if (Array.isArray(vacant)) {
       vacant.forEach((suite, i) => {
-        if (suite == null || typeof suite !== "object" || typeof suite.spaceType !== "string") return;
-        const issue = spaceTypeIssue(suite.spaceType, profiles, jsonPointer(["rentRoll", "vacantSuites", i, "spaceType"]));
-        if (issue) problems.push(issue);
+        if (suite == null || typeof suite !== "object") return;
+        if (typeof suite.buildingId === "string" && !buildingIds.has(suite.buildingId)) {
+          problems.push(lintIssue(
+            "error",
+            "building_id_unknown",
+            `buildingId "${suite.buildingId}" does not match a property.buildings[].buildingId.`,
+            jsonPointer(["rentRoll", "vacantSuites", i, "buildingId"]),
+          ));
+        }
+        if (typeof suite.spaceType === "string") {
+          const issue = spaceTypeIssue(suite.spaceType, profiles, jsonPointer(["rentRoll", "vacantSuites", i, "spaceType"]));
+          if (issue) problems.push(issue);
+        }
       });
     }
   }
@@ -2831,9 +2943,22 @@ function unusedProfileIssues(d: OreFile, profiles: Record<string, unknown> | nul
   for (const sp of spaces) {
     if (sp == null || typeof sp !== "object") continue;
     const st = (sp as { spaceType?: unknown }).spaceType;
+    const prems = (sp as { premises?: unknown }).premises;
+    let matchedPremises = false;
+    if (Array.isArray(prems)) {
+      for (const p of prems) {
+        if (p != null && typeof p === "object" && typeof (p as { spaceType?: unknown }).spaceType === "string") {
+          const pst = (p as { spaceType: string }).spaceType;
+          if (Object.hasOwn(profiles, pst)) used.add(pst);
+          matchedPremises = true;
+        }
+      }
+    }
     if (typeof st === "string") {
       if (Object.hasOwn(profiles, st)) used.add(st);
-    } else used.add(keys[0]!); // no spaceType: the first profile
+    } else if (!matchedPremises) {
+      used.add(keys[0]!); // no spaceType: the first profile
+    }
   }
   for (const k of [...used]) {
     const target = (profiles[k] as LeasingProfile | null)?.rolloverProfile;

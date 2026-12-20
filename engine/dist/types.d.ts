@@ -56,6 +56,26 @@ export interface Property {
         coverageRatio?: number;
         [k: string]: unknown;
     };
+    buildings?: Building[];
+    notes?: string;
+}
+export interface Building {
+    buildingId: string;
+    name: string;
+    buildingSF?: number;
+    unitCount?: number;
+    yearBuilt?: number;
+    yearRenovated?: number;
+    parcelApn?: string;
+    address?: {
+        street1?: string;
+        street2?: string;
+        city?: string;
+        state?: string;
+        postalCode?: string;
+        county?: string;
+        country?: string;
+    };
     notes?: string;
 }
 export interface RentRoll {
@@ -79,6 +99,13 @@ export interface OtherIncome {
     subjectToGeneralVacancy?: boolean;
     notes?: string;
 }
+export interface LeasePremises {
+    buildingId?: string;
+    suite: string;
+    leasedSF: number;
+    spaceType?: string;
+    notes?: string;
+}
 export interface Lease {
     leaseId: string;
     tenant: {
@@ -88,11 +115,13 @@ export interface Lease {
         industry?: string;
         creditNotes?: string;
     };
+    buildingId?: string;
     suite?: string;
     spaceType?: string;
     /** Reporting only; default "executed". Every lease is computed as written. */
     status?: "executed" | "out_for_signature" | "in_negotiation" | "speculative";
-    leasedSF: number;
+    leasedSF?: number;
+    premises?: LeasePremises[];
     commencementDate: string;
     expirationDate: string;
     baseRent: {
@@ -193,6 +222,7 @@ export interface ExpenseCap {
     excludedExpenseIds?: string[];
 }
 export interface VacantSuite {
+    buildingId?: string;
     suite?: string;
     sf: number;
     spaceType?: string;

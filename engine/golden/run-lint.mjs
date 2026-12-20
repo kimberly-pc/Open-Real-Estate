@@ -73,6 +73,7 @@ const exampleDirs = [
   { dir: examplesDir, prefix: "" },
   { dir: join(examplesDir, "property-types"), prefix: "property-types/" },
   { dir: join(examplesDir, "lender-view"), prefix: "lender-view/" },
+  { dir: join(examplesDir, "hierarchy"), prefix: "hierarchy/" },
 ];
 for (const { dir, prefix } of exampleDirs) {
   if (!existsSync(dir)) continue;

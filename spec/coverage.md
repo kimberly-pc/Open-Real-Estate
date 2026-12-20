@@ -74,7 +74,7 @@ note [`docs/design/property-types.md`](../docs/design/property-types.md).
 | Owner / title-holding entity (SPE) | ✗ | — | v0.2 | provenance names the *producer*, not the owner |
 | Ownership share / JV partner / investment structure | ✗ | — | v0.x | REDI *Legal Ownership Share*, *JV Partner*, *Investment Structure* — needed when an ORE file backs a partial-interest valuation |
 | Ground-lease vs fee; ground-rent payment stream | ◐ | ⚠️ | v0.2 | `interestAppraised: leasehold` flag exists; no ground-rent outflow modeled. REDI *Ownership Type* = Freehold/Leasehold |
-| Multi-building campus / business park as one asset | ✗ | — | v0.2 | see [§10 hierarchy decision](#10-structural-open-decisions) |
+| Multi-building campus / business park as one asset | ✅ | ◐ | reserved (G8) | `property.buildings[]` and `buildingId` references reserved in v0.1.x; per-building engine attribution in v0.2 (see [§10](#10-structural-open-decisions)) |
 | Legal description, easements, encroachments | ✗ | — | v0.x | notes only |
 | Flood zone / environmental (Phase I, contamination) | ✗ | — | v0.x | notes only |
 | Entitlements / excess FAR / expansion land | ✗ | — | v0.x | `yardAcres` partial; notes otherwise |
@@ -124,7 +124,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | **Tenant renewal options (fixed / %-of-market rent)** | ✅ | ✅ | done (G1) | engine honors a stated-rent renewal on the renewal branch at min(option, market); below-market options drag value and warn. termination/expansion/ROFR/ROFO/purchase remain disclosure-only |
 | Contraction / give-back option | ✗ | — | v0.2 | not in the option enum |
 | Holdover rent provision | ✗ | — | v0.x | expired lease rolls straight to market |
-| **One lease across multiple suites / blended premises** | ✗ | — | v0.2 | see [§10](#10-structural-open-decisions) |
+| **One lease across multiple suites / blended premises** | ✅ | ◐ | reserved (G8) | `lease.premises[]` reserved in v0.1.x; engine sums `premises[].leasedSF` when flat `leasedSF` is omitted; per-premises attribution in v0.2 (see [§10](#10-structural-open-decisions)) |
 | Security deposit / LOC (`form`) | ✅ | — | | informational; no value effect |
 | **Lease amendments / blend-and-extend as structured history** | ✗ | — | v0.x | only the current effective schedule + notes |
 | Estoppel / SNDA status, bankruptcy / arrears | ✗ | — | v0.x | notes |
@@ -244,10 +244,13 @@ shape is kept as the default. Options:
 - **C — Full nesting.** portfolio → property → building → suite → lease as nested
   objects. Most correct, genuinely breaking, heaviest.
 
-**Recommendation: reserve the §B field names in v0.1.x now** (so there is one
-canonical way to express a multi-suite lease before real files proliferate),
-**implement the engine semantics in v0.2.** This defuses the only "clock" in the
-backlog — every other gap below is purely additive and can land any time.
+**Status (reserved in v0.1.x — G8):** Option B field names are now reserved in
+the schemas (`property.buildings[]`, `lease.buildingId`, `lease.premises[]`,
+and `vacantSuites[].buildingId`) with cross-field lint rules
+(`building_id_duplicate`, `building_id_unknown`, `building_sf_mismatch`,
+`premises_sf_mismatch`). When absent, the flat fields remain the default and
+existing files stay 100% valid. The engine sums `premises[].leasedSF` when
+flat `leasedSF` is omitted; full per-building attribution remains v0.2.
 
 ---
 
@@ -269,7 +272,7 @@ one PR.
 | ~~**G5**~~ | ~~Actual MG base-year amount (stop estimating by deflation)~~ | **done** — `reimbursement.baseYearExpenseAmount`; engine uses it exactly, deflation estimate only as fallback |
 | ~~**G6**~~ | ~~One-time / dated capital expenditures in the DCF~~ | **done** — `expenses.capitalItems[]` (single-month `date`/`startMonth` or multi-month `startMonth`..`endMonth`, `total`/`per_sf`/`per_unit`, optional expense-growth escalation); below NOI in cash flows, DCF, returns, and yield on cost |
 | ~~**G7**~~ | ~~Fix silent `gross` recoveries + apply `adminFeePercent`~~ | **done** — `adminFeePercent` now adds a markup on recoverable expenses (kept on the aggregate path so the lease still recovers its management fee); `gross` handled explicitly as $0 |
-| **G8** | Reserve the hierarchy field names (§10) | the one item with a clock |
+| ~~**G8**~~ | ~~Reserve the hierarchy field names (§10)~~ | **done** — reserved optional `property.buildings[]`, `lease.buildingId`, `lease.premises[]`, and `vacantSuites[].buildingId` with cross-field lint rules; full per-building engine attribution remains v0.2 |
 | **G9** | ~~Parking / IOS other-income line~~ **done** (`rentRoll.otherIncome.items[]`); ground-lease payment stream still open | missing outflow stream |
 | **G10** | Gross area vs net rentable area + load factor (REDI naming) | pro-rata share & $/SF depend on it |
 | ~~**G11**~~ | ~~Emit WALT + 12-month lease-roll % (engine output)~~ | **done** — `leaseMetrics` (WALT and 12-mo roll, rent- and SF-weighted) on deal and portfolio outputs; REDI Operations alignment |
