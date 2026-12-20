@@ -12,6 +12,7 @@
 //                              baseYearExpenseAmount (the engine deflates current expenses)
 //   expense-cap-*              expenseCap.basis non_cumulative and cumulative (and
 //                              cumulative_compounded, whose only example never binds)
+//   general-vacancy-excluded   lease.excludeFromGeneralVacancy
 //   dcf-timing-*               discountTiming "annual", periodConvention "mid", on both timings
 <<<<<<< HEAD
 //   hybrid-recovery            reimbursement.baseYearExpenseIds on an in-place MG lease
@@ -87,6 +88,37 @@ function check(label, got, want) {
       check(`${basis} year ${y} NOI`, row.noi, 120000 - excess);
     }
   }
+}
+
+// ---- 2c. Leases excluded from general vacancy (lease.excludeFromGeneralVacancy) -------------
+// Building 10,000 SF, two NNN tenants at $10/SF/yr, flat. CAM $50,000 flat, fully recoverable. General vacancy 5%,
+// credit loss 2%, no explicit downtime. Both leases carry a 10% admin fee (recoveries = share x 50,000 x 1.10).
+//  A: 4,000 SF = 40%, flagged excludeFromGeneralVacancy, expires end of year 2, then renews at the same market rent.
+//  B: 6,000 SF = 60%, not flagged.
+// Years 1-2: rent 40,000 + 60,000 = 100,000; recoveries A 22,000 + B 33,000 = 55,000; revenue 155,000.
+//   general vacancy base = B's rent 60,000 + B's recoveries 33,000 = 93,000 -> 5% = 4,650 (A's 40,000 + 22,000 left out)
+//   credit loss = 2% x (155,000 - 4,650) = 3,007.00; NOI = 155,000 - 4,650 - 3,007 - 50,000 = 97,343.
+// Years 3-5: A's space is re-let (a new tenancy, no admin fee, so recoveries A 20,000 + B 33,000 = 53,000), no longer excluded.
+//   revenue 153,000; general vacancy 5% x 153,000 = 7,650; credit loss = 2% x (153,000 - 7,650) = 2,907;
+//   NOI = 153,000 - 7,650 - 2,907 - 50,000 = 92,443.
+// Without the flag, year 1 general vacancy would be 5% x 155,000 = 7,750 (checked below).
+{
+  const src = JSON.parse(readFileSync(join(here, "general-vacancy-excluded.ore"), "utf8"));
+  const r = computeAll(src);
+  for (let y = 1; y <= 5; y++) {
+    const early = y <= 2;
+    const rev = early ? 155000 : 153000;
+    const gv = early ? 0.05 * 93000 : 0.05 * rev;
+    const cl = 0.02 * (rev - gv);
+    const row = r.cashFlows.annual[y - 1];
+    check(`gv-excluded year ${y} general vacancy`, -row.generalVacancy, gv);
+    check(`gv-excluded year ${y} NOI`, row.noi, rev - gv - cl - 50000);
+  }
+  const plain = structuredClone(src);
+  delete plain.rentRoll.leases[0].excludeFromGeneralVacancy;
+  const p = computeAll(plain).cashFlows.annual[0];
+  check("gv-excluded year 1 general vacancy without the flag", -p.generalVacancy, 0.05 * 155000);
+  check("gv-excluded year 1 NOI without the flag", p.noi, 155000 - 7750 - 0.02 * (155000 - 7750) - 50000);
 }
 
 // ---- 3. Discount timing ---------------------------------------------------------------------

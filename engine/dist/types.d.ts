@@ -135,6 +135,8 @@ export interface Lease {
     /** Disclosure only: outside area (yard, parking, storage) attached to the premises and not in leasedSF. */
     outdoorAreaSF?: number;
     sublease?: Sublease;
+    /** Leave this lease's rent and recoveries out of the base the general-vacancy allowance is charged on. */
+    excludeFromGeneralVacancy?: boolean;
     notes?: string;
 }
 /** Disclosure only: the prime lease still drives every cash flow. */

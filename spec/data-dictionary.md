@@ -136,6 +136,7 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
 | `outdoorAreaSF` | number | Outdoor area (yard, truck court, parking, storage) attached to the premises and not in `leasedSF`. Disclosure only: no figure uses it. |
+| `excludeFromGeneralVacancy` | boolean | Default false. When true the lease's potential base rent and its expense recoveries are left out of the base the general-vacancy percent is charged on (the seller's general vacancy excluded credit tenants). In-place term only: re-let space after expiry is charged as usual. Credit loss, rent and recoveries are unchanged. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
 
