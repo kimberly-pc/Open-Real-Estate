@@ -59,14 +59,17 @@ const KNOWN_FAILURES = new Map([
 // shows it. Known engine defect, to be tracked as an upstream issue.
 const BRIDGE_NOT_FOOTING = [
   "examples/estate-mark-to-market.ore",
+  "examples/garden-multifamily.ore",
   "examples/multi-tenant-infill.ore",
   "examples/small-multifamily.ore",
   "examples/vacant-lease-up.ore",
   "excel/fixtures/stress-fee-basis.ore",
   "excel/fixtures/stress-fee-floor.ore",
+  "excel/fixtures/stress-fee-other-income.ore",
   "excel/fixtures/stress-fee-simple.ore",
   "excel/fixtures/stress-hybrid-rent-roll.ore",
   "excel/fixtures/stress-multi-tenant.ore",
+  "excel/fixtures/stress-other-income.ore",
   "excel/fixtures/stress-rollover-profile.ore",
   "excel/fixtures/stress-value-add.ore",
 ];
@@ -125,6 +128,7 @@ for (const path of files) {
       ["scheduledBaseRent", m.sched, 1],
       ["freeRent", m.free, -1],
       ["expenseRecoveries", m.recoveries, 1],
+      ...(rows[0].otherIncome === undefined ? [] : [["otherIncome", m.otherIncome, 1]]),
       ["generalVacancy", m.generalVacancyLoss, -1],
       ["creditLoss", m.creditLoss, -1],
       ["effectiveGrossRevenue", m.egr, 1],
@@ -154,13 +158,13 @@ for (const path of files) {
   law("noi-bridge-as-printed", path, () => {
     const b = out.noiBridgeYear1;
     near(
-      b.scheduledBaseRent + b.freeRent + b.absorptionVacancy + b.expenseRecoveries + b.generalVacancy + b.creditLoss,
+      b.scheduledBaseRent + b.freeRent + b.absorptionVacancy + b.expenseRecoveries + (b.otherIncome ?? 0) + b.generalVacancy + b.creditLoss,
       b.effectiveGrossRevenue, 3, "printed revenue lines vs effectiveGrossRevenue");
   });
   law("noi-bridge", path, () => {
     const b = out.noiBridgeYear1;
     near(
-      b.scheduledBaseRent + b.expenseRecoveries + b.generalVacancy + b.creditLoss,
+      b.scheduledBaseRent + b.expenseRecoveries + (b.otherIncome ?? 0) + b.generalVacancy + b.creditLoss,
       b.effectiveGrossRevenue, 3, "collected rent + recoveries - vacancy - credit loss vs effectiveGrossRevenue");
     near(b.effectiveGrossRevenue + b.operatingExpenses + b.managementFee, b.noi, 2, "EGR minus opex minus fee vs NOI");
     near(b.noi + b.belowTheLine + b.tiCosts + b.lcCosts, b.cashFlow, 2, "NOI after below-the-line, TI, LC vs cash flow");

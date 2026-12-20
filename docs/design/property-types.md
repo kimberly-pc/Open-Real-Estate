@@ -54,7 +54,7 @@ The lease model carries office and retail today. The gaps are specific:
 |---|---|---|---|
 | Rentable vs usable area, load factor | office | yes, through pro-rata shares | #24 |
 | Expense gross-up to occupancy | office, any multi-tenant | yes | #20 |
-| Parking and other income | office, retail, industrial | yes | #23 |
+| Parking and other income | office, retail, industrial | yes | #23 (done) |
 | Percentage rent | retail | yes | #49 |
 | Recovery pools with anchor exclusions | retail | result is expressible per lease; the pool is not | #49 |
 | Co-tenancy, exclusive use | retail | no, disclosure | #49 |
@@ -77,7 +77,7 @@ It stops being reasonable somewhere past a few dozen units:
   cannot review it.
 - Market rent is stated per square foot. Apartments are quoted per unit.
 - Outputs are per square foot. The market reads per unit.
-- Other income (parking, laundry, fees, utility reimbursement) has no field.
+- Other income (parking, laundry, fees, utility reimbursement) is `rentRoll.otherIncome.items[]` (issue 23, done).
 - Loss to lease, concessions and non-revenue units are standard lines in a
   multifamily underwrite and have no home.
 
@@ -104,7 +104,7 @@ With it:
   off (default 12), concessions as a percent of potential rent, non-revenue units,
   annual turnover percent and turn cost per unit. General vacancy and credit loss
   already exist.
-- **Other income**: the `otherIncome[]` array already proposed for parking and
+- **Other income**: the `otherIncome.items[]` array already proposed for parking and
   yard income (issue 23). One construct serves every property type.
 - **Expenses**: add `perUnitPerYear` to `amountUnit`, and categories for payroll,
   marketing and turnover.
@@ -143,7 +143,7 @@ unchanged.
 
 1. Done: accept every type, warn on gaps, one multifamily example.
 2. One synthetic example each for office and retail, to find what breaks.
-3. `otherIncome[]` (issue 23): small, and needed by every type.
+3. Done: `otherIncome.items[]` (issue 23): small, and needed by every type.
 4. `unitMix[]` in the schema and engine, with a 200-unit example and golden.
 5. Percentage rent.
 

@@ -35,6 +35,13 @@
           "expectedSha256": "5d49c6d0dfbfe0f12207bf7b3cf8b5c7db183608f0b93ff9fb68a4bdb185b44a"
         },
         {
+          "id": "garden-multifamily",
+          "input": "../examples/garden-multifamily.ore",
+          "inputSha256": "4ead6b29e2b1c1d369ed5b541084627ddf472047c7458a196486decc412aba58",
+          "expected": "../engine/golden/garden-multifamily.golden.json",
+          "expectedSha256": "5b8822f96df85e33ce3558f78b371fc4ffac63d0684bb50d57ce3e8a5d8c710d"
+        },
+        {
           "id": "multi-tenant-infill",
           "input": "../examples/multi-tenant-infill.ore",
           "inputSha256": "fc814c916fe238d5cb4960b36ae0c5137a37086edf6010678ac28ac8f8f81bda",
@@ -95,6 +102,11 @@
               "sha256": "abbd1aa2b811dc602ed3067c18b6b5514089fa3bef76babfd2d025d642936498"
             },
             {
+              "label": "garden-multifamily",
+              "path": "../examples/garden-multifamily.ore",
+              "sha256": "4ead6b29e2b1c1d369ed5b541084627ddf472047c7458a196486decc412aba58"
+            },
+            {
               "label": "multi-tenant-infill",
               "path": "../examples/multi-tenant-infill.ore",
               "sha256": "fc814c916fe238d5cb4960b36ae0c5137a37086edf6010678ac28ac8f8f81bda"
@@ -121,7 +133,7 @@
             }
           ],
           "expected": "../engine/golden/portfolio.golden.json",
-          "expectedSha256": "fa6bbb0acc6155982ca336664394b209b1be1cdb65dade0c78d9cb29c0508605"
+          "expectedSha256": "e68299009f445ebbccc6aa38d1f25130413474e0789741541a0bfe3b64508045"
         }
       ]
     },
@@ -215,6 +227,20 @@
           "expectedSha256": "bf797ae97b675eccb8d07185f602c49c68d7cabd0ce81d4732ba8ec0a8388187"
         },
         {
+          "id": "other-income-amount-zero",
+          "input": "../engine/golden/invalid/other-income-amount-zero.ore",
+          "inputSha256": "c54c186d64ba0b410c7fbc6e1756c454cdc6ada47409cead37339d2b1f6370fb",
+          "expected": "../engine/golden/invalid/other-income-amount-zero.lint.json",
+          "expectedSha256": "6d5943a7b30417e8e3ab9a20b61497ef652fbfbdda56091d875912962f59a1de"
+        },
+        {
+          "id": "other-income-ended",
+          "input": "../engine/golden/invalid/other-income-ended.ore",
+          "inputSha256": "c5041c8f7e153dab34ce507bd33325465bbf3f9db5fda82e848c692520f14cd5",
+          "expected": "../engine/golden/invalid/other-income-ended.lint.json",
+          "expectedSha256": "db1ee89280140ba0e7d85fc9f26ffbdd0b4be5fc16856d0de311b2fa90f8e657"
+        },
+        {
           "id": "percent-of-on-dollar-item",
           "input": "../engine/golden/invalid/percent-of-on-dollar-item.ore",
           "inputSha256": "8b568629da73e1f95ec2614c3b48b619254f9e6040d4674dafa8bcecc45afb63",
@@ -298,6 +324,11 @@
           "id": "estate-mark-to-market",
           "input": "../examples/estate-mark-to-market.ore",
           "inputSha256": "abbd1aa2b811dc602ed3067c18b6b5514089fa3bef76babfd2d025d642936498"
+        },
+        {
+          "id": "garden-multifamily",
+          "input": "../examples/garden-multifamily.ore",
+          "inputSha256": "4ead6b29e2b1c1d369ed5b541084627ddf472047c7458a196486decc412aba58"
         },
         {
           "id": "multi-tenant-infill",
@@ -632,6 +663,13 @@
           "expectedSha256": "ac4b61815229d74bdbb9d2a3c1e1d700d9d15aec6863f8680b86fb53d4a4acd9"
         },
         {
+          "id": "stress-fee-other-income",
+          "input": "../excel/fixtures/stress-fee-other-income.ore",
+          "inputSha256": "2d5a9c61add7dc35f3aaa8f42eb7e85a3a7b668df20d846fe5afdeaabae593c4",
+          "expected": "expected/excel-stress/stress-fee-other-income.expected.json",
+          "expectedSha256": "1ac5fee5b64cd005550fe8a78dd0299e0a01811d3a1d8d5a1bba2f5495a40e96"
+        },
+        {
           "id": "stress-fee-simple",
           "input": "../excel/fixtures/stress-fee-simple.ore",
           "inputSha256": "aa6550acf8e33015aee82924ccd815e1a1d9a534fe8b641341d98fc5ce01b426",
@@ -665,6 +703,13 @@
           "inputSha256": "2509771bd710f77c580d860b8ad5310c552990122edf4fd7fa52a981ce10c8dc",
           "expected": "expected/excel-stress/stress-multi-tenant.expected.json",
           "expectedSha256": "63fa16cbce6040c2512244afa90579c5cf31d270673509ce703da9c94ce8bd99"
+        },
+        {
+          "id": "stress-other-income",
+          "input": "../excel/fixtures/stress-other-income.ore",
+          "inputSha256": "65b64207a8dea67545279533560b0245efecd840d903cba704fe020f942db4af",
+          "expected": "expected/excel-stress/stress-other-income.expected.json",
+          "expectedSha256": "a1a9b080c3ab1f1f56ddd01086b27fdf32b3dd99d5b348681a9e784578c5bd59"
         },
         {
           "id": "stress-rollover-profile",

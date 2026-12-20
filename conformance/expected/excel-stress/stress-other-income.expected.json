@@ -1,0 +1,275 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Example Street Apartments",
+    "cityState": "Nashua, NH",
+    "market": "Southern New Hampshire",
+    "submarket": "Nashua",
+    "buildingSF": 10300,
+    "yearBuilt": 1972,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10300,
+    "occupiedSF": 9400,
+    "vacantSF": 900,
+    "occupancyPercent": 91.26
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 0.51,
+    "waltYearsBySF": 0.5,
+    "rollNext12ByRentPercent": 100,
+    "rollNext12BySFPercent": 100
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 238200,
+    "inPlaceWARentPerSFPerMonth": 2.11,
+    "marketRentPerSFPerMonth": 2.23,
+    "inPlaceVsMarketPercent": -5.23
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 76500,
+    "belowTheLineAnnual": 3600,
+    "managementFeePercentOfEGR": 5
+  },
+  "noi": {
+    "year1NOI": 226812,
+    "stabilizedAtMarketNOI": 243954
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 256115,
+    "freeRent": 0,
+    "absorptionVacancy": -11414,
+    "expenseRecoveries": 0,
+    "otherIncome": 68000,
+    "generalVacancy": -1614,
+    "creditLoss": -3225,
+    "effectiveGrossRevenue": 319276,
+    "operatingExpenses": -76500,
+    "managementFee": -15964,
+    "noi": 226812,
+    "belowTheLine": -3600,
+    "tiCosts": -7087,
+    "lcCosts": 0,
+    "cashFlow": 216125
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 256115,
+        "freeRent": 0,
+        "absorptionVacancy": -11414,
+        "expenseRecoveries": 0,
+        "otherIncome": 68000,
+        "generalVacancy": -1614,
+        "creditLoss": -3225,
+        "effectiveGrossRevenue": 319276,
+        "operatingExpenses": -76500,
+        "managementFee": -15964,
+        "noi": 226812,
+        "belowTheLine": -3600,
+        "tiCosts": -7087,
+        "lcCosts": 0,
+        "cashFlow": 216125,
+        "yieldOnCostPercent": 9.14,
+        "marketYieldOnCostPercent": 9.83
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 265204,
+        "freeRent": 0,
+        "absorptionVacancy": -10225,
+        "expenseRecoveries": 0,
+        "otherIncome": 68186,
+        "generalVacancy": -2249,
+        "creditLoss": -3311,
+        "effectiveGrossRevenue": 327829,
+        "operatingExpenses": -78795,
+        "managementFee": -16391,
+        "noi": 232643,
+        "belowTheLine": -3708,
+        "tiCosts": -6755,
+        "lcCosts": 0,
+        "cashFlow": 222179,
+        "yieldOnCostPercent": 9.35,
+        "marketYieldOnCostPercent": 9.66
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 273089,
+        "freeRent": 0,
+        "absorptionVacancy": -10571,
+        "expenseRecoveries": 0,
+        "otherIncome": 63654,
+        "generalVacancy": -1842,
+        "creditLoss": -3349,
+        "effectiveGrossRevenue": 331552,
+        "operatingExpenses": -81159,
+        "managementFee": -16578,
+        "noi": 233815,
+        "belowTheLine": -3819,
+        "tiCosts": -6721,
+        "lcCosts": 0,
+        "cashFlow": 223275,
+        "yieldOnCostPercent": 9.37,
+        "marketYieldOnCostPercent": 9.89
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 281266,
+        "freeRent": 0,
+        "absorptionVacancy": -10892,
+        "expenseRecoveries": 0,
+        "otherIncome": 64476,
+        "generalVacancy": -1758,
+        "creditLoss": -3440,
+        "effectiveGrossRevenue": 340544,
+        "operatingExpenses": -83594,
+        "managementFee": -17027,
+        "noi": 239923,
+        "belowTheLine": -3934,
+        "tiCosts": -6702,
+        "lcCosts": 0,
+        "cashFlow": 229287,
+        "yieldOnCostPercent": 9.59,
+        "marketYieldOnCostPercent": 9.91
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 289706,
+        "freeRent": 0,
+        "absorptionVacancy": -11211,
+        "expenseRecoveries": 0,
+        "otherIncome": 58547,
+        "generalVacancy": -1798,
+        "creditLoss": -3465,
+        "effectiveGrossRevenue": 342991,
+        "operatingExpenses": -86101,
+        "managementFee": -17150,
+        "noi": 239740,
+        "belowTheLine": -4052,
+        "tiCosts": -6685,
+        "lcCosts": 0,
+        "cashFlow": 229003,
+        "yieldOnCostPercent": 9.56,
+        "marketYieldOnCostPercent": 10.16
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 226812,
+    "capRatePercent": 6.25,
+    "grossValue": 3628994,
+    "adjustmentsApplied": [],
+    "indicatedValue": 3628994,
+    "perSF": 352.33
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 924420,
+    "terminalGross": 3636052,
+    "terminalNet": 3526970,
+    "pvTerminal": 2400397,
+    "indicatedValue": 3324817,
+    "perSF": 322.8,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": {
+    "loanAmount": 1715000,
+    "netProceeds": 1697850,
+    "year1DebtService": 126715,
+    "dscrYear1": 1.79
+  },
+  "returns": {
+    "unlevered": {
+      "irrPercent": 15.85,
+      "npvAtDiscountRate": 850317,
+      "equityMultiple": 1.88,
+      "totalProfit": 2172340
+    },
+    "levered": {
+      "irrPercent": 30.21,
+      "equityMultiple": 3.11,
+      "initialEquity": 776650,
+      "totalProfit": 1635883
+    },
+    "yieldOnCost": {
+      "year1Percent": 9.14,
+      "year1MarketPercent": 9.83
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": [
+      6,
+      6.25,
+      6.5,
+      6.75,
+      7
+    ],
+    "values": [
+      [
+        3669725,
+        3560756,
+        3460168,
+        3367032,
+        3280548
+      ],
+      [
+        3596319,
+        3489860,
+        3391591,
+        3300600,
+        3216109
+      ],
+      [
+        3524850,
+        3420833,
+        3324817,
+        3235913,
+        3153360
+      ],
+      [
+        3455257,
+        3353614,
+        3259791,
+        3172917,
+        3092248
+      ],
+      [
+        3387482,
+        3288149,
+        3196458,
+        3111558,
+        3032723
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 3324817,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "property_type_coverage",
+      "message": "propertyType \"multifamily\": units are computed one lease at a time; unit-mix conventions (loss to lease, concessions, other income, per-unit metrics) are not modeled yet. Every lease in the file is computed as written."
+    }
+  ]
+}
