@@ -81,9 +81,11 @@ export interface Lease {
   freeRent?: { startDate: string; endDate: string; percentAbated?: number; abatesReimbursements?: boolean }[];
   tenantImprovements?: { amountPerSF?: number; totalAmount?: number; fundingDate?: string };
   leasingCommissions?: { amountPerSF?: number; totalAmount?: number; percentOfTotalRent?: number; fundingDate?: string };
-  options?: { type: string; [k: string]: unknown }[];
+  options?: { type: string; noticeDaysMin?: number; noticeDaysMax?: number; [k: string]: unknown }[];
   securityDeposit?: { amount: number; form?: string };
   guarantor?: string;
+  /** Disclosure only: outside area (yard, parking, storage) attached to the premises and not in leasedSF. */
+  outdoorAreaSF?: number;
   sublease?: Sublease;
   notes?: string;
 }

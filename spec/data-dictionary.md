@@ -134,6 +134,7 @@ Laundry, parking, storage, fees and pass-throughs. Each line is its own row in t
 | `options[]` | array | Tenant options — see below. |
 | `securityDeposit` | object | `amount` **(R)** (USD), `form` (`cash` or `letter_of_credit`). |
 | `guarantor` | string | Guarantor name, if any. |
+| `outdoorAreaSF` | number | Outdoor area (yard, truck court, parking, storage) attached to the premises and not in `leasedSF`. Disclosure only: no figure uses it. |
 | `sublease` | object | The prime tenant has sublet space — see below. Disclosure only. |
 | `notes` | string | Anything a re-underwriter must know that structured fields cannot carry. |
 
@@ -235,6 +236,7 @@ are rejected on any other option type, and `terminationFee` is rejected except o
 |---|---|---|
 | `type` **(R)** | enum | `renewal`, `termination`, `purchase`, `expansion`, `right_of_first_refusal`, `right_of_first_offer`. Renewal options carry modelable economics (above); the rest are disclosed for diligence. |
 | `noticeMonths` | number | Required notice before the option date. |
+| `noticeDaysMin` / `noticeDaysMax` | number | Notice window as a range in days before the option date: `noticeDaysMin` is the least notice the tenant must give, `noticeDaysMax` the most it may give (180 and 270: no less than 180 and no more than 270 days before). Disclosure only; `noticeDaysMin` must not exceed `noticeDaysMax` (`option_notice_range_inverted`). Independent of `noticeMonths`. |
 | `earliestExerciseDate` | date | Earliest effective date. |
 | `renewalTermMonths` | integer | Renewal term length (renewal only). |
 | `renewalCount` | integer | Successive renewals on these terms, default 1. |

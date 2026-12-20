@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "option_notice_range_inverted",
+      "severity": "error",
+      "path": "/rentRoll/leases/0/options/1/noticeDaysMin"
+    }
+  ]
+}

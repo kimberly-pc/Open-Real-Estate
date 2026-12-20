@@ -255,6 +255,13 @@
           "expectedSha256": "d0c706afa491885d0a04889de4f53a56fa6f99af0c5563888bdd026624cbf629"
         },
         {
+          "id": "option-notice-range-inverted",
+          "input": "../engine/golden/invalid/option-notice-range-inverted.ore",
+          "inputSha256": "ffef5d4746c146722def8b53510b5db57767652cc4170953f74645d19c515f83",
+          "expected": "../engine/golden/invalid/option-notice-range-inverted.lint.json",
+          "expectedSha256": "300f7bff78c57947fa6e1c6c95fe6ab7519f4da2327fe6d823e09e9c47816675"
+        },
+        {
           "id": "option-rent-incomplete",
           "input": "../engine/golden/invalid/option-rent-incomplete.ore",
           "inputSha256": "a2fde79ba329bd68d977472c7b6886d89d0f4e5f9a929b4e4823c431da2c1515",
