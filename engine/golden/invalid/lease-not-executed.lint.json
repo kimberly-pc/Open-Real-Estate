@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "lease_not_executed",
+      "severity": "warning",
+      "path": "/rentRoll/leases/1/status"
+    }
+  ]
+}

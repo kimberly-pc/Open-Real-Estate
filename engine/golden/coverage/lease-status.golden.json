@@ -1,0 +1,261 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic lease-status report",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 10000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 20,
+    "waltYearsBySF": 20,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "leaseStatus": {
+    "nonExecutedLeaseCount": 3,
+    "nonExecutedPercentOfInPlaceRent": 63.64,
+    "byStatus": [
+      {
+        "status": "executed",
+        "leaseCount": 1,
+        "leasedSF": 4000,
+        "annualRent": 48000,
+        "percentOfLeasedSF": 40,
+        "percentOfInPlaceRent": 36.36
+      },
+      {
+        "status": "out_for_signature",
+        "leaseCount": 1,
+        "leasedSF": 3000,
+        "annualRent": 36000,
+        "percentOfLeasedSF": 30,
+        "percentOfInPlaceRent": 27.27
+      },
+      {
+        "status": "in_negotiation",
+        "leaseCount": 2,
+        "leasedSF": 3000,
+        "annualRent": 48000,
+        "percentOfLeasedSF": 30,
+        "percentOfInPlaceRent": 36.36
+      },
+      {
+        "status": "speculative",
+        "leaseCount": 0,
+        "leasedSF": 0,
+        "annualRent": 0,
+        "percentOfLeasedSF": 0,
+        "percentOfInPlaceRent": 0
+      }
+    ]
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 132000,
+    "inPlaceWARentPerSFPerMonth": 1.1,
+    "marketRentPerSFPerMonth": 1,
+    "inPlaceVsMarketPercent": 10
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 20000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 112000,
+    "stabilizedAtMarketNOI": 100000
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 132000,
+    "freeRent": 0,
+    "absorptionVacancy": 0,
+    "expenseRecoveries": 0,
+    "generalVacancy": 0,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 132000,
+    "operatingExpenses": -20000,
+    "managementFee": 0,
+    "noi": 112000,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 112000
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 132000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 132000,
+        "operatingExpenses": -20000,
+        "managementFee": 0,
+        "noi": 112000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 112000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 2,
+        "months": 12,
+        "scheduledBaseRent": 132000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 132000,
+        "operatingExpenses": -20000,
+        "managementFee": 0,
+        "noi": 112000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 112000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 3,
+        "months": 12,
+        "scheduledBaseRent": 132000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 132000,
+        "operatingExpenses": -20000,
+        "managementFee": 0,
+        "noi": 112000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 112000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 4,
+        "months": 12,
+        "scheduledBaseRent": 132000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 132000,
+        "operatingExpenses": -20000,
+        "managementFee": 0,
+        "noi": 112000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 112000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      },
+      {
+        "year": 5,
+        "months": 12,
+        "scheduledBaseRent": 132000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 0,
+        "generalVacancy": 0,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 132000,
+        "operatingExpenses": -20000,
+        "managementFee": 0,
+        "noi": 112000,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 112000,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": null
+      }
+    ]
+  },
+  "directCap": {
+    "basis": "year1",
+    "basisNOI": 112000,
+    "capRatePercent": 6,
+    "grossValue": 1866667,
+    "adjustmentsApplied": [],
+    "indicatedValue": 1866667,
+    "perSF": 186.67
+  },
+  "dcf": {
+    "holdMonths": 60,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 463352,
+    "terminalGross": 1000000,
+    "terminalNet": 1000000,
+    "pvTerminal": 680583,
+    "indicatedValue": 1143936,
+    "perSF": 114.39,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": null,
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": null,
+      "year1MarketPercent": null
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": null,
+    "values": [
+      [
+        1186762
+      ],
+      [
+        1165071
+      ],
+      [
+        1143936
+      ],
+      [
+        1123338
+      ],
+      [
+        1103263
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 1143936,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": []
+}

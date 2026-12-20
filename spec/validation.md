@@ -14,7 +14,7 @@ A result has:
 | `message` | Human-readable detail. Wording is not part of the conformance contract. |
 
 Results follow the file: structural checks, then each lease (required fields,
-duplicate `leaseId`, `spaceType`, `excludedExpenses`, options, rent steps), then vacant
+duplicate `leaseId`, `spaceType`, `status`, `excludedExpenses`, options, rent steps), then vacant
 suites, then duplicate `expenseId`s, then each leasing profile's
 `rolloverProfile` (in profile order), then `excludeExpenseIds`, then
 `taxReassessment.expenseId`, then unrecognised enum values (in the order of
@@ -45,6 +45,7 @@ error either: it defaults to the `real_estate_taxes` item.
 | `space_type_unknown` | error | A lease or vacant-suite `spaceType` is not a key of `marketAssumptions.leasingProfiles`. |
 | `space_type_without_profiles` | warning | A lease or vacant-suite `spaceType` is present but the file has no leasing profiles (`marketAssumptions` omitted). Nothing is priced from it, so it is descriptive only; the file stays valid. |
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.baseYearExpenseIds`, a leasing profile's `baseYearExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
+| `lease_not_executed` | warning | A lease's `status` is `out_for_signature`, `in_negotiation` or `speculative`. The lease is still computed as written, so it changes no number; the warning lists each lease whose rent is not yet contractually fixed. The pointer is the lease's `status`. One warning per such lease, in file order. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
 | `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
@@ -85,21 +86,22 @@ Fields checked, in result order:
 3. `rentRoll.leases[].escalation.type`
 4. `rentRoll.leases[].reimbursement.structure`
 5. `rentRoll.leases[].reimbursement.expenseCap.basis`
-6. `rentRoll.leases[].options[].type`
-7. `rentRoll.leases[].options[].rentBasis`
-8. `expenses.items[].category`
-9. `expenses.items[].amountUnit`
-10. `expenses.capitalItems[].category`
-11. `expenses.capitalItems[].amountUnit`
-12. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-13. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-14. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-15. `valuation.dcf.discountTiming`
-16. `valuation.dcf.periodConvention`
-17. `valuation.dcf.terminalValue.method`
-18. `valuation.dcf.terminalValue.noiBasis`
-19. `valuation.directCap.noiBasis`
-20. `valuation.directCap.adjustments[].type`
+6. `rentRoll.leases[].status`
+7. `rentRoll.leases[].options[].type`
+8. `rentRoll.leases[].options[].rentBasis`
+9. `expenses.items[].category`
+10. `expenses.items[].amountUnit`
+11. `expenses.capitalItems[].category`
+12. `expenses.capitalItems[].amountUnit`
+13. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+14. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+15. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+16. `valuation.dcf.discountTiming`
+17. `valuation.dcf.periodConvention`
+18. `valuation.dcf.terminalValue.method`
+19. `valuation.dcf.terminalValue.noiBasis`
+20. `valuation.directCap.noiBasis`
+21. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

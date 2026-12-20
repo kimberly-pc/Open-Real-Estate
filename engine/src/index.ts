@@ -1494,6 +1494,49 @@ function computeLeaseMetrics(deal: OreFile, start: string, ctx0: EngineCtx): Lea
   };
 }
 
+// ------------------------------------------------------------ lease status
+//
+// Rent and area by lease status (lease.status, default "executed"). Reporting
+// only: every lease is computed as written, so no rent, occupancy, recovery,
+// NOI or value changes with status. The block is present only when some lease
+// is not executed, so a file that never states a status is unchanged.
+
+export const LEASE_STATUSES = ["executed", "out_for_signature", "in_negotiation", "speculative"] as const;
+
+export interface LeaseStatusReport {
+  nonExecutedLeaseCount: number;
+  nonExecutedPercentOfInPlaceRent: number;
+  byStatus: { status: string; leaseCount: number; leasedSF: number; annualRent: number; percentOfLeasedSF: number; percentOfInPlaceRent: number }[];
+}
+
+function computeLeaseStatus(deal: OreFile, ctx0: EngineCtx): LeaseStatusReport | undefined {
+  const statusOf = (l: Lease): string => l.status ?? "executed";
+  if (!deal.rentRoll.leases.some((l) => statusOf(l) !== "executed")) return undefined;
+  const acc = new Map<string, { n: number; sf: number; rent: number }>(LEASE_STATUSES.map((s) => [s, { n: 0, sf: 0, rent: 0 }]));
+  let totSF = 0, totRent = 0;
+  for (const l of deal.rentRoll.leases) {
+    const rent = contractRate(l, 0, ctx0) * 12;
+    const a = acc.get(statusOf(l)) ?? { n: 0, sf: 0, rent: 0 };
+    a.n++; a.sf += l.leasedSF; a.rent += rent;
+    acc.set(statusOf(l), a);
+    totSF += l.leasedSF; totRent += rent;
+  }
+  const byStatus = [...acc.entries()].map(([status, a]) => ({
+    status,
+    leaseCount: a.n,
+    leasedSF: round0(a.sf),
+    annualRent: round0(a.rent),
+    percentOfLeasedSF: totSF > 0 ? round2((a.sf / totSF) * 100) : 0,
+    percentOfInPlaceRent: totRent > 0 ? round2((a.rent / totRent) * 100) : 0,
+  }));
+  const exec = acc.get("executed")!;
+  return {
+    nonExecutedLeaseCount: deal.rentRoll.leases.length - exec.n,
+    nonExecutedPercentOfInPlaceRent: totRent > 0 ? round2(((totRent - exec.rent) / totRent) * 100) : 0,
+    byStatus,
+  };
+}
+
 // ------------------------------------------------------------- computeAll
 
 /**
@@ -1567,6 +1610,7 @@ export function computeAll(deal: OreFile) {
   }
 
   const hasCapitalItems = (deal.expenses?.capitalItems?.length ?? 0) > 0;
+  const leaseStatus = computeLeaseStatus(deal, ctx0);
   const stabNOI = stabilizedAnnualNOI(deal, 0, warnings);
   const annual = withYieldOnCost(deal, model, annualTable(model, H, hasCapitalItems), warnings);
 
@@ -1586,6 +1630,8 @@ export function computeAll(deal: OreFile) {
       occupancyPercent: round2((occupiedSF / sf) * 100),
     },
     leaseMetrics: computeLeaseMetrics(deal, start, ctx0),
+    // present only when some lease is not executed, so other files' output is unchanged
+    ...(leaseStatus ? { leaseStatus } : {}),
     rent: {
       inPlaceAnnualBaseRent: round0(inPlaceMonthly * 12),
       inPlaceWARentPerSFPerMonth: waInPlace != null ? round2(waInPlace) : null,
@@ -1930,6 +1976,14 @@ export function lint(deal: unknown): LintProblem[] {
         const issue = spaceTypeIssue(l.spaceType, profiles, jsonPointer(["rentRoll", "leases", i, "spaceType"]));
         if (issue) problems.push(issue);
       }
+      if (typeof l.status === "string" && ["out_for_signature", "in_negotiation", "speculative"].includes(l.status)) {
+        problems.push(lintIssue(
+          "warning",
+          "lease_not_executed",
+          `Lease "${l.leaseId ?? i}" is ${l.status}, not executed. It is computed as written; confirm it before relying on its rent.`,
+          jsonPointer(["rentRoll", "leases", i, "status"]),
+        ));
+      }
       const excluded = l.reimbursement?.excludedExpenses;
       if (Array.isArray(excluded)) {
         excluded.forEach((id, j) => {
@@ -2183,6 +2237,7 @@ export const COMPUTED_ENUMS: readonly { path: readonly string[]; values: readonl
   { path: ["rentRoll", "leases", "*", "escalation", "type"], values: ["fixed_percent", "fixed_amount", "cpi", "none"], schema: "rentRoll.schema.json#/$defs/escalation/properties/type" },
   { path: ["rentRoll", "leases", "*", "reimbursement", "structure"], values: ["nnn", "nn", "mg", "gross"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/structure" },
   { path: ["rentRoll", "leases", "*", "reimbursement", "expenseCap", "basis"], values: ["non_cumulative", "cumulative", "cumulative_compounded"], schema: "rentRoll.schema.json#/$defs/reimbursement/properties/expenseCap/properties/basis" },
+  { path: ["rentRoll", "leases", "*", "status"], values: ["executed", "out_for_signature", "in_negotiation", "speculative"], schema: "rentRoll.schema.json#/$defs/lease/properties/status" },
   { path: ["rentRoll", "leases", "*", "options", "*", "type"], values: ["renewal", "termination", "purchase", "expansion", "right_of_first_refusal", "right_of_first_offer"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/type" },
   { path: ["rentRoll", "leases", "*", "options", "*", "rentBasis"], values: ["market", "fixed", "percent_of_market"], schema: "rentRoll.schema.json#/$defs/leaseOption/properties/rentBasis" },
   { path: ["rentRoll", "otherIncome", "items", "*", "category"], values: ["laundry", "parking", "storage", "fee", "pass_through", "tenant_insurance", "other"], schema: "rentRoll.schema.json#/$defs/otherIncomeItem/properties/category" },

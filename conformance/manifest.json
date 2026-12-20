@@ -220,6 +220,13 @@
           "expectedSha256": "913fafce9eb33d4aa0b7a6d5d7239dba58f4d7962d9b4e4d8ebbf7440bbcfd24"
         },
         {
+          "id": "lease-not-executed",
+          "input": "../engine/golden/invalid/lease-not-executed.ore",
+          "inputSha256": "014d50159463c9f7679d668f2c5672241bb9ea957285cb2ded9fef99cd4ae0c1",
+          "expected": "../engine/golden/invalid/lease-not-executed.lint.json",
+          "expectedSha256": "37eab9b32af00a5dec4452eea460d2c5bb02b3d0a6fbe084a82c1e9298c31d09"
+        },
+        {
           "id": "leasing-profile-unused",
           "input": "../engine/golden/invalid/leasing-profile-unused.ore",
           "inputSha256": "57eb83acc2f9c3c04e19b6087692afb78cfaa54f9d57aa5155bafbe794b89dd2",

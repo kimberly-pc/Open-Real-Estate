@@ -87,6 +87,8 @@ export interface Lease {
     };
     suite?: string;
     spaceType?: string;
+    /** Reporting only; default "executed". Every lease is computed as written. */
+    status?: "executed" | "out_for_signature" | "in_negotiation" | "speculative";
     leasedSF: number;
     commencementDate: string;
     expirationDate: string;
