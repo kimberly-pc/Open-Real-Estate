@@ -362,8 +362,43 @@ inputs travel as structured, auditable disclosure until engine support lands.
 | `methods` **(R)** | array | Any of `dcf`, `direct_cap`, `sales_comparison`, `cost` (min 1, unique). |
 | `purchasePrice` | number | USD. When present, engines report IRR/NPV against it; when absent, concluded value only. |
 | `acquisitionCostsPercent` | number | Closing costs, percent of price, added to initial outflow. Default 0. |
-| `taxReassessment` | object | Opt-in property-tax reassessment on transfer (Prop 13). `effectiveTaxRatePercent` (else derived from current tax ÷ price), `reassessOnAcquisition` (default true — tax resets to price × rate from analysis start), `reassessAtReversion` (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), `expenseId` (default: the real_estate_taxes item). Needs `purchasePrice`. |
+| `taxReassessment` | object | Opt-in property-tax reassessment on transfer (Prop 13). `effectiveTaxRatePercent` (else derived from current tax ÷ price), `reassessOnAcquisition` (default true — tax resets to price × rate from analysis start), `reassessAtReversion` (default true — terminal cap loaded by the tax rate so the exit reflects the buyer’s reassessment to sale price), `expenseId` (default: the real_estate_taxes item). Needs `purchasePrice`. Only the one targeted line is reassessed: charges that do not reassess belong in their own expense item (see “Prop 13 with non-reassessed direct charges” below), and `reassessAtReversion` should be written out in the file, not left to its default. |
 | `reconciliation` | object | Final conclusion across approaches — see below. |
+
+### Prop 13 with non-reassessed direct charges
+
+A Prop 13 tax bill has two parts. The **ad valorem** part is levied on assessed value, so a sale reassesses it to price × levy rate. **Direct charges** (special assessments and similar line items on the same bill) are not levied on value and do not reassess. `taxReassessment` reassesses exactly one expense line, so model the two parts as two lines:
+
+```json
+"expenses": {
+  "items": [
+    { "expenseId": "E-TAX", "name": "Ad valorem property tax", "category": "real_estate_taxes",
+      "amount": 300000, "amountUnit": "total_per_year", "recoverable": true,
+      "growthOverridePercent": 2 },
+    { "expenseId": "E-DIRECT", "name": "Direct charges", "category": "other",
+      "amount": 60000, "amountUnit": "total_per_year", "recoverable": true,
+      "controllable": false, "growthOverridePercent": 2 }
+  ]
+},
+"valuation": {
+  "purchasePrice": 40000000,
+  "taxReassessment": {
+    "expenseId": "E-TAX",
+    "effectiveTaxRatePercent": 1.1,
+    "reassessOnAcquisition": true,
+    "reassessAtReversion": true
+  }
+}
+```
+
+(The snippet shows only the fields that matter; the amounts are illustrative.) How each piece behaves on the engine today:
+
+- **`expenseId` targets the ad valorem line.** `E-TAX` is replaced from the analysis start by price × rate: 40,000,000 × 1.10% = 440,000 in year 1, then grows at its own `growthOverridePercent` (2%). `E-DIRECT` is a separate item and stays at its stated 60,000, growing at 2%; the reassessment never touches it. Give `E-DIRECT` `category: other` (not `real_estate_taxes`, which is what the default target looks for) and `controllable: false` (a non-controllable item is outside a lease `expenseCap`; `other` would otherwise default to controllable). Whether either line is recoverable follows the leases, as for any expense.
+- **Set `effectiveTaxRatePercent` to the full levy**: the 1% basic rate plus voter-approved rates. Do not leave it to be derived. The derived rate is the targeted line’s current amount ÷ `purchasePrice`; for a long-held asset that is the old assessment over a new price, which is meaningless, and the engine says so with a `tax_rate_derived` warning. The rate is a levy rate on assessed value, so it covers the ad valorem part only: the direct charges stay out of it.
+- **`reassessAtReversion` is a choice; write it out.** Default `true`: the direct-cap terminal value is `(terminal NOI + the seller’s tax on the targeted line) ÷ (exit cap + rate)`, which removes the seller’s tax and charges the buyer price × rate instead. `E-DIRECT` stays in terminal NOI and is capitalised as it is, which is the point of keeping it a separate line. `false`: the exit is plain terminal NOI ÷ exit cap, i.e. the buyer inherits the going-in reassessed tax and no second reassessment is assumed. The size and even the direction of the effect depend on the price against the stated tax: on the figures above, `true` gives an exit value about 10% higher than `false`, and on the multi-tenant example at its own price about 1.7% lower. So the file should say which it means. It applies to the `direct_cap` terminal method only, and with the default `true` the engine adds a `tax_reassessment_reversion` warning.
+- **Growth steps on analysis anniversaries.** Both lines compound each year on the anniversary of the analysis start. Practice often steps direct charges in January and the ad valorem tax in July.
+
+**What N4 (#126) adds once it lands.** The proposal there is `growth.stepMonth` (1-12, default the analysis start month) and `expenses.items[].growthStepMonth`, so that `E-TAX` could step every July and `E-DIRECT` every January instead of both on the anniversary. Those fields are not on main yet, so do not put them in a file today: the schema rejects unknown fields. Nothing else in the pattern above changes when they arrive; the two-line split, the rate and `reassessAtReversion` stay as written, and only the step month of each line becomes settable.
 
 ### `valuation.dcf`
 
