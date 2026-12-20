@@ -1,0 +1,10 @@
+{
+  "schemaValid": true,
+  "issues": [
+    {
+      "code": "capital_item_unit_count_missing",
+      "severity": "error",
+      "path": "/expenses/capitalItems/0/amountUnit"
+    }
+  ]
+}

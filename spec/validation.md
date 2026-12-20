@@ -47,6 +47,13 @@ error either: it defaults to the `real_estate_taxes` item.
 | `expense_ref_unknown` | error | A string in `reimbursement.excludedExpenses`, `reimbursement.baseYearExpenseIds`, a leasing profile's `baseYearExpenseIds`, `valuation.directCap.excludeExpenseIds`, or `valuation.taxReassessment.expenseId` is not an `expenses.items[].expenseId`. |
 | `lease_id_duplicate` | error | `leaseId` repeats an earlier lease. The pointer is the later occurrence. |
 | `expense_id_duplicate` | error | `expenseId` repeats an earlier expense item. The pointer is the later occurrence. |
+| `capital_item_id_duplicate` | error | `expenses.capitalItems[].itemId` repeats an earlier capital item. The pointer is the later occurrence. |
+| `capital_item_month_range` | error | A capital item's `endMonth` is less than its `startMonth`. The pointer is `endMonth`. |
+| `capital_item_unit_count_missing` | error | A capital item uses `amountUnit: "per_unit"` when `property.physical.unitCount` is absent, so it cannot be priced (the engine, if run anyway, models $0 and says so). The pointer is `amountUnit`. |
+| `capital_item_before_start` | warning | A capital item is dated in a month before `valuation.analysisStartDate` (`rentRoll.asOfDate` when absent), so it is in no cash flow. The pointer is the capital item. |
+| `capital_item_after_horizon` | warning | The file has no `valuation.dcf` and a capital item runs past month 12, the last month reported, so later outlays are in no output. The pointer is the capital item. |
+| `capital_item_after_hold` | warning | A capital item's timing extends past the DCF hold period (`> holdPeriodMonths` / `holdPeriodYears * 12`), so outlays after the hold are excluded from DCF cash flows. The pointer is the capital item. |
+| `capital_item_recoverable_unamortized` | warning | A capital item sets `recoverable: true` without `amortizationYears`. Only an amortized item is charged as an operating expense, so the flag does nothing. The pointer is `recoverable`. |
 | `option_field_mismatch` | error | A renewal-only field (`renewalTermMonths`, `renewalCount`, `rentBasis`, `fixedRent`, `percentOfMarket`) is set on an option whose `type` is not `renewal`, or `terminationFee` is set on an option whose `type` is not `termination`. |
 | `option_rent_incomplete` | error | A renewal option has `rentBasis` `fixed` without `fixedRent`, or `percent_of_market` without `percentOfMarket`. The pointer is the missing field. Not reported when `rentBasis` itself is illegal for the option type. |
 | `rollover_profile_unknown` | error | A leasing profile's `rolloverProfile` is not a key of `marketAssumptions.leasingProfiles`. |
@@ -81,15 +88,17 @@ Fields checked, in result order:
 7. `rentRoll.leases[].options[].rentBasis`
 8. `expenses.items[].category`
 9. `expenses.items[].amountUnit`
-10. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
-11. `marketAssumptions.leasingProfiles.<key>.escalation.type`
-12. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
-13. `valuation.dcf.discountTiming`
-14. `valuation.dcf.periodConvention`
-15. `valuation.dcf.terminalValue.method`
-16. `valuation.dcf.terminalValue.noiBasis`
-17. `valuation.directCap.noiBasis`
-18. `valuation.directCap.adjustments[].type`
+10. `expenses.capitalItems[].category`
+11. `expenses.capitalItems[].amountUnit`
+12. `marketAssumptions.leasingProfiles.<key>.marketRent.unit`
+13. `marketAssumptions.leasingProfiles.<key>.escalation.type`
+14. `marketAssumptions.leasingProfiles.<key>.reimbursementStructure`
+15. `valuation.dcf.discountTiming`
+16. `valuation.dcf.periodConvention`
+17. `valuation.dcf.terminalValue.method`
+18. `valuation.dcf.terminalValue.noiBasis`
+19. `valuation.directCap.noiBasis`
+20. `valuation.directCap.adjustments[].type`
 
 The allowed values are the schema's. The reference engine keeps them in
 `COMPUTED_ENUMS`, and the conformance harness fails if any list differs from

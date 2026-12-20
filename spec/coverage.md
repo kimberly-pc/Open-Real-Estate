@@ -148,7 +148,7 @@ thoroughly and **recovery income** and **lease optionality** crudely.
 | Taxes, insurance, CAM, R&M, utilities, mgmt fee (%EGR), admin, reserves | ✅ | ✅ | | category enum maps toward NCREIF expense taxonomy |
 | Recoverable flag, per-item growth override, below-the-line | ✅ | ✅ | | |
 | Property-tax reassessment on sale (CA Prop 13) | ✅ | ✅ | done (G4) | `valuation.taxReassessment`; going-in resets tax to price × rate, reversion loads the exit cap by the rate |
-| **One-time / dated capital expenditures (roof in yr 2)** | ✗ | — | **v0.2** | only a recurring `reserves` line today |
+| **One-time / dated capital expenditures (roof in yr 2)** | ✅ | ✅ | done (G6) | `expenses.capitalItems[]`; single-month (`date` or `startMonth`) or multi-month (`startMonth`..`endMonth`), `total` / `per_sf` / `per_unit`, optional escalation; below NOI in cash flows, DCF, and yield on cost |
 | Tax appeal / PILOT / abatement / special assessment | ✗ | — | v0.x | |
 | Ground rent (as an expense) | ✗ | — | v0.2 | pairs with the ground-lease row in §1 |
 
@@ -266,7 +266,7 @@ one PR.
 | **G3** | Expense gross-up to occupancy | under-collects on partially-occupied multi-tenant |
 | ~~**G4**~~ | ~~Property-tax reassessment on sale (going-in & reversion)~~ | **done** — `valuation.taxReassessment`; going-in tax = price × rate, reversion loads the exit cap. Mostly a reversion effect for NNN/NN (in-place tenant reimburses) |
 | ~~**G5**~~ | ~~Actual MG base-year amount (stop estimating by deflation)~~ | **done** — `reimbursement.baseYearExpenseAmount`; engine uses it exactly, deflation estimate only as fallback |
-| **G6** | One-time / dated capital expenditures in the DCF | only a recurring reserve today |
+| ~~**G6**~~ | ~~One-time / dated capital expenditures in the DCF~~ | **done** — `expenses.capitalItems[]` (single-month `date`/`startMonth` or multi-month `startMonth`..`endMonth`, `total`/`per_sf`/`per_unit`, optional expense-growth escalation); below NOI in cash flows, DCF, returns, and yield on cost |
 | ~~**G7**~~ | ~~Fix silent `gross` recoveries + apply `adminFeePercent`~~ | **done** — `adminFeePercent` now adds a markup on recoverable expenses (kept on the aggregate path so the lease still recovers its management fee); `gross` handled explicitly as $0 |
 | **G8** | Reserve the hierarchy field names (§10) | the one item with a clock |
 | **G9** | ~~Parking / IOS other-income line~~ **done** (`rentRoll.otherIncome.items[]`); ground-lease payment stream still open | missing outflow stream |
