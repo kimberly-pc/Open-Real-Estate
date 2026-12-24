@@ -9,8 +9,9 @@ import { computeAll, computePortfolio } from "../engine/dist/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(root, "demo", "index.html"), "utf8");
+const escSrc = html.match(/const esc = [^\n]+/)[0];
 const source = html.match(/function annualCfTable\(rows\) \{[\s\S]*?\n\}/)[0];
-const annualCfTable = new Function("usd", `${source}\nreturn annualCfTable;`)((n) => `{${n}}`);
+const annualCfTable = new Function("usd", `${escSrc}\n${source}\nreturn annualCfTable;`)((n) => `{${n}}`);
 
 function checkRows(label, rows) {
   const table = annualCfTable(rows);

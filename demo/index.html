@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page needs its own inline script and style; nothing else may run. Inline event handler
+     attributes (script-src-attr), plugins, <base> and form posts are off, scripts load only from this
+     origin, and a file cannot pull in images or fonts. connect-src stays open to http(s) because
+     the ?url= loader and the raw-GitHub example fallback fetch .ore files from anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ORE Viewer — drop .ore files</title>
 <style>
   :root {
@@ -29,7 +34,7 @@
   nav { display: flex; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   nav button { border: none; background: none; padding: 9px 14px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
   nav button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
-  nav button .pill { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #fde8c8; color: var(--warn); font-size: 11px; font-weight: 700; }
+  nav button .pill { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #fde8c8; color: #7a5200; font-size: 11px; font-weight: 700; }
   section { display: none; }
   section.on { display: block; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 16px 0; }
@@ -72,7 +77,7 @@
   input.ed.num { text-align: right; font-variant-numeric: tabular-nums; }
   input.ed:hover, select.ed:hover { border-bottom-color: var(--accent); background: #f3f7ff; }
   input.ed:focus, select.ed:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: #fff; border-bottom-color: transparent; }
-  input.ed::placeholder { color: #b3bdc9; }
+  input.ed::placeholder { color: var(--muted); }
   input.ed[type=date] { width: 13ch; }
   select.ed { cursor: pointer; padding-right: 0; }
   .edbox { accent-color: var(--accent); cursor: pointer; }
@@ -94,50 +99,73 @@
   .card input.ed.num, h2 input.ed { text-align: left; }
   main section { overflow-x: auto; }
   @media (max-width: 700px) { #results { position: static; } table.form td:first-child { width: auto; white-space: normal; } }
-  #refreshflash { display: none; position: fixed; right: 18px; bottom: 18px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: .92; }
+  /* the flash stays rendered (opacity, not display) so its live region announces */
+  #refreshflash { position: fixed; right: 18px; bottom: 18px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; }
+  #refreshflash.show { opacity: .92; }
+  #refreshflash:empty { padding: 0; }
+  /* accessibility: focus ring, skip link, screen-reader-only text, keyboard-operable chips and drop-zone button */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .skip { position: absolute; left: -9999px; top: 8px; z-index: 20; padding: 8px 14px; background: var(--ink); color: #fff; border-radius: 6px; }
+  .skip:focus { left: 8px; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; }
+  #filebar .chip button { font: inherit; font-size: 12px; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  /* a chip that is itself a button: the look of .chip, .chip.on and .chip.action, at the higher specificity the button reset needs */
+  #filebar button.chip { font: inherit; font-size: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; }
+  #filebar button.chip.on { color: var(--accent); font-weight: 600; background: #eef4ff; border-color: var(--accent); }
+  #filebar button.chip.action { color: var(--muted); border-style: dashed; }
+  #filebar span.chip { padding: 0; gap: 0; }
+  #filebar span.chip > button:first-child { padding: 4px 6px 4px 10px; border-radius: 14px 0 0 14px; }
+  #filebar span.chip > .x { padding: 4px 12px 4px 2px; border-radius: 0 14px 14px 0; color: var(--muted); font-weight: 700; }
+  #filebar span.chip > .x:hover { color: var(--bad); }
+  #choosebtn { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  button.linkbtn { font: inherit; color: inherit; background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
+  button.linkbtn:hover { color: var(--accent); text-decoration: underline; }
 </style>
 </head>
 <body>
+<a class="skip" href="#content">Skip to content</a>
 <header>
   <h1>ORE Viewer</h1>
   <span class="tag">Open Real Estate format — open a deal, change any number, see what it does, save the file. Runs entirely in your browser; nothing is uploaded.</span>
   <span class="links"><a href="../">About ORE</a><a href="https://github.com/graham1776/Open-Real-Estate">GitHub</a></span>
 </header>
 
-<div id="filebar"></div>
+<div id="filebar" role="group" aria-label="Open files"></div>
 
-<div id="drop">
-  <strong>Drop <span class="code">.ore</span> files here</strong> or click to choose — one file shows the deal, several show the portfolio.<br>
+<div id="content" tabindex="-1">
+<div id="drop" role="group" aria-label="Open deal files">
+  <strong>Drop <span class="code">.ore</span> files here</strong> or <button type="button" id="choosebtn">click to choose</button> — one file shows the deal, several show the portfolio.<br>
   <span style="font-size:12px">A .ore file is standard JSON — property, rent roll, expenses, assumptions, and valuation in one self-contained file.</span>
   <input type="file" id="file" accept=".ore,.json" multiple hidden>
   <div id="examples">
     <div><strong>No file yet?</strong> Open a sample deal and see how it works.</div>
     <div class="row"><button class="btn primary" data-x="multi-tenant-infill">Try an example deal</button> <button class="btn" id="newdeal" style="padding:9px 18px;font-size:14px">Start a new deal</button> <button class="btn" id="pastebtn" style="padding:9px 18px;font-size:14px">Paste JSON</button></div>
     <div id="pastebox" hidden>
-      <textarea id="pastetext" rows="8" spellcheck="false" placeholder="Paste the contents of a .ore file (it is JSON), for example the output of an AI assistant." style="width:100%;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-top:8px"></textarea>
+      <textarea id="pastetext" aria-label="Pasted .ore JSON" rows="8" spellcheck="false" placeholder="Paste the contents of a .ore file (it is JSON), for example the output of an AI assistant." style="width:100%;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-top:8px"></textarea>
       <div class="row"><button class="btn primary" id="pasteopen">Open</button> <button class="btn" id="pastecancel">Cancel</button></div>
     </div>
     <div class="row" id="example-chips"></div>
-    <div id="examples-msg" class="muted"></div>
+    <div id="examples-msg" class="muted" role="status" aria-live="polite"></div>
   </div>
 </div>
 
-<main id="single">
-  <div id="results"></div>
-  <nav id="tabs"></nav>
-  <section id="tab-summary"></section>
-  <section id="tab-rentroll"></section>
-  <section id="tab-expenses"></section>
-  <section id="tab-market"></section>
-  <section id="tab-valuation"></section>
-  <section id="tab-outputs"></section>
-  <section id="tab-warnings"></section>
-  <section id="tab-json"></section>
+<main id="single" aria-label="Deal">
+  <div id="results" role="region" aria-label="Key results"></div>
+  <nav id="tabs" role="tablist" aria-label="Deal sections"></nav>
+  <section id="tab-summary" role="tabpanel" aria-labelledby="tabbtn-summary"></section>
+  <section id="tab-rentroll" role="tabpanel" aria-labelledby="tabbtn-rentroll"></section>
+  <section id="tab-expenses" role="tabpanel" aria-labelledby="tabbtn-expenses"></section>
+  <section id="tab-market" role="tabpanel" aria-labelledby="tabbtn-market"></section>
+  <section id="tab-valuation" role="tabpanel" aria-labelledby="tabbtn-valuation"></section>
+  <section id="tab-outputs" role="tabpanel" aria-labelledby="tabbtn-outputs"></section>
+  <section id="tab-warnings" role="tabpanel" aria-labelledby="tabbtn-warnings"></section>
+  <section id="tab-json" role="tabpanel" aria-labelledby="tabbtn-json"></section>
 </main>
 
-<main id="portfolio"></main>
+<main id="portfolio" aria-label="Portfolio"></main>
+</div>
 
-<div id="refreshflash"></div>
+<div id="refreshflash" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <footer>
   ORE (Open Real Estate) — open format, open math. Outputs computed by the ORE reference engine; any simplification applied to a file is named in its Warnings tab.
@@ -148,10 +176,14 @@ import { computeAll, computePortfolio, lint } from "../engine/dist/index.js";
 import { createStarterDeal } from "../validator/starter-deal.js";
 
 const $ = (id) => document.getElementById(id);
-const usd = (n) => n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const num = (n, d = 0) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
-const pct = (n) => n == null ? "—" : `${num(n, 2)}%`;
+// Everything a file supplies reaches the page through esc() or one of these. A file can
+// carry a string where a number belongs (the viewer does not run the schema), so the
+// number formatters format only finite numbers and escape anything else.
 const esc = (s) => String(s ?? "—").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isNum = (n) => typeof n === "number" && Number.isFinite(n);
+const usd = (n) => n == null ? "—" : isNum(n) ? n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : esc(n);
+const num = (n, d = 0) => n == null ? "—" : isNum(n) ? n.toLocaleString("en-US", { maximumFractionDigits: d }) : esc(n);
+const pct = (n) => n == null ? "—" : isNum(n) ? `${num(n, 2)}%` : esc(n);
 const lintError = (p) => (p.severity ? p.severity === "error" : p.code !== "advice");
 const gapSpan = (n) => n == null ? "—" : `<span class="${n < 0 ? "gap-neg" : "gap-pos"}">${pct(n)}</span>`;
 
@@ -194,10 +226,10 @@ function applyText(entry, text) {
   }
 }
 
-function addEntry(entry) {
+function addEntry(entry, focusTarget) {
   state.files.push(entry);
   state.active = state.files.length > 1 ? "portfolio" : entry.id;
-  render();
+  render(focusTarget);
 }
 
 function removeEntry(id) {
@@ -263,15 +295,20 @@ setInterval(() => { if (state.watch && state.files.length) refreshAll(false); },
 let flashTimer = null;
 function flash(msg) {
   const el = $("refreshflash");
-  el.textContent = msg;
-  el.style.display = "block";
   clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => { el.style.display = "none"; }, Math.max(1800, msg.length * 60));
+  // clear, then set on the next tick: a live region announces a change, so the same text twice needs the gap
+  el.textContent = "";
+  setTimeout(() => { el.textContent = msg; }, 50);
+  el.classList.add("show");
+  flashTimer = setTimeout(() => { el.classList.remove("show"); el.textContent = ""; }, Math.max(1800, msg.length * 60));
 }
 
 // ---------------------------------------------------------------- render
 
-function render() {
+// `focusTarget` puts keyboard focus back after the redraw: a CSS selector, or "tab"
+// for the selected tab of the deal view. Without it, activating a control that the
+// redraw replaces would drop focus to <body>.
+function render(focusTarget) {
   const has = state.files.length > 0;
   $("drop").style.display = has ? "none" : "block";
   $("filebar").style.display = has ? "flex" : "none";
@@ -288,29 +325,144 @@ function render() {
     $("single").style.display = "block";
     renderSingle(entry);
   }
+  labelFields(document.body);
+  a11yTables(document.body);
+  if (focusTarget) {
+    const t = focusTarget === "tab" ? $("tabs").querySelector('button[aria-selected="true"]') : document.querySelector(focusTarget);
+    t?.focus();
+  }
+}
+
+// Accessibility post-pass, run after every render so the form code stays untouched.
+// Every generated field gets a name made of where it sits (the row it is in, the
+// column or form label, the card, the leasing profile) and what it is (the last key
+// of its data path, in words). Data tables get scope on their headers.
+const LEAF_WORDS = { ti: "TI", lc: "LC", sf: "SF", noi: "NOI", cpi: "CPI", ltv: "LTV", id: "ID" };
+const leafWords = (key) => String(key).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([a-zA-Z])(\d)/g, "$1 $2")
+  .split(" ").map((w) => LEAF_WORDS[w.toLowerCase()] ?? w.toLowerCase()).join(" ");
+const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const normWords = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+// label + leaf: the leaf adds what the label lacks (units, which of several fields); repeats are not said twice
+function composeName(label, leaf, several) {
+  if (!label) return capFirst(leaf);
+  const l = normWords(label), f = normWords(leaf);
+  if (l === f) return label;
+  if (!several && f.includes(l)) return capFirst(leaf);
+  if (!several && l.includes(f)) return label;
+  return `${label}, ${leaf}`;
+}
+function labelFields(root) {
+  const text = (n) => (n?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const controls = (n) => [...n.querySelectorAll("input:not([type=hidden]), select, textarea")];
+  const pathOf = (el) => { try { return JSON.parse(el.dataset.path); } catch { return null; } };
+  const rowOf = (el) => el.closest("tr");
+  const mainRows = (table) => [...table.querySelectorAll(":scope > tbody > tr")].filter((r) => !r.classList.contains("detail"));
+  const idField = (row) => row.querySelector("input[data-kind=text]");
+  // a row's name for the other fields in it: its first text field's value (suite, item), made unique within the table
+  const rowName = (row) => {
+    const table = row.closest("table"), rows = mainRows(table);
+    const names = rows.map((r, i) => {
+      const f = [...r.querySelectorAll("input[data-kind=text]")].find((x) => x.value.trim());
+      const vacant = !!r.querySelector('[data-path*="vacantSuites"]');
+      return f ? (vacant ? "vacant " : "") + f.value.trim() : "";
+    });
+    const i = rows.indexOf(row);
+    return !names[i] || names.filter((n) => n === names[i]).length > 1 ? `${names[i] || "row"} (row ${i + 1})`.trim() : names[i];
+  };
+  root.querySelectorAll("input, select, textarea").forEach((el) => {
+    if (el.type === "hidden" || el.hidden || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.closest("label")) return;
+    const path = pathOf(el);
+    const strs = (path ?? []).filter((p) => typeof p === "string");
+    const leaf = strs.length ? leafWords(strs.at(-1) === "name" && strs.length > 1 ? strs.slice(-2).join(" ") : strs.at(-1)) : "";
+    let row = rowOf(el), label = "", prefix = "", container = el.closest("td, th, .card, h2, .okbox") ?? el.parentElement, head = null, own = false;
+    const cell = el.closest("td, th");
+    const table = row?.closest("table");
+    if (cell && row && table) {
+      const detail = row.closest("tr.detail");
+      if (table.classList.contains("form")) {
+        // key/value form: the label is the nearest earlier cell with words and no field
+        const prev = [...row.cells].slice(0, cell.cellIndex).reverse().find((c) => text(c) && !controls(c).length);
+        label = text(prev);
+        const profile = text(table.tHead?.rows[0]?.cells[0]?.firstChild);
+        if (/^Profile:/.test(profile)) prefix = profile.replace(/^Profile:\s*/, "Profile ");
+        if (detail) { const main = detail.previousElementSibling; if (main && mainRows(main.closest("table")).includes(main)) prefix = rowName(main); }
+      } else {
+        // data grid: the column header (a colspan cell has none), and the row's name
+        let col = 0;
+        for (const c of row.cells) { if (c === cell) break; col += c.colSpan; }
+        const ths = [...(table.tHead?.rows[0]?.cells ?? [])];
+        let at = 0, h = null;
+        for (const t of ths) { if (col >= at && col < at + t.colSpan) h = t; at += t.colSpan; }
+        head = cell.colSpan === 1 && h ? (h.getAttribute("aria-label") || text(h)) : "";
+        label = head;
+        if (detail) { const main = detail.previousElementSibling; if (main) prefix = rowName(main); }
+        else if (idField(row) === el) own = true;
+        else prefix = rowName(row);
+      }
+    }
+    if (!label && !own) {
+      const card = el.closest(".card");
+      if (card) label = text(card.querySelector(".k"));
+      else if (el.closest("h2")) label = text(el.closest("h2")).replace(/\s*—.*$/, "");
+      else {
+        // text just before the field in the same block ("Concluded value (producer-stated):", "Leases up on")
+        let t = "";
+        for (let at = el; at && !at.matches("td, th, tr, section, main") && !t.replace(/[$\s]/g, ""); at = at.parentElement) {
+          t = "";
+          for (let n = at.previousSibling; n; n = n.previousSibling) t = text(n) + " " + t;
+        }
+        label = t.trim().replace(/:$/, "").replace(/\s*\$$/, "");
+      }
+    }
+    const peers = controls(container).filter((x) => x !== el);
+    const several = peers.length > 0;
+    const inHeading = !!el.closest("h2") && !!label;
+    let name;
+    if (own) name = `${head}, row ${mainRows(table).indexOf(row) + 1}`;
+    else {
+      name = inHeading ? label : label ? composeName(label, leaf, several) : (strs.length > 1 && !prefix ? leafWords(strs.slice(-2).join(" ")) : leaf);
+      // repeats of one field in one place (rent steps, growth steps): say which
+      const same = controls(container).filter((x) => pathOf(x)?.at?.(-1) === path?.at(-1));
+      if (same.length > 1) {
+        const yr = text(el.parentElement).match(/^yr (\d+)\+/);
+        name += yr ? `, from year ${yr[1]}` : `, ${same.indexOf(el) + 1} of ${same.length}`;
+      }
+      if (prefix) name = `${prefix}, ${name}`;
+    }
+    el.setAttribute("aria-label", capFirst(name) || "Value");
+  });
+}
+function a11yTables(root) {
+  root.querySelectorAll("table").forEach((t) => {
+    t.querySelectorAll("thead th").forEach((th) => {
+      th.setAttribute("scope", "col");
+      if (!th.textContent.trim() && !th.getAttribute("aria-label")) th.setAttribute("aria-label", "Actions");
+    });
+  });
 }
 
 function renderChips() {
   const bits = [];
   if (state.files.length > 1) {
-    bits.push(`<span class="chip ${state.active === "portfolio" ? "on" : ""}" data-act="portfolio">Portfolio (${state.files.length})</span>`);
+    bits.push(`<button type="button" class="chip ${state.active === "portfolio" ? "on" : ""}" data-act="portfolio" aria-pressed="${state.active === "portfolio"}">Portfolio (${state.files.length})</button>`);
   }
   for (const f of state.files) {
     const bad = f.error || f.problems.some(lintError);
-    bits.push(`<span class="chip ${state.active === f.id ? "on" : ""}" data-act="file" data-id="${f.id}">${bad ? "⚠ " : ""}${hasUnsaved(f) ? `<span class="dirtydot" title="Unsaved changes">●</span> ` : ""}${esc(f.name)}<span class="x" data-act="remove" data-id="${f.id}" title="Remove">×</span></span>`);
+    // two sibling buttons in one chip (a button cannot contain a button)
+    bits.push(`<span class="chip ${state.active === f.id ? "on" : ""}"><button type="button" data-act="file" data-id="${f.id}" aria-pressed="${state.active === f.id}">${bad ? `<span aria-hidden="true">⚠ </span><span class="sr">Has problems: </span>` : ""}${hasUnsaved(f) ? `<span class="dirtydot" aria-hidden="true" title="Unsaved changes">●</span><span class="sr">Unsaved: </span> ` : ""}${esc(f.name)}</button><button type="button" class="x" data-act="remove" data-id="${f.id}" title="Remove" aria-label="Remove ${esc(f.name)}">×</button></span>`);
   }
-  bits.push(`<span class="chip action" data-act="add">+ Add files</span>`);
-  bits.push(`<span class="chip action" data-act="new">+ New deal</span>`);
+  bits.push(`<button type="button" class="chip action" data-act="add">+ Add files</button>`);
+  bits.push(`<button type="button" class="chip action" data-act="new">+ New deal</button>`);
   const loaded = new Set(state.files.filter((f) => f.source.kind === "fetch").map((f) => f.name.replace(/\.ore$/, "")));
-  bits.push(`<select class="chip action" id="expick" title="Open one of the sample deals"><option value="">+ Open an example…</option>${EXAMPLES.filter((n) => !loaded.has(n)).map((n) => `<option value="${n}">${EXAMPLE_LABELS[n]}</option>`).join("")}</select>`);
-  bits.push(`<span class="chip action" data-act="refresh" title="Re-read all files from source">↻ Refresh</span>`);
+  bits.push(`<select class="chip action" id="expick" aria-label="Open an example deal" title="Open one of the sample deals"><option value="">+ Open an example…</option>${EXAMPLES.filter((n) => !loaded.has(n)).map((n) => `<option value="${n}">${EXAMPLE_LABELS[n]}</option>`).join("")}</select>`);
+  bits.push(`<button type="button" class="chip action" data-act="refresh" title="Re-read all files from source">↻ Refresh</button>`);
   bits.push(`<span id="watchwrap"><label><input type="checkbox" id="watchbox" ${state.watch ? "checked" : ""}> watch files for changes</label></span>`);
   $("filebar").innerHTML = bits.join("");
   $("filebar").querySelectorAll("[data-act]").forEach((el) => {
     el.onclick = (e) => {
       const act = el.dataset.act;
-      if (act === "portfolio") { state.active = "portfolio"; render(); }
-      else if (act === "file") { state.active = Number(el.dataset.id); render(); }
+      if (act === "portfolio") { state.active = "portfolio"; render('#filebar [data-act="portfolio"]'); }
+      else if (act === "file") { state.active = Number(el.dataset.id); render(`#filebar [data-act="file"][data-id="${el.dataset.id}"]`); }
       else if (act === "remove") {
         e.stopPropagation();
         const f = state.files.find((x) => x.id === Number(el.dataset.id));
@@ -326,7 +478,7 @@ function renderChips() {
   if (ex) ex.onchange = async () => {
     const n = ex.value;
     if (!n) return;
-    if (await loadExample(n)) { state.active = state.files[state.files.length - 1].id; render(); }
+    if (await loadExample(n)) { state.active = state.files[state.files.length - 1].id; render("tab"); }
     else flash("Couldn't load that example");
   };
   const wb = $("watchbox");
@@ -344,7 +496,7 @@ const TABS = [
 function renderSingle(entry) {
   if (entry.error && !entry.deal) {
     // Not parseable as JSON: offer the editor so the file can be repaired in place.
-    $("tabs").innerHTML = `<button data-t="summary">Summary</button><button data-t="json">Edit JSON</button>`;
+    $("tabs").innerHTML = tabBtn("summary", "Summary") + tabBtn("json", "Edit JSON");
     TABS.forEach(([id]) => $("tab-" + id).innerHTML = "");
     $("tab-summary").innerHTML = `<div class="errbox">${esc(entry.error)}</div>
       <p class="muted">Fix the file in the Edit JSON tab, then Apply.</p>`;
@@ -358,7 +510,7 @@ function renderSingle(entry) {
   const { deal, out, problems, error } = entry;
   const warnCount = (out?.warnings.length ?? 0) + problems.length + (error ? 1 : 0);
   $("tabs").innerHTML = TABS.map(([id, label]) =>
-    `<button data-t="${id}">${label}${id === "warnings" && warnCount ? `<span class="pill">${warnCount}</span>` : ""}</button>`).join("");
+    tabBtn(id, label, id === "warnings" && warnCount ? `<span class="sr">, </span><span class="pill">${warnCount}<span class="sr"> flagged</span></span>` : "")).join("");
   $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { state.tab = b.dataset.t; activate(state.tab); });
 
   // A tab that can't render (file missing fields mid-edit) shows an error box
@@ -381,11 +533,33 @@ function renderSingle(entry) {
   activate(state.tab);
 }
 
+const tabBtn = (id, label, extra = "") =>
+  `<button type="button" role="tab" id="tabbtn-${id}" aria-controls="tab-${id}" aria-selected="false" tabindex="-1" data-t="${id}">${label}${extra}</button>`;
+
 function activate(t) {
   if (!TABS.some(([id]) => id === t)) t = "summary";
-  $("tabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  $("tabs").querySelectorAll("button").forEach((b) => {
+    const on = b.dataset.t === t;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.setAttribute("tabindex", on ? "0" : "-1");
+  });
   TABS.forEach(([id]) => $("tab-" + id).classList.toggle("on", id === t));
 }
+
+// Arrow keys, Home and End move between tabs (automatic activation: switching a
+// tab only toggles which panel shows, so it is cheap).
+$("tabs").addEventListener("keydown", (e) => {
+  const btns = [...$("tabs").querySelectorAll("button[role=tab]")];
+  const i = btns.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowRight: (i + 1) % btns.length, ArrowLeft: (i - 1 + btns.length) % btns.length, Home: 0, End: btns.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  state.tab = btns[next].dataset.t;
+  activate(state.tab);
+  btns[next].focus();
+});
 
 function card(k, v, s) { return `<div class="card"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`; }
 
@@ -430,7 +604,7 @@ const fmtNum = (n, d) => n == null || n === "" ? "" : Number(n).toLocaleString("
 function edNum(path, value, opts = {}) {
   const shown = opts.plain ? String(value ?? "") : fmtNum(value, opts.d);
   const w = opts.w ?? Math.max(4, shown.length + 2);
-  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" data-path="${pathAttr(path)}" data-raw="${value ?? ""}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
+  return `${opts.pre ?? ""}<input class="ed num" data-kind="num" data-path="${pathAttr(path)}" data-raw="${esc(value ?? "")}" data-shown="${esc(shown)}" ${opts.req ? "data-req=1" : ""} value="${esc(shown)}" placeholder="—" style="width:${w}ch" title="${esc(opts.title ?? "Click to change")}">${opts.post ?? ""}`;
 }
 function edText(path, value, opts = {}) {
   const v = value ?? "";
@@ -727,8 +901,8 @@ function renderSummary(deal, out) {
       ${card("In-place rent", r ? usd(r.inPlaceAnnualBaseRent) : "—", r?.inPlaceWARentPerSFPerMonth != null ? `$${num(r.inPlaceWARentPerSFPerMonth, 2)}/SF/mo${units && r ? ` · ${usd(r.inPlaceAnnualBaseRent / 12 / Math.max(1, deal.rentRoll.leases.length))}/unit/mo` : ""}` : "")}
       ${card("Vs market", r ? gapSpan(r.inPlaceVsMarketPercent) : "—", r?.marketRentPerSFPerMonth != null ? `market $${num(r.marketRentPerSFPerMonth, 2)}/SF/mo` : "")}
       ${out?.leaseMetrics ? card("WALT", out.leaseMetrics.waltYearsByRent != null ? `${num(out.leaseMetrics.waltYearsByRent, 1)} yrs` : "—", `${num(out.leaseMetrics.rollNext12ByRentPercent, 1)}% rolls &lt;12 mo`) : ""}
-      ${card("Year built", ph.yearBuilt ?? "—", ph.yearRenovated ? `renovated ${ph.yearRenovated}` : "")}
-      ${ph.clearHeightFt ? card("Clear height", `${ph.clearHeightFt} ft`) : ""}
+      ${card("Year built", esc(ph.yearBuilt), ph.yearRenovated ? `renovated ${esc(ph.yearRenovated)}` : "")}
+      ${ph.clearHeightFt ? card("Clear height", `${esc(ph.clearHeightFt)} ft`) : ""}
       ${ph.dockHighDoors != null || ph.gradeLevelDoors != null ? card("Loading", `${num(ph.dockHighDoors)} DH / ${num(ph.gradeLevelDoors)} GL`) : ""}
       ${card("Site", deal.property.siteAreaAcres ? `${num(deal.property.siteAreaAcres, 2)} ac` : "—", ph.coverageRatio ? `${num(ph.coverageRatio * 100)}% coverage` : "")}
     </div>
@@ -786,8 +960,8 @@ function renderRentRoll(deal, entry) {
     </tr>`;
     if (!open) return main;
     const steps = l.baseRent.schedule.map((s, k) => `<div>${edDate([...L, i, "baseRent", "schedule", k, "startDate"], s.startDate, { req: true })} ${edNum([...L, i, "baseRent", "schedule", k, "amount"], s.amount, { req: true })} ${l.baseRent.schedule.length > 1 ? opBtn("rmStep", "×", { i, j: k }, "Remove this rent step") : ""}</div>`).join("");
-    const opts = (l.options ?? []).map((o) => esc(o.type) + (o.type === "renewal" && o.rentBasis ? ` @ ${esc(o.rentBasis)}${o.rentBasis === "fixed" && o.fixedRent != null ? " " + o.fixedRent : o.rentBasis === "percent_of_market" && o.percentOfMarket != null ? " " + o.percentOfMarket + "%" : ""}` : "")).join(", ");
-    const free = (l.freeRent ?? []).map((f) => `${esc(f.startDate)} → ${esc(f.endDate)}${f.percentAbated != null && f.percentAbated !== 100 ? ` (${f.percentAbated}%)` : ""}`).join("; ");
+    const opts = (l.options ?? []).map((o) => esc(o.type) + (o.type === "renewal" && o.rentBasis ? ` @ ${esc(o.rentBasis)}${o.rentBasis === "fixed" && o.fixedRent != null ? " " + esc(o.fixedRent) : o.rentBasis === "percent_of_market" && o.percentOfMarket != null ? " " + esc(o.percentOfMarket) + "%" : ""}` : "")).join(", ");
+    const free = (l.freeRent ?? []).map((f) => `${esc(f.startDate)} → ${esc(f.endDate)}${f.percentAbated != null && f.percentAbated !== 100 ? ` (${esc(f.percentAbated)}%)` : ""}`).join("; ");
     return main + `<tr class="detail"><td></td><td colspan="7">
       <table class="form"><tbody>
         <tr><td>Lease ID</td><td class="code">${esc(l.leaseId)}</td><td>Industry</td><td>${edText([...L, i, "tenant", "industry"], l.tenant.industry, { w: 26 })}</td></tr>
@@ -828,7 +1002,7 @@ function renderExpenses(deal) {
       <td>${opBtn("rmExpense", "×", { i }, "Remove this expense item")}</td></tr>`;
   }).join("");
   $("tab-expenses").innerHTML = `<h2>Operating expenses (annualized as of ${esc(deal.rentRoll.asOfDate)})</h2>
-    <table><thead><tr><th>Item</th><th>Category</th><th class="num">Amount</th><th>Unit</th><th class="num">Annual</th><th class="num">$/SF/yr</th><th title="Recoverable from tenants">Recov.</th><th title="Below the line: excluded from NOI">Below NOI</th><th title="Growth rate for this item, if different from the general expense growth">Own growth</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <table><thead><tr><th>Item</th><th>Category</th><th class="num">Amount</th><th>Unit</th><th class="num">Annual</th><th class="num">$/SF/yr</th><th aria-label="Recoverable" title="Recoverable from tenants">Recov.</th><th title="Below the line: excluded from NOI">Below NOI</th><th title="Growth rate for this item, if different from the general expense growth">Own growth</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p>${opBtn("addExpense", "+ Add expense item")}</p>
     ${deal.expenses.notes ? `<p class="muted">${esc(deal.expenses.notes)}</p>` : ""}`;
 }
@@ -851,7 +1025,7 @@ function renderMarket(deal) {
   const M = ["marketAssumptions"];
   const growthEd = (k) => {
     const g = ma.growth?.[k];
-    if (Array.isArray(g)) return g.map((s, i) => `<div class="s">yr ${s.fromYear}+ ${edNum([...M, "growth", k, i, "annualPercent"], s.annualPercent, { w: 5, req: true, post: "%" })}</div>`).join("") + opBtn("growthFlat", "use one rate", { k }, "Replace the stepped curve with a single annual rate");
+    if (Array.isArray(g)) return g.map((s, i) => `<div class="s">yr ${esc(s.fromYear)}+ ${edNum([...M, "growth", k, i, "annualPercent"], s.annualPercent, { w: 5, req: true, post: "%" })}</div>`).join("") + opBtn("growthFlat", "use one rate", { k }, "Replace the stepped curve with a single annual rate");
     return edNum([...M, "growth", k], g, { w: 5, req: k !== "cpi", post: "%/yr" });
   };
   const profs = Object.entries(ma.leasingProfiles ?? {}).map(([k, p]) => {
@@ -920,7 +1094,7 @@ function renderValuation(deal, out) {
   if (!v) { $("tab-valuation").innerHTML = `<p class="muted">No valuation module in this file.</p>`; return; }
   const V = ["valuation"];
   let html = `<div class="cards">
-    ${card("Methods", v.methods.join(", "))}
+    ${card("Methods", esc(v.methods.join(", ")))}
     ${card("Interest / premise", `${esc(v.interestAppraised ?? "leased_fee")} / ${esc(v.valuePremise ?? "as_is")}`)}
     ${card("Purchase price", edNum([...V, "purchasePrice"], v.purchasePrice, { pre: "$", d: 0 }), `+ ${edNum([...V, "acquisitionCostsPercent"], v.acquisitionCostsPercent, { w: 5 })}% costs`)}
     ${card("Analysis start", edDate([...V, "analysisStartDate"], v.analysisStartDate, { req: true }))}
@@ -938,7 +1112,7 @@ function renderValuation(deal, out) {
     const d = v.directCap, C = [...V, "directCap"];
     html += `<h2>Direct capitalization</h2><table class="form"><tbody>
       <tr><td>Cap rate / basis</td><td>${edNum([...C, "capRatePercent"], d.capRatePercent, { req: true, w: 6, post: "%" })} on ${ENUMS.directCapBasis.includes(d.noiBasis) ? edSel([...C, "noiBasis"], d.noiBasis, ENUMS.directCapBasis, { req: true }) : esc(label(d.noiBasis))} NOI</td></tr>
-      ${d.nearTermAdjustments ? `<tr><td>Near-term deductions</td><td>${edNum([...C, "nearTermAdjustments", "periodMonths"], d.nearTermAdjustments.periodMonths, { req: true, w: 5, d: 0 })} months${d.nearTermAdjustments.discountRatePercent ? `, PV @ ${d.nearTermAdjustments.discountRatePercent}%` : ", face value"}</td></tr>` : ""}
+      ${d.nearTermAdjustments ? `<tr><td>Near-term deductions</td><td>${edNum([...C, "nearTermAdjustments", "periodMonths"], d.nearTermAdjustments.periodMonths, { req: true, w: 5, d: 0 })} months${d.nearTermAdjustments.discountRatePercent ? `, PV @ ${esc(d.nearTermAdjustments.discountRatePercent)}%` : ", face value"}</td></tr>` : ""}
       ${d.markToMarket ? `<tr><td>Mark-to-market</td><td>PV @ ${edNum([...C, "markToMarket", "discountRatePercent"], d.markToMarket.discountRatePercent, { req: true, w: 6, post: "%" })}</td></tr>` : ""}
       ${(d.adjustments ?? []).map((a, i) => `<tr><td>${esc(a.name)}</td><td>${a.type === "deduction" ? "−" : "+"}${edNum([...C, "adjustments", i, "amount"], a.amount, { req: true, pre: "$", d: 0 })} <span class="muted">${esc(a.category ?? "")}</span></td></tr>`).join("")}
     </tbody></table>`;
@@ -965,8 +1139,8 @@ function renderValuation(deal, out) {
     const c = v.costApproach;
     html += `<h2>Cost approach</h2><table><tbody>
       <tr><td>Land</td><td>${c.landValue.amount ? usd(c.landValue.amount) : `$${num(c.landValue.perAcreAmount)}/acre`}</td></tr>
-      <tr><td>Replacement cost</td><td>${c.improvements.replacementCostNew ? usd(c.improvements.replacementCostNew) : `$${num(c.improvements.replacementCostNewPerSF)}/SF`}${c.improvements.entrepreneurialProfitPercent ? ` + ${c.improvements.entrepreneurialProfitPercent}% profit` : ""}</td></tr>
-      ${c.depreciation ? `<tr><td>Depreciation</td><td>${["physicalDeteriorationPercent", "functionalObsolescencePercent", "externalObsolescencePercent"].filter((k) => c.depreciation[k] != null).map((k) => `${k.replace(/Percent$/, "").replace(/([A-Z])/g, " $1").toLowerCase()} ${c.depreciation[k]}%`).join(", ")}</td></tr>` : ""}
+      <tr><td>Replacement cost</td><td>${c.improvements.replacementCostNew ? usd(c.improvements.replacementCostNew) : `$${num(c.improvements.replacementCostNewPerSF)}/SF`}${c.improvements.entrepreneurialProfitPercent ? ` + ${esc(c.improvements.entrepreneurialProfitPercent)}% profit` : ""}</td></tr>
+      ${c.depreciation ? `<tr><td>Depreciation</td><td>${["physicalDeteriorationPercent", "functionalObsolescencePercent", "externalObsolescencePercent"].filter((k) => c.depreciation[k] != null).map((k) => `${k.replace(/Percent$/, "").replace(/([A-Z])/g, " $1").toLowerCase()} ${esc(c.depreciation[k])}%`).join(", ")}</td></tr>` : ""}
       ${c.indicatedValue ? `<tr><td>Indicated value (stated)</td><td>${usd(c.indicatedValue)}</td></tr>` : ""}
     </tbody></table>`;
   }
@@ -998,20 +1172,20 @@ function renderOutputs(deal, out, err) {
     <div class="cards">
       ${card("Year-1 NOI", usd(out.noi.year1NOI))}
       ${card("Stabilized NOI (at market)", usd(out.noi.stabilizedAtMarketNOI))}
-      ${card("Direct cap value", d ? usd(d.indicatedValue) : "—", d ? `${d.capRatePercent}% on ${esc(label(d.basis).toLowerCase())} NOI · $${num(d.perSF, 0)}/SF` : "")}
-      ${card("DCF value", c ? usd(c.indicatedValue) : "—", c ? `${c.holdMonths} mo @ ${c.discountRatePercent}% · $${num(c.perSF, 0)}/SF` : "")}
+      ${card("Direct cap value", d ? usd(d.indicatedValue) : "—", d ? `${esc(d.capRatePercent)}% on ${esc(label(d.basis).toLowerCase())} NOI · $${num(d.perSF, 0)}/SF` : "")}
+      ${card("DCF value", c ? usd(c.indicatedValue) : "—", c ? `${esc(c.holdMonths)} mo @ ${esc(c.discountRatePercent)}% · $${num(c.perSF, 0)}/SF` : "")}
       ${card("Concluded value", usd(out.concluded.value), esc(out.concluded.source ?? ""))}
     </div>
     ${d ? `<h2>Direct cap walk</h2><table><tbody>
       <tr><td>Basis NOI (${esc(label(d.basis).toLowerCase())})</td><td class="num">${usd(d.basisNOI)}</td></tr>
-      <tr><td>Capped @ ${d.capRatePercent}%</td><td class="num">${usd(d.grossValue)}</td></tr>
+      <tr><td>Capped @ ${esc(d.capRatePercent)}%</td><td class="num">${usd(d.grossValue)}</td></tr>
       ${d.adjustmentsApplied.map((a) => `<tr><td>${esc(a.name)}</td><td class="num">${usd(a.amount)}</td></tr>`).join("")}
       <tr><td><strong>Indicated value</strong></td><td class="num"><strong>${usd(d.indicatedValue)}</strong></td></tr>
     </tbody></table>` : ""}
     ${c ? `<h2>DCF walk</h2><table><tbody>
-      <tr><td>PV of operating cash flows (${c.holdMonths} mo @ ${c.discountRatePercent}%)</td><td class="num">${usd(c.pvOperating)}</td></tr>
+      <tr><td>PV of operating cash flows (${esc(c.holdMonths)} mo @ ${esc(c.discountRatePercent)}%)</td><td class="num">${usd(c.pvOperating)}</td></tr>
       <tr><td>Terminal value (gross → net of selling costs)</td><td class="num">${usd(c.terminalGross)} → ${usd(c.terminalNet)}</td></tr>
-      <tr><td>PV of reversion @ ${c.reversionDiscountRatePercent}%</td><td class="num">${usd(c.pvTerminal)}</td></tr>
+      <tr><td>PV of reversion @ ${esc(c.reversionDiscountRatePercent)}%</td><td class="num">${usd(c.pvTerminal)}</td></tr>
       <tr><td><strong>Indicated value</strong></td><td class="num"><strong>${usd(c.indicatedValue)}</strong></td></tr>
       ${deal.valuation?.purchasePrice ? `<tr><td class="muted">vs purchase price</td><td class="num muted">${usd(deal.valuation.purchasePrice)} (${num(((c.indicatedValue - deal.valuation.purchasePrice) / deal.valuation.purchasePrice) * 100, 1)}%)</td></tr>` : ""}
     </tbody></table>` : ""}
@@ -1025,8 +1199,8 @@ function renderOutputs(deal, out, err) {
     </div>` : ""}
     ${out.cashFlows?.annual?.length ? annualCfTable(out.cashFlows.annual) : ""}
     ${out.sensitivity ? `<h2>Sensitivity <span class="muted">(DCF value: discount rate × ${out.sensitivity.exitCapRatesPercent ? "exit cap rate" : "—"})</span></h2>
-    <table><thead><tr><th>Discount \\ Exit cap</th>${(out.sensitivity.exitCapRatesPercent ?? ["value"]).map((c2) => `<th class="num">${typeof c2 === "number" ? c2 + "%" : c2}</th>`).join("")}</tr></thead><tbody>
-      ${out.sensitivity.values.map((row, i) => `<tr><td>${out.sensitivity.discountRatesPercent[i]}%</td>${row.map((v) => `<td class="num">${usd(v)}</td>`).join("")}</tr>`).join("")}
+    <table><thead><tr><th>Discount \\ Exit cap</th>${(out.sensitivity.exitCapRatesPercent ?? ["value"]).map((c2) => `<th class="num">${typeof c2 === "number" ? c2 + "%" : esc(c2)}</th>`).join("")}</tr></thead><tbody>
+      ${out.sensitivity.values.map((row, i) => `<tr><td>${esc(out.sensitivity.discountRatesPercent[i])}%</td>${row.map((v) => `<td class="num">${usd(v)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>` : ""}`;
 }
 
@@ -1036,7 +1210,7 @@ function annualCfTable(rows) {
   const capital = rows.some((r) => r.capitalItems !== undefined);
   return `<h2>Annual cash flows</h2>
     <div style="overflow-x:auto"><table><thead><tr><th>Year</th><th class="num">Base rent</th><th class="num">Free rent</th><th class="num">Vacancy</th><th class="num">Recoveries</th><th class="num">Other income</th><th class="num">Gen vac / credit</th><th class="num">EGR</th><th class="num">Opex + mgmt</th><th class="num">NOI</th>${reserves ? `<th class="num">Reserves</th>` : ""}${capital ? `<th class="num">Capital items</th>` : ""}<th class="num">TI + LC</th><th class="num">Cash flow</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${r.year}${r.months < 12 ? ` <span class="muted">(${r.months} mo)</span>` : ""}</td><td class="num">${usd(r.scheduledBaseRent)}</td><td class="num">${usd(r.freeRent)}</td><td class="num">${usd(r.absorptionVacancy)}</td><td class="num">${usd(r.expenseRecoveries)}</td><td class="num">${usd(r.otherIncome ?? 0)}</td><td class="num">${usd(r.generalVacancy + r.creditLoss)}</td><td class="num">${usd(r.effectiveGrossRevenue)}</td><td class="num">${usd(r.operatingExpenses + r.managementFee)}</td><td class="num"><strong>${usd(r.noi)}</strong></td>${reserves ? `<td class="num">${usd(r.belowTheLine)}</td>` : ""}${capital ? `<td class="num">${usd(r.capitalItems)}</td>` : ""}<td class="num">${usd(r.tiCosts + r.lcCosts)}</td><td class="num">${usd(r.cashFlow)}</td></tr>`).join("")}
+      ${rows.map((r) => `<tr><td>${esc(r.year)}${r.months < 12 ? ` <span class="muted">(${esc(r.months)} mo)</span>` : ""}</td><td class="num">${usd(r.scheduledBaseRent)}</td><td class="num">${usd(r.freeRent)}</td><td class="num">${usd(r.absorptionVacancy)}</td><td class="num">${usd(r.expenseRecoveries)}</td><td class="num">${usd(r.otherIncome ?? 0)}</td><td class="num">${usd(r.generalVacancy + r.creditLoss)}</td><td class="num">${usd(r.effectiveGrossRevenue)}</td><td class="num">${usd(r.operatingExpenses + r.managementFee)}</td><td class="num"><strong>${usd(r.noi)}</strong></td>${reserves ? `<td class="num">${usd(r.belowTheLine)}</td>` : ""}${capital ? `<td class="num">${usd(r.capitalItems)}</td>` : ""}<td class="num">${usd(r.tiCosts + r.lcCosts)}</td><td class="num">${usd(r.cashFlow)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
 
@@ -1071,10 +1245,10 @@ function renderEditor(entry) {
       <button class="btn" id="ed-save">${canWriteInPlace(entry) ? "Save to disk" : "Save As…"}</button>
       <button class="btn" id="ed-download">Download copy</button>
       <button class="btn" id="ed-revert" ${dirty ? "" : "disabled"}>Revert</button>
-      <span class="muted" style="font-size:12px" id="ed-hint">${dirty ? "Unsaved edits" : "Edit below; Ctrl/⌘-S saves"}</span>
+      <span class="muted" style="font-size:12px" id="ed-hint" aria-live="polite">${dirty ? "Unsaved edits" : "Edit below; Ctrl/⌘-S saves"}</span>
     </div>
-    <div id="ed-msg"></div>
-    <textarea id="ed-text" spellcheck="false"></textarea>`;
+    <div id="ed-msg" role="status" aria-live="polite"></div>
+    <textarea id="ed-text" aria-label="Deal JSON" spellcheck="false"></textarea>`;
   const ta = $("ed-text");
   ta.value = entry.draft ?? entry.text;
   ta.oninput = () => {
@@ -1222,7 +1396,7 @@ function renderPortfolio() {
   const t = p.totals;
   const maxExpSF = Math.max(...p.leaseExpirations.map((e) => e.sf), 1);
   $("portfolio").innerHTML = `
-    <h2>Portfolio — ${p.dealCount} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
+    <h2>Portfolio — ${esc(p.dealCount)} deals${invalid.length ? ` <span class="muted">(${invalid.length} invalid file${invalid.length > 1 ? "s" : ""} excluded)</span>` : ""}</h2>
     <div class="cards">
       ${card("Building SF", num(t.buildingSF), `${num(t.vacantSF)} SF vacant`)}
       ${card("Occupancy", pct(t.occupancyPercent))}
@@ -1237,10 +1411,10 @@ function renderPortfolio() {
 
     <h2>Deals <span class="muted">(click a row to open the deal)</span></h2>
     <table><thead><tr><th>Deal</th><th>Location</th><th class="num">SF</th><th class="num">Occ %</th><th class="num">$/SF/mo</th><th class="num">Vs market</th><th class="num">Year-1 NOI</th><th class="num">Value</th><th class="num">$/SF</th><th class="num">Unlev IRR</th></tr></thead><tbody>
-      ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td>${esc(d.name)}<div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
+      ${p.deals.map((d, i) => `<tr class="rowlink" data-deal="${valid[i].id}"><td><button type="button" class="linkbtn" data-deal="${valid[i].id}">${esc(d.name)}</button><div class="muted code">${esc(d.label)}</div></td><td>${esc(d.cityState)}</td><td class="num">${num(d.buildingSF)}</td><td class="num">${num(d.occupancyPercent, 1)}</td><td class="num">${num(d.inPlaceWARentPerSFPerMonth, 2)}</td><td class="num">${gapSpan(d.inPlaceVsMarketPercent)}</td><td class="num">${usd(d.year1NOI)}</td><td class="num">${usd(d.concludedValue)}</td><td class="num">${num(d.valuePerSF, 0)}</td><td class="num">${pct(d.unleveredIRRPercent)}</td></tr>`).join("")}
     </tbody></table>
 
-    ${p.returns ? `<h2>Portfolio returns <span class="muted">(${p.returns.includedDeals.length} of ${p.dealCount} deals${p.returns.excludedDeals.length ? "; excluded: " + p.returns.excludedDeals.map(esc).join(", ") : ""})</span></h2>
+    ${p.returns ? `<h2>Portfolio returns <span class="muted">(${p.returns.includedDeals.length} of ${esc(p.dealCount)} deals${p.returns.excludedDeals.length ? "; excluded: " + p.returns.excludedDeals.map(esc).join(", ") : ""})</span></h2>
     <div class="cards">
       ${card("Unlevered IRR", pct(p.returns.unlevered.irrPercent), `${num(p.returns.unlevered.equityMultiple, 2)}x on ${usd(p.returns.unlevered.initialInvestment)}`)}
       ${p.returns.levered ? card("Levered IRR", pct(p.returns.levered.irrPercent), `${num(p.returns.levered.equityMultiple, 2)}x on ${usd(p.returns.levered.initialEquity)} equity`) : ""}
@@ -1249,7 +1423,7 @@ function renderPortfolio() {
 
     <h2>Lease expirations <span class="muted">(in-place leases, calendar year)</span></h2>
     <table><thead><tr><th>Year</th><th class="num">SF expiring</th><th class="num">% of portfolio</th><th class="num">Expiring rent</th><th style="width:30%"></th></tr></thead><tbody>
-      ${p.leaseExpirations.map((e) => `<tr><td>${e.year}</td><td class="num">${num(e.sf)}</td><td class="num">${pct(e.percentOfPortfolioSF)}</td><td class="num">${usd(e.expiringAnnualRent)}</td><td><span class="bar" style="width:${Math.max(2, (e.sf / maxExpSF) * 100)}%"></span></td></tr>`).join("")}
+      ${p.leaseExpirations.map((e) => `<tr><td>${esc(e.year)}</td><td class="num">${num(e.sf)}</td><td class="num">${pct(e.percentOfPortfolioSF)}</td><td class="num">${usd(e.expiringAnnualRent)}</td><td><span class="bar" style="width:${Math.max(2, (e.sf / maxExpSF) * 100)}%"></span></td></tr>`).join("")}
     </tbody></table>
 
     <h2>Top tenants</h2>
@@ -1262,7 +1436,7 @@ function renderPortfolio() {
     ${p.warnings.length ? `<h2>Warnings</h2>` + p.warnings.map((w) => `<div class="warnbox"><span class="code">${esc(w.code)}</span> — ${esc(w.message)}</div>`).join("") : ""}
   `;
   $("portfolio").querySelectorAll("tr.rowlink").forEach((tr) => {
-    tr.onclick = () => { state.active = Number(tr.dataset.deal); render(); };
+    tr.onclick = () => { state.active = Number(tr.dataset.deal); render("tab"); };
   });
 }
 
@@ -1335,22 +1509,22 @@ const EXAMPLE_LABELS = {
 const EXAMPLES = Object.keys(EXAMPLE_LABELS);
 const EXAMPLE_REMOTE = "https://raw.githubusercontent.com/graham1776/Open-Real-Estate/main/examples/";
 
-async function loadExample(n) {
+async function loadExample(n, focusTarget) {
   for (const url of [`../examples/${n}.ore`, EXAMPLE_REMOTE + n + ".ore"]) {
     try {
       const r = await fetch(url, { cache: "no-store" });
       if (!r.ok) continue;
-      addEntry(makeEntry(n + ".ore", await r.text(), { kind: "fetch", url }));
+      addEntry(makeEntry(n + ".ore", await r.text(), { kind: "fetch", url }), focusTarget);
       return true;
     } catch { /* try the next source */ }
   }
   return false;
 }
 
-async function loadExamples(names) {
+async function loadExamples(names, focusTarget) {
   $("examples-msg").textContent = "Loading…";
   const failed = [];
-  for (const n of names) if (!(await loadExample(n))) failed.push(n);
+  for (const n of names) if (!(await loadExample(n, n === names[names.length - 1] ? focusTarget : undefined))) failed.push(n);
   $("examples-msg").textContent = failed.length
     ? `Couldn't load ${failed.join(", ")}. The examples live in the repo's examples/ folder on GitHub.` : "";
 }
@@ -1360,7 +1534,7 @@ $("example-chips").innerHTML = EXAMPLES.map((n) => `<button class="chip" data-x=
 $("examples").onclick = (e) => {
   e.stopPropagation();
   const b = e.target.closest("button[data-x]");
-  if (b) loadExamples(b.dataset.x === "__all" ? EXAMPLES : [b.dataset.x]);
+  if (b) loadExamples(b.dataset.x === "__all" ? EXAMPLES : [b.dataset.x], b.dataset.x === "__all" ? '#filebar [data-act="portfolio"]' : "tab");
 };
 
 // Open a .ore file from a URL (?url=). The server must allow cross-origin reads:
