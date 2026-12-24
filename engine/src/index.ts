@@ -8,7 +8,7 @@
 //   - rollover: true two-branch (renewal vs new tenant) expected-value
 //     blending, memoized, with branch-correct timing of downtime, free rent,
 //     and TI/LC (split, not lumped)
-//   - general vacancy: de-duplicated against explicit modeled downtime
+//   - general vacancy: de-duplicated against explicit modeled downtime and abated (free) rent
 //   - DCF: mid-period and annual discounting conventions; unfunded free-rent
 //     obligations deducted at exit when requested
 //   - debt: full amortization schedule, levered cash flows, levered returns
@@ -1006,6 +1006,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
   // (SF-fraction part and direct-dollar part, kept apart because the first scales with the month's
   // recoverable expenses), come out of the base the general-vacancy allowance is charged on.
   const gvExPot = new Array<number>(horizon).fill(0);
+  const gvExFree = new Array<number>(horizon).fill(0);
   const gvExRecFrac = new Array<number>(horizon).fill(0);
   const gvExRecDirect = new Array<number>(horizon).fill(0);
   // recovery pools: the fraction of each pool recovered in a month, and the leases that took a defaulted share
@@ -1149,6 +1150,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
       if (profile) contractVsMarket[m]! += rate - marketRate(profile, lsf, m, ctx);
       if (lease.excludeFromGeneralVacancy) {
         gvExPot[m]! += rate;
+        gvExFree[m]! += rate * (1 - ab.rentFactor);
         gvExRecFrac[m]! += (total.recovNNN[m]! - recFrac0) / ctx.buildingSF;
         gvExRecDirect[m]! += mgRecov[m]! - recDirect0;
       }
@@ -1339,7 +1341,7 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     // Percent fees are charged on a stated base, and a recoverable fee is itself recovered
     // from tenants, so recoveries (Rc) and the fee depend on each other. Closed form:
     //   R = scheduled rent, G = R + Rc (gross revenue before allowances),
-    //   g, c = general-vacancy and credit-loss rates, ev = explicit vacancy (downtime),
+    //   g, c = general-vacancy and credit-loss rates, ev = explicit vacancy (downtime + abated rent),
     //   gvLoss = g*(POT + Rc) - ev  (active branch; else 0),   cl = c*(G - gvLoss)
     //   N (EGR after both allowances) = (1-c)*(G - gvLoss) = a + b*Rc, with
     //     active branch: K = g*POT - ev, a = (1-c)*(R - K), b = (1-c)*(1-g)
@@ -1351,14 +1353,16 @@ export function buildModel(deal: OreFile, horizon: number, warnings: Warnings): 
     //     Rc * (1 - rf*(pEr*b + pTr)) = Rfix + rf*(pEr*a + (pRr + pTr)*R)
     //   The branch is taken when its own solution has gvLoss >= 0 (the max() is continuous).
     // A fee is never negative: the egr part is charged on max(0, N), since N can go below zero
-    // when the general-vacancy allowance exceeds a month's revenue (e.g. a fully abated month).
+    // when the general-vacancy allowance exceeds a month's revenue (e.g. unit-mix deductions that take almost all of the rent).
     // The recovered fee then carries pEr*max(0, N), so Rc is the fixed point of max(f1, f2),
     // f1 with pEr and f2 without; both are increasing with slope < 1, so that fixed point is
     // the larger of their two fixed points.
     const rentCollected = total.sched[m]!;
     let fixedRecov = recovFrac * e.recoverableUnpooled + mgRecov[m]! + total.recovMG[m]!;
     for (const [id, pm] of Object.entries(e.pools)) fixedRecov += Math.min(1, poolFrac.get(id)![m]!) * pm.recoverable;
-    const explicitVacancy = total.pot[m]! - total.sched[m]! - total.free[m]! - umDeduct[m]!;
+    // Explicit vacancy is downtime plus abated (free) rent: both are potential rent already not
+    // collected. A lease excluded from general vacancy keeps its abated rent out, as its rent is.
+    const explicitVacancy = total.pot[m]! - total.sched[m]! - umDeduct[m]! - gvExFree[m]!;
     const solveRc = (K: number, w: number, pEr: number): number => {
       const a = (1 - clPct) * (rentCollected - K);
       const b = (1 - clPct) * w;

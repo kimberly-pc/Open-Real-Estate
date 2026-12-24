@@ -33,7 +33,7 @@
     "managementFeePercentOfEGR": 3
   },
   "noi": {
-    "year1NOI": 988174,
+    "year1NOI": 992031,
     "stabilizedAtMarketNOI": 1350099
   },
   "noiBridgeYear1": {
@@ -42,17 +42,17 @@
     "scheduledBaseRent": 1063176,
     "freeRent": -84291,
     "absorptionVacancy": -156112,
-    "expenseRecoveries": 270295,
-    "generalVacancy": -7801,
-    "creditLoss": -6628,
-    "effectiveGrossRevenue": 1319042,
+    "expenseRecoveries": 270414,
+    "generalVacancy": -3924,
+    "creditLoss": -6648,
+    "effectiveGrossRevenue": 1323017,
     "operatingExpenses": -291296,
-    "managementFee": -39571,
-    "noi": 988174,
+    "managementFee": -39691,
+    "noi": 992031,
     "belowTheLine": -11760,
     "tiCosts": -94085,
     "lcCosts": -100886,
-    "cashFlow": 781444
+    "cashFlow": 785300
   },
   "cashFlows": {
     "annual": [
@@ -62,18 +62,18 @@
         "scheduledBaseRent": 1063176,
         "freeRent": -84291,
         "absorptionVacancy": -156112,
-        "expenseRecoveries": 270295,
-        "generalVacancy": -7801,
-        "creditLoss": -6628,
-        "effectiveGrossRevenue": 1319042,
+        "expenseRecoveries": 270414,
+        "generalVacancy": -3924,
+        "creditLoss": -6648,
+        "effectiveGrossRevenue": 1323017,
         "operatingExpenses": -291296,
-        "managementFee": -39571,
-        "noi": 988174,
+        "managementFee": -39691,
+        "noi": 992031,
         "belowTheLine": -11760,
         "tiCosts": -94085,
         "lcCosts": -100886,
-        "cashFlow": 781444,
-        "yieldOnCostPercent": 4.6,
+        "cashFlow": 785300,
+        "yieldOnCostPercent": 4.61,
         "marketYieldOnCostPercent": 6.28
       },
       {
@@ -82,18 +82,18 @@
         "scheduledBaseRent": 1344992,
         "freeRent": -10270,
         "absorptionVacancy": -26734,
-        "expenseRecoveries": 352660,
-        "generalVacancy": -43358,
-        "creditLoss": -8271,
-        "effectiveGrossRevenue": 1646023,
+        "expenseRecoveries": 352792,
+        "generalVacancy": -39062,
+        "creditLoss": -8294,
+        "effectiveGrossRevenue": 1650429,
         "operatingExpenses": -298055,
-        "managementFee": -49381,
-        "noi": 1298587,
+        "managementFee": -49513,
+        "noi": 1302861,
         "belowTheLine": -12113,
         "tiCosts": -42450,
         "lcCosts": -67452,
-        "cashFlow": 1176573,
-        "yieldOnCostPercent": 6.01,
+        "cashFlow": 1180846,
+        "yieldOnCostPercent": 6.03,
         "marketYieldOnCostPercent": 6.47
       },
       {
@@ -102,18 +102,18 @@
         "scheduledBaseRent": 1401809,
         "freeRent": -13835,
         "absorptionVacancy": -41505,
-        "expenseRecoveries": 345946,
-        "generalVacancy": -40943,
-        "creditLoss": -8534,
-        "effectiveGrossRevenue": 1698277,
+        "expenseRecoveries": 346083,
+        "generalVacancy": -36465,
+        "creditLoss": -8557,
+        "effectiveGrossRevenue": 1702870,
         "operatingExpenses": -304977,
-        "managementFee": -50948,
-        "noi": 1342351,
+        "managementFee": -51086,
+        "noi": 1346807,
         "belowTheLine": -12476,
         "tiCosts": -34440,
         "lcCosts": -42299,
-        "cashFlow": 1253136,
-        "yieldOnCostPercent": 6.19,
+        "cashFlow": 1257591,
+        "yieldOnCostPercent": 6.21,
         "marketYieldOnCostPercent": 6.67
       },
       {
@@ -162,18 +162,18 @@
         "scheduledBaseRent": 1550566,
         "freeRent": -11785,
         "absorptionVacancy": -40564,
-        "expenseRecoveries": 374095,
-        "generalVacancy": -28738,
-        "creditLoss": -9480,
-        "effectiveGrossRevenue": 1886443,
+        "expenseRecoveries": 374244,
+        "generalVacancy": -23867,
+        "creditLoss": -9505,
+        "effectiveGrossRevenue": 1891438,
         "operatingExpenses": -326764,
-        "managementFee": -56593,
-        "noi": 1503086,
+        "managementFee": -56743,
+        "noi": 1507931,
         "belowTheLine": -13633,
         "tiCosts": -41153,
         "lcCosts": -74047,
-        "cashFlow": 1374252,
-        "yieldOnCostPercent": 6.82,
+        "cashFlow": 1379098,
+        "yieldOnCostPercent": 6.85,
         "marketYieldOnCostPercent": 7.28
       },
       {
@@ -182,18 +182,18 @@
         "scheduledBaseRent": 1587273,
         "freeRent": -15876,
         "absorptionVacancy": -58741,
-        "expenseRecoveries": 379205,
-        "generalVacancy": -20739,
-        "creditLoss": -9729,
-        "effectiveGrossRevenue": 1936010,
+        "expenseRecoveries": 379364,
+        "generalVacancy": -15582,
+        "creditLoss": -9755,
+        "effectiveGrossRevenue": 1941299,
         "operatingExpenses": -334380,
-        "managementFee": -58080,
-        "noi": 1543550,
+        "managementFee": -58239,
+        "noi": 1548679,
         "belowTheLine": -14042,
         "tiCosts": -40036,
         "lcCosts": -63526,
-        "cashFlow": 1425945,
-        "yieldOnCostPercent": 6.98,
+        "cashFlow": 1431075,
+        "yieldOnCostPercent": 7,
         "marketYieldOnCostPercent": 7.5
       }
     ]
@@ -260,25 +260,25 @@
     "holdMonths": 84,
     "discountRatePercent": 7.25,
     "reversionDiscountRatePercent": 7.25,
-    "pvOperating": 6601030,
+    "pvOperating": 6619010,
     "terminalGross": 27452103,
     "terminalNet": 27040321,
     "pvTerminal": 16566499,
-    "indicatedValue": 23167529,
-    "perSF": 295.5,
+    "indicatedValue": 23185509,
+    "perSF": 295.73,
     "unfundedObligationsDeducted": 37946
   },
   "debt": null,
   "returns": {
     "unlevered": {
-      "irrPercent": 8.76,
-      "npvAtDiscountRate": 1861529,
+      "irrPercent": 8.78,
+      "npvAtDiscountRate": 1879509,
       "equityMultiple": 1.67,
-      "totalProfit": 14270332
+      "totalProfit": 14292893
     },
     "levered": null,
     "yieldOnCost": {
-      "year1Percent": 4.6,
+      "year1Percent": 4.61,
       "year1MarketPercent": 6.28
     }
   },
@@ -299,39 +299,39 @@
     ],
     "values": [
       [
-        26124362,
-        25284187,
-        24514026,
-        23805478,
-        23151434
+        26142866,
+        25302690,
+        24532530,
+        23823982,
+        23169938
       ],
       [
-        25387064,
-        24574051,
-        23828790,
-        23143149,
-        22510250
+        25405302,
+        24592289,
+        23847028,
+        23161387,
+        22528488
       ],
       [
-        24675656,
-        23888807,
-        23167529,
-        22503953,
-        21891421
+        24693636,
+        23906787,
+        23185509,
+        22521933,
+        21909402
       ],
       [
-        23989098,
-        23227455,
-        22529282,
-        21886963,
-        21294053
+        24006827,
+        23245184,
+        22547011,
+        21904692,
+        21311782
       ],
       [
-        23326394,
-        22589038,
-        21913129,
-        21291292,
-        20717289
+        23343879,
+        22606524,
+        21930614,
+        21308777,
+        20734774
       ]
     ]
   },

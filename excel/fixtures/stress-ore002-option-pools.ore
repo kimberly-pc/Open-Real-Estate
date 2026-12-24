@@ -1,0 +1,225 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic option-cycle concessions and pooled recoveries",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "physical": {
+      "buildingSF": 10000
+    },
+    "buildings": [
+      {
+        "buildingId": "A",
+        "name": "Synthetic building A",
+        "buildingSF": 6000
+      },
+      {
+        "buildingId": "B",
+        "name": "Synthetic building B",
+        "buildingSF": 4000
+      }
+    ],
+    "recoveryPools": [
+      {
+        "poolId": "CAM",
+        "areaSF": 6000,
+        "buildings": [
+          "A"
+        ]
+      }
+    ],
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "A1",
+        "tenant": {
+          "name": "Synthetic tenant A1"
+        },
+        "buildingId": "A",
+        "suite": "A1",
+        "spaceType": "anchor",
+        "leasedSF": 2000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2035-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 3000
+            }
+          ]
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "shares": {
+            "CAM": 25
+          }
+        }
+      },
+      {
+        "leaseId": "A2",
+        "tenant": {
+          "name": "Synthetic tenant A2"
+        },
+        "buildingId": "A",
+        "suite": "A2",
+        "spaceType": "first",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2030-01-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 4000
+            }
+          ]
+        },
+        "reimbursement": {
+          "structure": "nnn"
+        },
+        "options": [
+          {
+            "type": "renewal",
+            "renewalTermMonths": 3,
+            "renewalCount": 2,
+            "rentBasis": "fixed",
+            "fixedRent": 5000
+          }
+        ]
+      },
+      {
+        "leaseId": "B1",
+        "tenant": {
+          "name": "Synthetic tenant B1"
+        },
+        "buildingId": "B",
+        "suite": "B1",
+        "spaceType": "gross",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2035-12-31",
+        "baseRent": {
+          "unit": "total_per_month",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 3000
+            }
+          ]
+        },
+        "reimbursement": {
+          "structure": "gross"
+        }
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Common area maintenance",
+        "category": "cam",
+        "amount": 14400,
+        "amountUnit": "total_per_year",
+        "recoverable": true,
+        "variable": true,
+        "poolId": "CAM"
+      }
+    ],
+    "grossUpOccupancyPercent": 90
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 10,
+    "creditLossPercent": 0,
+    "leasingProfiles": {
+      "anchor": {
+        "marketRent": {
+          "amount": 1.5,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 24,
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100,
+        "reimbursementStructure": "nnn"
+      },
+      "first": {
+        "marketRent": {
+          "amount": 1.5,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 12,
+        "downtimeMonths": 2,
+        "renewalProbabilityPercent": 50,
+        "reimbursementStructure": "nnn",
+        "renewal": {
+          "freeRentMonths": 1
+        },
+        "newTenant": {
+          "freeRentMonths": 1
+        },
+        "rolloverProfile": "later"
+      },
+      "later": {
+        "marketRent": {
+          "amount": 2,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 24,
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100,
+        "reimbursementStructure": "nnn"
+      },
+      "gross": {
+        "marketRent": {
+          "amount": 0.75,
+          "unit": "per_sf_per_month"
+        },
+        "termMonths": 24,
+        "downtimeMonths": 0,
+        "renewalProbabilityPercent": 100,
+        "reimbursementStructure": "gross"
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf"
+    ],
+    "interestAppraised": "leased_fee",
+    "purchasePrice": 1500000,
+    "dcf": {
+      "holdPeriodYears": 1,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "direct_cap",
+        "capRatePercent": 6,
+        "noiBasis": "forward_year"
+      }
+    }
+  },
+  "provenance": {
+    "notes": "Synthetic inputs. All assumptions and identifiers are invented.",
+    "generatedAt": "2026-12-20T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    }
+  }
+}

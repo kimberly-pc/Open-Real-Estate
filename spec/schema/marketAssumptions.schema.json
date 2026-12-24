@@ -42,7 +42,7 @@
       "minimum": 0,
       "maximum": 100,
       "default": 0,
-      "description": "General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime. Engines must not double-count: months absorbed by explicit downtime are excluded from the general vacancy base."
+      "description": "General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime and abated (free) rent. Engines must not double-count: the allowance is the percent of potential gross revenue less the potential rent already not collected (downtime and abated rent), floored at zero, so a fully abated month carries no general vacancy. A lease with excludeFromGeneralVacancy is left out of both amounts."
     },
     "creditLossPercent": {
       "type": "number",

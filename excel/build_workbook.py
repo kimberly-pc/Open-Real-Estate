@@ -1070,6 +1070,8 @@ def build_space_params(B):
         "isNNN", "isMG", "share", "admin", "gu", "hasExcl", "hasCap", "capC", "capBasis", "capBase",
         "mgOK", "mgBase", "needRB", "tiAmt", "tiFm", "lcAmt", "lcFm", "tiCr", "lcCr", "inclCol", "hybL", "mgTBase",
     ] + [f"{key}{p}" for key in ("shr", "kp") for p in range(1, NPL + 1)]
+    # Keep original addresses stable. Only the first decision uses lease overrides.
+    keys += ["chainP", "chainD", "chainEnd"] + [f"{branch}{k}" for k in range(2, 5) for branch in ("renew", "decline")]
     cols = keys
     col = {k: CL(1 + j) for j, k in enumerate(keys)}
     B.n["SP_col"] = col
@@ -1141,6 +1143,9 @@ def build_space_params(B):
             PFn = lambda f, d: f'IF({P("hasProf")}=0,{d},IF({PF(f)}="",{d},{PF(f)}))'
             put_(K("mkt0"), f'=IF({P("hasProf")}=0,0,IF({PF("unit")}="per_sf_per_month",{PF("amt")}*{P("sf")},{PF("amt")}*{P("sf")}/12))')
             put_(K("T"), f'=MAX(1,{PFn("term", 1)})')
+            if sfx == "":
+                put_("chainP", f'={PFn("renProb", 0)}/100')
+                put_("chainD", f'={PFn("down", 0)}')
             if sfx == "" and isL:
                 # lease.rollover (engine firstEventOf): present fields replace the profile's value
                 # for this lease's first rollover; vacate zeroes the renewal probability. Only an
@@ -1213,6 +1218,12 @@ def build_space_params(B):
                 put_(k, 0)
             put_("optRent", 0)
             put_("T0", f'={P("T")}')
+        # Split only surviving probability. Avoid 0^0 when the profile never renews.
+        for k in range(2, 5):
+            prior = P("p0") if k == 2 else P(f"renew{k-1}")
+            put_(f"renew{k}", f'={prior}*{P("chainP")}')
+            put_(f"decline{k}", f'={prior}*(1-{P("chainP")})')
+        put_("chainEnd", f'=CHOOSE({P("oc")},{P("p0")},{P("renew2")},{P("renew3")},{P("renew4")})')
         put_("rate0", f'=MAX({P("floorM")},IF({P("ov")}>0,MIN({P("optRent")},{P("mktT0")}),{P("renPct")}*{P("mktT0")}))')
         put_("esc0R", f'=IF({P("ov")}=1,0,{P("escR")})')
         put_("Fr0", f'=MIN(IF({P("hasProf")}=0,0,IF({PF("rFree")}="",0,{PF("rFree")})),{P("T0")})')
@@ -1308,7 +1319,7 @@ def build_space_params(B):
 # SpaceCalc: per-space monthly streams
 # =====================================================================
 BLOCK = ["EL", "N", "DN", "DN0", "POTG", "FREEG", "OCCG", "R0P", "N0P", "CR", "IP", "AB", "ABX", "ABR", "RB", "CTRL", "CEIL",
-         "BILL", "MGR", "RBY", "BYL", "BYLR", "MKR", "GXP", "GXRF", "GXRD", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"] + [f"PF{p}" for p in range(1, NPL + 1)]
+         "BILL", "MGR", "RBY", "BYL", "BYLR", "MKR", "GXP", "GXF", "GXRF", "GXRD", "POT", "SCHED", "FREE", "OCC", "RSF", "FSF", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"] + [f"PF{p}" for p in range(1, NPL + 1)]
 BLOCK_DESC = {
     "BILL": "lease billed recoverable dollars (its share of each pool plus its pro-rata share of unpooled items, after exclusions)",
     **{f"PF{p}": f"OUT pool {p}: fraction of the pool recovered (in-place share plus rollover SF over areaSF)" for p in range(1, NPL + 1)},
@@ -1331,6 +1342,7 @@ BLOCK_DESC = {
     "CEIL": "expense cap: annual ceiling",
     "MGR": "direct-dollar recoveries (MG, exclusions, admin fee, cap)",
     "GXP": "OUT general-vacancy-excluded lease: potential rent",
+    "GXF": "OUT general-vacancy-excluded lease: free rent",
     "GXRF": "OUT general-vacancy-excluded lease: recovering SF fraction (x recoverable expenses)",
     "GXRD": "OUT general-vacancy-excluded lease: direct-dollar recoveries",
     "POT": "OUT potential base rent",
@@ -1430,24 +1442,24 @@ def build_space_calc(B, sp_ws):
             def W(k, f):
                 ws[f"{c}{rw[k]}"] = "=" + f
             fOK, t0, T0, p0, s0, oc = P("fOK"), P("t0"), P("T0"), P("p0"), P("s0"), P("oc")
-            T1, D1 = P("T"), P("D")  # the space's own profile: the first generation
+            T1, D1 = P("T"), P("chainD")  # the space's own profile: the first generation
             # every rollover after the first generation prices on the rolloverProfile (_r)
             T, D, p = P("T_r"), P("D_r"), P("p_r")
             # chained stated-rent renewal options (k = 1..oc, capped at 4 in SpaceParams.oc)
             tk = lambda k: t0 if k == 1 else f'({t0}+{k-1}*{T0})'
             sk = lambda k: s0 if k == 1 else f'({t0}+{k-1}*{T0}+{D1})'
-            pk_ren = lambda k: p0 if k == 1 else f'({p0}^{k})'
-            pk_new = lambda k: f'(1-{p0})' if k == 1 else f'(({p0}^{k-1})*(1-{p0}))'
+            pk_ren = lambda k: p0 if k == 1 else P(f"renew{k}")
+            pk_new = lambda k: f'(1-{p0})' if k == 1 else P(f"decline{k}")
             mkt_tk = lambda k: f'({P("mkt0")}*INDEX({GMR},{tk(k)}+1))'
             rate_k = lambda k: P("rate0") if k == 1 else f'MIN(IF({P("ov")}=1,{P("optFixedM")},{P("optPctM")}*{mkt_tk(k)}),{mkt_tk(k)})'
-            # rollover event recurrence: the option chain ends oc*T0 after t0 (weight p0^oc),
-            # or a declined new-tenant lease ends T1 after s_k (weight p0^(k-1)*(1-p0)) for k=1..oc
+            # rollover event recurrence: the option chain ends oc*T0 after t0 (weight chainEnd),
+            # or a declined new-tenant lease ends T1 after s_k for k=1..oc
             el_new = "+".join(
                 f'IF({mm}={s0}+{T1},1-{p0},0)' if k == 1
                 else f'IF(AND({oc}>={k},{mm}={sk(k)}+{T1}),{pk_new(k)},0)'
                 for k in range(1, 5)
             )
-            W("EL", (f'IF({fOK}=1,IF({mm}={t0}+{oc}*{T0},{p0}^{oc},0)+{el_new}'
+            W("EL", (f'IF({fOK}=1,IF({mm}={t0}+{oc}*{T0},{P("chainEnd")},0)+{el_new}'
                      f'+IF({mm}-{T}>=0,{p}*INDEX({RR("EL")},{mm}-{T}+1)+INDEX({RR("N")},{mm}-{T}+1),0),0)'))
             W("N", f'IF({fOK}=1,IF({mm}-{D}>=0,(1-{p})*INDEX({RR("EL")},{mm}-{D}+1),0),0)')
             W("DN", f'IF(AND({fOK}=1,{D}>0),(1-{p})*SUM(INDEX({RR("EL")},MAX(1,{mm}-{D}+2)):INDEX({RR("EL")},{mm}+1)),0)')
@@ -1522,10 +1534,11 @@ def build_space_calc(B, sp_ws):
                 # excludeFromGeneralVacancy: this lease's in-place rent and fixed recoveries leave the general-vacancy base
                 gx = f'IF(Data!${B["L_col"]["gvEx"]}${B["L_row0"]+s}=TRUE,1,0)'
                 W("GXP", f'{inH}*{gx}*{cell("CR")}*{cell("IP")}')
+                W("GXF", f'{cell("GXP")}*(1-{cell("AB")})')
                 W("GXRF", f'{inH}*{gx}*IF(N({BSF})=0,0,{rsf_ip}/{BSF})')
                 W("GXRD", f'{gx}*{cell("MGR")}')
             else:
-                for k in ("CR", "IP", "ABR", "BILL", "RB", "RBY", "CTRL", "CEIL", "MGR", "GXP", "GXRF", "GXRD"):
+                for k in ("CR", "IP", "ABR", "BILL", "RB", "RBY", "CTRL", "CEIL", "MGR", "GXP", "GXF", "GXRF", "GXRD"):
                     W(k, "0")
                 W("AB", "1")
                 W("ABX", "1")
@@ -1556,7 +1569,8 @@ def build_space_calc(B, sp_ws):
             )
             W("POT", (f'{inH}*({cell("CR")}*{cell("IP")}+{cell("POTG")}+{cell("R0P")}+{cell("N0P")}'
                       f'+({cell("DN0")}*{P("mkt0")}+{cell("DN")}*{P("mkt0_r")})*{GM(c)})'))
-            W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-{free0}+{cell("N0P")}-{freen0})')
+            # Subtract each entire sum so later options also reduce scheduled rent.
+            W("SCHED", f'{inH}*({cell("CR")}*{cell("AB")}*{cell("IP")}+{cell("POTG")}-{cell("FREEG")}+{cell("R0P")}-({free0})+{cell("N0P")}-({freen0}))')
             W("FREE", f'{inH}*({cell("CR")}*(1-{cell("AB")})*{cell("IP")}+{cell("FREEG")}+{free0}+{freen0})')
             W("OCC", f'{inH}*{P("sf")}*({cell("IP")}+{cell("OCCG")}+{o0}+{on0})')
             # --- market hybrid (a market MG profile naming base-year items): levels, then recoveries
@@ -1657,7 +1671,7 @@ def build_gross_up(B):
             c = mcol(m)
             sc = lambda k: f"SpaceCalc!{c}{rw[k]}"
             occ = f"(MonthlyCF!{c}{occ_row}/{bsf})"
-            reimb = f'NOT(AND({sc("ABR")}=1,{sc("AB")}<1))'
+            reimb = f'NOT(AND({sc("ABR")}=1,{sc("ABX")}<1))'
             variable = lambda mask: f"SUMPRODUCT(ExpCalc!{c}${e0}:{c}${e1},{var_flag},Data!${incl}${e0}:${incl}${e1},{mask})"
             vb = (f'({P("share")}*{variable(B["E_unp"])}'
                   + "".join(f'+{P(f"shr{p}")}*{variable(B[f"E_pl{p}"])}' for p in range(1, NPL + 1)) + ")")
@@ -1834,7 +1848,7 @@ CF_ROWS = [
     ("POT", "Potential base rent"), ("SCHED", "Scheduled base rent (collected)"), ("FREE", "Free rent"),
     ("OCC", "Occupied SF"), ("RSF", "SF recovering pro-rata"), ("FSF", "SF of hybrid MG leases reimbursing the fee"),
     ("MGR", "Direct-dollar recoveries (incl. gross-up)"), ("MKR", "Direct-dollar recoveries, market hybrid MG"),
-    ("GXP", "General-vacancy-excluded: potential rent"), ("GXRF", "General-vacancy-excluded: recovering SF fraction"),
+    ("GXP", "General-vacancy-excluded: potential rent"), ("GXF", "General-vacancy-excluded: free rent"), ("GXRF", "General-vacancy-excluded: recovering SF fraction"),
     ("GXRD", "General-vacancy-excluded: direct recoveries"), ("GVPOT", "General-vacancy base before fee recoveries"),
     ("TI", "Tenant improvements"), ("LC", "Leasing commissions"), ("CVM", "Contract minus market rent"),
     ("CRF", "Closing credit: free rent"), ("CRTI", "Closing credit: tenant improvements"), ("CRLC", "Closing credit: leasing commissions"),
@@ -1849,7 +1863,7 @@ CF_ROWS = [
     ("RCA0", "Recoveries, vacancy allowance active, egr fee not recovered"),
     ("RCB0", "Recoveries, no vacancy allowance, egr fee not recovered"), ("EGRG", "Gross revenue before vacancy"),
     ("RECOVERIES", "Expense recoveries"), ("OI", "Other income"),
-    ("OIS", "Other income subject to general vacancy"), ("EXPVAC", "Explicit vacancy (downtime)"),
+    ("OIS", "Other income subject to general vacancy"), ("EXPVAC", "Explicit vacancy (downtime)"), ("LOSTR", "Rent already not collected (downtime + free rent)"),
     ("GV", "General vacancy loss"), ("CL", "Credit loss"), ("EGR", "Effective gross revenue"),
     ("MGMT", "Management fee"), ("NOI", "Net operating income"), ("CF", "Cash flow before debt"),
     (None, None),
@@ -1926,7 +1940,7 @@ def build_monthly(B):
         W("UMTURN", f'{inH}*({B["umTotalUnits"]}*{B["umTurnEff"]}/12)*{B["umTurnCostEff"]}*{c}$5')
         W("POT", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"POT",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}')
         W("SCHED", f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"SCHED",SpaceCalc!{c}${SC0}:{c}${SC1})+{g("UMGPR")}-{g("UMDED")}')
-        for k in ("FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "GXP", "GXRF", "GXRD", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"):
+        for k in ("FREE", "OCC", "RSF", "FSF", "MGR", "MKR", "GXP", "GXF", "GXRF", "GXRD", "TI", "LC", "CVM", "CRF", "CRTI", "CRLC"):
             W(k, f'SUMIF(SpaceCalc!$B${SC0}:$B${SC1},"{k}",SpaceCalc!{c}${SC0}:{c}${SC1})'
                  + (f'+SUM(GrossUp!{c}${GU_R0}:{c}${GU_R0 + NL - 1})' if k == "MGR" else ""))
         for k in ("ABOVE", "RECOV", "CAPEX", "RECOVU") + tuple(f"PREC{p}" for p in range(1, NPL + 1)):
@@ -1939,9 +1953,11 @@ def build_monthly(B):
         W("FIXREC", f'{g("RFRAC")}*{g("RECOVU")}+' + "".join(f'MIN(1,{g(f"PFRAC{p}")})*{g(f"PREC{p}")}+' for p in range(1, NPL + 1)) + f'{g("MGR")}+{g("MKR")}')
         # fee base and recoverable-fee gross-up, solved in closed form (algebra: engine buildModel)
         W("EXPVAC", f'{g("POT")}-{g("SCHED")}-{g("FREE")}-{g("UMDED")}')
+        # the general-vacancy de-duplication counts abated rent as well as downtime, except an excluded lease's
+        W("LOSTR", f'{g("EXPVAC")}+{g("FREE")}-{g("GXF")}')
         # base the general-vacancy allowance is charged on: potential rent less the excluded leases' rent and fixed recoveries
         W("GVPOT", f'{g("POT")}-{g("GXP")}-({g("GXRF")}*{g("RECOV")}+{g("GXRD")})')
-        W("KVAC", f'{gv}*{g("GVPOT")}-{g("EXPVAC")}')
+        W("KVAC", f'{gv}*{g("GVPOT")}-{g("LOSTR")}')
         _fe, _fr, _ft = B["feeEgrR"], B["feeRentR"], B["feeTotR"]
         def _rc(K, w, fe):
             den = f'(1-{g("FFRAC")}*({fe}*(1-{cl})*{w}+{_ft}))'
@@ -1953,13 +1969,13 @@ def build_monthly(B):
         W("RCB0", _rc("0", "1", "0"))
         # the egr fee is charged on MAX(0, EGR), so recoveries are the larger of the two solves
         # (with and without the recovered egr fee); see the engine's buildModel comment
-        _pick = lambda a, b: f'IF({gv}*({g("GVPOT")}+{g(a)})-{g("EXPVAC")}<0,{g(b)},{g(a)})'
+        _pick = lambda a, b: f'IF({gv}*({g("GVPOT")}+{g(a)})-{g("LOSTR")}<0,{g(b)},{g(a)})'
         W("RECOVERIES", f'MAX({_pick("RCA", "RCB")},{_pick("RCA0", "RCB0")})')
         W("EGRG", f'{g("SCHED")}+{g("RECOVERIES")}')
         # other income sits outside the recovery solve above (tenants do not reimburse a fee on it)
         W("OIS", f'{inH}*ExpCalc!{c}${B["EX_OISUBJ"]}')
         W("OI", f'{g("OIS")}+{inH}*ExpCalc!{c}${B["EX_OIEXEMPT"]}')
-        W("GV", f'{inH}*MAX(0,{gv}*({g("GVPOT")}+{g("RECOVERIES")}+{g("OIS")})-{g("EXPVAC")})')
+        W("GV", f'{inH}*MAX(0,{gv}*({g("GVPOT")}+{g("RECOVERIES")}+{g("OIS")})-{g("LOSTR")})')
         W("CL", f'{cl}*MAX(0,{g("EGRG")}+{g("OI")}-{g("GV")})')
         W("EGR", f'{g("EGRG")}+{g("OI")}-{g("GV")}-{g("CL")}')
         W("MGMT", f'{inH}*({B["feeEgr"]}*MAX(0,{g("EGR")})+{B["feeRent"]}*{g("SCHED")}+{B["feeTot"]}*({g("EGRG")}+{g("OI")}))')

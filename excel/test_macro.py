@@ -107,7 +107,7 @@ def main():
                 problems.append(f"tape has {len(got)} rows, expected {len(expected)}")
             # engine agreement on headline values
             out = json.loads(subprocess.run(["node", os.path.join(ROOT, "validator", "cli.mjs"), "compute", f],
-                                            check=True, capture_output=True, text=True).stdout)
+                                            check=True, capture_output=True, encoding="utf-8").stdout)
             cells = {r[0]: r[1] for r in val.getCellRangeByName("B4:C120").getDataArray()}
             for label, eng in (("Indicated value — DCF", (out.get("dcf") or {}).get("indicatedValue")),
                                ("Indicated value — direct cap", (out.get("directCap") or {}).get("indicatedValue"))):
@@ -119,7 +119,7 @@ def main():
             # export round trip
             outp = os.path.join(tmp, os.path.basename(f))
             export.invoke((outp,), (), ())
-            with open(f) as fh:
+            with open(f, encoding="utf-8") as fh:
                 orig = json.load(fh)
             try:
                 with open(outp, encoding="utf-8") as fh:

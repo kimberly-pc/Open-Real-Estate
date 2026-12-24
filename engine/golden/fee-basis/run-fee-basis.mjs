@@ -137,10 +137,11 @@ for (const t of cases) {
     } else console.log(`PASS  ${t.name} (basis NOI ${r.basisNOI})`);
   }
 }
-// A fee is never negative. In a fully abated month the general-vacancy allowance (5% of
-// potential, $1,000) exceeds the month's revenue, so EGR after allowances goes below zero; the
-// egr fee is charged on max(0, EGR), and a recoverable egr fee recovers nothing on that month.
-// Month 0 of each case is abated; the expectation iterates fee <-> recoveries with the floor.
+// Abated (free) rent is income already not collected, so general vacancy is de-duplicated
+// against it as against downtime (issue 84): allowance = max(0, g*(POT + Rc + S) - (POT - sched)).
+// In a fully abated month the allowance is therefore 0 (it used to be 5% of potential, $1,000,
+// which pushed EGR to -1,000). A fee is never negative either way. Month 0 of each case is
+// abated; the expectation iterates fee <-> recoveries.
 {
   const POT_M = RENT / 12;
   const TAX_M = TAX / 12;
@@ -152,17 +153,17 @@ for (const t of cases) {
     let leaseFee = 0, out;
     for (let i = 0; i < 200; i++) {
       const rec = fixedRec + (recoverable ? leaseFee : 0);
-      const gvLease = Math.max(0, G * (POT_M + rec)); // no explicit vacancy: abated rent is not downtime
+      const gvLease = Math.max(0, G * (POT_M + rec) - POT_M); // abated rent counts as rent already lost
       leaseFee = 0.04 * Math.max(0, rec - gvLease); // scheduled rent is 0 in the abated month
-      const gv = Math.max(0, G * (POT_M + rec + S));
+      const gv = Math.max(0, G * (POT_M + rec + S) - POT_M);
       const egr = rec + S + X - gv;
       out = { recoveries: rec, egr, fee: 0.04 * Math.max(0, egr) };
     }
     return out;
   }
   const freeCases = [
-    { name: "free month, gross lease: fee is 0, not -40", args: {}, want: { fee: 0, egr: -1000 } },
-    { name: "free month, net lease, recoverable egr fee, reimbursements abated", args: { net: true, recoverable: true, abatesReimbursements: true }, want: { fee: 0, egr: -1000 } },
+    { name: "free month, gross lease: EGR 0 (was -1000), fee 0", args: {}, want: { fee: 0, egr: 0 } },
+    { name: "free month, net lease, recoverable egr fee, reimbursements abated", args: { net: true, recoverable: true, abatesReimbursements: true }, want: { fee: 0, egr: 0 } },
     { name: "free month, net lease, recoverable egr fee, reimbursements still paid", args: { net: true, recoverable: true } },
     { name: "free month with other income: fee is charged on the other income left after allowances", args: { oi: true } },
     { name: "free month, net lease, recoverable egr fee, other income: tenants do not reimburse the fee on it", args: { net: true, recoverable: true, abatesReimbursements: true, oi: true } },
@@ -188,6 +189,42 @@ for (const t of cases) {
       failures++;
       console.error(`FAIL  ${t.name}`);
       for (const [k, a, w] of bad) console.error(`      ${k}: engine ${a}, expected ${w}`);
+    }
+  }
+}
+// Issue 84, whole-month hand calculations: 10 leases of $2,000, 5% general vacancy, 4% fee on EGR.
+// The allowance is 5% of the potential rent of the leases that count, less their abated rent.
+// Month 1 has no free rent, so it always carries the plain allowance on the leases that count.
+{
+  const free = (extra = {}) => [{ startDate: "2030-01-01", endDate: "2030-01-31", ...extra }];
+  const monthCases = [
+    { name: "all leases free", free: 10, m0: { gv: 0, egr: 0, fee: 0, noi: 0 } },
+    { name: "half the leases free", free: 5, m0: { gv: 0, egr: 10000, fee: 400, noi: 9600 } },
+    { name: "one lease free: its 2,000 already exceeds the 1,000 allowance", free: 1, m0: { gv: 0, egr: 18000, fee: 720, noi: 17280 } },
+    { name: "one lease 25% abated: 500 of the 1,000 allowance is already lost", free: 1, extra: { percentAbated: 25 }, m0: { gv: 500, egr: 19000, fee: 760, noi: 18240 } },
+    { name: "no free rent", free: 0, m0: { gv: 1000, egr: 19000, fee: 760, noi: 18240 } },
+    { name: "free rent the seller credits is collected rent, so the allowance stays", free: 10, extra: { creditedAtClosing: true }, m0: { gv: 1000, egr: 19000, fee: 760, noi: 18240 } },
+    // A lease excluded from general vacancy leaves both the base (18,000) and the abated rent.
+    { name: "the excluded lease is free: the other nine carry their full 900", free: 1, excluded: 1, m0: { gv: 900, egr: 17100, fee: 684, noi: 16416 } },
+    { name: "the excluded lease and one other are free", free: 2, excluded: 1, m0: { gv: 0, egr: 16000, fee: 640, noi: 15360 } },
+  ];
+  for (const t of monthCases) {
+    const d = build();
+    d.rentRoll.leases.slice(0, t.free).forEach((l) => { l.freeRent = free(t.extra); });
+    d.rentRoll.leases.slice(0, t.excluded ?? 0).forEach((l) => { l.excludeFromGeneralVacancy = true; });
+    const m = buildModel(d, 2, { add() {} });
+    const gv1 = 1000 - 100 * (t.excluded ?? 0), egr1 = 20000 - gv1;
+    const want = [t.m0, { gv: gv1, egr: egr1, fee: 0.04 * egr1, noi: 0.96 * egr1 }];
+    const bad = [];
+    want.forEach((w, i) => {
+      const got = { gv: m.generalVacancyLoss[i], egr: m.egr[i], fee: m.mgmtFee[i], noi: m.noi[i] };
+      for (const k of Object.keys(w)) if (!(Math.abs(got[k] - w[k]) < 0.01)) bad.push(`month ${i} ${k}: engine ${got[k]}, expected ${w[k]}`);
+    });
+    const name = `general vacancy and free rent: ${t.name}`;
+    if (!bad.length) console.log(`PASS  ${name}`);
+    else {
+      failures++;
+      console.error(`FAIL  ${name}\n      ${bad.join("\n      ")}`);
     }
   }
 }

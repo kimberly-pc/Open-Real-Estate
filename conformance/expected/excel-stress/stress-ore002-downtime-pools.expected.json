@@ -1,0 +1,175 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic long rollover downtime and pooled recoveries",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 10000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 3.63,
+    "waltYearsBySF": 3.63,
+    "rollNext12ByRentPercent": 40,
+    "rollNext12BySFPercent": 40
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 120000,
+    "inPlaceWARentPerSFPerMonth": 1,
+    "marketRentPerSFPerMonth": 1.2,
+    "inPlaceVsMarketPercent": -16.67
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 14400,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 66540,
+    "stabilizedAtMarketNOI": 128160
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 76000,
+    "freeRent": 0,
+    "absorptionVacancy": -66000,
+    "expenseRecoveries": 6050,
+    "generalVacancy": -1110,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 80940,
+    "operatingExpenses": -14400,
+    "managementFee": 0,
+    "noi": 66540,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 66540
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 76000,
+        "freeRent": 0,
+        "absorptionVacancy": -66000,
+        "expenseRecoveries": 6050,
+        "generalVacancy": -1110,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 80940,
+        "operatingExpenses": -14400,
+        "managementFee": 0,
+        "noi": 66540,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 66540,
+        "yieldOnCostPercent": 4.44,
+        "marketYieldOnCostPercent": 8.54
+      }
+    ]
+  },
+  "directCap": null,
+  "dcf": {
+    "holdMonths": 12,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 63960,
+    "terminalGross": 1050000,
+    "terminalNet": 1050000,
+    "pvTerminal": 972222,
+    "indicatedValue": 1036182,
+    "perSF": 103.62,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": -26.15,
+      "npvAtDiscountRate": -463818,
+      "equityMultiple": 0.74,
+      "totalProfit": -383460
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 4.44,
+      "year1MarketPercent": 8.54
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        1134783,
+        1088239,
+        1045573,
+        1006321,
+        970088
+      ],
+      [
+        1129651,
+        1083323,
+        1040856,
+        1001786,
+        965722
+      ],
+      [
+        1124566,
+        1078453,
+        1036182,
+        997293,
+        961396
+      ],
+      [
+        1119528,
+        1073627,
+        1031551,
+        992842,
+        957110
+      ],
+      [
+        1114536,
+        1068845,
+        1026963,
+        988431,
+        952862
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 1036182,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"CAM\": 1 lease(s) state no reimbursement.shares entry (A2) and take their SF in the pool over the pool's areaSF."
+    },
+    {
+      "code": "gross_up_applied",
+      "message": "Lease A1: variable recoverable expenses grossed up to 90% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up."
+    }
+  ]
+}

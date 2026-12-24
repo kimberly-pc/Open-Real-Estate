@@ -33,7 +33,7 @@
     "managementFeePercentOfEGR": 3
   },
   "noi": {
-    "year1NOI": 945347,
+    "year1NOI": 949561,
     "stabilizedAtMarketNOI": 1350099
   },
   "noiBridgeYear1": {
@@ -42,17 +42,17 @@
     "scheduledBaseRent": 1043613,
     "freeRent": -55005,
     "absorptionVacancy": -275025,
-    "expenseRecoveries": 267638,
-    "generalVacancy": -29954,
-    "creditLoss": -6406,
-    "effectiveGrossRevenue": 1274890,
+    "expenseRecoveries": 267768,
+    "generalVacancy": -25719,
+    "creditLoss": -6428,
+    "effectiveGrossRevenue": 1279234,
     "operatingExpenses": -291296,
-    "managementFee": -38247,
-    "noi": 945347,
+    "managementFee": -38377,
+    "noi": 949561,
     "belowTheLine": -11760,
     "tiCosts": -188410,
     "lcCosts": -259081,
-    "cashFlow": 486096
+    "cashFlow": 490310
   },
   "cashFlows": {
     "annual": [
@@ -62,18 +62,18 @@
         "scheduledBaseRent": 1043613,
         "freeRent": -55005,
         "absorptionVacancy": -275025,
-        "expenseRecoveries": 267638,
-        "generalVacancy": -29954,
-        "creditLoss": -6406,
-        "effectiveGrossRevenue": 1274890,
+        "expenseRecoveries": 267768,
+        "generalVacancy": -25719,
+        "creditLoss": -6428,
+        "effectiveGrossRevenue": 1279234,
         "operatingExpenses": -291296,
-        "managementFee": -38247,
-        "noi": 945347,
+        "managementFee": -38377,
+        "noi": 949561,
         "belowTheLine": -11760,
         "tiCosts": -188410,
         "lcCosts": -259081,
-        "cashFlow": 486096,
-        "yieldOnCostPercent": 4.35,
+        "cashFlow": 490310,
+        "yieldOnCostPercent": 4.37,
         "marketYieldOnCostPercent": 6.21
       },
       {
@@ -142,18 +142,18 @@
         "scheduledBaseRent": 1287387,
         "freeRent": -47232,
         "absorptionVacancy": -236160,
-        "expenseRecoveries": 313461,
-        "generalVacancy": -9691,
-        "creditLoss": -7956,
-        "effectiveGrossRevenue": 1583201,
+        "expenseRecoveries": 313609,
+        "generalVacancy": -4856,
+        "creditLoss": -7981,
+        "effectiveGrossRevenue": 1588160,
         "operatingExpenses": -319327,
-        "managementFee": -47496,
-        "noi": 1216378,
+        "managementFee": -47645,
+        "noi": 1221188,
         "belowTheLine": -13236,
         "tiCosts": -160720,
         "lcCosts": -271800,
-        "cashFlow": 770622,
-        "yieldOnCostPercent": 5.48,
+        "cashFlow": 775432,
+        "yieldOnCostPercent": 5.5,
         "marketYieldOnCostPercent": 6.99
       },
       {
@@ -211,25 +211,25 @@
     "holdMonths": 84,
     "discountRatePercent": 7.25,
     "reversionDiscountRatePercent": 7.25,
-    "pvOperating": 6566027,
+    "pvOperating": 6573506,
     "terminalGross": 26601490,
     "terminalNet": 26069460,
     "pvTerminal": 15971692,
-    "indicatedValue": 22537719,
-    "perSF": 287.47,
+    "indicatedValue": 22545198,
+    "perSF": 287.57,
     "unfundedObligationsDeducted": 54510
   },
   "debt": null,
   "returns": {
     "unlevered": {
       "irrPercent": 8.26,
-      "npvAtDiscountRate": 1231719,
+      "npvAtDiscountRate": 1239198,
       "equityMultiple": 1.63,
-      "totalProfit": 13326950
+      "totalProfit": 13335974
     },
     "levered": null,
     "yieldOnCost": {
-      "year1Percent": 4.35,
+      "year1Percent": 4.37,
       "year1MarketPercent": 6.21
     }
   },
@@ -244,19 +244,19 @@
     "exitCapRatesPercent": null,
     "values": [
       [
-        23850842
+        23858501
       ],
       [
-        23182615
+        23190183
       ],
       [
-        22537719
+        22545198
       ],
       [
-        21915219
+        21922612
       ],
       [
-        21314221
+        21321529
       ]
     ]
   },

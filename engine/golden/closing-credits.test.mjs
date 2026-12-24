@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { computeAll } from "../dist/index.js";
+import { buildModel, computeAll } from "../dist/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = () => JSON.parse(readFileSync(join(here, "coverage", "closing-credits.ore"), "utf8"));
@@ -123,4 +123,15 @@ test("a TI funded beyond the modelled horizon is neither charged nor credited", 
 test("an LC funded beyond the modelled horizon is neither charged nor credited", () => {
   const r = computeAll(oneLease({ leasingCommissions: { totalAmount: 7000, fundingDate: "2040-01-01", creditedAtClosing: true } }));
   assert.equal(r.closingCredits, undefined);
+});
+
+test("a seller credit restores base rent but leaves abated recoveries and their gross-up at zero", () => {
+  const deal = JSON.parse(readFileSync(join(here, "../../excel/fixtures/stress-credited-gross-up.ore"), "utf8"));
+  const model = buildModel(deal, 12, { add() {} });
+  // $2,000 of monthly variable expense at 60% occupancy: $1,200 of base recovery plus $600 to the 90% target.
+  assert.deepEqual(model.recoveries.slice(0, 3), [1800, 0, 1800]);
+  assert.equal(model.sched[1], 19000);
+  assert.equal(computeAll(deal).closingCredits.freeRent, 19000);
+  deal.rentRoll.leases[0].freeRent[0].abatesReimbursements = false;
+  assert.equal(buildModel(deal, 12, { add() {} }).recoveries[1], 1800);
 });

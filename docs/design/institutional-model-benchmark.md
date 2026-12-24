@@ -98,7 +98,7 @@ offsetting; the table above is the honest picture.
 |---|---|---|
 | Rollover blending | Single blended lease per expiry (probability-weighted downtime, free rent, and TI) | True two-branch expected value (renew vs re-let), recursing through subsequent rollovers |
 | Market-rent growth | Compounded monthly | Compounded annually on analysis anniversaries by default; `marketAssumptions.growthCompounding: "monthly"` declares monthly accrual |
-| General vacancy | Flat percent of potential base rent, always | Percent of potential gross incl. recoveries, de-duplicated against explicit modeled downtime |
+| General vacancy | Flat percent of potential base rent, always | Percent of potential gross incl. recoveries, de-duplicated against explicit modeled downtime and abated (free) rent |
 | Stabilized/terminal NOI | No vacancy allowance | Vacancy + credit-loss allowance deducted |
 | Management fee | % of effective base rent | % of EGR (immaterial at full recovery) |
 | IRR | Solved on annual cash flows | Solved on monthly flows and annualized by compounding by default; `valuation.dcf.irrConvention: "annual_cash_flows"` declares the annual solve |

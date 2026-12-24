@@ -2109,7 +2109,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td><code>egr</code>, <code>scheduled_rent</code>, <code>scheduled_total</code></td>
 <td></td>
-<td>Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month&#39;s revenue), the fee is zero. Only valid with amountUnit percent_of_egr.</td>
+<td>Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr.</td>
 </tr>
 <tr>
 <td><code>expenses.items[].poolId</code></td>
@@ -2445,7 +2445,7 @@ or market rent, leave that module out and say so. Do not supply your own.</li>
 <td></td>
 <td></td>
 <td><code>0</code></td>
-<td>General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime. Engines must not double-count: months absorbed by explicit downtime are excluded from the general vacancy base.</td>
+<td>General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime and abated (free) rent. Engines must not double-count: the allowance is the percent of potential gross revenue less the potential rent already not collected (downtime and abated rent), floored at zero, so a fully abated month carries no general vacancy. A lease with excludeFromGeneralVacancy is left out of both amounts.</td>
 </tr>
 <tr>
 <td><code>marketAssumptions.creditLossPercent</code></td>
@@ -5517,7 +5517,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>percentOf</code></td>
 <td>enum</td>
-<td>Base a <code>percent_of_egr</code> item is charged on; only valid with that <code>amountUnit</code>. <code>egr</code> (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as <code>effectiveGrossRevenue</code>. <code>scheduled_rent</code>: scheduled base rent, before vacancy and credit loss. <code>scheduled_total</code>: scheduled base rent plus expense recoveries plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month&#39;s revenue), the fee is zero. Use it to match what the source document says the fee is charged on. A <code>recoverable</code> fee is recovered from tenants on top of the base it is charged on, but only the share charged on lease revenue: tenants do not reimburse a fee on other income. It is reimbursed by NNN and NN leases, and by MG leases that have an active base year or stop (each at its pro-rata share, on top of the fixed-expense recovery; the stated base-year amount and stop cover fixed expenses only). A lease that lists a <code>percent_of_egr</code> item in <code>excludedExpenses</code> does not reimburse the fee.</td>
+<td>Base a <code>percent_of_egr</code> item is charged on; only valid with that <code>amountUnit</code>. <code>egr</code> (default): effective gross revenue, after general vacancy and credit loss, the same figure the engine reports as <code>effectiveGrossRevenue</code>. <code>scheduled_rent</code>: scheduled base rent, before vacancy and credit loss. <code>scheduled_total</code>: scheduled base rent plus expense recoveries plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero, the fee is zero. Use it to match what the source document says the fee is charged on. A <code>recoverable</code> fee is recovered from tenants on top of the base it is charged on, but only the share charged on lease revenue: tenants do not reimburse a fee on other income. It is reimbursed by NNN and NN leases, and by MG leases that have an active base year or stop (each at its pro-rata share, on top of the fixed-expense recovery; the stated base-year amount and stop cover fixed expenses only). A lease that lists a <code>percent_of_egr</code> item in <code>excludedExpenses</code> does not reimburse the fee.</td>
 </tr>
 <tr>
 <td><code>recoverable</code> <strong>(R)</strong></td>
@@ -5650,7 +5650,7 @@ per <code>marketAssumptions.growth.expenses</code> unless an item carries its ow
 <tr>
 <td><code>generalVacancyPercent</code></td>
 <td>number</td>
-<td>Percent of potential gross revenue, in addition to explicit downtime. Engines must not double-count downtime months. Default 0.</td>
+<td>Percent of potential gross revenue, in addition to explicit downtime and abated (free) rent. Engines must not double-count downtime months or abated rent: the allowance is the percent of potential gross revenue less the potential rent already not collected, floored at zero, so a fully abated month carries no general vacancy. A lease with <code>excludeFromGeneralVacancy</code> is left out of both amounts. Default 0.</td>
 </tr>
 <tr>
 <td><code>creditLossPercent</code></td>
@@ -11659,7 +11659,7 @@ self-contained JSON document — every module travels in the one file.</p>
         &quot;percentOf&quot;: {
           &quot;type&quot;: &quot;string&quot;,
           &quot;enum&quot;: [&quot;egr&quot;, &quot;scheduled_rent&quot;, &quot;scheduled_total&quot;],
-          &quot;description&quot;: &quot;Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero (effective gross revenue can, in a fully abated month, when the general-vacancy allowance exceeds that month&#39;s revenue), the fee is zero. Only valid with amountUnit percent_of_egr.&quot;
+          &quot;description&quot;: &quot;Base a percent_of_egr item is charged on. egr (default): effective gross revenue, after general vacancy and credit loss. scheduled_rent: scheduled base rent, before vacancy and credit loss. scheduled_total: scheduled base rent plus expense recoveries, plus other income, before vacancy and credit loss. A fee is never negative: where the base falls below zero, the fee is zero. Only valid with amountUnit percent_of_egr.&quot;
         },
         &quot;poolId&quot;: {
           &quot;type&quot;: &quot;string&quot;,
@@ -11833,7 +11833,7 @@ self-contained JSON document — every module travels in the one file.</p>
       &quot;minimum&quot;: 0,
       &quot;maximum&quot;: 100,
       &quot;default&quot;: 0,
-      &quot;description&quot;: &quot;General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime. Engines must not double-count: months absorbed by explicit downtime are excluded from the general vacancy base.&quot;
+      &quot;description&quot;: &quot;General vacancy allowance as a percent of potential gross revenue, applied in addition to explicit downtime and abated (free) rent. Engines must not double-count: the allowance is the percent of potential gross revenue less the potential rent already not collected (downtime and abated rent), floored at zero, so a fully abated month carries no general vacancy. A lease with excludeFromGeneralVacancy is left out of both amounts.&quot;
     },
     &quot;creditLossPercent&quot;: {
       &quot;type&quot;: &quot;number&quot;,

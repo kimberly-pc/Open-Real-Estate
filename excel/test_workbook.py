@@ -77,7 +77,7 @@ class Office:
 
 def tape_rows(ore_path):
     out = subprocess.run(["node", os.path.join(ROOT, "validator", "cli.mjs"), "tape", ore_path, "--engine", "--json"],
-                         check=True, capture_output=True, text=True).stdout
+                         check=True, capture_output=True, encoding="utf-8").stdout
     return json.loads(out)
 
 

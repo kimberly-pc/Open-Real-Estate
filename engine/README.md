@@ -18,7 +18,7 @@ npm test         # build + schema validation + golden reproduction + lint fixtur
   disclosed via warning), per-lease expense exclusions
 - Rollover: true two-branch renewal/new-tenant blending (memoized), with
   branch-correct downtime, free rent, and split TI/LC; vacant-suite lease-up
-- General vacancy de-duplicated against explicit modeled downtime; credit loss
+- General vacancy de-duplicated against modeled downtime and abated rent; credit loss
 - Valuation: direct capitalization (five NOI bases, near-term deductions at
   face or PV, mark-to-market, lump-sum adjustments) and DCF (four terminal
   value methods, mid/end period, monthly/annual timing, unfunded free-rent

@@ -1,0 +1,179 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic option-cycle concessions and pooled recoveries",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 10000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 3.63,
+    "waltYearsBySF": 3.63,
+    "rollNext12ByRentPercent": 40,
+    "rollNext12BySFPercent": 40
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 120000,
+    "inPlaceWARentPerSFPerMonth": 1,
+    "marketRentPerSFPerMonth": 1.2,
+    "inPlaceVsMarketPercent": -16.67
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 14400,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 114765,
+    "stabilizedAtMarketNOI": 128160
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 125000,
+    "freeRent": -8250,
+    "absorptionVacancy": -9000,
+    "expenseRecoveries": 12075,
+    "generalVacancy": -7910,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 129165,
+    "operatingExpenses": -14400,
+    "managementFee": 0,
+    "noi": 114765,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 114765
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 125000,
+        "freeRent": -8250,
+        "absorptionVacancy": -9000,
+        "expenseRecoveries": 12075,
+        "generalVacancy": -7910,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 129165,
+        "operatingExpenses": -14400,
+        "managementFee": 0,
+        "noi": 114765,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 114765,
+        "yieldOnCostPercent": 7.65,
+        "marketYieldOnCostPercent": 8.54
+      }
+    ]
+  },
+  "directCap": null,
+  "dcf": {
+    "holdMonths": 12,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 109750,
+    "terminalGross": 2388000,
+    "terminalNet": 2388000,
+    "pvTerminal": 2211111,
+    "indicatedValue": 2320861,
+    "perSF": 232.09,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 68.82,
+      "npvAtDiscountRate": 820861,
+      "equityMultiple": 1.67,
+      "totalProfit": 1002765
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 7.65,
+      "year1MarketPercent": 8.54
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        2545006,
+        2439151,
+        2342117,
+        2252846,
+        2170442
+      ],
+      [
+        2533385,
+        2428022,
+        2331440,
+        2242584,
+        2160563
+      ],
+      [
+        2521871,
+        2416996,
+        2320861,
+        2232416,
+        2150775
+      ],
+      [
+        2510463,
+        2406071,
+        2310379,
+        2222342,
+        2141077
+      ],
+      [
+        2499159,
+        2395246,
+        2299993,
+        2212360,
+        2131468
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 2320861,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "renewal_option_below_market",
+      "message": "Lease A2: renewal option is below projected market at expiry; the renewal branch is modeled at the option rent, but renewal probability is the market profile's 50% — a rational tenant is likelier to exercise an in-the-money option, so raise renewalProbabilityPercent to reflect it."
+    },
+    {
+      "code": "pool_share_defaulted",
+      "message": "Recovery pool \"CAM\": 1 lease(s) state no reimbursement.shares entry (A2) and take their SF in the pool over the pool's areaSF."
+    },
+    {
+      "code": "gross_up_applied",
+      "message": "Lease A1: variable recoverable expenses grossed up to 90% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up."
+    }
+  ]
+}

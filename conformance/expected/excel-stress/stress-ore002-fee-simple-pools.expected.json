@@ -1,0 +1,171 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic fee-simple market rollover and pooled recoveries",
+    "cityState": "Exampleville, VT",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 10000,
+    "vacantSF": 0,
+    "occupancyPercent": 100
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 3.63,
+    "waltYearsBySF": 3.63,
+    "rollNext12ByRentPercent": 40,
+    "rollNext12BySFPercent": 40
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 120000,
+    "inPlaceWARentPerSFPerMonth": 1,
+    "marketRentPerSFPerMonth": 1.2,
+    "inPlaceVsMarketPercent": -16.67
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 14400,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 119320,
+    "stabilizedAtMarketNOI": 128160
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 132000,
+    "freeRent": -6000,
+    "absorptionVacancy": -6000,
+    "expenseRecoveries": 13600,
+    "generalVacancy": -11880,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 133720,
+    "operatingExpenses": -14400,
+    "managementFee": 0,
+    "noi": 119320,
+    "belowTheLine": 0,
+    "tiCosts": 0,
+    "lcCosts": 0,
+    "cashFlow": 119320
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 132000,
+        "freeRent": -6000,
+        "absorptionVacancy": -6000,
+        "expenseRecoveries": 13600,
+        "generalVacancy": -11880,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 133720,
+        "operatingExpenses": -14400,
+        "managementFee": 0,
+        "noi": 119320,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 119320,
+        "yieldOnCostPercent": 7.95,
+        "marketYieldOnCostPercent": 8.54
+      }
+    ]
+  },
+  "directCap": null,
+  "dcf": {
+    "holdMonths": 12,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 114208,
+    "terminalGross": 2466000,
+    "terminalNet": 2466000,
+    "pvTerminal": 2283333,
+    "indicatedValue": 2397542,
+    "perSF": 239.75,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 74.62,
+      "npvAtDiscountRate": 897542,
+      "equityMultiple": 1.72,
+      "totalProfit": 1085320
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 7.95,
+      "year1MarketPercent": 8.54
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        2629000,
+        2519688,
+        2419485,
+        2327298,
+        2242202
+      ],
+      [
+        2617003,
+        2508199,
+        2408462,
+        2316704,
+        2232004
+      ],
+      [
+        2605117,
+        2496817,
+        2397542,
+        2306208,
+        2221901
+      ],
+      [
+        2593340,
+        2485539,
+        2386721,
+        2295809,
+        2211890
+      ],
+      [
+        2581671,
+        2474364,
+        2376000,
+        2285504,
+        2201970
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 2397542,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "fee_simple_basis",
+      "message": "interestAppraised is fee_simple: in-place leases are replaced with market terms from the analysis start."
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "engineVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic credited abatement",
+    "cityState": "Sample, CA",
+    "market": null,
+    "submarket": null,
+    "buildingSF": 10000,
+    "yearBuilt": null,
+    "clearHeightFt": null
+  },
+  "occupancy": {
+    "buildingSF": 10000,
+    "occupiedSF": 6000,
+    "vacantSF": 4000,
+    "occupancyPercent": 60
+  },
+  "leaseMetrics": {
+    "waltYearsByRent": 5,
+    "waltYearsBySF": 5,
+    "rollNext12ByRentPercent": 0,
+    "rollNext12BySFPercent": 0
+  },
+  "rent": {
+    "inPlaceAnnualBaseRent": 228000,
+    "inPlaceWARentPerSFPerMonth": 3.17,
+    "marketRentPerSFPerMonth": 2,
+    "inPlaceVsMarketPercent": 58.33
+  },
+  "expenses": {
+    "aboveLineAnnualExclMgmt": 24000,
+    "belowTheLineAnnual": 0,
+    "managementFeePercentOfEGR": null
+  },
+  "noi": {
+    "year1NOI": 264900,
+    "stabilizedAtMarketNOI": 226800
+  },
+  "noiBridgeYear1": {
+    "year": 1,
+    "months": 12,
+    "scheduledBaseRent": 276000,
+    "freeRent": -24000,
+    "absorptionVacancy": -24000,
+    "expenseRecoveries": 21600,
+    "generalVacancy": -8700,
+    "creditLoss": 0,
+    "effectiveGrossRevenue": 288900,
+    "operatingExpenses": -24000,
+    "managementFee": 0,
+    "noi": 264900,
+    "belowTheLine": 0,
+    "tiCosts": -24000,
+    "lcCosts": -7680,
+    "cashFlow": 233220
+  },
+  "cashFlows": {
+    "annual": [
+      {
+        "year": 1,
+        "months": 12,
+        "scheduledBaseRent": 276000,
+        "freeRent": -24000,
+        "absorptionVacancy": -24000,
+        "expenseRecoveries": 21600,
+        "generalVacancy": -8700,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 288900,
+        "operatingExpenses": -24000,
+        "managementFee": 0,
+        "noi": 264900,
+        "belowTheLine": 0,
+        "tiCosts": -24000,
+        "lcCosts": -7680,
+        "cashFlow": 233220,
+        "yieldOnCostPercent": 13.04,
+        "marketYieldOnCostPercent": 11.16
+      },
+      {
+        "year": 2,
+        "months": 6,
+        "scheduledBaseRent": 162000,
+        "freeRent": 0,
+        "absorptionVacancy": 0,
+        "expenseRecoveries": 12240,
+        "generalVacancy": -8712,
+        "creditLoss": 0,
+        "effectiveGrossRevenue": 165528,
+        "operatingExpenses": -12240,
+        "managementFee": 0,
+        "noi": 153288,
+        "belowTheLine": 0,
+        "tiCosts": 0,
+        "lcCosts": 0,
+        "cashFlow": 153288,
+        "yieldOnCostPercent": null,
+        "marketYieldOnCostPercent": 11.61
+      }
+    ]
+  },
+  "closingCredits": {
+    "total": 19000,
+    "freeRent": 19000,
+    "tenantImprovements": 0,
+    "leasingCommissions": 0,
+    "items": [
+      {
+        "leaseId": "A",
+        "kind": "freeRent",
+        "amount": 19000
+      }
+    ]
+  },
+  "directCap": null,
+  "dcf": {
+    "holdMonths": 18,
+    "discountRatePercent": 8,
+    "reversionDiscountRatePercent": 8,
+    "pvOperating": 361268,
+    "terminalGross": 4988014,
+    "terminalNet": 4988014,
+    "pvTerminal": 4444184,
+    "indicatedValue": 4805452,
+    "perSF": 480.55,
+    "unfundedObligationsDeducted": null
+  },
+  "debt": null,
+  "returns": {
+    "unlevered": {
+      "irrPercent": 98.71,
+      "npvAtDiscountRate": 2805452,
+      "equityMultiple": 2.69,
+      "totalProfit": 3374522
+    },
+    "levered": null,
+    "yieldOnCost": {
+      "year1Percent": 13.04,
+      "year1MarketPercent": 11.16
+    }
+  },
+  "sensitivity": {
+    "discountRatesPercent": [
+      7,
+      7.5,
+      8,
+      8.5,
+      9
+    ],
+    "exitCapRatesPercent": [
+      5.5,
+      5.75,
+      6,
+      6.25,
+      6.5
+    ],
+    "values": [
+      [
+        5280534,
+        5066781,
+        4870840,
+        4690575,
+        4524177
+      ],
+      [
+        5244796,
+        5032533,
+        4837957,
+        4658948,
+        4493709
+      ],
+      [
+        5209468,
+        4998677,
+        4805452,
+        4627684,
+        4463591
+      ],
+      [
+        5174544,
+        4965208,
+        4773317,
+        4596777,
+        4433817
+      ],
+      [
+        5140017,
+        4932120,
+        4741548,
+        4566221,
+        4404381
+      ]
+    ]
+  },
+  "concluded": {
+    "value": 4805452,
+    "source": "computed (dcf, engine)"
+  },
+  "warnings": [
+    {
+      "code": "gross_up_applied",
+      "message": "Lease A: variable recoverable expenses grossed up to 90% occupancy in recoveries (the landlord's actual expense is unchanged). Space leased after expiry recovers actual expenses, not grossed up."
+    }
+  ]
+}

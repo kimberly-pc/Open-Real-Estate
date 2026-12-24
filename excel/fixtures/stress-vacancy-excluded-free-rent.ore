@@ -1,0 +1,220 @@
+{
+  "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json",
+  "formatVersion": "0.1.0",
+  "property": {
+    "name": "Synthetic general vacancy exclusion repro",
+    "propertyType": "industrial",
+    "tenancy": "multi",
+    "description": "Fully synthetic. 10,000 SF, two NNN tenants. Tenant A (4,000 SF, 10% admin fee, expiring after year 2) is flagged excludeFromGeneralVacancy; tenant B (6,000 SF, 10% admin fee) is not. Rent is $10/SF/yr flat for both, common area maintenance is $50,000 flat and fully recoverable, general vacancy 5%, credit loss 2%. After A's lease expires the space renews at market (same $10) and is charged general vacancy like any other. Hand calculation is in engine/golden/coverage/check-coverage.mjs. Invented figures; not a real property.",
+    "address": {
+      "street1": "1 Example Way",
+      "city": "Exampleville",
+      "state": "VT",
+      "postalCode": "00000"
+    },
+    "physical": {
+      "buildingSF": 12000
+    }
+  },
+  "rentRoll": {
+    "asOfDate": "2030-01-01",
+    "leases": [
+      {
+        "leaseId": "A",
+        "tenant": {
+          "name": "Tenant A"
+        },
+        "suite": "A",
+        "spaceType": "unit",
+        "leasedSF": 4000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2031-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 10
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 10
+        },
+        "excludeFromGeneralVacancy": true,
+        "freeRent": [
+          {
+            "startDate": "2030-06-01",
+            "endDate": "2030-06-30"
+          }
+        ]
+      },
+      {
+        "leaseId": "B",
+        "tenant": {
+          "name": "Tenant B"
+        },
+        "suite": "B",
+        "spaceType": "unit",
+        "leasedSF": 6000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 10
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "adminFeePercent": 10
+        },
+        "freeRent": [
+          {
+            "startDate": "2030-06-01",
+            "endDate": "2030-07-31",
+            "percentAbated": 2
+          }
+        ]
+      },
+      {
+        "leaseId": "C",
+        "tenant": {
+          "name": "Tenant C"
+        },
+        "suite": "C",
+        "spaceType": "unit",
+        "leasedSF": 1000,
+        "commencementDate": "2029-01-01",
+        "expirationDate": "2049-12-31",
+        "excludeFromGeneralVacancy": true,
+        "baseRent": {
+          "unit": "per_sf_per_year",
+          "schedule": [
+            {
+              "startDate": "2029-01-01",
+              "amount": 10
+            }
+          ]
+        },
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursement": {
+          "structure": "nnn",
+          "excludedExpenses": [
+            "E-CAM2"
+          ]
+        },
+        "freeRent": [
+          {
+            "startDate": "2030-05-01",
+            "endDate": "2030-05-31",
+            "abatesReimbursements": true
+          }
+        ]
+      }
+    ],
+    "vacantSuites": [
+      {
+        "suite": "V1",
+        "sf": 1000,
+        "spaceType": "unit"
+      }
+    ]
+  },
+  "expenses": {
+    "items": [
+      {
+        "expenseId": "E-CAM",
+        "name": "Common area maintenance",
+        "category": "cam",
+        "amount": 50000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-CAM2",
+        "name": "Extra CAM",
+        "category": "cam",
+        "amount": 6000,
+        "amountUnit": "total_per_year",
+        "recoverable": true
+      },
+      {
+        "expenseId": "E-MGMT",
+        "name": "Management fee",
+        "category": "management_fee",
+        "amount": 3,
+        "amountUnit": "percent_of_egr",
+        "recoverable": true
+      }
+    ]
+  },
+  "marketAssumptions": {
+    "growth": {
+      "marketRent": 0,
+      "expenses": 0
+    },
+    "generalVacancyPercent": 5,
+    "creditLossPercent": 2,
+    "leasingProfiles": {
+      "unit": {
+        "marketRent": {
+          "amount": 10,
+          "unit": "per_sf_per_year"
+        },
+        "termMonths": 60,
+        "escalation": {
+          "type": "none"
+        },
+        "reimbursementStructure": "nnn",
+        "downtimeMonths": 4,
+        "renewalProbabilityPercent": 100
+      }
+    }
+  },
+  "valuation": {
+    "analysisStartDate": "2030-01-01",
+    "methods": [
+      "dcf",
+      "direct_cap"
+    ],
+    "dcf": {
+      "holdPeriodYears": 5,
+      "discountRatePercent": 8,
+      "terminalValue": {
+        "method": "fixed_value",
+        "fixedValue": 1000000,
+        "sellingCostsPercent": 0
+      }
+    },
+    "directCap": {
+      "capRatePercent": 6,
+      "noiBasis": "year1",
+      "applyGeneralVacancy": true
+    }
+  },
+  "provenance": {
+    "generatedAt": "2026-11-06T00:00:00Z",
+    "generatedBy": {
+      "name": "ORE workbook test fixtures",
+      "role": "other"
+    },
+    "software": {
+      "name": "excel/fixtures/make_fixtures.py",
+      "version": "0.1.0"
+    },
+    "notes": "Synthetic stress fixture for workbook conformance. Not an example deal."
+  }
+}

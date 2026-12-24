@@ -91,7 +91,7 @@ contract rent with stepped schedules and fixed, fixed-amount, and CPI escalation
 free rent, including partial and reimbursement-abating periods; NNN/NN pro-rata
 recoveries, admin fees, exclusions, expense caps (all three bases), MG base-year
 and expense-stop recoveries; property-tax reassessment; general vacancy
-de-duplicated against modeled downtime; credit loss; management fee with its
+de-duplicated against modeled downtime and abated rent; credit loss; management fee with its
 recovery gross-up; direct cap (all NOI bases, near-term deductions, mark-to-market,
 adjustments); DCF (monthly or annual timing, end or mid period, all four
 terminal-value methods); debt; IRR, NPV, multiples; the sensitivity grid; WALT and

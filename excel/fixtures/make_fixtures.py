@@ -344,6 +344,40 @@ d["expenses"]["items"] += [
 d["marketAssumptions"]["leasingProfiles"]["unit"]["downtimeMonths"] = 4
 save("stress-vacancy-excluded", d)
 
+#    The same deal with free rent: an excluded lease's abated rent must not reduce the other leases'
+#    allowance (May, June), and a counted lease's must (June and July).
+free = lambda start, end, **extra: {"startDate": start, "endDate": end, **extra}
+A, B, C = d["rentRoll"]["leases"]
+A["freeRent"] = [free("2030-06-01", "2030-06-30")]
+B["freeRent"] = [free("2030-06-01", "2030-07-31", percentAbated=2)]
+C["freeRent"] = [free("2030-05-01", "2030-05-31", abatesReimbursements=True)]
+save("stress-vacancy-excluded-free-rent", d)
+
+#    A seller credit restores base rent but not the reimbursement holiday, so that month recovers nothing,
+#    neither the actual expense nor the variable gross-up.
+save("stress-credited-gross-up", {
+    "$schema": "https://oreformat.org/schema/0.1.0/ore.schema.json", "formatVersion": "0.1.0",
+    "property": {"name": "Synthetic credited abatement", "propertyType": "industrial", "tenancy": "multi",
+                 "physical": {"buildingSF": 10000},
+                 "address": {"street1": "100 Example Road", "city": "Sample", "state": "CA", "postalCode": "90001"}},
+    "rentRoll": {"asOfDate": "2026-12-01", "leases": [{
+        "leaseId": "A", "suite": "A", "tenant": {"name": "Example tenant"}, "leasedSF": 6000, "spaceType": "standard",
+        "commencementDate": "2025-12-01", "expirationDate": "2031-11-30",
+        "baseRent": {"unit": "total_per_month", "schedule": [{"startDate": "2025-12-01", "amount": 19000}]},
+        "reimbursement": {"structure": "nnn", "grossUpOccupancyPercent": 90},
+        "freeRent": [{"startDate": "2027-01-01", "endDate": "2027-01-31", "abatesReimbursements": True, "creditedAtClosing": True}]}],
+        "vacantSuites": [{"suite": "B", "sf": 4000, "spaceType": "standard"}]},
+    "expenses": {"items": [{"expenseId": "cam", "category": "cam", "name": "Variable maintenance", "amount": 24000,
+                            "amountUnit": "total_per_year", "recoverable": True, "variable": True}]},
+    "marketAssumptions": {"growth": {"marketRent": 4, "expenses": 2, "cpi": 3}, "generalVacancyPercent": 5, "leasingProfiles": {"standard": {
+        "marketRent": {"amount": 2, "unit": "per_sf_per_month"}, "termMonths": 24, "downtimeMonths": 3, "renewalProbabilityPercent": 75,
+        "newTenant": {"tiPerSF": 6, "lcPercentOfRent": 4, "freeRentMonths": 3},
+        "renewal": {"tiPerSF": 2, "lcPercentOfRent": 2, "freeRentMonths": 1}}}},
+    "valuation": {"analysisStartDate": "2026-12-01", "methods": ["dcf"], "purchasePrice": 2000000,
+                  "dcf": {"holdPeriodMonths": 18, "discountRatePercent": 8,
+                          "terminalValue": {"method": "direct_cap", "capRatePercent": 6, "noiBasis": "forward_year"}}},
+})
+
 # 9. Estimated MG base year under a tax reassessment (issue 120): the base is deflated from the stated tax.
 with open(os.path.join(ROOT, "engine", "golden", "coverage", "mg-base-year-tax-reassessment.ore")) as f:
     d = json.load(f)

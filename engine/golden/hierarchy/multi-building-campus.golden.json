@@ -33,7 +33,7 @@
     "managementFeePercentOfEGR": 3
   },
   "noi": {
-    "year1NOI": 2603173,
+    "year1NOI": 2635905,
     "stabilizedAtMarketNOI": 2908862
   },
   "noiBridgeYear1": {
@@ -42,17 +42,17 @@
     "scheduledBaseRent": 2771589,
     "freeRent": -59000,
     "absorptionVacancy": -177000,
-    "expenseRecoveries": 882364,
-    "generalVacancy": -98886,
-    "creditLoss": -17775,
-    "effectiveGrossRevenue": 3537291,
+    "expenseRecoveries": 883376,
+    "generalVacancy": -65984,
+    "creditLoss": -17945,
+    "effectiveGrossRevenue": 3571036,
     "operatingExpenses": -828000,
-    "managementFee": -106119,
-    "noi": 2603173,
+    "managementFee": -107131,
+    "noi": 2635905,
     "belowTheLine": -27000,
     "tiCosts": -120000,
     "lcCosts": -113899,
-    "cashFlow": 2342274
+    "cashFlow": 2375006
   },
   "cashFlows": {
     "annual": [
@@ -62,18 +62,18 @@
         "scheduledBaseRent": 2771589,
         "freeRent": -59000,
         "absorptionVacancy": -177000,
-        "expenseRecoveries": 882364,
-        "generalVacancy": -98886,
-        "creditLoss": -17775,
-        "effectiveGrossRevenue": 3537291,
+        "expenseRecoveries": 883376,
+        "generalVacancy": -65984,
+        "creditLoss": -17945,
+        "effectiveGrossRevenue": 3571036,
         "operatingExpenses": -828000,
-        "managementFee": -106119,
-        "noi": 2603173,
+        "managementFee": -107131,
+        "noi": 2635905,
         "belowTheLine": -27000,
         "tiCosts": -120000,
         "lcCosts": -113899,
-        "cashFlow": 2342274,
-        "yieldOnCostPercent": 5.52,
+        "cashFlow": 2375006,
+        "yieldOnCostPercent": 5.58,
         "marketYieldOnCostPercent": 6.16
       },
       {
@@ -160,46 +160,46 @@
   },
   "directCap": {
     "basis": "year1",
-    "basisNOI": 2603173,
+    "basisNOI": 2635905,
     "capRatePercent": 5.5,
-    "grossValue": 47330413,
+    "grossValue": 47925538,
     "adjustmentsApplied": [],
-    "indicatedValue": 47330413,
-    "perSF": 262.95
+    "indicatedValue": 47925538,
+    "perSF": 266.25
   },
   "dcf": {
     "holdMonths": 60,
     "discountRatePercent": 7.5,
     "reversionDiscountRatePercent": 7.5,
-    "pvOperating": 11264636,
-    "terminalGross": 58117801,
-    "terminalNet": 57246034,
-    "pvTerminal": 39875219,
-    "indicatedValue": 51139855,
-    "perSF": 284.11,
+    "pvOperating": 11295921,
+    "terminalGross": 58799067,
+    "terminalNet": 57917081,
+    "pvTerminal": 40342643,
+    "indicatedValue": 51638564,
+    "perSF": 286.88,
     "unfundedObligationsDeducted": null
   },
   "debt": {
     "loanAmount": 25575000,
     "netProceeds": 25383188,
     "year1DebtService": 1534500,
-    "dscrYear1": 1.7
+    "dscrYear1": 1.72
   },
   "returns": {
     "unlevered": {
-      "irrPercent": 9.59,
-      "npvAtDiscountRate": 4174855,
-      "equityMultiple": 1.51,
-      "totalProfit": 23769721
+      "irrPercent": 9.83,
+      "npvAtDiscountRate": 4673564,
+      "equityMultiple": 1.52,
+      "totalProfit": 24473500
     },
     "levered": {
-      "irrPercent": 12.82,
-      "equityMultiple": 1.74,
+      "irrPercent": 13.28,
+      "equityMultiple": 1.77,
       "initialEquity": 21581812,
-      "totalProfit": 15990346
+      "totalProfit": 16694125
     },
     "yieldOnCost": {
-      "year1Percent": 5.52,
+      "year1Percent": 5.58,
       "year1MarketPercent": 6.16
     }
   },
@@ -220,44 +220,44 @@
     ],
     "values": [
       [
-        57285577,
-        55205482,
-        53306265,
-        51565315,
-        49963642
+        57853476,
+        55748998,
+        53827518,
+        52066161,
+        50445712
       ],
       [
-        56095616,
-        54063669,
-        52208413,
-        50507762,
-        48943163
+        56651007,
+        54595241,
+        52718237,
+        50997651,
+        49414711
       ],
       [
-        54937495,
-        52952365,
-        51139855,
-        49478387,
-        47949837
+        55480720,
+        53472320,
+        51638564,
+        49957620,
+        48411152
       ],
       [
-        53810207,
-        51870605,
-        50099665,
-        48476303,
-        46982810
+        54341600,
+        52379263,
+        50587563,
+        48945172,
+        47434172
       ],
       [
-        52712783,
-        50817463,
-        49086953,
-        47500653,
-        46041256
+        53232667,
+        51315130,
+        49564335,
+        47959439,
+        46482936
       ]
     ]
   },
   "concluded": {
-    "value": 51139855,
+    "value": 51638564,
     "source": "computed (dcf, engine)"
   },
   "warnings": []
